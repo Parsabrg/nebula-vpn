@@ -53,7 +53,9 @@ export function AddServerForm() {
   }
 
   if (joined) {
-    const command = `sudo ./install.sh --join ${joined.apiUrl} --token ${joined.token}`;
+    // With a DNS provider the name is fixed and made for it: nothing to ask.
+    const domain = joined.dnsName ? `NEBULA_DOMAIN=${joined.dnsName} ` : "";
+    const command = `sudo ${domain}./install.sh --join ${joined.apiUrl} --token ${joined.token}`;
     return (
       <div>
         <p role="status">
@@ -83,9 +85,17 @@ export function AddServerForm() {
           </p>
         ) : (
           <p className="section-note">
-            It asks for the new server&apos;s domain name, installs the VPN
-            engines and joins as <strong>{joined.label}</strong>, with its
-            protocols enabled. Then assign it to users from their pages.
+            {joined.dnsName ? (
+              <>
+                It is named <strong>{joined.dnsName}</strong>; its DNS record is
+                made at Cloudflare as it installs.
+              </>
+            ) : (
+              <>It asks for the new server&apos;s domain name.</>
+            )}{" "}
+            It installs the VPN engines and joins as{" "}
+            <strong>{joined.label}</strong>, with its protocols enabled. Then
+            assign it to users from their pages.
           </p>
         )}
       </div>

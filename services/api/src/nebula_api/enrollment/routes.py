@@ -15,15 +15,23 @@ from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
+from nebula_api import dns_provider, dns_records
 from nebula_api.auth.admin_authorization import authorize_admin_mutation
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.enrollment.schemas import (
     EnrollNodeRequest,
     EnrollNodeResponse,
+    JoinRecordRequest,
+    JoinRecordResponse,
     MintEnrollmentTokenRequest,
     MintEnrollmentTokenResponse,
 )
-from nebula_api.enrollment.service import EnrollmentRejected, EnrollmentService, LabelInUse
+from nebula_api.enrollment.service import (
+    EnrollmentRejected,
+    EnrollmentService,
+    JoinTicket,
+    LabelInUse,
+)
 from nebula_api.models.types import AdminRole
 from nebula_api.pki import PkiError, issuing_authority_pem, load_certificate_authority
 from nebula_api.settings import Settings
@@ -108,6 +116,71 @@ async def enroll_node(
     )
 
 
+def join_name(settings: Settings, ticket: JoinTicket) -> str | None:
+    """The one name a token may ask for: a rebuilt server's own, or the
+    label beside the API's name (api.vpn.example.org ->
+    <label>.vpn.example.org)."""
+
+    if ticket.public_host and dns_records.url_host(f"https://{ticket.public_host}"):
+        return ticket.public_host.lower()
+    host = dns_records.url_host(settings.api_public_url)
+    if host is None or host.count(".") < 2:
+        return None
+    return f"{ticket.label.lower()}.{host.split('.', 1)[1]}"
+
+
+@router.post("/dns-record", response_model=JoinRecordResponse)
+async def make_join_record(
+    payload: JoinRecordRequest,
+    request: Request,
+    service: Annotated[EnrollmentService, Depends(get_service)],
+) -> JoinRecordResponse:
+    """A joining server's own A record, made before it enrolls -- it needs
+    the name for its certificate -- when the control plane has a Cloudflare
+    token (docs/runbooks/dns-records.md).
+
+    What a token holder can do here is narrow: only the token's own name,
+    only to the address the request comes from, never a name another server
+    has, and a new server never changes a record that points elsewhere (a
+    rebuilt one may move its own name to its new address). The token is not
+    used up; enrollment does that."""
+
+    settings = cast(Settings, request.app.state.settings)
+    secret = dns_provider.token(settings)
+    if secret is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="no_dns_provider")
+    try:
+        ticket = await service.redeemable(payload.token)
+    except EnrollmentRejected:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=_GENERIC_DETAIL
+        ) from None
+    name = payload.name.strip().lower().rstrip(".")
+    if name != join_name(settings, ticket):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="name_not_allowed")
+    address = request.client.host if request.client else ""
+    if not dns_records.public_ip(address):
+        # Behind a proxy (NEBULA_INSTALL_PROXY) the address is the proxy's.
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="address_not_public")
+    if await service.name_taken(name, except_server=ticket.server_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="name_in_use")
+    (result,) = await dns_provider.apply(
+        secret,
+        [dns_records.Record(name, "A", address, "server")],
+        create_only=ticket.server_id is None,
+    )
+    if result.change is None and result.detail != "already in place":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=result.detail)
+    _LOGGER.info(
+        "dns record for joining server %s: %s -> %s (%s)",
+        ticket.label,
+        name,
+        address,
+        result.detail,
+    )
+    return JoinRecordResponse(name=name, value=address, change=result.change)
+
+
 @admin_router.post("/enrollment-tokens", response_model=MintEnrollmentTokenResponse)
 async def mint_enrollment_token(
     payload: MintEnrollmentTokenRequest,
@@ -136,9 +209,15 @@ async def mint_enrollment_token(
         ) from error
     apply_auth_response_headers(response)
     settings = cast(Settings, request.app.state.settings)
+    dns_name = None
+    if dns_provider.token(settings):
+        # The name the new server can have made for it (dns-record); the
+        # panel puts it in the join command.
+        dns_name = join_name(settings, await service.redeemable(minted.token))
     return MintEnrollmentTokenResponse(
         token=minted.token,
         label=minted.label,
         expires_at=minted.expires_at,
         api_url=settings.api_public_url.rstrip("/"),
+        dns_name=dns_name,
     )

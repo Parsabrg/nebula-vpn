@@ -10,6 +10,7 @@ oracle that tells somebody probing with guesses which of them was real.
 import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
@@ -503,3 +504,40 @@ class TestRebuilding:
         assert server.state == "active"
         assert server.display_name == "Netherlands"
         assert not [a for a in session.added if type(a).__name__ == "VPNServer"]
+
+
+def test_a_token_is_checked_for_its_dns_name_without_being_used_up() -> None:
+    from nebula_api.auth.opaque_tokens import issue_opaque_token
+
+    token = issue_opaque_token(1)
+    row = _token_row(token, label="nl")
+    service = _service(FakeSession([row]))
+    ticket = asyncio.run(service.redeemable(token))
+    assert (ticket.label, ticket.server_id, ticket.public_host) == ("nl", None, None)
+    assert row.used_at is None
+    with pytest.raises(EnrollmentRejected):
+        asyncio.run(service.redeemable("not-a-token"))
+    with pytest.raises(EnrollmentRejected):
+        asyncio.run(service.redeemable(issue_opaque_token(1)))
+    spent = _token_row(token, expires_in=timedelta(minutes=-1))
+    with pytest.raises(EnrollmentRejected):
+        asyncio.run(_service(FakeSession([spent])).redeemable(token))
+
+
+def test_a_rebuild_token_carries_its_servers_name_and_names_can_be_taken() -> None:
+    from nebula_api.auth.opaque_tokens import issue_opaque_token
+
+    token = issue_opaque_token(1)
+    row = _token_row(token, label="nl")
+    row.vpn_server_id = uuid4()
+    session = FakeSession([row])
+    # The second lookup (the server's name) falls through to the first row.
+    session.scalar = AsyncMock(side_effect=[row, "nl.vpn.example.org"])  # type: ignore[method-assign]
+    ticket = asyncio.run(_service(session).redeemable(token))
+    assert (ticket.server_id, ticket.public_host) == (row.vpn_server_id, "nl.vpn.example.org")
+
+    taken = FakeSession([])
+    taken.scalar = AsyncMock(side_effect=[uuid4(), None])  # type: ignore[method-assign]
+    service = _service(taken)
+    assert asyncio.run(service.name_taken("nl.vpn.example.org", except_server=None)) is True
+    assert asyncio.run(service.name_taken("nl.vpn.example.org", except_server=uuid4())) is False

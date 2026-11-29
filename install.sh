@@ -771,6 +771,18 @@ if [ -z "$JOIN_URL" ] && [ -s $SECRETS/cloudflare_dns_token ] && ! dns_ok >/dev/
   compose exec -T api nebula-api dns-records --apply || warn "Cloudflare did not take every record"
   for _ in $(seq 1 12); do dns_ok >/dev/null && break; sleep 5; done
 fi
+# A joining server asks the control plane for its own name with its join
+# token; that works when the control plane has a Cloudflare token and the
+# name is the one Add server gave. Otherwise the loop below asks as before.
+if [ -n "$JOIN_URL" ] && [ -n "$JOIN_TOKEN" ] && ! dns_ok >/dev/null; then
+  body=$(python3 -c 'import json, sys; print(json.dumps({"token": sys.argv[1], "name": sys.argv[2]}))' \
+    "$JOIN_TOKEN" "$NEBULA_DOMAIN")
+  if fetch --retry 0 -m 60 -H 'content-type: application/json' --data-binary @- \
+      "$JOIN_URL/v1/nodes/dns-record" <<<"$body" >/dev/null 2>&1; then
+    ok "the control plane made $NEBULA_DOMAIN -> $PUBLIC_IP"
+    for _ in $(seq 1 12); do dns_ok >/dev/null && break; sleep 5; done
+  fi
+fi
 until dns_ok; do
   cat <<EOF
 Create these DNS records at your DNS provider (proxy/CDN off, "DNS only"):
