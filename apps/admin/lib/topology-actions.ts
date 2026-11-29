@@ -166,13 +166,39 @@ export type DnsRecordStatus = {
   detail: string;
 };
 
+export type DnsRecordsReport = {
+  /** "cloudflare" when the control plane can make the records itself. */
+  provider: string | null;
+  items: DnsRecordStatus[];
+};
+
+export type DnsRecordApplied = {
+  name: string;
+  type: string;
+  change: "created" | "updated" | null;
+  detail: string;
+};
+
 /** Every DNS record the deployment needs, looked up live. */
 export async function checkDnsRecords(): Promise<
-  ActionResult<DnsRecordStatus[]>
+  ActionResult<DnsRecordsReport>
 > {
   return toActionResult(
-    apiFetch<{ items: DnsRecordStatus[] }>("/v1/admin/dns-records").then(
-      (body) => body.items,
+    apiFetch<DnsRecordsReport>("/v1/admin/dns-records").then((body) => ({
+      provider: body.provider ?? null,
+      items: body.items,
+    })),
+  );
+}
+
+/** Makes the missing and wrong records at Cloudflare, then looks again. */
+export async function applyDnsRecords(): Promise<
+  ActionResult<DnsRecordsReport & { applied: DnsRecordApplied[] }>
+> {
+  return toActionResult(
+    apiFetch<DnsRecordsReport & { applied: DnsRecordApplied[] }>(
+      "/v1/admin/dns-records/apply",
+      { method: "POST", body: {} },
     ),
   );
 }

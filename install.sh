@@ -16,7 +16,10 @@
 # Protocols (docs/runbooks/protocols.md): NEBULA_PROTOCOLS, and NEBULA_REALITY_SITE
 # for the site REALITY borrows (default www.speedtest.net).
 # Optional: NEBULA_ADMIN_ALLOW (addresses that may open the admin panel;
-# default any), NEBULA_WG_CLIENT_POOL (WireGuard's range on a new install).
+# default any), NEBULA_WG_CLIENT_POOL (WireGuard's range on a new install),
+# NEBULA_CLOUDFLARE_DNS_TOKEN (a Cloudflare API token with Zone:Read and
+# DNS:Edit: the control plane then makes its DNS records itself; kept in the
+# secrets folder, so later runs keep it).
 #
 # Rebuilding a lost server from a backup, on a fresh one:
 #   sudo ./install.sh --restore nebula-backup-<time>.tar.gz.age
@@ -678,7 +681,8 @@ esac
 chmod 0640 $ETC/compose.env
 [ -n "${NEBULA_SMTP_PASSWORD:-}" ] && printf '%s' "$NEBULA_SMTP_PASSWORD" > $SECRETS/smtp_password
 [ -n "${NEBULA_RESEND_API_KEY:-}" ] && printf '%s' "$NEBULA_RESEND_API_KEY" > $SECRETS/resend_api_key
-touch $SECRETS/smtp_password $SECRETS/resend_api_key
+[ -n "${NEBULA_CLOUDFLARE_DNS_TOKEN:-}" ] && printf '%s' "$NEBULA_CLOUDFLARE_DNS_TOKEN" > $SECRETS/cloudflare_dns_token
+touch $SECRETS/smtp_password $SECRETS/resend_api_key $SECRETS/cloudflare_dns_token
 [ -n "${NEBULA_BACKUP_B2_KEY_ID:-}" ] && (umask 077; printf '%s' "$NEBULA_BACKUP_B2_KEY_ID" > $SECRETS/b2_key_id)
 [ -n "${NEBULA_BACKUP_B2_APPLICATION_KEY:-}" ] && (umask 077; printf '%s' "$NEBULA_BACKUP_B2_APPLICATION_KEY" > $SECRETS/b2_application_key)
 ok "$ETC/compose.env"
@@ -761,6 +765,12 @@ dns_ok() {
     [ "$ip" = "$PUBLIC_IP" ] || { echo "  $h -> ${ip:-nothing} (needs $PUBLIC_IP)"; return 1; }
   done
 }
+# With a Cloudflare token the control plane makes the records itself
+# (docs/runbooks/dns-records.md); whatever it cannot, the loop below asks for.
+if [ -z "$JOIN_URL" ] && [ -s $SECRETS/cloudflare_dns_token ] && ! dns_ok >/dev/null; then
+  compose exec -T api nebula-api dns-records --apply || warn "Cloudflare did not take every record"
+  for _ in $(seq 1 12); do dns_ok >/dev/null && break; sleep 5; done
+fi
 until dns_ok; do
   cat <<EOF
 Create these DNS records at your DNS provider (proxy/CDN off, "DNS only"):

@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from nebula_api import dns_provider
 from nebula_api.access.expiry import ExpirySummary, enforce_access_expiry
 from nebula_api.accounts.email_outbox import EmailOutboxRedisClient
 from nebula_api.accounts.service import (
@@ -331,9 +332,14 @@ def build_parser() -> argparse.ArgumentParser:
         "push-relays",
         help="tell every relay server what to forward again (the reconcile sweep)",
     )
-    commands.add_parser(
+    dns_records = commands.add_parser(
         "dns-records",
         help="every DNS record the deployment needs, and whether the public DNS has it right",
+    )
+    dns_records.add_argument(
+        "--apply",
+        action="store_true",
+        help="create or correct the wrong ones at Cloudflare (needs the installer's DNS token)",
     )
     enroll_token = commands.add_parser(
         "create-enrollment-token",
@@ -1032,19 +1038,28 @@ async def run_push_relays() -> int:
     return 0
 
 
-async def run_dns_records() -> int:
+async def run_dns_records(*, apply: bool = False) -> int:
     """Every DNS record the deployment needs and whether it works, as the
-    panel shows them. 1 when any is missing or wrong, for scripts."""
+    panel shows them; with apply, the wrong ones made at Cloudflare first.
+    1 when any is still missing or wrong, for scripts."""
 
     settings = Settings()
+    secret = dns_provider.token(settings)
+    if apply and secret is None:
+        print("No Cloudflare DNS token: give one to install.sh (NEBULA_CLOUDFLARE_DNS_TOKEN).")
+        return 2
     engine = _build_engine(settings)
     try:
         sessions = create_session_factory(engine)
-        statuses = await check_dns_records(
-            needed_dns_records(
-                settings, await dns_record_servers(sessions), await list_tunnels(sessions)
-            )
-        )
+        known = await dns_record_servers(sessions)
+        records = needed_dns_records(settings, known, await list_tunnels(sessions))
+        statuses = await check_dns_records(records)
+        if apply and secret is not None and not all(s.ok for s in statuses):
+            applied = await dns_provider.apply(secret, [s.record for s in statuses if not s.ok])
+            await dns_provider.audit(sessions, applied, known, admin_id=None)
+            for result in applied:
+                print(f"{result.record.type:<2} {result.record.name}: {result.detail}")
+            statuses = await check_dns_records(records)
     finally:
         await engine.dispose()
     for status in statuses:
@@ -1682,7 +1697,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if arguments.command == "push-relays":
             return asyncio.run(run_push_relays())
         if arguments.command == "dns-records":
-            return asyncio.run(run_dns_records())
+            return asyncio.run(run_dns_records(apply=arguments.apply))
         if arguments.command == "push-dns-tunnels":
             return asyncio.run(run_push_dns_tunnels())
         if arguments.command == "create-enrollment-token":

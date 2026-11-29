@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     # This server's public IPv4 address, as the installer found it: what the
     # panel's, the API's and the CDN's names must point at (dns_records.py).
     public_ip: str = ""
+    # A Cloudflare API token (Zone:Read, DNS:Edit) that lets the control
+    # plane create the records dns_records.py lists; an absent or empty file
+    # means records are made by hand (dns_provider.py).
+    cloudflare_dns_token_file: Path | None = None
     # The Cloudflare-proxied hostname clients fall back to when the server's
     # own address is blocked; empty disables the route. Comma-separated for
     # more than one (another CDN's name too). See nebula_api/cdn.py.

@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DnsRecordsView } from "@/components/dns-records";
 
 const checkDnsRecords = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/topology-actions", () => ({ checkDnsRecords }));
+const applyDnsRecords = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/topology-actions", () => ({ checkDnsRecords, applyDnsRecords }));
+vi.mock("@/components/step-up-modal", () => ({ StepUpModal: () => null }));
 
 const panel = {
   name: "panel.example.org",
@@ -28,14 +30,23 @@ const cdn = {
 };
 
 describe("DnsRecordsView", () => {
-  beforeEach(() => checkDnsRecords.mockReset());
+  beforeEach(() => {
+    checkDnsRecords.mockReset();
+    applyDnsRecords.mockReset();
+  });
 
   it("puts what needs fixing first, then says all is in place once fixed", async () => {
     checkDnsRecords
-      .mockResolvedValueOnce({ ok: true, data: [panel, cdn] })
       .mockResolvedValueOnce({
         ok: true,
-        data: [panel, { ...cdn, ok: true, detail: "goes through the CDN" }],
+        data: { provider: null, items: [panel, cdn] },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          provider: null,
+          items: [panel, { ...cdn, ok: true, detail: "goes through the CDN" }],
+        },
       });
     render(<DnsRecordsView />);
 
@@ -58,6 +69,56 @@ describe("DnsRecordsView", () => {
     expect(
       screen.queryByRole("button", { name: "Copy records to fix" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("offers no Cloudflare button without a token", async () => {
+    checkDnsRecords.mockResolvedValueOnce({
+      ok: true,
+      data: { provider: null, items: [cdn] },
+    });
+    render(<DnsRecordsView />);
+    await screen.findByText("1 of 1 need fixing at your DNS provider.");
+    expect(
+      screen.queryByRole("button", { name: "Fix them at Cloudflare" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("fixes the records at Cloudflare and says what changed", async () => {
+    const missing = {
+      ...panel,
+      ok: false,
+      found: [],
+      detail: "panel.example.org has no A record yet",
+    };
+    checkDnsRecords.mockResolvedValueOnce({
+      ok: true,
+      data: { provider: "cloudflare", items: [missing] },
+    });
+    applyDnsRecords.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        provider: "cloudflare",
+        items: [panel],
+        applied: [
+          { name: panel.name, type: "A", change: "created", detail: "created" },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    render(<DnsRecordsView />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Fix them at Cloudflare" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Fix them" }));
+
+    expect(
+      await screen.findByText("Every record is in place."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/A panel\.example\.org: created at Cloudflare/),
+    ).toBeInTheDocument();
+    expect(applyDnsRecords).toHaveBeenCalledOnce();
   });
 
   it("shows an error it could not check", async () => {

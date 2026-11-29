@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ActionResult } from "@/lib/api/action-result";
-import { checkDnsRecords, type DnsRecordStatus } from "@/lib/topology-actions";
+import {
+  applyDnsRecords,
+  checkDnsRecords,
+  type DnsRecordApplied,
+  type DnsRecordStatus,
+  type DnsRecordsReport,
+} from "@/lib/topology-actions";
 import { CopyButton } from "./copy-button";
+import { MutationButton } from "./mutation-button";
 
 const PURPOSE: Record<DnsRecordStatus["purpose"], string> = {
   "control-plane": "Panel and API",
@@ -15,17 +22,21 @@ const PURPOSE: Record<DnsRecordStatus["purpose"], string> = {
 /**
  * The deployment's DNS records, each looked up live: what is missing or
  * wrong first, copyable for the DNS provider. DNS changes take minutes, so
- * "Check again" asks once more.
+ * "Check again" asks once more. With a Cloudflare token (install.sh
+ * NEBULA_CLOUDFLARE_DNS_TOKEN) the panel makes them itself.
  */
 export function DnsRecordsView() {
   const [items, setItems] = useState<DnsRecordStatus[] | null>(null);
+  const [provider, setProvider] = useState<string | null>(null);
+  const [applied, setApplied] = useState<DnsRecordApplied[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
 
-  const show = useCallback((result: ActionResult<DnsRecordStatus[]>) => {
+  const show = useCallback((result: ActionResult<DnsRecordsReport>) => {
     setBusy(false);
     if (result.ok) {
-      setItems(result.data);
+      setItems(result.data.items);
+      setProvider(result.data.provider);
       setError(null);
     } else {
       setError(result.message);
@@ -38,6 +49,7 @@ export function DnsRecordsView() {
 
   const run = () => {
     setBusy(true);
+    setApplied([]);
     void checkDnsRecords().then(show);
   };
 
@@ -64,6 +76,20 @@ export function DnsRecordsView() {
               ? "Every record is in place."
               : `${toFix.length} of ${items.length} need fixing at your DNS provider.`}
         </p>
+      )}
+      {applied.length > 0 && (
+        <ul className="field__help">
+          {applied.map((a) => (
+            <li key={`${a.name}-${a.type}`}>
+              {a.change ? "✓" : "✗"} {a.type} {a.name}:{" "}
+              {a.change === "created"
+                ? "created at Cloudflare"
+                : a.change === "updated"
+                  ? "corrected at Cloudflare"
+                  : a.detail}
+            </li>
+          ))}
+        </ul>
       )}
       {items && items.length > 0 && (
         <table className="compact-table">
@@ -96,6 +122,27 @@ export function DnsRecordsView() {
         </table>
       )}
       <div className="button-row">
+        {provider === "cloudflare" && toFix.length > 0 && (
+          <MutationButton
+            triggerLabel="Fix them at Cloudflare"
+            triggerClassName="button button--primary"
+            confirmTitle="Fix the DNS records at Cloudflare"
+            confirmLabel="Fix them"
+            confirmBody={
+              <p>
+                Creates or corrects these {toFix.length} records in your
+                Cloudflare account. Records with other names are left alone. New
+                records can take a few minutes to show up everywhere.
+              </p>
+            }
+            action={applyDnsRecords}
+            onSuccess={(data) => {
+              setItems(data.items);
+              setProvider(data.provider);
+              setApplied(data.applied);
+            }}
+          />
+        )}
         {toFix.length > 0 && (
           <CopyButton text={asText} label="Copy records to fix" />
         )}
