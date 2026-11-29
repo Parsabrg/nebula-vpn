@@ -112,6 +112,7 @@ _ERROR_CODE_FALLBACK = "agent_error"
 # every lookup pays for the attempt before falling back. Same reasoning as
 # the Xray client's own resolver list (apps/mobile/lib/core/xray/xray_config.dart).
 _AD_BLOCK_DNS_SERVER = "94.140.14.14"
+_AD_BLOCK_SUFFIX = "-adblock"
 
 
 class ProvisioningError(Exception):
@@ -284,7 +285,7 @@ class ProvisioningService:
 
             profile = await self._require_wireguard_profile(session, protocol_profile_code)
             server, capability = await self._require_active_server(session, server_code, profile.id)
-            await self._require_permission(session, user_id, profile.id, now)
+            await self._require_permission(session, user_id, profile, now)
             await self._require_assignment(session, user_id, server.id, now)
 
             existing_peer = await session.scalar(
@@ -607,7 +608,7 @@ class ProvisioningService:
 
             profile = await self._require_xray_profile(session, protocol_profile_code)
             server, capability = await self._require_active_server(session, server_code, profile.id)
-            await self._require_permission(session, user_id, profile.id, now)
+            await self._require_permission(session, user_id, profile, now)
             await self._require_assignment(session, user_id, server.id, now)
 
             # Scoped by protocol_profile_id, not just device_id -- a device
@@ -1126,18 +1127,37 @@ class ProvisioningService:
             raise ProvisioningRejected()
 
     async def _require_permission(
-        self, session: AsyncSession, user_id: UUID, profile_id: UUID, now: datetime
+        self, session: AsyncSession, user_id: UUID, profile: ProtocolProfile, now: datetime
     ) -> None:
+        if await self._permitted(session, user_id, profile.id, now):
+            return
+        # A protocol's "-adblock" copy is allowed wherever the protocol is:
+        # the apps block ads with a setting of their own now and the panel no
+        # longer grants copies, but older apps still ask for them.
+        if profile.code.endswith(_AD_BLOCK_SUFFIX):
+            base = await session.scalar(
+                select(ProtocolProfile.id).where(
+                    ProtocolProfile.code == profile.code.removesuffix(_AD_BLOCK_SUFFIX)
+                )
+            )
+            if base is not None and await self._permitted(session, user_id, base, now):
+                return
+        raise ProvisioningRejected()
+
+    async def _permitted(
+        self, session: AsyncSession, user_id: UUID, profile_id: UUID, now: datetime
+    ) -> bool:
         permission = await session.scalar(
             select(UserProtocolPermission).where(
                 UserProtocolPermission.user_id == user_id,
                 UserProtocolPermission.protocol_profile_id == profile_id,
             )
         )
-        if permission is None or permission.state != CapabilityState.ENABLED.value:
-            raise ProvisioningRejected()
-        if permission.expires_at is not None and permission.expires_at <= now:
-            raise ProvisioningRejected()
+        return (
+            permission is not None
+            and permission.state == CapabilityState.ENABLED.value
+            and (permission.expires_at is None or permission.expires_at > now)
+        )
 
     async def _require_assignment(
         self, session: AsyncSession, user_id: UUID, server_id: UUID, now: datetime

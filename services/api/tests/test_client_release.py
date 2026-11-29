@@ -1,13 +1,17 @@
 """The newest client version, for apps that cannot read GitHub's releases."""
 
+import asyncio
+import time
 from typing import cast
 from uuid import UUID
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from nebula_api import client_release
 from nebula_api.auth.http import install_auth_http_safeguards
 from nebula_api.auth.user_service import AuthenticatedUser, UserAuthService
 from nebula_api.client_release import router
@@ -26,7 +30,7 @@ class FakeUserAuthService:
 
 
 def make_client(version: str) -> TestClient:
-    settings = Settings(env="test", client_latest_version=version)
+    settings = Settings(env="test", client_latest_version=version, client_releases_repository="")
     app = FastAPI()
     app.state.settings = settings
     app.state.user_auth_service = cast(UserAuthService, FakeUserAuthService())
@@ -58,3 +62,74 @@ def test_nothing_configured_offers_nothing() -> None:
 def test_a_malformed_version_is_refused_at_startup(bad: str) -> None:
     with pytest.raises(ValidationError, match="expected a version"):
         Settings(env="test", client_latest_version=bad)
+
+
+class FakeGitHub:
+    """Answers in turn ("fail" is an outage) and the URLs asked."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.answers: list[str] = []
+        self.asked: list[str] = []
+        self.now = 1000.0
+        client_release._cache.clear()
+        real = httpx.AsyncClient
+        monkeypatch.setattr(
+            httpx,
+            "AsyncClient",
+            lambda **kw: real(transport=httpx.MockTransport(self._handle), **kw),
+        )
+        monkeypatch.setattr(time, "monotonic", lambda: self.now)
+
+    def _handle(self, request: httpx.Request) -> httpx.Response:
+        self.asked.append(str(request.url))
+        answer = self.answers.pop(0)
+        if answer == "fail":
+            return httpx.Response(503)
+        return httpx.Response(200, json={"tag_name": answer})
+
+
+def _version(settings: Settings) -> str | None:
+    return asyncio.run(client_release.latest_version(settings))
+
+
+def test_the_release_github_marks_latest_is_offered_and_kept_an_hour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    github = FakeGitHub(monkeypatch)
+    github.answers += ["v0.1.42", "v0.1.43"]
+    settings = Settings(env="test")
+    assert _version(settings) == "0.1.42"
+    github.now += 3599
+    assert _version(settings) == "0.1.42"
+    assert github.asked == ["https://api.github.com/repos/Parsabrg/nebula-vpn/releases/latest"]
+    github.now += 2
+    assert _version(settings) == "0.1.43"
+
+
+def test_an_outage_keeps_what_was_known_and_asks_again_sooner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    github = FakeGitHub(monkeypatch)
+    github.answers += ["v0.1.42", "fail", "v0.1.44"]
+    settings = Settings(env="test")
+    assert _version(settings) == "0.1.42"
+    github.now += 3601
+    assert _version(settings) == "0.1.42"
+    github.now += 301
+    assert _version(settings) == "0.1.44"
+
+
+def test_a_set_version_overrides_and_an_odd_tag_offers_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    github = FakeGitHub(monkeypatch)
+    assert _version(Settings(env="test", client_latest_version="0.1.40")) == "0.1.40"
+    assert _version(Settings(env="test", client_releases_repository="")) is None
+    assert github.asked == []
+    github.answers.append("nightly-build")
+    assert _version(Settings(env="test")) is None
+
+
+def test_a_malformed_repository_is_refused_at_startup() -> None:
+    with pytest.raises(ValidationError, match="owner/name"):
+        Settings(env="test", client_releases_repository="https://evil.example/x")

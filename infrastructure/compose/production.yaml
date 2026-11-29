@@ -181,10 +181,11 @@ services:
       # docs/runbooks/relay.md.
       NEBULA_RELAYS: ${NEBULA_RELAYS:-}
       NEBULA_RELAY_REPORT_TOKEN: ${NEBULA_RELAY_REPORT_TOKEN:-}
-      # The newest promoted client version, offered to signed-in apps while
-      # the repository's GitHub releases are private. See
-      # services/api/src/nebula_api/client_release.py.
+      # What signed-in apps that cannot reach GitHub are offered: the release
+      # GitHub marks Latest in this repository, looked up by the API; a version
+      # here overrides it. See services/api/src/nebula_api/client_release.py.
       NEBULA_CLIENT_LATEST_VERSION: ${NEBULA_CLIENT_LATEST_VERSION:-}
+      NEBULA_CLIENT_RELEASES_REPOSITORY: ${NEBULA_CLIENT_RELEASES_REPOSITORY:-Parsabrg/nebula-vpn}
       NEBULA_XRAY_CLIENT_DNS: ${NEBULA_XRAY_CLIENT_DNS:-}
       NEBULA_DATABASE_URL: postgresql+psycopg://${NEBULA_DB_APP_USER:?NEBULA_DB_APP_USER must be set}:${NEBULA_DB_APP_PASSWORD:?NEBULA_DB_APP_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB must be set}
       NEBULA_REDIS_URL: redis://:${NEBULA_REDIS_PASSWORD:?NEBULA_REDIS_PASSWORD must be set}@redis:6379/0

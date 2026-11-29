@@ -19,7 +19,8 @@
 # default any), NEBULA_WG_CLIENT_POOL (WireGuard's range on a new install),
 # NEBULA_CLOUDFLARE_DNS_TOKEN (a Cloudflare API token with Zone:Read and
 # DNS:Edit: the control plane then makes its DNS records itself; kept in the
-# secrets folder, so later runs keep it).
+# secrets folder, so later runs keep it),
+# NEBULA_XRAY_HYSTERIA_HOP_PORTS (Hysteria2's hopping range, or empty for none).
 #
 # Rebuilding a lost server from a backup, on a fresh one:
 #   sudo ./install.sh --restore nebula-backup-<time>.tar.gz.age
@@ -651,6 +652,11 @@ routes="https://$APIHOST:8444,https://$NEBULA_DOMAIN:8445"
 envval() { sed -n "s/^$1=//p" $ETC/compose.env | tail -1; }
 was=$(envval NEBULA_API_ROUTES)
 setenv NEBULA_API_ROUTES "${was:-$routes}"
+# What relay servers report in with (docs/runbooks/relay.md): made once and
+# kept, so relays already reporting keep working. Each relay's agent is given
+# it when the control plane sets the relay up.
+was=$(envval NEBULA_RELAY_REPORT_TOKEN)
+setenv NEBULA_RELAY_REPORT_TOKEN "${was:-$(openssl rand -hex 32)}"
 setenv NEBULA_EMAIL_FROM "$NEBULA_EMAIL_FROM"
 # The resolver image the bundle loaded, by the name it was saved under.
 [ -z "$BUNDLE" ] || setenv NEBULA_DNS_IMAGE adguard/adguardhome:nebula-bundle
@@ -1035,8 +1041,9 @@ fi
 WAN=$(ip -4 route show default | awk '{for (i = 1; i < NF; i++) if ($i == "dev") d = $(i + 1)} END {print d}')
 [ -n "$WAN" ] || die "no default route: cannot tell which interface WireGuard clients leave by"
 wireguard_routing "$WAN" /etc/ufw/before.rules
-# New installs hop; an existing server keeps its ports until the operator adds
-# NEBULA_XRAY_HYSTERIA_HOP_PORTS to agent.env and reruns this.
+# New installs hop; an existing server keeps what it has unless given
+# NEBULA_XRAY_HYSTERIA_HOP_PORTS (a range such as 20000-50000, or empty for
+# none) -- docs/runbooks/hysteria-port-hopping.md.
 if [ -f $ETC/agent.env ]; then
   HOP=$(sed -n 's/^NEBULA_XRAY_HYSTERIA_HOP_PORTS=//p' $ETC/agent.env | tail -1)
   HYPORT=$(sed -n 's/^NEBULA_XRAY_HYSTERIA_PORT=//p' $ETC/agent.env | tail -1)
@@ -1044,6 +1051,9 @@ else
   # Off 443 with the rest where a relay on this server forwards it (8445).
   HOP=20000-50000 HYPORT=443; [ "$XPORT" = 443 ] || HYPORT=8450
 fi
+HOP=${NEBULA_XRAY_HYSTERIA_HOP_PORTS-$HOP}
+[[ -z $HOP || $HOP =~ ^[0-9]{4,5}-[0-9]{4,5}$ ]] \
+  || die "NEBULA_XRAY_HYSTERIA_HOP_PORTS is a range such as 20000-50000, or empty for none"
 # ponytail: IPv4 only. Written again each run, so a moved port follows.
 nat_live_clear /etc/ufw/before.rules
 cp /etc/ufw/before.rules $WORK/before.rules
@@ -1131,6 +1141,8 @@ agentset() {
       $ETC/agent.env > $WORK/agent.env && cat $WORK/agent.env > $ETC/agent.env
   fi
 }
+# Given on this run: the range the firewall redirect above was written for.
+[ -z "${NEBULA_XRAY_HYSTERIA_HOP_PORTS+x}" ] || agentset NEBULA_XRAY_HYSTERIA_HOP_PORTS "$HOP"
 # The tunnels' DNS goes to this server's resolver; a redirect already set is
 # kept. A running Xray only loads the new rule when it restarts (below).
 DNS_NEW=""

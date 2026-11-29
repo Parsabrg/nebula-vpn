@@ -40,6 +40,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- Permissions no longer lists each protocol's "(Ad-block)" copy as a protocol of its own: the
+  apps block ads with their own "Block ads" setting, and a copy is allowed wherever its protocol
+  is, so older apps that still ask for one keep working.
 - Server health → DNS records (and `nebula-api dns-records`) lists every DNS record the deployment
   needs (panel and API, each server's name, the CDN names, the DNS tunnels) and whether the public
   DNS has it right. A DNS tunnel's delegation is now read from the parent zone, so a working one
@@ -65,6 +68,17 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - With that token, a server added with Add server gets its name made too: the join command
   names it, and its install asks the control plane for its A record with the join token (only
   that name, only at the address it calls from).
+- An administrator's authenticator secret that cannot be decrypted (a replaced or missing MFA key
+  file) is now logged as such, instead of every code just being refused.
+- Hysteria2 port hopping is an `install.sh` answer on any run:
+  `NEBULA_XRAY_HYSTERIA_HOP_PORTS=20000-50000` turns it on for an existing server, an empty value
+  turns it off; no more editing `agent.env` and `before.rules` by hand.
+- `install.sh` makes the relay report token itself (`NEBULA_RELAY_REPORT_TOKEN`, kept on later
+  runs), so relays report that they are up without any hand setup; the relay runbook's manual
+  steps are gone.
+- Apps that cannot reach GitHub learn about new releases from the control plane without any
+  server step: it asks GitHub which release is marked Latest (at most once an hour). A version in
+  `NEBULA_CLIENT_LATEST_VERSION` still overrides it; remove that line to use the lookup.
 - A relay forwards Shadowsocks-2022 over UDP as well as TCP, so UDP apps (calls, games, QUIC)
   work through it.
 - `install.sh --update` on a server already past the newest release (a checkout of main) says

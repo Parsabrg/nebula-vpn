@@ -270,25 +270,36 @@ export async function listProtocols(): Promise<ProtocolListItem[]> {
   }));
 }
 
+/**
+ * A protocol's "(Ad-block)" copy. The apps block ads with a setting of their
+ * own now, and a copy is allowed wherever its protocol is (old apps still ask
+ * for it), so the panel neither lists nor grants copies.
+ */
+export function isAdBlockCopy(code: string): boolean {
+  return code.endsWith("-adblock");
+}
+
 export async function listProtocolProfiles(): Promise<
   ProtocolProfileListItem[]
 > {
   const body = await apiFetch<{ items: ProtocolProfileListItemBody[] }>(
     "/v1/admin/protocol-profiles",
   );
-  return body.items.map((item) => ({
-    id: item.id,
-    protocolId: item.protocol_id,
-    code: item.code,
-    version: item.version,
-    displayName: item.display_name,
-    state: item.state,
-    transport: item.transport,
-    transportSecurity: item.transport_security,
-    requiresUdp: item.requires_udp,
-    requiredPort: item.required_port ?? null,
-    isFullTunnel: item.is_full_tunnel,
-  }));
+  return body.items
+    .filter((item) => !isAdBlockCopy(item.code))
+    .map((item) => ({
+      id: item.id,
+      protocolId: item.protocol_id,
+      code: item.code,
+      version: item.version,
+      displayName: item.display_name,
+      state: item.state,
+      transport: item.transport,
+      transportSecurity: item.transport_security,
+      requiresUdp: item.requires_udp,
+      requiredPort: item.required_port ?? null,
+      isFullTunnel: item.is_full_tunnel,
+    }));
 }
 
 export async function listVpnServers(): Promise<VpnServerListItem[]> {

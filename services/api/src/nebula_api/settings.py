@@ -97,10 +97,12 @@ class Settings(BaseSettings):
         parse_relays(value)
         return value
 
-    # The newest published client version (`0.1.24`), served by
-    # /v1/client/release to apps that cannot read the private repository's
-    # releases. Empty: nothing to offer. See client_release.py.
+    # The client version /v1/client/release offers apps that cannot reach
+    # GitHub (`0.1.24`). Empty: the release GitHub marks Latest in
+    # client_releases_repository, looked up by the API. See client_release.py.
     client_latest_version: str = ""
+    # Where the apps' releases are published ("" turns the lookup off).
+    client_releases_repository: str = "Parsabrg/nebula-vpn"
     # The DNS address Xray clients are told to use: a reserved one the agent
     # redirects to this deployment's own resolver (roadmap 26; the agent's
     # NEBULA_XRAY_DNS_REDIRECT names the same address). Empty: clients
@@ -288,6 +290,14 @@ class Settings(BaseSettings):
                     raise ValueError
             except ValueError:
                 raise ValueError("expected an IPv4 address such as 198.18.0.53") from None
+        return value
+
+    @field_validator("client_releases_repository")
+    @classmethod
+    def _repository_shape(cls, value: str) -> str:
+        value = value.strip()
+        if value and not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", value):
+            raise ValueError("expected a GitHub repository such as owner/name")
         return value
 
     @field_validator("client_latest_version")

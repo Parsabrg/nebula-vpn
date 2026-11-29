@@ -400,3 +400,30 @@ def test_nested_directory_inside_a_previous_key_directory_fails_generically(
                 **write_key_files(tmp_path),
             )
         )
+
+
+def test_a_development_stack_keeps_its_keys_across_restarts(tmp_path: Path) -> None:
+    from nebula_api.auth.key_material import load_auth_key_material
+
+    settings = Settings(env="development", state_dir=tmp_path)
+    first = load_auth_key_material(settings)
+    again = load_auth_key_material(settings)
+    assert first.mfa_encryption_keys == again.mfa_encryption_keys
+    assert first.token_peppers == again.token_peppers
+    assert first.xray_encryption_keys == again.xray_encryption_keys
+    assert first.jwt_signer.public_key().public_bytes_raw() == (
+        again.jwt_signer.public_key().public_bytes_raw()
+    )
+    assert sorted(p.name for p in (tmp_path / "development-keys").iterdir()) == [
+        "jwt_private_key",
+        "mfa_key",
+        "token_pepper",
+        "xray_key",
+    ]
+    # Tests stay in memory: nothing written, fresh each time.
+    other = tmp_path / "test-state"
+    test_settings = Settings(env="test", state_dir=other)
+    assert load_auth_key_material(test_settings).mfa_encryption_keys != (
+        load_auth_key_material(test_settings).mfa_encryption_keys
+    )
+    assert not other.exists()

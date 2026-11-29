@@ -2,6 +2,7 @@
 
 import re
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,13 +52,35 @@ def load_auth_key_material(settings: Settings) -> AuthKeyMaterial:
     if all(path is None for path in configured_paths):
         if settings.env not in {"development", "test"}:
             raise AuthKeyMaterialError("authentication key files are required")
-        signer = Ed25519PrivateKey.generate()
+        keep = _development_keeper(settings)
+        signer = serialization.load_pem_private_key(
+            keep(
+                "jwt_private_key",
+                lambda: Ed25519PrivateKey.generate().private_bytes(
+                    serialization.Encoding.PEM,
+                    serialization.PrivateFormat.PKCS8,
+                    serialization.NoEncryption(),
+                ),
+            ),
+            password=None,
+        )
+        if not isinstance(signer, Ed25519PrivateKey):
+            raise AuthKeyMaterialError("authentication signing keys must be Ed25519")
+        xray_keys = (
+            {settings.xray_key_version: keep("xray_key", lambda: secrets.token_bytes(32))}
+            if settings.xray_encryption_key_file is None
+            else _load_xray_encryption_keys(settings)
+        )
         return AuthKeyMaterial(
             jwt_signer=signer,
             verification_keys={settings.jwt_key_id: signer.public_key()},
-            token_peppers={settings.token_key_version: secrets.token_bytes(32)},
-            mfa_encryption_keys={settings.mfa_key_version: secrets.token_bytes(32)},
-            xray_encryption_keys=_load_xray_encryption_keys(settings),
+            token_peppers={
+                settings.token_key_version: keep("token_pepper", lambda: secrets.token_bytes(32))
+            },
+            mfa_encryption_keys={
+                settings.mfa_key_version: keep("mfa_key", lambda: secrets.token_bytes(32))
+            },
+            xray_encryption_keys=xray_keys,
         )
     if any(path is None for path in configured_paths):
         raise AuthKeyMaterialError("all authentication key files must be configured together")
@@ -102,6 +125,36 @@ def load_auth_key_material(settings: Settings) -> AuthKeyMaterial:
         mfa_encryption_keys={**previous_mfa_keys, settings.mfa_key_version: mfa_key},
         xray_encryption_keys=xray_encryption_keys,
     )
+
+
+def _development_keeper(settings: Settings) -> Callable[[str, Callable[[], bytes]], bytes]:
+    """Keys made up for a development stack, kept in its state folder: made
+    fresh on every start, a restart quietly broke every local admin's
+    authenticator (the MFA secrets could no longer be decrypted) and every
+    session. Tests keep them in memory."""
+
+    folder = settings.state_dir / "development-keys" if settings.env == "development" else None
+
+    def keep(name: str, make: Callable[[], bytes]) -> bytes:
+        if folder is None:
+            return make()
+        path = folder / name
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            return make()
+        value = make()
+        try:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            path.write_bytes(value)
+            path.chmod(0o600)
+        except OSError:
+            pass  # A read-only state folder: in memory, as before.
+        return value
+
+    return keep
 
 
 def _load_xray_encryption_keys(settings: Settings) -> dict[int, bytes]:
