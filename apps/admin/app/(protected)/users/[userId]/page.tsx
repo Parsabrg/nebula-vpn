@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { accountName } from "@/lib/account-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { label } from "@/lib/labels";
@@ -82,7 +83,7 @@ export default async function UserDetailPage({
       </Link>
       <section className="page-heading" aria-labelledby="user-detail-title">
         <h1 id="user-detail-title">
-          {user.email}
+          {accountName(user.email)}
           <span className={`badge badge--${user.state}`}>
             {label(user.state)}
           </span>
@@ -119,7 +120,7 @@ export default async function UserDetailPage({
             <dl className="kv-grid">
               <div>
                 <dt>Email</dt>
-                <dd>{user.email}</dd>
+                <dd>{accountName(user.email)}</dd>
               </div>
               <div>
                 <dt>Username</dt>

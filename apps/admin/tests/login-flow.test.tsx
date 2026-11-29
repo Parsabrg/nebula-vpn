@@ -36,7 +36,8 @@ describe("LoginFlow", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
 
-    render(<LoginFlow />);
+    render(<LoginFlow expired />);
+    expect(screen.getByText(/Your session ended/)).toBeInTheDocument();
 
     await user.type(
       screen.getByLabelText("Email or username"),
@@ -51,6 +52,8 @@ describe("LoginFlow", () => {
     await waitFor(() => {
       expect(screen.getByText(/6-digit code/i)).toBeVisible();
     });
+    // The password was just accepted: "session ended" no longer applies.
+    expect(screen.queryByText(/Your session ended/)).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/admin/auth/login",
       expect.objectContaining({ method: "POST" }),

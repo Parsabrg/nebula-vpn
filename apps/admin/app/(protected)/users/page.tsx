@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { accountName } from "@/lib/account-name";
 import Link from "next/link";
 import { listUsers } from "@/lib/users";
 import { DataTable } from "@/components/data-table";
@@ -79,7 +80,7 @@ export default async function UsersPage({
             key: user.id,
             cells: [
               <Link key={user.id} href={`/users/${user.id}`}>
-                {user.email}
+                {accountName(user.email)}
               </Link>,
               user.username ?? "—",
               <span key="state" className={`badge badge--${user.state}`}>

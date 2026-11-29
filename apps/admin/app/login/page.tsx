@@ -19,12 +19,7 @@ export default async function LoginPage({
       <section className="login-card" aria-labelledby="login-title">
         <p className="login-card__brand">NEBULA</p>
         <h1 id="login-title">Administrator sign in</h1>
-        {expired ? (
-          <p role="status" className="notice notice--warning">
-            Your session ended. Sign in again to continue.
-          </p>
-        ) : null}
-        <LoginFlow />
+        <LoginFlow expired={expired} />
       </section>
     </main>
   );
