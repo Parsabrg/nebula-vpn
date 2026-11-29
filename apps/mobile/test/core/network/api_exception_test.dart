@@ -222,6 +222,22 @@ void main() {
       );
     });
 
+    test('says account requests are closed, in English too', () {
+      const NebulaApiException closed = NebulaApiException(
+        statusCode: 403,
+        detail: 'account_requests_closed',
+      );
+
+      expect(
+        userFacingErrorMessage(closed, persian),
+        persian.errorAccountRequestsClosed,
+      );
+      expect(
+        userFacingErrorMessage(closed, english),
+        english.errorAccountRequestsClosed,
+      );
+    });
+
     test('says the device limit was reached, in English too', () {
       // The server sends a code, not a sentence; English would otherwise
       // show the raw code.

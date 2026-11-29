@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Asking for an account on a server that has closed requests says so, in every language, instead
+  of a generic refusal.
 - Picking another protocol or server while connected now switches to it: the app disconnects
   and connects with the new choice. It used to keep the old connection running.
 - Android: server and protocol tests run while connected (Xray and Hysteria2), as in v2rayNG: the
@@ -40,6 +42,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- New Settings page (owners): close or reopen account requests, and set the device limit new
+  accounts get. Both used to need the server's environment file, and requests could not be closed
+  at all. Each change asks for a fresh code and is in the audit log.
 - Permissions no longer lists each protocol's "(Ad-block)" copy as a protocol of its own: the
   apps block ads with their own "Block ads" setting, and a copy is allowed wherever its protocol
   is, so older apps that still ask for one keep working.

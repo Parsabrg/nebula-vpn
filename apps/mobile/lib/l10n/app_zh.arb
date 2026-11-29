@@ -178,6 +178,7 @@
   "errorDeviceLimitReached": "此账户登录的设备数已达上限。请在不再使用的设备上退出登录，或请管理员提高上限。",
   "errorAccountExpired": "此账户的访问期限已结束。请联系管理员延长。",
   "errorServerMaintenance": "此服务器正在维护。请稍后再试，或选择其他服务器。",
+  "errorAccountRequestsClosed": "此服务器目前不接受新的账户申请。请向服务器管理员申请账户。",
   "serverUnderMaintenance": "维护中",
   "errorAccessEnded": "你对此服务器的访问已结束。请联系管理员。",
   "errorGeneric": "出了点问题。请重试。",

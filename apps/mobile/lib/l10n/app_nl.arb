@@ -178,6 +178,7 @@
   "errorDeviceLimitReached": "Dit account is al aangemeld op het maximale aantal apparaten. Meld je af op een apparaat dat je niet meer gebruikt, of vraag je beheerder de limiet te verhogen.",
   "errorAccountExpired": "De toegang van dit account is verlopen. Vraag je beheerder om deze te verlengen.",
   "errorServerMaintenance": "Deze server is in onderhoud. Probeer het later opnieuw of kies een andere server.",
+  "errorAccountRequestsClosed": "Deze server neemt op dit moment geen nieuwe accountaanvragen aan. Vraag de beheerder om een account.",
   "serverUnderMaintenance": "In onderhoud",
   "errorAccessEnded": "Je toegang tot deze server is beëindigd. Neem contact op met je beheerder.",
   "errorGeneric": "Er ging iets mis. Probeer het opnieuw.",

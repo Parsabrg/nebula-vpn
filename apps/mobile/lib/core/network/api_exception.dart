@@ -39,6 +39,10 @@ class NebulaApiException implements Exception {
   bool get isDeviceLimitReached =>
       statusCode == 403 && detail == 'device_limit_reached';
 
+  /// Asking for an account refused: this deployment takes no new requests.
+  bool get isAccountRequestsClosed =>
+      statusCode == 403 && detail == 'account_requests_closed';
+
   /// Sign-in refused: the account's expiry date has passed.
   bool get isAccountExpired => statusCode == 403 && detail == 'account_expired';
 

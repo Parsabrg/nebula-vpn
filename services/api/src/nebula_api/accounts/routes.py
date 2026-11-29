@@ -16,6 +16,7 @@ from nebula_api.accounts.service import (
     AccountRequestConflict,
     AccountRequestRateLimited,
     AccountRequestRejected,
+    AccountRequestsClosed,
     AccountRequestService,
     AccountRequestSummary,
 )
@@ -137,6 +138,12 @@ async def submit_request(
         )
     except AccountRequestRateLimited as error:
         _raise_account_request_error(error)
+    except AccountRequestsClosed:
+        # Not neutral, and need not be: whether this deployment takes
+        # requests says nothing about anyone. The app says it in words.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="account_requests_closed"
+        ) from None
     except AuthStateUnavailable:
         # Submission is intentionally neutral: even a transient dependency
         # outage must not distinguish itself from an ordinary accepted request.

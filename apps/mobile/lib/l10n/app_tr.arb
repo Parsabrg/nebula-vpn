@@ -178,6 +178,7 @@
   "errorDeviceLimitReached": "Bu hesap, izin verilen en fazla cihazda zaten oturum açmış durumda. Artık kullanmadığınız bir cihazda oturumu kapatın ya da yöneticinizden sınırı artırmasını isteyin.",
   "errorAccountExpired": "Bu hesabın erişim süresi sona erdi. Uzatması için yöneticinize başvurun.",
   "errorServerMaintenance": "Bu sunucu bakımda. Daha sonra tekrar deneyin veya başka bir sunucu seçin.",
+  "errorAccountRequestsClosed": "Bu sunucu şu anda yeni hesap isteği kabul etmiyor. Bir hesap için sunucuyu yöneten kişiye başvurun.",
   "serverUnderMaintenance": "Bakımda",
   "errorAccessEnded": "Bu sunucuya erişiminiz sona erdi. Yöneticinize başvurun.",
   "errorGeneric": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",

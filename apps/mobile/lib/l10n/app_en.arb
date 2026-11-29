@@ -239,6 +239,8 @@
   "@errorAccountExpired": {"description": "Sign-in refused because the account's expiry date has passed. The password was right; only the administrator can extend it."},
   "errorServerMaintenance": "This server is under maintenance. Try again later, or choose another server.",
   "@errorServerMaintenance": {"description": "Connecting refused because the chosen server is under maintenance. Waiting or another server helps."},
+  "errorAccountRequestsClosed": "This server is not taking new account requests right now. Ask the person who runs it for an account.",
+  "@errorAccountRequestsClosed": {"description": "Asking for an account refused because the deployment has closed account requests. Only the operator can create one."},
   "serverUnderMaintenance": "Under maintenance",
   "@serverUnderMaintenance": {"description": "Beside a server in the list while it takes no new connections."},
   "errorAccessEnded": "Your access to this server has ended. Ask your administrator.",

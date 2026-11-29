@@ -16,6 +16,7 @@ const navigation = [
   { href: "/email-deliveries", label: "Email", icon: "mail" },
   { href: "/security", label: "Security", icon: "shield" },
   { href: "/admins", label: "Admins", icon: "admin_panel_settings" },
+  { href: "/settings", label: "Settings", icon: "settings" },
   { href: "/pair-device", label: "Pair a device", icon: "qr_code_2" },
   { href: "/appearance", label: "Appearance", icon: "palette" },
 ] as const;
