@@ -37,6 +37,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   needs (panel and API, each server's name, the CDN names, the DNS tunnels) and whether the public
   DNS has it right. A DNS tunnel's delegation is now read from the parent zone, so a working one
   no longer shows "no NS record yet".
+- With a Cloudflare API token, DNS records has "Fix them at Cloudflare": it creates or corrects
+  each missing or wrong record (asks for a fresh sign-in code; each change is in the audit log).
+  `nebula-api dns-records --apply` does the same from the server.
 - Servers → Manage → DNS tunnel: give a server DNS tunnel names; the dialog lists the
   DNS records to add (with a copy button) and checks that they work. Also
   `nebula-api set-dns-tunnel`.
@@ -49,6 +52,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- `install.sh` takes `NEBULA_CLOUDFLARE_DNS_TOKEN` (Zone:Read and DNS:Edit): the token is kept in
+  the secrets folder and the first server's install creates its own DNS records with it, instead of
+  waiting for them to be made by hand. See `docs/runbooks/dns-records.md`.
 - A relay forwards Shadowsocks-2022 over UDP as well as TCP, so UDP apps (calls, games, QUIC)
   work through it.
 - `install.sh --update` on a server already past the newest release (a checkout of main) says

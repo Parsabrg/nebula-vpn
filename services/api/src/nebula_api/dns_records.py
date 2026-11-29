@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlparse
+from uuid import UUID
 
 import dns.asyncquery
 import dns.exception
@@ -47,6 +48,9 @@ class Record:
     # Through the CDN (Cloudflare's orange cloud) rather than straight to
     # the server: only the CDN names.
     proxied: bool = False
+    # The server the record is for (the control plane's for its own names),
+    # by code: what a change to it is audited against.
+    server_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,6 +58,7 @@ class ServerAddress:
     code: str
     public_host: str
     agent_host: str
+    id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -95,11 +100,14 @@ def _host(url: str) -> str | None:
 async def servers(sessions: SessionFactory) -> list[ServerAddress]:
     async with sessions() as session:
         rows = await session.execute(
-            select(VPNServer.code, VPNServer.public_host, VPNServer.agent_host).order_by(
-                VPNServer.code
-            )
+            select(
+                VPNServer.code, VPNServer.public_host, VPNServer.agent_host, VPNServer.id
+            ).order_by(VPNServer.code)
         )
-        return [ServerAddress(code, public, agent) for code, public, agent in rows.all()]
+        return [
+            ServerAddress(code, public, agent, server_id)
+            for code, public, agent, server_id in rows.all()
+        ]
 
 
 def server_ip(server: ServerAddress, settings: Settings) -> str | None:
@@ -114,15 +122,15 @@ def server_ip(server: ServerAddress, settings: Settings) -> str | None:
     return settings.public_ip or None
 
 
-def tunnel_records(name: str, address: str) -> list[Record]:
+def tunnel_records(name: str, address: str, server_code: str | None = None) -> list[Record]:
     """A DNS tunnel's two records: the name delegated to a nameserver beside
     it (not inside it: a zone cannot hold glue for a name it delegates away),
     and that nameserver's address."""
 
     nameserver = "ns-" + name
     return [
-        Record(name, "NS", nameserver, "dns-tunnel"),
-        Record(nameserver, "A", address, "dns-tunnel"),
+        Record(name, "NS", nameserver, "dns-tunnel", server_code=server_code),
+        Record(nameserver, "A", address, "dns-tunnel", server_code=server_code),
     ]
 
 
@@ -139,6 +147,7 @@ def needed(
     # its address as its public host.
     local = next((s for s in by_code.values() if not _public_ip(s.agent_host)), None)
     control_ip = settings.public_ip or (local and server_ip(local, settings)) or UNKNOWN_ADDRESS
+    control_code = local.code if local else None
     found: dict[tuple[str, str], Record] = {}
 
     def add(record: Record) -> None:
@@ -146,19 +155,19 @@ def needed(
 
     for url in (settings.admin_public_url, settings.api_public_url):
         if host := _host(url):
-            add(Record(host, "A", control_ip, "control-plane"))
+            add(Record(host, "A", control_ip, "control-plane", server_code=control_code))
     for server in by_code.values():
         if not _is_ip(server.public_host) and "." in server.public_host:
             address = server_ip(server, settings) or UNKNOWN_ADDRESS
-            add(Record(server.public_host.lower(), "A", address, "server"))
+            add(Record(server.public_host.lower(), "A", address, "server", server_code=server.code))
     for cdn in (part.strip().lower() for part in settings.cdn_host.split(",")):
         if cdn:
-            add(Record(cdn, "A", control_ip, "cdn", proxied=True))
+            add(Record(cdn, "A", control_ip, "cdn", proxied=True, server_code=control_code))
     for tunnel in tunnels:
         owner = by_code.get(tunnel.server_code)
         address = (owner and server_ip(owner, settings)) or UNKNOWN_ADDRESS
         for domain in tunnel.domains:
-            for record in tunnel_records(domain, address):
+            for record in tunnel_records(domain, address, tunnel.server_code):
                 add(record)
     return list(found.values())
 
