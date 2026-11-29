@@ -6,13 +6,14 @@ from datetime import UTC, datetime
 from typing import cast
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from nebula_api.auth.admin_service import AdminAuthService, AdminPrincipal
 from nebula_api.auth.http import install_auth_http_safeguards
 from nebula_api.enrollment.routes import admin_router as enrollment_router
-from nebula_api.enrollment.service import EnrollmentService, LabelInUse, MintedToken
+from nebula_api.enrollment.service import EnrollmentService, JoinTicket, LabelInUse, MintedToken
 from nebula_api.models.types import AdminRole
 from nebula_api.settings import Settings
 from nebula_api.subscription import AUTOMATIC, SUBSCRIPTION_HOST
@@ -70,15 +71,20 @@ class FakeEnrollment:
             token=uuid4().hex, token_id=uuid4(), label=label, expires_at=datetime.now(UTC)
         )
 
+    async def redeemable(self, _token: str) -> JoinTicket:
+        return JoinTicket("node-02", None, None)
+
 
 def client(
-    topology: FakeTopology | None = None, enrollment: FakeEnrollment | None = None
+    topology: FakeTopology | None = None,
+    enrollment: FakeEnrollment | None = None,
+    api: str = "https://api.example.org",
 ) -> TestClient:
     settings = Settings(
         env="test",
         relays=json.dumps([RELAY]),
         cdn_host="cdn.example.org, ",
-        api_public_url="https://api.example.org",
+        api_public_url=api,
     )
     app = FastAPI()
     app.state.settings = settings
@@ -154,6 +160,24 @@ def test_a_join_token_names_this_server_and_refuses_a_taken_name() -> None:
             ).status_code
             == 409
         )
+
+
+def test_with_a_dns_provider_the_join_token_comes_with_its_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from nebula_api import dns_provider
+
+    monkeypatch.setattr(dns_provider, "token", lambda _settings: "secret-token")
+    with client(enrollment=FakeEnrollment()) as c:
+        body = c.post(
+            "/v1/admin/nodes/enrollment-tokens", json={"label": "node-02"}, headers=HEADERS
+        ).json()
+    assert body["dns_name"] == "node-02.example.org"
+    with client(enrollment=FakeEnrollment(), api="https://api.vpn.example.org") as c:
+        body = c.post(
+            "/v1/admin/nodes/enrollment-tokens", json={"label": "node-02"}, headers=HEADERS
+        ).json()
+    assert body["dns_name"] == "node-02.vpn.example.org"
 
 
 def test_a_rebuild_key_needs_a_server_of_that_name() -> None:

@@ -69,6 +69,14 @@ class MintedToken:
 
 
 @dataclass(frozen=True, slots=True)
+class JoinTicket:
+    label: str
+    # A rebuild: the server it brings back, and the name it has.
+    server_id: UUID | None
+    public_host: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class EnrolledNode:
     """What a node receives in exchange for its token."""
 
@@ -347,6 +355,43 @@ class EnrollmentService:
                 "ascii"
             ),
         )
+
+    async def redeemable(self, token: str) -> JoinTicket:
+        """What a token that can still be redeemed is for, without redeeming
+        it: a joining server proves it holds one before it enrolls (its DNS
+        name, see dns-record)."""
+
+        try:
+            digest = digest_opaque_token(token, self._key_ring, namespace=ENROLLMENT_NAMESPACE)
+        except (OpaqueTokenError, ValueError):
+            raise EnrollmentRejected() from None
+        async with self._session_factory() as session:
+            row = await session.scalar(
+                select(NodeEnrollmentToken).where(
+                    NodeEnrollmentToken.token_digest == digest.value,
+                    NodeEnrollmentToken.key_version == digest.key_version,
+                )
+            )
+            if row is None or not row.is_redeemable(now=datetime.now(UTC)):
+                raise EnrollmentRejected()
+            host = None
+            if row.vpn_server_id is not None:
+                host = await session.scalar(
+                    select(VPNServer.public_host).where(VPNServer.id == row.vpn_server_id)
+                )
+            return JoinTicket(row.label, row.vpn_server_id, host)
+
+    async def name_taken(self, name: str, *, except_server: UUID | None) -> bool:
+        """Whether another server already goes by this name."""
+
+        async with self._session_factory() as session:
+            taken = await session.scalar(
+                select(VPNServer.id).where(
+                    or_(VPNServer.public_host == name, VPNServer.agent_host == name),
+                    *([VPNServer.id != except_server] if except_server is not None else []),
+                )
+            )
+        return taken is not None
 
     async def revoke(self, token_id: UUID) -> bool:
         """Withdraw an outstanding token. Returns whether anything changed.

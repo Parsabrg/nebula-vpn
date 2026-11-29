@@ -8,6 +8,8 @@ export interface JoinToken {
   label: string;
   expiresAt: string;
   apiUrl: string;
+  /** With a DNS provider: the name the control plane makes for it. */
+  dnsName: string | null;
 }
 
 /**
@@ -24,6 +26,7 @@ export async function mintJoinToken(
       label: string;
       expires_at: string;
       api_url: string;
+      dns_name?: string | null;
     }>("/v1/admin/nodes/enrollment-tokens", {
       method: "POST",
       body: { label, rebuild },
@@ -32,6 +35,7 @@ export async function mintJoinToken(
       label: body.label,
       expiresAt: body.expires_at,
       apiUrl: body.api_url,
+      dnsName: body.dns_name ?? null,
     })),
   );
 }

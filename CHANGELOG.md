@@ -62,6 +62,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - `install.sh` takes `NEBULA_CLOUDFLARE_DNS_TOKEN` (Zone:Read and DNS:Edit): the token is kept in
   the secrets folder and the first server's install creates its own DNS records with it, instead of
   waiting for them to be made by hand. See `docs/runbooks/dns-records.md`.
+- With that token, a server added with Add server gets its name made too: the join command
+  names it, and its install asks the control plane for its A record with the join token (only
+  that name, only at the address it calls from).
 - A relay forwards Shadowsocks-2022 over UDP as well as TCP, so UDP apps (calls, games, QUIC)
   work through it.
 - `install.sh --update` on a server already past the newest release (a checkout of main) says
