@@ -10,6 +10,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - Picking another protocol or server while connected now switches to it: the app disconnects
   and connects with the new choice. It used to keep the old connection running.
+- Android: server and protocol tests run while connected (Xray and Hysteria2), as in v2rayNG: the
+  app's own traffic stays out of its tunnel, so the figures are still the direct ones. Over
+  WireGuard, and on Windows and Linux, the test still asks to disconnect first.
 - Automatic connects to a server whose own exit cannot reach YouTube (one inside Iran) instead of
   trying every protocol and saying the network blocks them: it settles on a protocol that moves data.
 - Windows: clicking the tray icon, or Open in its menu, opens the window again; after the
