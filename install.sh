@@ -1142,7 +1142,11 @@ agentset() {
   fi
 }
 # Given on this run: the range the firewall redirect above was written for.
-[ -z "${NEBULA_XRAY_HYSTERIA_HOP_PORTS+x}" ] || agentset NEBULA_XRAY_HYSTERIA_HOP_PORTS "$HOP"
+# None is no line at all: the agent refuses an empty range.
+if [ -n "${NEBULA_XRAY_HYSTERIA_HOP_PORTS+x}" ]; then
+  if [ -n "$HOP" ]; then agentset NEBULA_XRAY_HYSTERIA_HOP_PORTS "$HOP"
+  else sed -i '/^NEBULA_XRAY_HYSTERIA_HOP_PORTS=/d' $ETC/agent.env; fi
+fi
 # The tunnels' DNS goes to this server's resolver; a redirect already set is
 # kept. A running Xray only loads the new rule when it restarts (below).
 DNS_NEW=""
