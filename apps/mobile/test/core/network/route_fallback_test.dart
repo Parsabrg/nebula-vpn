@@ -300,26 +300,28 @@ void main() {
     expect(network.hosts, <String>['direct.test', 'backup.test']);
   });
 
-  test('a 409 from the hedge waits for the attempt the server is busy with',
-      () async {
-    // A far server takes ~9 s to provision; the hedge down the other route
-    // found the row mid-apply (409), won, and cancelled the one that worked.
-    final (Dio dio, _Network network, _) = await _client(
-      <String>{'direct.test'},
-      slow: <String>{'direct.test'},
-      refusals: <String, (int, String, String)>{
-        'backup.test': (409, 'application/json', '{"detail":"in progress"}'),
-      },
-    );
+  test(
+    'a 409 from the hedge waits for the attempt the server is busy with',
+    () async {
+      // A far server takes ~9 s to provision; the hedge down the other route
+      // found the row mid-apply (409), won, and cancelled the one that worked.
+      final (Dio dio, _Network network, _) = await _client(
+        <String>{'direct.test'},
+        slow: <String>{'direct.test'},
+        refusals: <String, (int, String, String)>{
+          'backup.test': (409, 'application/json', '{"detail":"in progress"}'),
+        },
+      );
 
-    final Response<dynamic> response = await dio.post<dynamic>(
-      '/v1/devices/d/xray-client',
-      options: Options(extra: <String, dynamic>{kRepeatable: true}),
-    );
+      final Response<dynamic> response = await dio.post<dynamic>(
+        '/v1/devices/d/xray-client',
+        options: Options(extra: <String, dynamic>{kRepeatable: true}),
+      );
 
-    expect((response.data as Map<String, dynamic>)['via'], 'direct.test');
-    expect(network.hosts, <String>['direct.test', 'backup.test']);
-  });
+      expect((response.data as Map<String, dynamic>)['via'], 'direct.test');
+      expect(network.hosts, <String>['direct.test', 'backup.test']);
+    },
+  );
 
   test('a GET that stalls moves to the next address', () async {
     // A throttled address carries a few requests and then stalls; it never
