@@ -67,6 +67,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- `install.sh` refuses an option it does not know (a typo used to run a full install) and
+  lists its options with `--help`. Uninstalling a joined server reminds you to set it Out of
+  service in the panel.
 - `install.sh` takes `NEBULA_CLOUDFLARE_DNS_TOKEN` (Zone:Read and DNS:Edit): the token is kept in
   the secrets folder and the first server's install creates its own DNS records with it, instead of
   waiting for them to be made by hand. See `docs/runbooks/dns-records.md`.

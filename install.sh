@@ -252,6 +252,7 @@ api() { compose exec -T api nebula-api "$@"; }
 # or blocked from Iran) go through NEBULA_INSTALL_PROXY when one is given.
 fetch() { curl -fsSL --retry 3 -m 600 ${NEBULA_INSTALL_PROXY:+--proxy "$NEBULA_INSTALL_PROXY"} "$@"; }
 
+case "${1:-}" in -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;; esac
 [ "$(id -u)" = 0 ] || die "run as root: sudo ./install.sh"
 # Two runs at once recreate the same containers and collide, leaving them
 # stopped. The lock is released when this process exits.
@@ -285,6 +286,11 @@ if [ "${1:-}" = --bundle ]; then
   rm -rf $PAYLOAD; install -d -m 0700 $PAYLOAD
   tar -xzf "$BUNDLE" -C $PAYLOAD --strip-components=2 nebula/bundle || die "the bundle could not be unpacked"
 fi
+# A mistyped option would otherwise run a full install.
+case "${1:-}" in
+  ""|--update|--uninstall|--new-backup-key|--restore|--configure|--join) ;;
+  *) die "unknown option $1 (sudo ./install.sh --help lists them)" ;;
+esac
 # A download, or the same file from the bundle: $1 is where it goes, $2 its URL.
 get() { if [ -n "$PAYLOAD" ]; then cp "$PAYLOAD/$(basename "$2")" "$1"; else fetch -o "$1" "$2"; fi; }
 if [ "${1:-}" = --update ]; then
@@ -382,6 +388,7 @@ if [ "${1:-}" = --uninstall ]; then
   # userdel leaves a user's group while another user is in it.
   for g in nebula-agent nebula-xray nebula-cottendns nebula-secrets; do groupdel "$g" >/dev/null 2>&1 || true; done
   ok "Nebula removed. To install again: sudo ./install.sh (or --join, or --restore <backup>)"
+  [ -z "$control" ] && echo "  The first server still lists this one: set it Out of service in the admin panel (Servers → Manage)."
   exit 0
 fi
 if [ "${1:-}" = --new-backup-key ]; then
