@@ -100,6 +100,12 @@ PUBLIC_ROUTES = {
     "requiring a session would make enrolment impossible; the token in the body "
     "is the credential, it is single-use, short-lived and revocable, and every "
     "refusal is indistinguishable so the route cannot be used as an oracle",
+    (
+        "/v1/nodes/dns-record",
+        "POST",
+    ): "the server joining asks for its name before it enrolls, holding the same "
+    "enrollment token; it gets only the token's own name, at the address it calls "
+    "from, never another server's and never repointing a record",
 }
 
 

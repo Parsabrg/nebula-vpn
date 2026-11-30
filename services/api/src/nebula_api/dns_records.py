@@ -85,14 +85,14 @@ _INTERNAL = [
 ] + [ipaddress.ip_network("169.254.0.0/16")]
 
 
-def _public_ip(value: str) -> bool:
+def public_ip(value: str) -> bool:
     if not _is_ip(value):
         return False
     address = ipaddress.ip_address(value)
     return address.version == 4 and not any(address in net for net in _INTERNAL)
 
 
-def _host(url: str) -> str | None:
+def url_host(url: str) -> str | None:
     host = (urlparse(url).hostname or "").lower()
     return host if host and "." in host and not _is_ip(host) else None
 
@@ -117,7 +117,7 @@ def server_ip(server: ServerAddress, settings: Settings) -> str | None:
     its public host is an address already."""
 
     for value in (server.agent_host, server.public_host):
-        if _public_ip(value):
+        if public_ip(value):
             return value
     return settings.public_ip or None
 
@@ -145,7 +145,7 @@ def needed(
     # The control plane's own server is the one its API reaches privately; a
     # server installed before NEBULA_PUBLIC_IP was written may still carry
     # its address as its public host.
-    local = next((s for s in by_code.values() if not _public_ip(s.agent_host)), None)
+    local = next((s for s in by_code.values() if not public_ip(s.agent_host)), None)
     control_ip = settings.public_ip or (local and server_ip(local, settings)) or UNKNOWN_ADDRESS
     control_code = local.code if local else None
     found: dict[tuple[str, str], Record] = {}
@@ -154,7 +154,7 @@ def needed(
         found.setdefault((record.name, record.type), record)
 
     for url in (settings.admin_public_url, settings.api_public_url):
-        if host := _host(url):
+        if host := url_host(url):
             add(Record(host, "A", control_ip, "control-plane", server_code=control_code))
     for server in by_code.values():
         if not _is_ip(server.public_host) and "." in server.public_host:

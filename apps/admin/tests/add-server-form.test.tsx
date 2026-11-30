@@ -36,6 +36,38 @@ describe("AddServerForm", () => {
     );
   });
 
+  it("names the server in the command when Cloudflare makes its record", async () => {
+    mintJoinToken.mockResolvedValue({
+      ok: true,
+      data: {
+        token: "v1.example",
+        label: "amsterdam-1",
+        expiresAt: "2026-10-29T12:00:00Z",
+        apiUrl: "https://api.example.org:8444",
+        dnsName: "amsterdam-1.example.org",
+      },
+    });
+    const user = userEvent.setup();
+    render(<AddServerForm />);
+
+    await user.type(
+      screen.getByLabelText("Name for the new server"),
+      "amsterdam-1",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Create join command" }),
+    );
+
+    expect(
+      await screen.findByLabelText("Command for the new server"),
+    ).toHaveTextContent(
+      "sudo NEBULA_DOMAIN=amsterdam-1.example.org ./install.sh --join https://api.example.org:8444 --token v1.example",
+    );
+    expect(
+      screen.getByText(/its DNS record is made at Cloudflare/),
+    ).toBeInTheDocument();
+  });
+
   it("shows why a token could not be made", async () => {
     mintJoinToken.mockResolvedValue({
       ok: false,

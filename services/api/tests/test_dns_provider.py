@@ -31,6 +31,7 @@ class FakeCloudflare:
         self.calls: list[tuple[str, str, Any]] = []
         self.zones = {"example.org": "z1", "vpn.example.org": "z2"}
         self.existing = {("cdn.example.org", "A"): "r-cdn"}
+        self.content: dict[str, str] = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         assert request.headers["authorization"] == "Bearer secret-token"
@@ -45,7 +46,13 @@ class FakeCloudflare:
         if request.method == "GET":
             found = self.existing.get((request.url.params["name"], request.url.params["type"]))
             return httpx.Response(
-                200, json={"success": True, "result": [{"id": found}] if found else []}
+                200,
+                json={
+                    "success": True,
+                    "result": [{"id": found, "content": self.content.get(found, "203.0.113.250")}]
+                    if found
+                    else [],
+                },
             )
         if body and body["name"] == "t.example.org":
             return httpx.Response(

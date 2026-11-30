@@ -81,7 +81,9 @@ async def _zone(client: httpx.AsyncClient, name: str, zones: dict[str, str | Non
     return None
 
 
-async def _upsert(client: httpx.AsyncClient, zone: str, record: Record) -> str:
+async def _upsert(
+    client: httpx.AsyncClient, zone: str, record: Record, *, create_only: bool = False
+) -> str | None:
     path = f"/zones/{zone}/dns_records"
     body: dict[str, Any] = {
         "type": record.type,
@@ -93,15 +95,22 @@ async def _upsert(client: httpx.AsyncClient, zone: str, record: Record) -> str:
         body["proxied"] = record.proxied
     existing = await _call(client, "GET", path, params={"name": record.name, "type": record.type})
     if existing:
+        if str(existing[0].get("content", "")).lower() == record.value.lower():
+            return None
+        if create_only:
+            raise ProviderError("this name already points somewhere else")
         await _call(client, "PUT", f"{path}/{existing[0]['id']}", json=body)
         return "updated"
     await _call(client, "POST", path, json=body)
     return "created"
 
 
-async def apply(secret: str, records: Iterable[Record]) -> list[Applied]:
+async def apply(
+    secret: str, records: Iterable[Record], *, create_only: bool = False
+) -> list[Applied]:
     """Creates each record, or corrects the one of its name and type, one at
-    a time; a failure is reported and the rest still go ahead."""
+    a time; a failure is reported and the rest still go ahead. create_only
+    never changes a record that points elsewhere (a joining server's)."""
 
     results: list[Applied] = []
     zones: dict[str, str | None] = {}
@@ -119,11 +128,11 @@ async def apply(secret: str, records: Iterable[Record]) -> list[Applied]:
                         Applied(record, None, "no zone for this name in the Cloudflare account")
                     )
                     continue
-                change = await _upsert(client, zone, record)
+                change = await _upsert(client, zone, record, create_only=create_only)
             except (ProviderError, httpx.HTTPError) as error:
                 results.append(Applied(record, None, str(error) or type(error).__name__))
                 continue
-            results.append(Applied(record, change, change))
+            results.append(Applied(record, change, change or "already in place"))
     return results
 
 

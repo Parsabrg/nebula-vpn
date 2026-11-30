@@ -8,6 +8,22 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+class JoinRecordRequest(BaseModel):
+    """A joining server asking for its own name, before it enrolls."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1, max_length=256)
+    name: str = Field(min_length=1, max_length=253)
+
+
+class JoinRecordResponse(BaseModel):
+    name: str
+    value: str
+    # "created", or None when the name already pointed here.
+    change: str | None
+
+
 class EnrollNodeRequest(BaseModel):
     """What a new VPS sends to join a deployment."""
 
@@ -100,3 +116,5 @@ class MintEnrollmentTokenResponse(BaseModel):
     expires_at: datetime
     # Where the new server enrols: this API's public address.
     api_url: str
+    # With a DNS provider: the name the control plane makes for it.
+    dns_name: str | None = None
