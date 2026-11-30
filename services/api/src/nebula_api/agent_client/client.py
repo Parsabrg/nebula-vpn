@@ -174,6 +174,10 @@ def _shared_client(base_url: str, mtls: tuple[str, str, str], timeout: float) ->
     return client
 
 
+class _EmptyRequest(BaseModel):
+    """The body of a question that needs no detail."""
+
+
 class AgentClient:
     """One VPN agent's typed operation API, over mutual TLS."""
 
@@ -287,6 +291,22 @@ class AgentClient:
 
     async def health(self, request: HealthRequest) -> HealthResponse:
         return await self._call("/v1/operations/health", request, HealthResponse)
+
+    async def failed_units(self) -> list[str] | None:
+        """The server's failed Nebula units; None from an agent too old to say."""
+
+        response = await self._post("/v1/units/failed", _EmptyRequest())
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            raise AgentRejected(response.status_code, _extract_detail(response))
+        try:
+            failed = response.json()["failed"]
+        except (ValueError, TypeError, KeyError) as error:
+            raise AgentResponseInvalid(str(error)) from error
+        if not isinstance(failed, list) or not all(isinstance(u, str) for u in failed):
+            raise AgentResponseInvalid("failed units are not a list of names")
+        return [str(unit) for unit in failed]
 
     async def reconcile(self, request: ReconcileRequest) -> ReconcileResponse:
         return await self._call("/v1/operations/reconcile", request, ReconcileResponse)

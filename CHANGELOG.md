@@ -67,6 +67,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- Problems on any server are mailed without setup: `install.sh` turns alerts on for the first
+  server (to the admin email, through Resend or the deployment's own SMTP server;
+  `NEBULA_ALERT_EMAIL` for another address or `off`) and installs the health check. Joined servers,
+  which hold no mail credentials, are covered from the first: it asks the control plane which of
+  them do not answer or have failed units (`nebula-api server-problems`).
 - `install.sh` refuses an option it does not know (a typo used to run a full install) and
   lists its options with `--help`. Uninstalling a joined server reminds you to set it Out of
   service in the panel.

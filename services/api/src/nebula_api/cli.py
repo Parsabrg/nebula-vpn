@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from nebula_api import dns_provider
+from nebula_api import dns_provider, server_problems
 from nebula_api.access.expiry import ExpirySummary, enforce_access_expiry
 from nebula_api.accounts.email_outbox import EmailOutboxRedisClient
 from nebula_api.accounts.service import (
@@ -340,6 +340,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--apply",
         action="store_true",
         help="create or correct the wrong ones at Cloudflare (needs the installer's DNS token)",
+    )
+    commands.add_parser(
+        "server-problems",
+        help="each running server that does not answer, or has failed units (for alerts)",
     )
     enroll_token = commands.add_parser(
         "create-enrollment-token",
@@ -1038,6 +1042,28 @@ async def run_push_relays() -> int:
     return 0
 
 
+async def run_server_problems() -> int:
+    """One line per problem on the running servers, nothing when all is well.
+    0 either way: the lines are the answer, read by the first server's health
+    check; it treats a failed command as a problem of its own."""
+
+    settings = Settings()
+    engine = _build_engine(settings)
+    try:
+        found = await server_problems.targets(create_session_factory(engine))
+    finally:
+        await engine.dispose()
+    lines = await server_problems.check(
+        found,
+        lambda agent_host, agent_port: AgentClient(
+            agent_host=agent_host, agent_port=agent_port, settings=settings
+        ),
+    )
+    for line in lines:
+        print(line)
+    return 0
+
+
 async def run_dns_records(*, apply: bool = False) -> int:
     """Every DNS record the deployment needs and whether it works, as the
     panel shows them; with apply, the wrong ones made at Cloudflare first.
@@ -1698,6 +1724,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return asyncio.run(run_push_relays())
         if arguments.command == "dns-records":
             return asyncio.run(run_dns_records(apply=arguments.apply))
+        if arguments.command == "server-problems":
+            return asyncio.run(run_server_problems())
         if arguments.command == "push-dns-tunnels":
             return asyncio.run(run_push_dns_tunnels())
         if arguments.command == "create-enrollment-token":

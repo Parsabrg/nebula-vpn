@@ -13,6 +13,7 @@ from nebula_agent.api._dispatch import MAX_OPERATION_BODY_BYTES
 from nebula_agent.api.v1 import router as operations_router
 from nebula_agent.api.v1_dns_tunnel import router as dns_tunnel_router
 from nebula_agent.api.v1_relay import router as relay_router
+from nebula_agent.api.v1_units import router as units_router
 from nebula_agent.api.v1_usage import router as usage_router
 from nebula_agent.api.v1_xray import router as xray_operations_router
 from nebula_agent.driver_factory import build_xray_driver
@@ -162,6 +163,7 @@ def create_app(
     application.include_router(usage_router)
     application.include_router(relay_router)
     application.include_router(dns_tunnel_router)
+    application.include_router(units_router)
 
     @application.get("/healthz", response_model=ProbeResponse, tags=["probes"])
     async def health() -> ProbeResponse:

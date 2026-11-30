@@ -107,35 +107,51 @@ that breaks silently is indistinguishable from a healthy system.
 
 ## Configuring it
 
-In `/etc/nebula/agent.env`:
+`install.sh` does it on the first server: alerts go to the admin email
+(`NEBULA_ALERT_EMAIL` names another address, or `off`), through whatever
+sends the account mail -- Resend, or the deployment's own SMTP server. It
+writes these to `/etc/nebula/agent.env` and enables the timer:
 
 ```
 NEBULA_ALERT_RECIPIENT=you@example.org
-NEBULA_ALERT_API_KEY_FILE=/etc/nebula/secrets/resend_api_key
+NEBULA_ALERT_SENDER=Nebula VPN <no-reply@example.org>
 NEBULA_ALERT_HOSTNAME=vpn1
+# Resend:
+NEBULA_ALERT_API_KEY_FILE=/etc/nebula/secrets/resend_api_key
+# or SMTP (port 465 is TLS from the start, any other STARTTLS):
+NEBULA_ALERT_SMTP_HOST=smtp.example.org
+NEBULA_ALERT_SMTP_PORT=587
+NEBULA_ALERT_SMTP_USERNAME=you@example.org
+NEBULA_ALERT_SMTP_PASSWORD_FILE=/etc/nebula/secrets/smtp_password
 ```
 
-Mail goes through Resend, the same provider the app already uses, so SPF and
-DKIM for this domain are already correct and the mail is unlikely to be
-filtered. See `mail-authentication.md` — DMARC is still missing, and that is
-worth fixing for alerts as much as for account mail.
+With email off (`NEBULA_EMAIL_MODE=skip`) every check still runs and prints,
+and the command fails loudly when it has something to report and nowhere to
+send it.
 
-Alerting is opt-in. Without a recipient every check still runs and prints, and
-the command fails loudly rather than pretending it reported something.
+**Joined servers send nothing themselves**: they hold no mail credentials.
+Each run on the first server asks the control plane
+(`nebula-api server-problems`), which asks every running server's agent which
+Nebula units have failed; a server whose agent does not answer is reported
+as unreachable, which is how a crash-looping agent shows. Their
+`nebula-alert@` units only print that the first server reports it.
 
 **The alerter deliberately shares nothing with what it monitors.** It runs on
-the host, not in a container, and POSTs to Resend with nothing but the standard
-library. An alerter that needed the API container up could not tell you the API
-container was down, which is the message most worth receiving.
+the host, not in a container, with nothing but the standard library. An
+alerter that needed the API container up could not tell you the API container
+was down, which is the message most worth receiving. Only the joined
+servers' part goes through the control plane; if that cannot be asked, that
+is reported too.
 
 ## Installing
+
+`install.sh` installs `nebula-alert@.service` on every server and
+`nebula-healthcheck.timer` on the first. On a server set up by hand:
 
 ```shell
 cp infrastructure/systemd/nebula-alert@.service /etc/systemd/system/
 cp infrastructure/systemd/nebula-healthcheck.service /etc/systemd/system/
 cp infrastructure/systemd/nebula-healthcheck.timer /etc/systemd/system/
-# and the OnFailure= lines on the existing units
-cp infrastructure/systemd/nebula-*.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now nebula-healthcheck.timer
 ```

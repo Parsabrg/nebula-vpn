@@ -11,7 +11,7 @@ from typing import ClassVar
 
 import pytest
 
-from nebula_agent import healthcheck
+from nebula_agent import alerting, healthcheck
 from nebula_agent.alerting import AlertNotSent
 from nebula_agent.healthcheck import Problem
 from nebula_agent.settings import Settings
@@ -209,7 +209,7 @@ def test_the_command_sends_when_configured(
 ) -> None:
     monkeypatch.setattr(healthcheck, "get_settings", lambda: _configured(tmp_path))
     _problems(monkeypatch, [Problem("nebula-xray is failed", "why it failed")])
-    monkeypatch.setattr(healthcheck, "Mailer", _Mailer)
+    monkeypatch.setattr(alerting, "Mailer", _Mailer)
 
     healthcheck.main()
 
@@ -229,7 +229,7 @@ def test_a_failed_send_fails_the_command(tmp_path: Path, monkeypatch: pytest.Mon
         def send(self, *, subject: str, body: str) -> str:
             raise AlertNotSent("Resend delivery failed")
 
-    monkeypatch.setattr(healthcheck, "Mailer", _BrokenMailer)
+    monkeypatch.setattr(alerting, "Mailer", _BrokenMailer)
 
     with pytest.raises(SystemExit, match="could not be sent"):
         healthcheck.main()
@@ -244,7 +244,7 @@ def test_the_command_does_not_resend_an_unchanged_problem(
 
     monkeypatch.setattr(healthcheck, "get_settings", lambda: _configured(tmp_path))
     _problems(monkeypatch, [Problem("nebula-xray is failed", "detail")])
-    monkeypatch.setattr(healthcheck, "Mailer", _Mailer)
+    monkeypatch.setattr(alerting, "Mailer", _Mailer)
 
     healthcheck.main()
     _Mailer.sent = {}
@@ -262,7 +262,7 @@ def test_the_onfailure_entry_point_reports_the_named_unit(
     monkeypatch.setattr(healthcheck, "get_settings", lambda: _configured(tmp_path))
     monkeypatch.setattr(_ARGV, ["nebula-agent-alert", "nebula-backup.service"])
     monkeypatch.setattr(healthcheck, "_journal_tail", lambda _u, lines=20: "b2 upload refused")
-    monkeypatch.setattr(healthcheck, "Mailer", _Mailer)
+    monkeypatch.setattr(alerting, "Mailer", _Mailer)
     _Mailer.sent = {}
 
     healthcheck.alert_unit_main()
@@ -271,14 +271,19 @@ def test_the_onfailure_entry_point_reports_the_named_unit(
     assert "b2 upload refused" in _Mailer.sent["body"], "the journal tail must reach the reader"
 
 
-def test_the_onfailure_entry_point_fails_loudly_without_a_recipient(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_onfailure_entry_point_leaves_a_joined_server_to_the_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """No recipient: a joined server. The first server's health check asks the
+    control plane about it (check_other_servers), so failing here too would
+    only leave a second failed unit behind."""
+
     monkeypatch.setattr(healthcheck, "get_settings", lambda: _settings(tmp_path))
     monkeypatch.setattr(_ARGV, ["nebula-agent-alert", "nebula-xray.service"])
 
-    with pytest.raises(SystemExit, match="no alert recipient"):
-        healthcheck.alert_unit_main()
+    healthcheck.alert_unit_main()
+
+    assert "the first server reports it" in capsys.readouterr().out
 
 
 # --- the dead man's switch, wired into the command ---------------------------
@@ -316,7 +321,7 @@ def test_the_switch_is_pinged_even_when_the_email_is_suppressed(
     settings = _configured(tmp_path).model_copy(update={"deadman_url": "https://hc/x"})
     monkeypatch.setattr(healthcheck, "get_settings", lambda: settings)
     _problems(monkeypatch, [Problem("nebula-xray is failed", "detail")])
-    monkeypatch.setattr(healthcheck, "Mailer", _Mailer)
+    monkeypatch.setattr(alerting, "Mailer", _Mailer)
     seen = _pings(monkeypatch)
 
     healthcheck.main()  # first run: email sent
@@ -340,7 +345,7 @@ def test_the_switch_is_pinged_even_when_the_email_cannot_be_sent(
         def send(self, *, subject: str, body: str) -> str:
             raise AlertNotSent("Resend delivery failed")
 
-    monkeypatch.setattr(healthcheck, "Mailer", _BrokenMailer)
+    monkeypatch.setattr(alerting, "Mailer", _BrokenMailer)
 
     with pytest.raises(SystemExit):
         healthcheck.main()
