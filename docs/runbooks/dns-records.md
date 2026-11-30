@@ -1,7 +1,8 @@
 # DNS records
 
 A deployment uses several names: the panel and the API, each server's own
-name, the CDN names (proxied) and each DNS tunnel's delegation. The admin
+name, the CDN names (proxied), each DNS tunnel's delegation and, when it
+sends mail, its mail domain's DMARC policy. The admin
 panel lists them all in one place: **Server health → DNS records**. Each one
 is looked up live and shows whether the public DNS has it right. The same
 list is available on the control plane:
@@ -21,9 +22,11 @@ Changes can take a few minutes to show up.
 
 ## Letting the control plane make them (Cloudflare)
 
-1. In Cloudflare, go to **My Profile → API Tokens → Create Token**. Grant only
-   **Zone → Zone → Read** and **Zone → DNS → Edit**, limited to the zones your
-   names live in.
+1. In Cloudflare, go to **My Profile → API Tokens → Create Token**, limited to
+   the zones your names live in, with only:
+   - **Zone → Zone → Read** and **Zone → DNS → Edit** (the records);
+   - **Zone → Origin Rules → Edit**, **Zone → Config Rules → Edit** and
+     **Zone → Zone Settings → Edit** (the CDN route, below).
 2. Give the token to the installer once:
 
    ```sh
@@ -41,6 +44,25 @@ With a token, these all create or correct the records that need fixing:
 - `nebula-api dns-records --apply`;
 - the first server's install, before it asks for the records.
 - a joined server's install, for its own name (see below).
+
+The same three also set up each CDN name's route at Cloudflare, which the
+public DNS cannot show: an Origin Rule sending it to the server's port
+(`NEBULA_CDN_ORIGIN_PORT`, 8445), one sending gRPC to its own inbound
+(`NEBULA_CDN_GRPC_PORT`, 8447; told apart by its content type), a
+Configuration Rule checking the server's certificate (SSL Strict), and
+WebSocket on for the zone. The certificate's own check
+(`/.well-known/acme-challenge/`) is left out of those rules and goes to port
+80 in plain HTTP, so it passes before the certificate covers the name.
+Rules of your own are never changed; one already doing the same is left
+alone. **Network → gRPC** is the one step left to the dashboard: Cloudflare
+has no API for it.
+
+With a token, a first install also makes the CDN route itself:
+`cdn.<domain>`, on the certificate and in nginx, listed in the API's CDN
+names and the routes apps learn (`NEBULA_CDN_NAME` names another, or `off`).
+
+A DMARC record (`v=DMARC1; p=none`) is added when mail is sent and the mail
+domain has none; an existing policy is never replaced.
 
 Each change goes in the audit log under the server it belongs to. Only the
 records in the list are touched: existing records with other names stay as

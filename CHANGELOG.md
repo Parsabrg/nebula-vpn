@@ -72,6 +72,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   `NEBULA_ALERT_EMAIL` for another address or `off`) and installs the health check. Joined servers,
   which hold no mail credentials, are covered from the first: it asks the control plane which of
   them do not answer or have failed units (`nebula-api server-problems`).
+- With a Cloudflare token the whole CDN route is made for you: a first install gets `cdn.<domain>`
+  (on the certificate, in nginx, in the routes apps learn; `NEBULA_CDN_NAME` for another or `off`),
+  and the panel, `nebula-api dns-records --apply` and the installer set up its Origin Rules, the
+  SSL Strict rule and WebSocket at Cloudflare. The mail domain's DMARC record is added when missing.
+- A reinstall on a server whose firewall is already on no longer fails at the certificate: port 80
+  is opened before the check.
 - `install.sh` refuses an option it does not know (a typo used to run a full install) and
   lists its options with `--help`. Uninstalling a joined server reminds you to set it Out of
   service in the panel.

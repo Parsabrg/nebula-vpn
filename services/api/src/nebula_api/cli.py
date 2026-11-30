@@ -1075,6 +1075,8 @@ async def run_dns_records(*, apply: bool = False) -> int:
         print("No Cloudflare DNS token: give one to install.sh (NEBULA_CLOUDFLARE_DNS_TOKEN).")
         return 2
     engine = _build_engine(settings)
+    cdn_ok = True
+    made: set[tuple[str, str]] = set()
     try:
         sessions = create_session_factory(engine)
         known = await dns_record_servers(sessions)
@@ -1085,15 +1087,25 @@ async def run_dns_records(*, apply: bool = False) -> int:
             await dns_provider.audit(sessions, applied, known, admin_id=None)
             for result in applied:
                 print(f"{result.record.type:<2} {result.record.name}: {result.detail}")
+            made = {(a.record.name, a.record.type) for a in applied if a.change is not None}
             statuses = await check_dns_records(records)
+        if apply and secret is not None:
+            cdn = await dns_provider.apply_cdn(secret, settings)
+            await dns_provider.audit_cdn(sessions, cdn, known, admin_id=None)
+            for setting in cdn:
+                print(f"{setting.name} {setting.what}: {setting.detail}")
+            cdn_ok = all(setting.ok for setting in cdn)
     finally:
         await engine.dispose()
     for status in statuses:
         record = status.record
         proxy = " (proxied)" if record.proxied else ""
         mark = "ok " if status.ok else "FIX"
-        print(f"{mark} {record.type:<2} {record.name} -> {record.value}{proxy}: {status.detail}")
-    return 0 if all(s.ok for s in statuses) else 1
+        detail = status.detail
+        if not status.ok and (record.name, record.type) in made:
+            mark, detail = "...", "made at Cloudflare; the public DNS has not caught up yet"
+        print(f"{mark} {record.type:<2} {record.name} -> {record.value}{proxy}: {detail}")
+    return 0 if cdn_ok and all(s.ok for s in statuses) else 1
 
 
 async def run_create_enrollment_token(*, label: str, minutes: int, rebuild: bool = False) -> int:

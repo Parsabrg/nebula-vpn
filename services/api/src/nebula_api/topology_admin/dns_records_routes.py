@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.db.engine import SessionFactory
-from nebula_api.dns_provider import apply, audit, token
+from nebula_api.dns_provider import apply, apply_cdn, audit, audit_cdn, token
 from nebula_api.dns_records import Status, check, needed, servers
 from nebula_api.dns_tunnels import list_tunnels
 from nebula_api.models.types import AdminRole
@@ -42,6 +42,8 @@ class AppliedItem(BaseModel):
     type: str
     change: str | None
     detail: str
+    # False when Cloudflare refused it, or it could not be done.
+    ok: bool
 
 
 class ApplyResponse(RecordsResponse):
@@ -86,7 +88,8 @@ async def list_dns_records(request: Request, response: Response) -> RecordsRespo
 
 @router.post("/apply", response_model=ApplyResponse)
 async def apply_dns_records(request: Request, response: Response) -> ApplyResponse:
-    """Creates or corrects, at Cloudflare, each record that needs fixing.
+    """Creates or corrects, at Cloudflare, each record that needs fixing, and
+    sets up each CDN name's rules there (which the public DNS cannot show).
 
     Step-up: it points the deployment's names somewhere."""
 
@@ -102,13 +105,27 @@ async def apply_dns_records(request: Request, response: Response) -> ApplyRespon
     before = await check(needed(settings, known, tunnels))
     applied = await apply(secret, [s.record for s in before if not s.ok])
     await audit(sessions, applied, known, admin_id=principal.admin_id)
+    # The CDN names' rules and zone settings, which the public DNS cannot
+    # show: made every time, each reported whether it changed or not.
+    cdn = await apply_cdn(secret, settings)
+    await audit_cdn(sessions, cdn, known, admin_id=principal.admin_id)
     after = await check(needed(settings, known, tunnels))
     apply_auth_response_headers(response)
     return ApplyResponse(
         provider="cloudflare",
         items=_items(after),
         applied=[
-            AppliedItem(name=a.record.name, type=a.record.type, change=a.change, detail=a.detail)
+            AppliedItem(
+                name=a.record.name,
+                type=a.record.type,
+                change=a.change,
+                detail=a.detail,
+                ok=a.change is not None or a.detail == "already in place",
+            )
             for a in applied
+        ]
+        + [
+            AppliedItem(name=c.name, type=c.what, change=c.change, detail=c.detail, ok=c.ok)
+            for c in cdn
         ],
     )

@@ -22,7 +22,7 @@ import httpx
 
 from nebula_api.auth.audit import add_audit_event
 from nebula_api.db.engine import SessionFactory
-from nebula_api.dns_records import UNKNOWN_ADDRESS, Record, ServerAddress
+from nebula_api.dns_records import UNKNOWN_ADDRESS, Record, ServerAddress, public_ip
 from nebula_api.settings import Settings
 
 API = "https://api.cloudflare.com/client/v4"
@@ -94,6 +94,14 @@ async def _upsert(
     if record.type == "A":
         body["proxied"] = record.proxied
     existing = await _call(client, "GET", path, params={"name": record.name, "type": record.type})
+    if record.type == "TXT":
+        # Added beside what is there, never in place of it: a name may hold
+        # several TXT records, and one the administrator wrote is theirs.
+        values = {str(r.get("content", "")).strip('"').lower() for r in existing}
+        if record.value.lower() in values:
+            return None
+        await _call(client, "POST", path, json=body)
+        return "created"
     if existing:
         if str(existing[0].get("content", "")).lower() == record.value.lower():
             return None
@@ -159,6 +167,233 @@ async def audit(
                 "outcome": "succeeded",
                 "request_id": uuid4(),
                 "reason_code": f"dns_record_{result.change}",
+            }
+            if admin_id is None:
+                add_audit_event(session, actor_kind="system", actor_id=None, **event)
+            else:
+                add_audit_event(session, actor_kind="admin", actor_id=admin_id, **event)
+        await session.commit()
+
+
+# --- The CDN route's settings at Cloudflare --------------------------------
+# A proxied name alone does not carry tunnels: Cloudflare takes them on 443
+# and must be told the server's port, gRPC needs its own inbound, TLS to the
+# server must be checked for that name alone, and the zone must pass
+# WebSocket and gRPC at all (infrastructure/nginx/README.md). Each is made
+# here, the same way every time, so nothing about the route is hand work.
+
+_ORIGIN = "http_request_origin"
+_CONFIG = "http_config_settings"
+_ZONE_SETTINGS = ("websockets",)
+# Network -> gRPC has no setting in Cloudflare's API ("Undefined zone
+# setting: grpc"), so it is the one step left to the dashboard; said once.
+_GRPC_BY_HAND = "Network -> gRPC must be On in the dashboard (Cloudflare has no API for it)"
+
+
+@dataclass(frozen=True)
+class CdnApplied:
+    name: str
+    what: str
+    # "created", "updated", or None when nothing was changed.
+    change: str | None
+    detail: str
+    ok: bool = True
+
+
+def cdn_rules(name: str, origin_port: int, grpc_port: int) -> dict[str, list[dict[str, Any]]]:
+    """The rules one CDN name needs, by phase, in the order they must run:
+    a later Origin Rule wins, so gRPC's comes after the general one. gRPC is
+    told apart by its content type, so the rule holds whatever the service
+    is called."""
+
+    host = f'http.host eq "{name}"'
+    grpc = 'any(http.request.headers["content-type"][*] contains "application/grpc")'
+    # The certificate's own check: a zone that sends everything to HTTPS
+    # would otherwise bring it to a port whose certificate does not cover
+    # the name yet. It goes to port 80 in plain HTTP, where it is answered.
+    acme = 'starts_with(http.request.uri.path, "/.well-known/acme-challenge/")'
+    return {
+        _ORIGIN: [
+            {
+                "description": f"nebula: {name} to the server's port",
+                "expression": f"({host} and ssl and not {acme})",
+                "action": "route",
+                "action_parameters": {"origin": {"port": origin_port}},
+                "enabled": True,
+            },
+            {
+                "description": f"nebula: {name} gRPC to its own inbound",
+                "expression": f"({host} and ssl and {grpc})",
+                "action": "route",
+                "action_parameters": {"origin": {"port": grpc_port}},
+                "enabled": True,
+            },
+        ],
+        _CONFIG: [
+            {
+                "description": f"nebula: {name} checks the server's certificate",
+                "expression": f"({host} and not {acme})",
+                "action": "set_config",
+                "action_parameters": {"ssl": "strict"},
+                "enabled": True,
+            },
+            {
+                "description": f"nebula: {name} certificate check over plain HTTP",
+                "expression": f"({host} and {acme})",
+                "action": "set_config",
+                "action_parameters": {"ssl": "flexible"},
+                "enabled": True,
+            },
+        ],
+    }
+
+
+_KEPT = ("id", "ref", "description", "expression", "action", "action_parameters", "enabled")
+
+
+def merge_rules(
+    existing: list[dict[str, Any]], wanted: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    """The phase's rules with the wanted ones in place, and what changed.
+
+    A rule already doing exactly this (made by hand, say) is left alone; one
+    of ours that drifted is replaced where it stands; a missing one is added
+    at the end. Every other rule is kept as it is."""
+
+    rules = [{k: rule[k] for k in _KEPT if k in rule} for rule in existing]
+    changes: list[tuple[str, str]] = []
+    for want in wanted:
+        same = next(
+            (
+                r
+                for r in rules
+                if r.get("expression") == want["expression"]
+                and r.get("action") == want["action"]
+                and r.get("action_parameters") == want["action_parameters"]
+                and r.get("enabled", True)
+            ),
+            None,
+        )
+        if same is not None:
+            continue
+        ours = next(
+            (i for i, r in enumerate(rules) if r.get("description") == want["description"]), None
+        )
+        if ours is None:
+            rules.append(dict(want))
+            changes.append((want["description"], "created"))
+        else:
+            kept: dict[str, Any] = {k: rules[ours][k] for k in ("id", "ref") if k in rules[ours]}
+            rules[ours] = {**kept, **want}
+            changes.append((want["description"], "updated"))
+    return rules, changes
+
+
+async def _entrypoint(client: httpx.AsyncClient, zone: str, phase: str) -> list[dict[str, Any]]:
+    response = await client.get(f"/zones/{zone}/rulesets/phases/{phase}/entrypoint")
+    if response.status_code == 404:
+        return []
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if not response.is_success or not body.get("success"):
+        errors = body.get("errors") or []
+        message = errors[0].get("message") if errors else None
+        raise ProviderError(message or f"Cloudflare answered HTTP {response.status_code}")
+    return list(body["result"].get("rules") or [])
+
+
+async def _cdn_name(
+    client: httpx.AsyncClient, zone: str, name: str, origin_port: int, grpc_port: int
+) -> list[CdnApplied]:
+    results: list[CdnApplied] = []
+    for phase, wanted in cdn_rules(name, origin_port, grpc_port).items():
+        what = "origin rules" if phase == _ORIGIN else "configuration rule"
+        rules, changes = merge_rules(await _entrypoint(client, zone, phase), wanted)
+        if changes:
+            await _call(
+                client,
+                "PUT",
+                f"/zones/{zone}/rulesets/phases/{phase}/entrypoint",
+                json={"rules": rules},
+            )
+        for description, change in changes:
+            results.append(CdnApplied(name, what, change, description.removeprefix("nebula: ")))
+        if not changes:
+            results.append(CdnApplied(name, what, None, "already in place"))
+    return results
+
+
+async def _zone_settings(client: httpx.AsyncClient, zone: str, name: str) -> list[CdnApplied]:
+    results: list[CdnApplied] = []
+    for setting in _ZONE_SETTINGS:
+        current = await _call(client, "GET", f"/zones/{zone}/settings/{setting}")
+        if current.get("value") == "on":
+            results.append(CdnApplied(name, setting, None, f"{setting} already on"))
+            continue
+        await _call(client, "PATCH", f"/zones/{zone}/settings/{setting}", json={"value": "on"})
+        results.append(CdnApplied(name, setting, "updated", f"{setting} turned on for the zone"))
+    results.append(CdnApplied(name, "grpc", None, _GRPC_BY_HAND))
+    return results
+
+
+async def apply_cdn(secret: str, settings: Settings) -> list[CdnApplied]:
+    """Every CDN name's rules and its zone's settings at Cloudflare. A name
+    in no zone the token sees (another CDN's) is skipped and said so; a
+    failure is reported and the rest still go ahead."""
+
+    names = [n.strip().lower() for n in settings.cdn_host.split(",") if n.strip()]
+    results: list[CdnApplied] = []
+    zones: dict[str, str | None] = {}
+    done_zones: set[str] = set()
+    async with httpx.AsyncClient(
+        base_url=API, timeout=15, headers={"Authorization": f"Bearer {secret}"}
+    ) as client:
+        for name in names:
+            try:
+                zone = await _zone(client, name, zones)
+                if zone is None:
+                    results.append(CdnApplied(name, "cdn", None, "not in this Cloudflare account"))
+                    continue
+                results.extend(
+                    await _cdn_name(
+                        client, zone, name, settings.cdn_origin_port, settings.cdn_grpc_port
+                    )
+                )
+                if zone not in done_zones:
+                    done_zones.add(zone)
+                    results.extend(await _zone_settings(client, zone, name))
+            except (ProviderError, httpx.HTTPError) as error:
+                results.append(
+                    CdnApplied(name, "cdn", None, str(error) or type(error).__name__, ok=False)
+                )
+    return results
+
+
+async def audit_cdn(
+    sessions: SessionFactory,
+    applied: Iterable[CdnApplied],
+    known: Iterable[ServerAddress],
+    *,
+    admin_id: UUID | None,
+) -> None:
+    """One audit entry per CDN setting changed, against the control plane's
+    own server: the route leads to it."""
+
+    local = next((s for s in known if not public_ip(s.agent_host) and s.id is not None), None)
+    changed = [a for a in applied if a.change is not None]
+    if local is None or not changed:
+        return
+    async with sessions() as session:
+        for result in changed:
+            event: dict[str, Any] = {
+                "target_kind": "vpn_server",
+                "target_id": local.id,
+                "event_code": "server_changed",
+                "outcome": "succeeded",
+                "request_id": uuid4(),
+                "reason_code": f"cdn_setting_{result.change}",
             }
             if admin_id is None:
                 add_audit_event(session, actor_kind="system", actor_id=None, **event)

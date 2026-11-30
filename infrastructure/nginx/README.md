@@ -157,7 +157,12 @@ default) disables the route.
 
 ### What Cloudflare needs
 
-Four things, all scoped to the one hostname:
+With a Cloudflare token the control plane makes all of this itself (the
+panel's DNS records page, `nebula-api dns-records --apply`, and the
+installer; see docs/runbooks/dns-records.md), except Network → gRPC, which
+Cloudflare offers no API for. Its rules leave the certificate's check
+(`/.well-known/acme-challenge/`) to port 80 in plain HTTP and tell gRPC
+apart by its content type. By hand, these, all scoped to the one hostname:
 
 1. **DNS**: an `A` record for the CDN name at the server's IP, **Proxied**.
 2. **Origin Rule** -- Cloudflare does not proxy `:8445`, so the edge takes

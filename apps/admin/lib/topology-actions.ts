@@ -159,7 +159,7 @@ export type DnsRecordStatus = {
   name: string;
   type: string;
   value: string;
-  purpose: "control-plane" | "server" | "cdn" | "dns-tunnel";
+  purpose: "control-plane" | "server" | "cdn" | "dns-tunnel" | "mail";
   proxied: boolean;
   ok: boolean;
   found: string[];
@@ -177,6 +177,8 @@ export type DnsRecordApplied = {
   type: string;
   change: "created" | "updated" | null;
   detail: string;
+  /** False when Cloudflare refused it, or it could not be done. */
+  ok: boolean;
 };
 
 /** Every DNS record the deployment needs, looked up live. */

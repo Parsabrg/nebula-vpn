@@ -17,7 +17,21 @@ const PURPOSE: Record<DnsRecordStatus["purpose"], string> = {
   server: "Server",
   cdn: "CDN route",
   "dns-tunnel": "DNS tunnel",
+  mail: "Mail (DMARC)",
 };
+
+/** One line of what "Set up at Cloudflare" did. */
+function appliedText(a: DnsRecordApplied): string {
+  const done =
+    a.change === "created"
+      ? "created at Cloudflare"
+      : a.change === "updated"
+        ? "corrected at Cloudflare"
+        : null;
+  if (done === null) return a.detail;
+  // A record's detail only repeats the change; a rule's says which rule.
+  return a.detail === a.change ? done : `${done}: ${a.detail}`;
+}
 
 /**
  * The deployment's DNS records, each looked up live: what is missing or
@@ -79,14 +93,10 @@ export function DnsRecordsView() {
       )}
       {applied.length > 0 && (
         <ul className="field__help">
-          {applied.map((a) => (
-            <li key={`${a.name}-${a.type}`}>
-              {a.change ? "✓" : "✗"} {a.type} {a.name}:{" "}
-              {a.change === "created"
-                ? "created at Cloudflare"
-                : a.change === "updated"
-                  ? "corrected at Cloudflare"
-                  : a.detail}
+          {applied.map((a, index) => (
+            <li key={`${a.name}-${a.type}-${index}`}>
+              {!a.ok ? "✗" : a.change ? "✓" : "·"} {a.type} {a.name}:{" "}
+              {appliedText(a)}
             </li>
           ))}
         </ul>
@@ -122,17 +132,28 @@ export function DnsRecordsView() {
         </table>
       )}
       <div className="button-row">
-        {provider === "cloudflare" && toFix.length > 0 && (
+        {provider === "cloudflare" && (
           <MutationButton
-            triggerLabel="Fix them at Cloudflare"
-            triggerClassName="button button--primary"
-            confirmTitle="Fix the DNS records at Cloudflare"
-            confirmLabel="Fix them"
+            triggerLabel={
+              toFix.length > 0
+                ? "Fix them at Cloudflare"
+                : "Set up again at Cloudflare"
+            }
+            triggerClassName={
+              toFix.length > 0 ? "button button--primary" : "button"
+            }
+            confirmTitle="Set up the DNS records and CDN route at Cloudflare"
+            confirmLabel={toFix.length > 0 ? "Fix them" : "Set up again"}
             confirmBody={
               <p>
-                Creates or corrects these {toFix.length} records in your
-                Cloudflare account. Records with other names are left alone. New
-                records can take a few minutes to show up everywhere.
+                {toFix.length > 0
+                  ? `Creates or corrects these ${toFix.length} records in your Cloudflare account. `
+                  : ""}
+                Also makes sure each CDN name has the rules it needs there (the
+                server&apos;s port, gRPC, the certificate check) and that
+                WebSocket is on. Records, rules and settings of your own are
+                left alone. New records can take a few minutes to show up
+                everywhere.
               </p>
             }
             action={applyDnsRecords}

@@ -61,6 +61,14 @@ class FakeCloudflare:
         return httpx.Response(200, json={"success": True, "result": {"id": "new"}})
 
 
+async def _cdn_set(_key: str, _settings: Settings) -> list[dns_provider.CdnApplied]:
+    return [dns_provider.CdnApplied("cdn.example.org", "origin rules", None, "already in place")]
+
+
+async def _cdn_audit(*_args: object, **_kwargs: object) -> None:
+    return None
+
+
 def _fake(monkeypatch: pytest.MonkeyPatch) -> FakeCloudflare:
     fake = FakeCloudflare()
     real = httpx.AsyncClient
@@ -165,6 +173,8 @@ def test_apply_fixes_only_the_wrong_records_and_audits_each_change(
         monkeypatch.setattr(routes, "check", check)
         monkeypatch.setattr(routes, "apply", apply)
         monkeypatch.setattr(routes, "audit", audit)
+        monkeypatch.setattr(routes, "apply_cdn", _cdn_set)
+        monkeypatch.setattr(routes, "audit_cdn", _cdn_audit)
         assert client.get("/v1/admin/dns-records").json()["provider"] == "cloudflare"
         response = client.post("/v1/admin/dns-records/apply", json={}, headers=HEADERS)
 
@@ -172,7 +182,21 @@ def test_apply_fixes_only_the_wrong_records_and_audits_each_change(
     body = response.json()
     assert [r.name for r in sent[0]] == ["nl.vpn.example.org"]
     assert body["applied"] == [
-        {"name": "nl.vpn.example.org", "type": "A", "change": "created", "detail": "created"}
+        {
+            "name": "nl.vpn.example.org",
+            "type": "A",
+            "change": "created",
+            "detail": "created",
+            "ok": True,
+        },
+        # The CDN route's settings, which the public DNS cannot show.
+        {
+            "name": "cdn.example.org",
+            "type": "origin rules",
+            "change": None,
+            "detail": "already in place",
+            "ok": True,
+        },
     ]
     assert all(item["ok"] for item in body["items"])
     assert audited[0]["names"] == ["nl.vpn.example.org"]
@@ -227,6 +251,8 @@ def test_the_cli_applies_then_reports_and_needs_a_token(
     monkeypatch.setattr(cli, "check_dns_records", check)
     monkeypatch.setattr(dns_provider, "apply", apply)
     monkeypatch.setattr(dns_provider, "audit", audit)
+    monkeypatch.setattr(dns_provider, "apply_cdn", _cdn_set)
+    monkeypatch.setattr(dns_provider, "audit_cdn", _cdn_audit)
 
     assert asyncio.run(cli.run_dns_records(apply=True)) == 2
     assert "No Cloudflare DNS token" in capsys.readouterr().out

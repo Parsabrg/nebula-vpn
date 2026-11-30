@@ -159,6 +159,12 @@ services:
       # Optional (install.sh NEBULA_CLOUDFLARE_DNS_TOKEN): lets the panel make
       # those records at Cloudflare. Empty file = off.
       NEBULA_CLOUDFLARE_DNS_TOKEN_FILE: /etc/nebula/secrets/cloudflare_dns_token
+      # Where Cloudflare sends the CDN names' requests on this server (the
+      # rules dns_provider.apply_cdn makes), and the mail domain whose DMARC
+      # record is needed (empty: mail is not sent).
+      NEBULA_CDN_ORIGIN_PORT: ${NEBULA_CDN_ORIGIN_PORT:-8445}
+      NEBULA_CDN_GRPC_PORT: ${NEBULA_CDN_GRPC_PORT:-8447}
+      NEBULA_MAIL_DOMAIN: ${NEBULA_MAIL_DOMAIN:-}
       NEBULA_ALLOWED_ORIGINS: ${NEBULA_ALLOWED_ORIGINS:?NEBULA_ALLOWED_ORIGINS must be set}
       # The Cloudflare-proxied hostname clients fall back to when this
       # server's own address is blocked. Optional: empty disables the route.

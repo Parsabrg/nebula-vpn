@@ -47,6 +47,14 @@ class Settings(BaseSettings):
     # own address is blocked; empty disables the route. Comma-separated for
     # more than one (another CDN's name too). See nebula_api/cdn.py.
     cdn_host: str = ""
+    # Where Cloudflare sends a CDN name's requests on the server: the XHTTP/
+    # WebSocket site, and gRPC's own inbound (dns_provider.apply_cdn makes
+    # the rules; infrastructure/nginx/README.md explains them).
+    cdn_origin_port: int = Field(default=8445, ge=1, le=65_535)
+    cdn_grpc_port: int = Field(default=8447, ge=1, le=65_535)
+    # The domain account mail is sent from, when mail is sent: its DMARC
+    # record is one of the records the deployment needs. Empty: none.
+    mail_domain: str = ""
     # Names on a web host (Vercel, Netlify) whose rewrite forwards plain HTTP
     # requests here; only XHTTP crosses one. Comma-separated. See cdn.py.
     front_hosts: str = ""
