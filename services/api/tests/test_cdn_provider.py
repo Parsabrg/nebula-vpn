@@ -27,7 +27,7 @@ class FakeZone:
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/client/v4")
-        body = json.loads(request.content) if request.content else None
+        body: Any = json.loads(request.content) if request.content else None
         self.calls.append((request.method, path))
         if path == "/zones":
             found = request.url.params["name"] == "example.org"
