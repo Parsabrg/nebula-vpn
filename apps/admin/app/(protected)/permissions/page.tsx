@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { accountName } from "@/lib/account-name";
 import Link from "next/link";
 import { listAllPermissions } from "@/lib/access";
 import { groupByUser } from "@/lib/group-grants";
@@ -74,7 +75,7 @@ export default async function PermissionsPage({
               key: group.userId,
               cells: [
                 <Link key={group.userId} href={`/users/${group.userId}`}>
-                  {group.userEmail}
+                  {accountName(group.userEmail)}
                 </Link>,
                 group.enabled.length >= offered.length ? (
                   <ul key="protocols" className="chips">

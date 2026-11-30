@@ -54,8 +54,9 @@ export function DnsProfileControl({
               </select>
             </div>
             <p>
-              Applies from each device&apos;s next connection. Protocols ending
-              in &quot;-adblock&quot; keep blocking ads whatever is chosen here.
+              Applies from each device&apos;s next connection. A device with
+              &quot;Block ads&quot; on in the app keeps blocking ads whatever is
+              chosen here.
             </p>
           </>
         }

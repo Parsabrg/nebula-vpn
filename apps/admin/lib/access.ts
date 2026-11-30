@@ -1,4 +1,5 @@
 import "server-only";
+import { isAdBlockCopy } from "./topology";
 import { apiFetch } from "@/lib/api/client";
 
 export interface UserPermissionListItem {
@@ -141,7 +142,9 @@ export async function listUserPermissions(
   const body = await apiFetch<{ items: UserPermissionListItemBody[] }>(
     `/v1/admin/users/${encodeURIComponent(userId)}/permissions`,
   );
-  return body.items.map(toUserPermissionItem);
+  return body.items
+    .filter((item) => !isAdBlockCopy(item.profile_code))
+    .map(toUserPermissionItem);
 }
 
 export async function listUserAssignments(
@@ -166,7 +169,9 @@ export async function listAllPermissions(query: {
     searchParams: { limit: query.limit, offset: query.offset },
   });
   return {
-    items: body.items.map(toPermissionListItem),
+    items: body.items
+      .filter((item) => !isAdBlockCopy(item.profile_code))
+      .map(toPermissionListItem),
     total: body.total,
     limit: body.limit,
     offset: body.offset,

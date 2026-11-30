@@ -35,9 +35,8 @@ printf 'NEBULA_XRAY_PUBLIC_PORT=443\nNEBULA_XRAY_HYSTERIA_PORT=443\n' | sudo tee
 sudo ./install.sh
 ```
 
-If the server hops Hysteria2 ports, change the target port in the
-`nebula-hysteria-hop` block of `/etc/ufw/before.rules` from 8450 to 443, then
-`sudo ufw reload`.
+If the server hops Hysteria2 ports, the redirect follows the new port by
+itself: `install.sh` writes it again on every run.
 
 A server whose nginx site was made by hand (not by `install.sh`) needs the
 same by hand: add `listen 443 ssl http2;` and `listen [::]:443 ssl http2;`

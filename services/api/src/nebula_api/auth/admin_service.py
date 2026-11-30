@@ -1,6 +1,7 @@
 """Password, durable MFA, and Redis-backed administrator authentication."""
 
 import base64
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -70,6 +71,7 @@ from nebula_api.settings import Settings
 
 Clock = Callable[[], datetime]
 MfaMethod = Literal["totp", "recovery"]
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -1251,6 +1253,15 @@ class AdminAuthService:
                 key_ring=self._keys.mfa_encryption_keys,
             )
         except (MfaEncryptionError, ValueError):
+            # Not a wrong code: the key this secret was sealed with is not
+            # loaded (a replaced or missing MFA key file). Every code fails
+            # the same way, so say so where the operator looks.
+            _LOGGER.warning(
+                "admin %s: authenticator secret could not be decrypted (key version %s); "
+                "check NEBULA_MFA_ENCRYPTION_KEY_FILE and the previous-keys folder",
+                admin_id,
+                credential.key_version,
+            )
             return None
         accepted_step = verify_totp(
             seed,

@@ -67,6 +67,8 @@ class ScriptedSession:
         return self.scalar_values.pop(0)
 
     async def scalars(self, _statement: object) -> ScalarRows:
+        if "FROM settings" in str(_statement):
+            return ScalarRows([])  # No panel setting saved: the defaults.
         if not self.scalars_values:
             raise AssertionError("unexpected scalars query")
         return ScalarRows(self.scalars_values.pop(0))

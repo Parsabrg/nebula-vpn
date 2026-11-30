@@ -39,6 +39,7 @@ from nebula_api.auth.user_service import PasswordResetDelivery, UserAuthService
 from nebula_api.client_release import router as client_release_router
 from nebula_api.db.engine import SessionFactory, create_database_engine, create_session_factory
 from nebula_api.db.schema import schema_is_current
+from nebula_api.deployment_settings import router as deployment_settings_router
 from nebula_api.devices.routes import router as devices_router
 from nebula_api.dns_profiles import ResolverHealth
 from nebula_api.dns_tunnel import router as dns_tunnel_router
@@ -372,6 +373,7 @@ def create_app(
     application.include_router(relay_report_router)
     application.include_router(dns_tunnel_admin_router)
     application.include_router(dns_records_admin_router)
+    application.include_router(deployment_settings_router)
     application.include_router(relays_admin_router)
     application.include_router(subscription_link_admin_router)
     application.include_router(enrollment_router)

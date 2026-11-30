@@ -41,6 +41,9 @@ String userFacingErrorMessage(Object error, AppText text) {
     if (error.isAccountExpired) {
       return text.errorAccountExpired;
     }
+    if (error.isAccountRequestsClosed) {
+      return text.errorAccountRequestsClosed;
+    }
     if (error.isDeviceLimitReached) {
       return text.errorDeviceLimitReached;
     }

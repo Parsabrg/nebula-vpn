@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { accountName } from "@/lib/account-name";
 import Link from "next/link";
 import { listAllAssignments } from "@/lib/access";
 import { DataTable } from "@/components/data-table";
@@ -53,7 +54,7 @@ export default async function AssignmentsPage({
               key: item.id,
               cells: [
                 <Link key={item.id} href={`/users/${item.userId}`}>
-                  {item.userEmail}
+                  {accountName(item.userEmail)}
                 </Link>,
                 item.serverDisplayName,
                 <span key="state" className={`badge badge--${item.state}`}>

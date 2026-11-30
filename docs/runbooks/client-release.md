@@ -170,14 +170,10 @@ gh release edit vX --prerelease=false --latest
 ```
 
 The app's update check reads the latest release, so promoting is what
-offers it to everyone -- once the repository is public. Until then GitHub
-answers "not found", and signed-in apps learn about it from the API
-instead: set the version on the server and recreate the API container.
+offers it to everyone. Apps that cannot reach GitHub (most networks in Iran)
+ask the control plane instead, and the control plane asks GitHub for the
+release marked Latest, at most once an hour. Nothing else needs to be done.
 
-```sh
-# on the VPS (zsh: write the compose command out in full)
-sudo sed -i 's/^NEBULA_CLIENT_LATEST_VERSION=.*/NEBULA_CLIENT_LATEST_VERSION=X/' /etc/nebula/compose.env
-grep -q '^NEBULA_CLIENT_LATEST_VERSION=' /etc/nebula/compose.env || echo 'NEBULA_CLIENT_LATEST_VERSION=X' | sudo tee -a /etc/nebula/compose.env
-cd /opt/nebula/infrastructure/compose
-docker compose -p nebula-production --env-file /etc/nebula/compose.env   -f production.yaml up -d --force-recreate --no-deps api
-```
+To hold users on another version, set `NEBULA_CLIENT_LATEST_VERSION=X` in
+`/etc/nebula/compose.env` and recreate the API container. Remove the line
+again to go back to the automatic lookup.

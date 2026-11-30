@@ -178,6 +178,7 @@
   "errorDeviceLimitReached": "Ce compte est déjà connecté sur le nombre maximal d'appareils autorisé. Déconnectez-vous d'un appareil que vous n'utilisez plus, ou demandez à votre administrateur d'augmenter la limite.",
   "errorAccountExpired": "L'accès de ce compte a pris fin. Demandez à votre administrateur de le prolonger.",
   "errorServerMaintenance": "Ce serveur est en maintenance. Réessayez plus tard ou choisissez un autre serveur.",
+  "errorAccountRequestsClosed": "Ce serveur n'accepte pas de nouvelles demandes de compte pour le moment. Demandez un compte à la personne qui le gère.",
   "serverUnderMaintenance": "En maintenance",
   "errorAccessEnded": "Votre accès à ce serveur a pris fin. Contactez votre administrateur.",
   "errorGeneric": "Un problème est survenu. Veuillez réessayer.",

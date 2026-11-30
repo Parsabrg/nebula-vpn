@@ -67,7 +67,9 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function LoginFlow() {
+/** [expired]: the session ended; said on the first step only, not over the
+ * code that follows a password just accepted. */
+export function LoginFlow({ expired = false }: { expired?: boolean }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>({ name: "credentials" });
   const [error, setError] = useState<string | null>(null);
@@ -187,46 +189,53 @@ export function LoginFlow() {
 
   if (phase.name === "credentials") {
     return (
-      <form className="auth-form" onSubmit={handleCredentials} noValidate>
-        <div className="field">
-          <label htmlFor="identifier" className="field__label">
-            Email or username
-          </label>
-          <input
-            id="identifier"
-            name="identifier"
-            type="text"
-            autoComplete="username"
-            required
-
-            autoFocus
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="password" className="field__label">
-            Password
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
-        </div>
-        {error ? (
-          <p role="alert" className="field__error">
-            {error}
+      <>
+        {expired ? (
+          <p role="status" className="notice notice--warning">
+            Your session ended. Sign in again to continue.
           </p>
         ) : null}
-        <button
-          type="submit"
-          className="button button--primary"
-          disabled={pending}
-        >
-          {pending ? "Signing in…" : "Continue"}
-        </button>
-      </form>
+        <form className="auth-form" onSubmit={handleCredentials} noValidate>
+          <div className="field">
+            <label htmlFor="identifier" className="field__label">
+              Email or username
+            </label>
+            <input
+              id="identifier"
+              name="identifier"
+              type="text"
+              autoComplete="username"
+              required
+
+              autoFocus
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="password" className="field__label">
+              Password
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </div>
+          {error ? (
+            <p role="alert" className="field__error">
+              {error}
+            </p>
+          ) : null}
+          <button
+            type="submit"
+            className="button button--primary"
+            disabled={pending}
+          >
+            {pending ? "Signing in…" : "Continue"}
+          </button>
+        </form>
+      </>
     );
   }
 

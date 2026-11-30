@@ -166,36 +166,13 @@ on 2026-11-11 Iran blocked TLS from abroad into the Tehran server from 16:00
 UTC, the control plane's poll of the relay's agent failed, and "Germany via
 Tehran" read Under maintenance while it carried traffic.
 
-On the control plane, a random token in `/etc/nebula/compose.env`, then
-recreate the API container:
-
-```sh
-echo "NEBULA_RELAY_REPORT_TOKEN=$(openssl rand -hex 32)" | sudo tee -a /etc/nebula/compose.env
-```
-
-On the relay's server, the same token in a root-only file and a timer:
-
-```sh
-sudo install -m 600 /dev/stdin /etc/nebula/relay-report-token <<< '<the token>'
-sudo tee /etc/systemd/system/nebula-relay-report.service >/dev/null <<'UNIT'
-[Unit]
-Description=Tell the exit's control plane this relay reaches it
-[Service]
-Type=oneshot
-ExecStart=/bin/sh -c 'curl -fsS -m 15 -X POST -H "Authorization: Bearer $(cat /etc/nebula/relay-report-token)" https://<exit API host>/v1/relays/<relay code>/up'
-UNIT
-sudo tee /etc/systemd/system/nebula-relay-report.timer >/dev/null <<'UNIT'
-[Unit]
-Description=Report the relay every 30 seconds
-[Timer]
-OnBootSec=30
-OnUnitActiveSec=30
-AccuracySec=5
-[Install]
-WantedBy=timers.target
-UNIT
-sudo systemctl daemon-reload && sudo systemctl enable --now nebula-relay-report.timer
-```
+Nothing to set up. `install.sh` gives the control plane a random token
+(`NEBULA_RELAY_REPORT_TOKEN` in `/etc/nebula/compose.env`, made once and kept
+on later runs). When the control plane sets a relay up, it hands the relay's
+agent the token and the address to report to, and the relay's
+`relay-apply.sh` starts a timer that reports every 30 seconds. A control
+plane installed before the token existed gets it on its next `install.sh`
+run, and every relay gets it at the next sweep.
 
 A wrong token or relay code gets 404 and records nothing.
 

@@ -10,6 +10,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from nebula_api import deployment_settings
 from nebula_api.accounts.email_outbox import (
     EmailOutboxRedisClient,
     EmailOutboxUnavailable,
@@ -46,6 +47,10 @@ class AccountRequestRejected(Exception):
 
 class AccountRequestConflict(AccountRequestRejected):
     """The request's email or username already belongs to an account."""
+
+
+class AccountRequestsClosed(Exception):
+    """The deployment takes no new account requests (panel: Settings)."""
 
 
 class AccountRequestRateLimited(AccountRequestRejected):
@@ -104,6 +109,10 @@ class AccountRequestService:
         now = self._now()
         normalized_email = _normalized_email_or_sentinel(email)
         async with self._session_factory() as session:
+            if not (
+                await deployment_settings.read(session, self._settings)
+            ).account_requests_enabled:
+                raise AccountRequestsClosed()
             await self._require_rate_limit(
                 session,
                 buckets=(
@@ -324,7 +333,9 @@ class AccountRequestService:
                     username=account_request.username,
                     username_normalized=account_request.username_normalized,
                     state=AccountState.PENDING_ACTIVATION,
-                    device_limit=self._settings.default_device_limit,
+                    device_limit=(
+                        await deployment_settings.read(session, self._settings)
+                    ).default_device_limit,
                 )
             )
             # Flush the new user row before pointing account_requests.user_id at

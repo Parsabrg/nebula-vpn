@@ -15,11 +15,7 @@ export default async function RelaysPage() {
     listVpnServers(),
     listProtocolProfiles(),
   ]);
-  // One port per protocol: an ad-block sibling shares its base's.
-  const offerable = profiles.filter(
-    (profile) =>
-      !profile.code.endsWith("-adblock") && profile.code !== "wireguard",
-  );
+  const offerable = profiles.filter((profile) => profile.code !== "wireguard");
 
   return (
     <>

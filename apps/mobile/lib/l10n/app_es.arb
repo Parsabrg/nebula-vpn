@@ -178,6 +178,7 @@
   "errorDeviceLimitReached": "Esta cuenta ya tiene sesión iniciada en todos los dispositivos que permite. Cierra sesión en un dispositivo que ya no uses o pide a tu administrador que aumente el límite.",
   "errorAccountExpired": "El acceso de esta cuenta ha terminado. Pide a tu administrador que lo amplíe.",
   "errorServerMaintenance": "Este servidor está en mantenimiento. Inténtalo más tarde o elige otro servidor.",
+  "errorAccountRequestsClosed": "Este servidor no acepta nuevas solicitudes de cuenta por ahora. Pide una cuenta a quien lo administra.",
   "serverUnderMaintenance": "En mantenimiento",
   "errorAccessEnded": "Tu acceso a este servidor ha terminado. Contacta con tu administrador.",
   "errorGeneric": "Algo ha salido mal. Inténtalo de nuevo.",

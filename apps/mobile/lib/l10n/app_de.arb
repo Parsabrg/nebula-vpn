@@ -178,6 +178,7 @@
   "errorDeviceLimitReached": "Dieses Konto ist bereits auf so vielen Geräten angemeldet, wie es erlaubt. Melden Sie sich auf einem Gerät ab, das Sie nicht mehr nutzen, oder bitten Sie Ihren Administrator, das Limit zu erhöhen.",
   "errorAccountExpired": "Der Zugang dieses Kontos ist abgelaufen. Bitten Sie Ihren Administrator, ihn zu verlängern.",
   "errorServerMaintenance": "Dieser Server wird gerade gewartet. Versuchen Sie es später erneut oder wählen Sie einen anderen Server.",
+  "errorAccountRequestsClosed": "Dieser Server nimmt gerade keine neuen Kontoanfragen an. Bitten Sie die Person, die ihn betreibt, um ein Konto.",
   "serverUnderMaintenance": "In Wartung",
   "errorAccessEnded": "Ihr Zugang zu diesem Server ist beendet. Wenden Sie sich an Ihren Administrator.",
   "errorGeneric": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
