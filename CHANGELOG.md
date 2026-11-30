@@ -28,6 +28,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Test builds (`NEBULA_DEBUG_LOGS=true`) log every API call, each connect step and all engines
   (Xray, Hysteria2, tun2socks) at their most verbose.
 - The DNS tunnel is offered on every server that has one, not only on one server.
+- Connecting to a server far from the control plane (Tehran) no longer fails with "An Xray
+  operation is already in progress": the app's second route got that answer while the first was
+  still being served, took it, and dropped the one that worked. It now waits for the first.
+- The DNS tunnel connects in about half the time: a connect tests its resolvers once each
+  with a short timeout, as the resolver scan does, instead of waiting ~45 s on slow ones.
 - "Block ads" in Settings (Routing) blocks ads and trackers on every server and protocol;
   the servers' separate "(Ad-block)" profiles are no longer listed. Someone who had picked
   one finds the switch already on.
@@ -70,6 +75,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- A server inside Iran has a working resolver again: DNS over HTTPS to 1.1.1.1, 8.8.8.8 and
+  9.9.9.9 is reset there, so every lookup failed. Its resolver now also asks them over TCP, which
+  answers truthfully (plain UDP answers are forged). The installer updates the old default;
+  `NEBULA_DNS_UPSTREAMS` sets another list.
+- A new server's DNS tunnel is named `t1`, `t2`... (the first free one) beside the API's name.
+  The longer `t-<server>` names left the client no room in a query, and it failed to connect.
 - Every new server, joined or first, gets a DNS tunnel of its own (`t-<code>` beside the API's
   name) and so offers every protocol from the start; with a Cloudflare token its records are made
   too. Off with `NEBULA_DNS_TUNNEL=off` or in the panel's Settings. Existing servers keep what they

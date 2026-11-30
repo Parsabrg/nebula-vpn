@@ -225,6 +225,16 @@ class RouteFallbackInterceptor extends Interceptor {
                   ? error
                   : DioException(requestOptions: options, error: error);
               if (!_retryable(failure)) {
+                // A 409 while an earlier attempt is still out: that attempt is
+                // the one the server is busy with (a far server takes longer
+                // than hedgeAfter), so wait for its answer. Taking the 409 and
+                // cancelling it made every retry lose the same way.
+                if (failure.response?.statusCode == 409 &&
+                    failed + 1 < attempts.length) {
+                  lastError = failure;
+                  failed++;
+                  return;
+                }
                 // This address answered; it just did not like the request.
                 answer.completeError(failure);
                 return;

@@ -25,8 +25,10 @@
 # NEBULA_ALERT_EMAIL (where problems on any server are mailed: the admin
 # email by default, or "off"),
 # NEBULA_DNS_TUNNEL (whether each new server, this one included, gets a DNS
-# tunnel of its own, t-<server>.<zone>: "on" by default, or "off"; the panel's
-# Settings page changes it later, and Servers, DNS tunnel each server's).
+# tunnel of its own, the first free tN.<zone>: "on" by default, or "off"; the panel's
+# Settings page changes it later, and Servers, DNS tunnel each server's),
+# NEBULA_DNS_UPSTREAMS (a joined server's resolver upstreams, as dnsproxy -u
+# options: DNS over HTTPS and over TCP to 1.1.1.1/8.8.8.8 by default).
 #
 # Rebuilding a lost server from a backup, on a fresh one:
 #   sudo ./install.sh --restore nebula-backup-<time>.tar.gz.age
@@ -1023,8 +1025,13 @@ if [ ! -f "/etc/wireguard/$WGIF.conf" ]; then
 fi
 systemctl enable --now "wg-quick@$WGIF" >/dev/null 2>&1
 # A joined server's resolver for the tunnels, on 127.0.0.1:5354 like the
-# control plane's. DNS over HTTPS to resolvers named by address: looking a
-# name up first in plain DNS can be forged inside Iran. No query log.
+# control plane's. Resolvers named by address, asked in parallel: DNS over
+# HTTPS, and plain DNS over TCP for a server inside Iran, where DNS over HTTPS
+# (and TLS, QUIC) to them is reset and plain UDP answers are forged
+# (10.10.34.x); over TCP they were real (Tehran, 2026-11-30). No query log.
+# NEBULA_DNS_UPSTREAMS (dnsproxy -u options) replaces the list.
+DNS_UPSTREAMS_OLD='-u https://1.1.1.1/dns-query -u https://8.8.8.8/dns-query -u https://9.9.9.9/dns-query'
+DNS_UPSTREAMS=${NEBULA_DNS_UPSTREAMS:-"$DNS_UPSTREAMS_OLD -u tcp://1.1.1.1:53 -u tcp://8.8.8.8:53"}
 if [ -n "$JOIN_URL" ]; then
   if ! /usr/local/bin/dnsproxy --version 2>/dev/null | grep -q "$DNSPROXY_VERSION"; then
     get $WORK/dnsproxy.tgz \
@@ -1034,10 +1041,13 @@ if [ -n "$JOIN_URL" ]; then
     tar -xzf $WORK/dnsproxy.tgz -C $WORK
     install -m 0755 "$WORK/linux-$ARCH/dnsproxy" /usr/local/bin/dnsproxy
   fi
-  # Kept when present: the operator may list other upstreams here.
-  [ -f $ETC/dns.env ] || printf '%s\n' \
-    'NEBULA_DNS_UPSTREAMS=-u https://1.1.1.1/dns-query -u https://8.8.8.8/dns-query -u https://9.9.9.9/dns-query' \
-    > $ETC/dns.env
+  # Kept when present (the operator may list other upstreams there), unless
+  # it is the old default or NEBULA_DNS_UPSTREAMS was given.
+  if [ ! -f $ETC/dns.env ]; then
+    echo "NEBULA_DNS_UPSTREAMS=$DNS_UPSTREAMS" > $ETC/dns.env
+  elif [ -n "${NEBULA_DNS_UPSTREAMS:-}" ] || grep -qxF "NEBULA_DNS_UPSTREAMS=$DNS_UPSTREAMS_OLD" $ETC/dns.env; then
+    sed -i "s|^NEBULA_DNS_UPSTREAMS=.*|NEBULA_DNS_UPSTREAMS=$DNS_UPSTREAMS|" $ETC/dns.env
+  fi
   # WireGuard clients ask it too, at the tunnel's gateway (port 53 there is
   # redirected to it; see wireguard_dns). Their own DNS left this server in
   # plain text, which inside Iran is forged.

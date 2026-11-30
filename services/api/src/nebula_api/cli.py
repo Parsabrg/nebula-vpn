@@ -327,7 +327,7 @@ def build_parser() -> argparse.ArgumentParser:
     dns_tunnel.add_argument(
         "--default",
         action="store_true",
-        help="the tunnel a new server gets (t-<code>), only if it has none and the "
+        help="the tunnel a new server gets (the first free tN), only if it has none and the "
         "deployment gives new servers one (install.sh, on the first server)",
     )
     commands.add_parser(

@@ -109,13 +109,13 @@ String renderDnsTunnelConfig(
     'FAST_CONNECT = true',
     'LOG_TO_FILE = false',
     'LOG_LEVEL = "INFO"',
-    // A resolver test: one try per size and a short timeout (defaults 3
-    // tries, 2 s, which made four resolvers take 80 s on mobile data).
-    if (scanParallelism != null) ...<String>[
-      'MTU_TEST_RETRIES_RESOLVERS = 1',
-      'MTU_TEST_TIMEOUT_RESOLVERS = 1.5',
+    // Resolver tests, at connect too: one try per size and a short timeout.
+    // The defaults (3 tries, 2 s) made four resolvers take 80 s on mobile
+    // data, and a connect waited ~45 s on the slowest of its list.
+    'MTU_TEST_RETRIES_RESOLVERS = 1',
+    'MTU_TEST_TIMEOUT_RESOLVERS = 1.5',
+    if (scanParallelism != null)
       'MTU_TEST_PARALLELISM_RESOLVERS = $scanParallelism',
-    ],
     '',
   ].join('\n');
 }

@@ -18,6 +18,7 @@ class _Network implements HttpClientAdapter {
     this.failure = DioExceptionType.connectionError,
     this.stalled = const <String>{},
     this.refusals = const <String, (int, String, String)>{},
+    this.slow = const <String>{},
   });
 
   Set<String> up;
@@ -28,6 +29,9 @@ class _Network implements HttpClientAdapter {
 
   /// Hosts that accept the request and never answer, like a throttled one.
   final Set<String> stalled;
+
+  /// Hosts that answer, but only after a while (a far server's provision).
+  final Set<String> slow;
   final List<String> hosts = <String>[];
 
   @override
@@ -43,6 +47,9 @@ class _Network implements HttpClientAdapter {
         requestOptions: options,
         reason: 'lost the race',
       );
+    }
+    if (slow.contains(options.uri.host)) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
     }
     final (int, String, String)? refusal = refusals[options.uri.host];
     if (refusal != null) {
@@ -76,6 +83,7 @@ Future<(Dio, _Network, SharedPreferences)> _client(
   Map<String, Object> stored = const <String, Object>{},
   DioExceptionType failure = DioExceptionType.connectionError,
   Set<String> stalled = const <String>{},
+  Set<String> slow = const <String>{},
   Map<String, (int, String, String)> refusals =
       const <String, (int, String, String)>{},
 }) async {
@@ -86,6 +94,7 @@ Future<(Dio, _Network, SharedPreferences)> _client(
     failure: failure,
     stalled: stalled,
     refusals: refusals,
+    slow: slow,
   );
   final Dio dio = Dio(BaseOptions(baseUrl: _direct))
     ..httpClientAdapter = network;
@@ -290,6 +299,29 @@ void main() {
     expect((response.data as Map<String, dynamic>)['via'], 'backup.test');
     expect(network.hosts, <String>['direct.test', 'backup.test']);
   });
+
+  test(
+    'a 409 from the hedge waits for the attempt the server is busy with',
+    () async {
+      // A far server takes ~9 s to provision; the hedge down the other route
+      // found the row mid-apply (409), won, and cancelled the one that worked.
+      final (Dio dio, _Network network, _) = await _client(
+        <String>{'direct.test'},
+        slow: <String>{'direct.test'},
+        refusals: <String, (int, String, String)>{
+          'backup.test': (409, 'application/json', '{"detail":"in progress"}'),
+        },
+      );
+
+      final Response<dynamic> response = await dio.post<dynamic>(
+        '/v1/devices/d/xray-client',
+        options: Options(extra: <String, dynamic>{kRepeatable: true}),
+      );
+
+      expect((response.data as Map<String, dynamic>)['via'], 'direct.test');
+      expect(network.hosts, <String>['direct.test', 'backup.test']);
+    },
+  );
 
   test('a GET that stalls moves to the next address', () async {
     // A throttled address carries a few requests and then stalls; it never

@@ -17,6 +17,7 @@ import re
 import secrets
 import socket
 import struct
+from collections.abc import Collection
 from dataclasses import dataclass
 from uuid import UUID, uuid4
 
@@ -139,15 +140,21 @@ async def set_tunnel(
         )
 
 
-def default_name(settings: Settings, server_code: str) -> str | None:
-    """t-<code> beside the API's name (api.example.org: t-<code>.example.org),
-    or None when the API's name gives no zone to put it in."""
+def default_name(settings: Settings, taken: Collection[str]) -> str | None:
+    """The first free tN beside the API's name (api.example.org: t1.example.org,
+    then t2...), or None when the API's name gives no zone to put it in. Short
+    on purpose: the client fits its data in what the name leaves of a query,
+    and a longer name (t-netherlands...) left it no room to send."""
 
     host = url_host(settings.api_public_url)
     if host is None or host.count(".") < 2:
         return None
+    zone = host.split(".", 1)[1]
+    number = 1
+    while f"t{number}.{zone}" in taken:
+        number += 1
     try:
-        return clean_names([f"t-{server_code}.{host.split('.', 1)[1]}"])[0]
+        return clean_names([f"t{number}.{zone}"])[0]
     except ValueError:
         return None
 
@@ -167,10 +174,11 @@ async def give_default(
         server = await session.get(VPNServer, server_id)
         if server is None:
             return None
-        code = server.code
-    name = default_name(settings, code)
     tunnels = await list_tunnels(session_factory)
-    if name is None or any(e.server_id == server_id or name in e.domains for e in tunnels):
+    if any(e.server_id == server_id for e in tunnels):
+        return None
+    name = default_name(settings, {d for e in tunnels for d in e.domains})
+    if name is None:
         return None
     return await set_tunnel(session_factory, server_id=server_id, domains=[name])
 
