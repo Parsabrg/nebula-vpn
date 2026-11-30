@@ -103,7 +103,7 @@ export function DeploymentSettingsForm({
         <h2 id="tunnel-setting">DNS tunnel for new servers</h2>
         <p className="status-card__desc">
           {tunnel
-            ? "On: each server you add gets a DNS tunnel of its own (t-<server> beside the API's name), so it offers every protocol from the start. With a Cloudflare token its records are made too."
+            ? "On: each server you add gets a DNS tunnel of its own (t1, t2... beside the API's name), so it offers every protocol from the start. With a Cloudflare token its records are made too."
             : "Off: servers you add get no DNS tunnel; give one to a server under Servers, DNS tunnel."}{" "}
           Servers you already have keep theirs as they are.
         </p>

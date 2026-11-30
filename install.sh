@@ -25,7 +25,7 @@
 # NEBULA_ALERT_EMAIL (where problems on any server are mailed: the admin
 # email by default, or "off"),
 # NEBULA_DNS_TUNNEL (whether each new server, this one included, gets a DNS
-# tunnel of its own, t-<server>.<zone>: "on" by default, or "off"; the panel's
+# tunnel of its own, the first free tN.<zone>: "on" by default, or "off"; the panel's
 # Settings page changes it later, and Servers, DNS tunnel each server's).
 #
 # Rebuilding a lost server from a backup, on a fresh one:

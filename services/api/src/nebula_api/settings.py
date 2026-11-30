@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     # record is one of the records the deployment needs. Empty: none.
     mail_domain: str = ""
     # Whether a server that joins (and the first one, from install.sh) gets a
-    # DNS tunnel of its own, t-<code> beside the API's name. The panel's
+    # DNS tunnel of its own, the first free tN beside the API's name. The panel's
     # Settings page overrides it once saved (deployment_settings.py).
     new_server_dns_tunnel: bool = True
     # Names on a web host (Vercel, Netlify) whose rewrite forwards plain HTTP

@@ -42,8 +42,8 @@ phone -> ISP resolver -> ... -> NS for t1.<domain> = this server, port 53
 ## Turning it on
 
 **Every new server has one already.** A server that joins, and the first one,
-gets `t-<server code>` beside the API's name (API at `api.example.org`:
-`t-nl.example.org`), so it offers every protocol from the start. With a
+gets the first free `tN` beside the API's name (API at `api.example.org`:
+`t1.example.org`, then `t2`...), so it offers every protocol from the start. With a
 Cloudflare token the control plane makes its two records too; without one,
 Server health → DNS records lists them. Port 53 on the server's address must
 be free for it to answer (the installer warns when it is not). Turned off for
@@ -51,6 +51,10 @@ servers added later in the panel's **Settings** (DNS tunnel for new servers),
 or with `NEBULA_DNS_TUNNEL=off` to the installer. Servers that existed before
 keep what they had; give one the default with
 `nebula-api set-dns-tunnel --server-code <code> --default`.
+
+Keep tunnel names short (under 20 characters in all). The client puts its data
+in what the name leaves of a 253-character query; with a 30-character name it
+found no size that worked (`UPLOAD_MTU value=0`) and never connected.
 
 **Admin panel:** Servers → Manage → **DNS tunnel**: type the name (for
 example `t1.example.org`) and Save. The dialog then lists the two records to

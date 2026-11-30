@@ -31,6 +31,10 @@ void main() {
     expect(config, contains('LISTEN_IP = "127.0.0.1"'));
     expect(config, contains('LISTEN_PORT = 41234'));
     expect(config, contains('TUNNEL_MODE = "legacy"'));
+    // A connect tests its resolvers as quickly as a scan does.
+    expect(config, contains('MTU_TEST_RETRIES_RESOLVERS = 1'));
+    expect(config, contains('MTU_TEST_TIMEOUT_RESOLVERS = 1.5'));
+    expect(config, isNot(contains('MTU_TEST_PARALLELISM_RESOLVERS')));
   });
 
   test('quotes cannot break out of a TOML string', () {

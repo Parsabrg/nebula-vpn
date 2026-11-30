@@ -206,9 +206,10 @@ def test_a_new_server_s_default_name_sits_beside_the_api() -> None:
     from nebula_api.dns_tunnels import default_name
 
     settings = Settings(env="test", api_public_url="https://api.example.org:8445")
-    assert default_name(settings, "Netherlands") == "t-netherlands.example.org"
+    assert default_name(settings, set()) == "t1.example.org"
+    assert default_name(settings, {"t1.example.org", "t3.example.org"}) == "t2.example.org"
     # No zone to put it in: the API's name is the zone itself.
-    assert default_name(Settings(env="test", api_public_url="https://example.org"), "x") is None
+    assert default_name(Settings(env="test", api_public_url="https://example.org"), set()) is None
 
 
 def test_a_new_server_gets_the_default_only_when_it_has_none(
@@ -254,12 +255,12 @@ def test_a_new_server_gets_the_default_only_when_it_has_none(
         return asyncio.run(tunnels.give_default(sessions, settings, server_id))  # type: ignore[arg-type]
 
     given = give()
-    assert given is not None and given.domains == ["t-nl.example.org"]
+    assert given is not None and given.domains == ["t1.example.org"]
     on["value"] = False
     assert give() is None  # turned off for new servers
     on["value"] = True
     existing.append(TunnelEntry(server_id, "nl", "nl.example.org", ["mine.example.org"], "k"))
     assert give() is None  # it has one already
-    existing[:] = [TunnelEntry(other_id, "de", "de.example.org", ["t-nl.example.org"], "k")]
-    assert give() is None  # the name is another server's
-    assert made == [["t-nl.example.org"]]
+    existing[:] = [TunnelEntry(other_id, "de", "de.example.org", ["t1.example.org"], "k")]
+    assert give() is not None  # the next free name
+    assert made == [["t1.example.org"], ["t2.example.org"]]
