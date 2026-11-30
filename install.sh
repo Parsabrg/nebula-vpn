@@ -424,13 +424,17 @@ if [ "${1:-}" = --restore ]; then
     key=$(mktemp); printf '%s\n' "$secret" > "$key"; unset secret
   fi
   RESTORE_DIR=$(mktemp -d /root/nebula-restore.XXXXXX)
-  age --decrypt -i "$key" "$backup" | tar -xzf - -C "$RESTORE_DIR" || die "that key does not open this backup"
+  # The decrypted database and keys: gone however the run ends (a retry decrypts again).
+  trap 'rm -rf "$RESTORE_DIR"' EXIT
+  opened=1
+  age --decrypt -i "$key" "$backup" | tar -xzf - -C "$RESTORE_DIR" || opened=""
+  # Not kept on the server, even when it did not fit: encrypting needs only
+  # the public half, which backup.env already names. A copy would open every backup.
+  [ -z "${NEBULA_BACKUP_KEY_FILE:-}" ] && rm -f "$key"
+  [ -n "$opened" ] || { rm -rf "$RESTORE_DIR"; die "that key does not open this backup"; }
   install -d -m 0755 $ETC
   cp -a "$RESTORE_DIR/config/." $ETC/
   wg_settings
-  # Not kept on the server: encrypting needs only the public half, which
-  # backup.env already names. A copy here would open every backup.
-  [ -z "${NEBULA_BACKUP_KEY_FILE:-}" ] && rm -f "$key"
   getent group nebula-secrets >/dev/null || groupadd --gid 9443 nebula-secrets
   install -d -o root -g nebula-secrets -m 0750 $SECRETS
   cp -a "$RESTORE_DIR/secrets/." $SECRETS/
@@ -1551,7 +1555,6 @@ EOF
 [ "$NEBULA_EMAIL_MODE" = skip ] && echo "  Email is not set up yet; people cannot get activation links. Rerun ./install.sh to add it."
 echo "  To update later:  sudo ./install.sh --update"
 echo "  To rebuild after losing this server:  sudo ./install.sh --restore <backup file>"
-[ -n "$RESTORE_DIR" ] && rm -rf "$RESTORE_DIR"
 
 LEFT_KEY=${NEW_BACKUP_KEY:-}
 [ -z "$LEFT_KEY" ] && [ -f $ETC/backup-key.txt ] && [ -t 0 ] && LEFT_KEY=$ETC/backup-key.txt
