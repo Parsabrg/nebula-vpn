@@ -35,6 +35,7 @@ from hashlib import sha256
 from uuid import UUID, uuid4
 
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nebula_api.agent_client.client import (
@@ -125,10 +126,17 @@ class ReconciliationSummary:
     repair_failed: int = 0
     ambiguous: int = 0
     errored: int = 0
+    # Taken by a provisioning request mid-sweep: that request finishes the
+    # job and the next sweep checks it, so it is not a problem.
+    busy: int = 0
 
     @property
     def had_problems(self) -> bool:
         return self.repair_failed > 0 or self.ambiguous > 0 or self.errored > 0
+
+
+class _RowBusy(Exception):
+    """Another operation is already in flight for the row being repaired."""
 
 
 # Any fixed key: every pass, scheduled or asked for from the admin panel,
@@ -373,16 +381,20 @@ async def _reconcile_one(
         response.observed_generation,
         "repair_requested",
     )
-    outcome, operation_id, error_code = await _repair(
-        session_factory,
-        agent_client_builder,
-        server,
-        peer,
-        wants_present,
-        desired_generation,
-        correlation_id,
-        clock,
-    )
+    try:
+        outcome, operation_id, error_code = await _repair(
+            session_factory,
+            agent_client_builder,
+            server,
+            peer,
+            wants_present,
+            desired_generation,
+            correlation_id,
+            clock,
+        )
+    except _RowBusy:
+        summary.busy += 1
+        return
     if outcome == "repair_succeeded":
         summary.repaired += 1
     elif outcome == "repair_failed":
@@ -529,7 +541,12 @@ async def _repair(
         else:
             operation.attempt_count = min(operation.attempt_count + 1, _MAX_ATTEMPT_COUNT)
             operation.started_at = now
-        await session.flush()
+        try:
+            await session.flush()
+        except IntegrityError:
+            # A provisioning request started its own operation on this row
+            # after the lookup above (uq_agent_operations_inflight_target).
+            raise _RowBusy() from None
         idempotency_key = operation.idempotency_key
         operation_id = operation.id
         await session.commit()
@@ -924,18 +941,22 @@ async def _reconcile_one_xray_client(
         "repair_requested",
         target_kind="xray_client",
     )
-    outcome, operation_id, error_code = await _repair_xray_client(
-        session_factory,
-        agent_client_builder,
-        server,
-        client,
-        client_uuid,
-        agent_profile_code,
-        wants_present,
-        desired_generation,
-        correlation_id,
-        clock,
-    )
+    try:
+        outcome, operation_id, error_code = await _repair_xray_client(
+            session_factory,
+            agent_client_builder,
+            server,
+            client,
+            client_uuid,
+            agent_profile_code,
+            wants_present,
+            desired_generation,
+            correlation_id,
+            clock,
+        )
+    except _RowBusy:
+        summary.busy += 1
+        return
     if outcome == "repair_succeeded":
         summary.repaired += 1
     elif outcome == "repair_failed":
@@ -1074,7 +1095,12 @@ async def _repair_xray_client(
         else:
             operation.attempt_count = min(operation.attempt_count + 1, _MAX_ATTEMPT_COUNT)
             operation.started_at = now
-        await session.flush()
+        try:
+            await session.flush()
+        except IntegrityError:
+            # A provisioning request started its own operation on this row
+            # after the lookup above (uq_agent_operations_inflight_target).
+            raise _RowBusy() from None
         idempotency_key = operation.idempotency_key
         operation_id = operation.id
         await session.commit()

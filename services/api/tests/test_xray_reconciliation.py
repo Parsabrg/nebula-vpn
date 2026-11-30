@@ -18,6 +18,7 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nebula_api.agent_client.client import (
@@ -321,6 +322,23 @@ def test_an_active_row_the_agent_lost_is_repaired_by_reprovisioning() -> None:
     assert summary.repaired == 1
     assert agent.provision_calls[0].client_uuid == CLIENT_UUID
     assert client.state == ProvisioningState.ACTIVE.value
+
+
+def test_a_row_a_provisioning_request_took_mid_sweep_is_busy_not_a_problem() -> None:
+    # The request's operation commits after the repair looked for one, so the
+    # repair's own insert hits uq_agent_operations_inflight_target.
+    client = _client(state=ProvisioningState.ACTIVE.value)
+    agent = FakeXrayAgent(
+        reconcile=ReconcileXrayClientResponse(outcome="drift_detected", observed_generation=None)
+    )
+    session = _session(client=client, credential=_credential())
+    session.flush = AsyncMock(side_effect=IntegrityError("INSERT", {}, Exception("duplicate")))
+
+    summary = _run(session, agent)
+
+    assert summary.busy == 1
+    assert not summary.had_problems
+    assert agent.provision_calls == []
 
 
 def test_a_stuck_applying_row_is_recovered_without_calling_the_agent_again() -> None:
