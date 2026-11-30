@@ -58,7 +58,8 @@ alone. **Network → gRPC** is the one step left to the dashboard: Cloudflare
 has no API for it.
 
 With a token, a first install also makes the CDN route itself:
-`cdn.<domain>`, on the certificate and in nginx, listed in the API's CDN
+`cdn-vpn.example.org` for `vpn.example.org` (one level under the zone:
+Cloudflare's free certificate covers no deeper), on the certificate and in nginx, listed in the API's CDN
 names and the routes apps learn (`NEBULA_CDN_NAME` names another, or `off`).
 
 A DMARC record (`v=DMARC1; p=none`) is added when mail is sent and the mail

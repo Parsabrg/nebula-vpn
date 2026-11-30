@@ -356,6 +356,21 @@ async def apply_cdn(secret: str, settings: Settings) -> list[CdnApplied]:
                 if zone is None:
                     results.append(CdnApplied(name, "cdn", None, "not in this Cloudflare account"))
                     continue
+                apex = next(z for z, found in zones.items() if found == zone)
+                if name.count(".") - apex.count(".") > 1:
+                    # Cloudflare's free certificate covers *.<zone> and no
+                    # deeper, so apps could never finish TLS with this name.
+                    results.append(
+                        CdnApplied(
+                            name,
+                            "cdn",
+                            None,
+                            f"Cloudflare's free certificate covers only one level under {apex}; "
+                            f"use a name like cdn-x.{apex} (install.sh NEBULA_CDN_NAME)",
+                            ok=False,
+                        )
+                    )
+                    continue
                 results.extend(
                     await _cdn_name(
                         client, zone, name, settings.cdn_origin_port, settings.cdn_grpc_port

@@ -25,6 +25,7 @@ load-bearing security control, so it needs a dead man's switch.
 """
 
 import asyncio
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -113,6 +114,15 @@ def check_timers_are_still_firing(now: datetime) -> list[Problem]:
             )
             continue
         if not raw or raw in {"0", "n/a"}:
+            # Just installed: the installer runs the service itself, and the
+            # timer's first turn may be hours away. Only a timer that has been
+            # on longer than it may go quiet without firing is a problem; a
+            # fresh install must not open with a false alarm.
+            since = _parse_timestamp(
+                _systemctl("show", "-p", "ActiveEnterTimestamp", "--value", timer) or ""
+            )
+            if since is not None and now - since <= max_age:
+                continue
             problems.append(
                 Problem(
                     f"{timer} has never fired",
@@ -366,6 +376,10 @@ def compose(problems: list[Problem], host: str) -> tuple[str, str]:
 
 
 def main() -> None:
+    # systemctl prints timestamps in the server's own zone, and LastTriggerUSec
+    # ignores --timestamp=utc: on a server set to Europe/Berlin every timer
+    # read as "not understood". Its children inherit this.
+    os.environ["TZ"] = "UTC"
     settings = get_settings()
     now = datetime.now(UTC)
     problems = asyncio.run(collect_problems(settings, now))

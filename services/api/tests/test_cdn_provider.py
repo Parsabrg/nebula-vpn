@@ -213,3 +213,15 @@ def test_dmarc_is_added_beside_other_txt_records_never_over_them(
     assert first.change == "created"
     assert second.change is None
     assert zone.txt == ["google-site-verification=abc", DMARC]
+
+
+def test_a_name_too_deep_for_cloudflares_certificate_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    zone = _fake(monkeypatch, FakeZone())
+
+    (result,) = asyncio.run(dns_provider.apply_cdn("secret", _settings("cdn.vpn.example.org")))
+
+    assert not result.ok
+    assert "one level under example.org" in result.detail
+    assert not zone.rulesets, "no rules are made for a name that cannot work"

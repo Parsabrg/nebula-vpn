@@ -509,7 +509,14 @@ CERT=/etc/letsencrypt/live/$CERTNAME
 CDN=""
 if [ -z "$JOIN_URL" ]; then
   if [ -z "${NEBULA_CDN_NAME:-}" ] && { [ -n "${NEBULA_CLOUDFLARE_DNS_TOKEN:-}" ] || [ -s $SECRETS/cloudflare_dns_token ]; }; then
-    NEBULA_CDN_NAME=cdn.$NEBULA_DOMAIN
+    # One label under the zone: Cloudflare's free certificate covers
+    # *.<zone> and nothing deeper. vpn.example.org -> cdn-vpn.example.org;
+    # a domain that is itself the zone (example.org) -> cdn.example.org.
+    if [[ $NEBULA_DOMAIN == *.*.* ]]; then
+      NEBULA_CDN_NAME=cdn-${NEBULA_DOMAIN%%.*}.${NEBULA_DOMAIN#*.}
+    else
+      NEBULA_CDN_NAME=cdn.$NEBULA_DOMAIN
+    fi
   fi
   if [ -n "${NEBULA_CDN_NAME:-}" ]; then
     NEBULA_CDN_NAME=${NEBULA_CDN_NAME,,}
@@ -687,11 +694,15 @@ was=$(envval NEBULA_API_ROUTES)
 setenv NEBULA_API_ROUTES "${was:-$routes}"
 # The CDN name joins the names the API serves the route on and the routes
 # apps learn; one an administrator listed already stays where it is.
+# Written every run (setenv moves a line to the end), so a rerun leaves the
+# file as it was.
 if [ -n "$CDN" ]; then
   was=$(envval NEBULA_CDN_HOST)
-  [[ ",$was," == *",$CDN,"* ]] || setenv NEBULA_CDN_HOST "${was:+$was,}$CDN"
+  [[ ",$was," == *",$CDN,"* ]] || was=${was:+$was,}$CDN
+  setenv NEBULA_CDN_HOST "$was"
   was=$(envval NEBULA_API_ROUTES)
-  [[ ",$was," == *",https://$CDN,"* ]] || setenv NEBULA_API_ROUTES "$was,https://$CDN"
+  [[ ",$was," == *",https://$CDN,"* ]] || was="$was,https://$CDN"
+  setenv NEBULA_API_ROUTES "$was"
 fi
 # Where Cloudflare sends the CDN names' gRPC: the inbound's own port.
 grpc=$( { [ -f $ETC/agent.env ] && sed -n 's/^NEBULA_XRAY_GRPC_PORT=//p' $ETC/agent.env | tail -1; } || true)

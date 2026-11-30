@@ -278,3 +278,33 @@ def test_a_control_plane_that_cannot_be_asked_is_a_problem(
     assert [p.subject for p in healthcheck.check_other_servers()] == [
         "the other servers could not be checked"
     ]
+
+
+def test_a_timer_just_enabled_is_not_a_problem_yet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fresh install: the installer ran the services itself, and the timers
+    have not had their first turn. That must not open with an alert."""
+
+    now = datetime(2026, 11, 30, 6, 0, tzinfo=UTC)
+
+    def _show(argv: list[str], timeout: float = 15) -> _Completed:
+        if "LastTriggerUSec" in argv:
+            return _Completed("n/a\n")
+        return _Completed("Mon 2026-11-30 05:20:48 UTC\n")
+
+    monkeypatch.setattr(healthcheck, "_run", _show)
+
+    assert healthcheck.check_timers_are_still_firing(now) == []
+
+
+def test_a_timer_on_for_long_without_firing_is_a_problem(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = datetime(2026, 12, 5, 6, 0, tzinfo=UTC)
+
+    def _show(argv: list[str], timeout: float = 15) -> _Completed:
+        if "LastTriggerUSec" in argv:
+            return _Completed("n/a\n")
+        return _Completed("Mon 2026-11-30 05:20:48 UTC\n")
+
+    monkeypatch.setattr(healthcheck, "_run", _show)
+
+    subjects = [p.subject for p in healthcheck.check_timers_are_still_firing(now)]
+    assert "nebula-reconcile.timer has never fired" in subjects
