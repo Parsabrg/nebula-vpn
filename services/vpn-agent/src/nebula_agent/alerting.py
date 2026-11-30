@@ -11,12 +11,20 @@ filtered. See docs/runbooks/mail-authentication.md.
 """
 
 import json
+import smtplib
+import ssl
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from email.message import EmailMessage
+from email.utils import make_msgid
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from nebula_agent import __version__
+
+if TYPE_CHECKING:
+    from nebula_agent.settings import Settings
 
 _RESEND_ENDPOINT = "https://api.resend.com/emails"
 
@@ -84,6 +92,72 @@ class Mailer:
         if not isinstance(message_id, str):
             raise AlertNotSent("Resend response carried no message id")
         return message_id
+
+
+@dataclass(frozen=True, slots=True)
+class SmtpMailer:
+    """The same alert through the deployment's own SMTP server, for one that
+    sends its account mail that way. Standard library only, like Mailer."""
+
+    host: str
+    port: int
+    username: str | None
+    password_file: Path | None
+    sender: str
+    recipient: str
+
+    def send(self, *, subject: str, body: str) -> str:
+        message = EmailMessage()
+        message["From"] = self.sender
+        message["To"] = self.recipient
+        message["Subject"] = subject
+        message["Message-ID"] = make_msgid()
+        message.set_content(body)
+        context = ssl.create_default_context()
+        try:
+            password = (
+                self.password_file.read_text(encoding="utf-8").strip()
+                if self.password_file is not None
+                else ""
+            )
+            if self.port == 465:
+                smtp: smtplib.SMTP = smtplib.SMTP_SSL(
+                    self.host, self.port, timeout=_TIMEOUT_SECONDS, context=context
+                )
+            else:
+                smtp = smtplib.SMTP(self.host, self.port, timeout=_TIMEOUT_SECONDS)
+            with smtp:
+                if self.port != 465:
+                    smtp.starttls(context=context)
+                if self.username and password:
+                    smtp.login(self.username, password)
+                smtp.send_message(message)
+        except (smtplib.SMTPException, OSError) as error:
+            raise AlertNotSent(f"SMTP delivery through {self.host} failed") from error
+        return str(message["Message-ID"])
+
+
+def mailer_for(settings: "Settings") -> "Mailer | SmtpMailer | None":
+    """Where alerts go: the deployment's SMTP server when one is set, else
+    Resend; None when there is no recipient, or nothing to send through."""
+
+    if settings.alert_recipient is None or settings.alert_sender is None:
+        return None
+    if settings.alert_smtp_host:
+        password = settings.alert_smtp_password_file
+        return SmtpMailer(
+            host=settings.alert_smtp_host,
+            port=settings.alert_smtp_port,
+            username=settings.alert_smtp_username,
+            password_file=Path(str(password)) if password is not None else None,
+            sender=settings.alert_sender,
+            recipient=settings.alert_recipient,
+        )
+    if settings.alert_api_key_file is None:
+        return None
+    return Mailer.from_files(
+        Path(str(settings.alert_api_key_file)), settings.alert_sender, settings.alert_recipient
+    )
 
 
 # Short. This runs inside the health check, and a monitoring ping that hangs

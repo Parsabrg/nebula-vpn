@@ -20,7 +20,9 @@
 # NEBULA_CLOUDFLARE_DNS_TOKEN (a Cloudflare API token with Zone:Read and
 # DNS:Edit: the control plane then makes its DNS records itself; kept in the
 # secrets folder, so later runs keep it),
-# NEBULA_XRAY_HYSTERIA_HOP_PORTS (Hysteria2's hopping range, or empty for none).
+# NEBULA_XRAY_HYSTERIA_HOP_PORTS (Hysteria2's hopping range, or empty for none),
+# NEBULA_ALERT_EMAIL (where problems on any server are mailed: the admin
+# email by default, or "off").
 #
 # Rebuilding a lost server from a backup, on a fresh one:
 #   sudo ./install.sh --restore nebula-backup-<time>.tar.gz.age
@@ -1514,6 +1516,43 @@ systemctl daemon-reload; systemctl enable --now nebula-backup.timer >/dev/null 2
 systemctl start nebula-backup.service || warn "the first backup failed: journalctl -u nebula-backup.service"
 latest=$(ls -t /var/backups/nebula/nebula-backup-*.tar.gz.age 2>/dev/null | head -1 || true)
 ok "daily, encrypted, kept 14 days in /var/backups/nebula${latest:+ (latest: $(basename "$latest"))}"
+
+# --- Alerts --------------------------------------------------------------------
+# Every 20 minutes this server checks itself and, through the control plane,
+# every joined server (docs/runbooks/monitoring.md); a problem is mailed the
+# way account mail goes. NEBULA_ALERT_EMAIL: where to (the admin by default),
+# or "off".
+
+step "Alerts"
+NEBULA_ALERT_EMAIL=${NEBULA_ALERT_EMAIL:-$NEBULA_ADMIN_EMAIL}
+[ "$NEBULA_ALERT_EMAIL" = off ] || [[ $NEBULA_ALERT_EMAIL == *@*.* ]] \
+  || die "NEBULA_ALERT_EMAIL '$NEBULA_ALERT_EMAIL' is not an email address (or off)"
+remember NEBULA_ALERT_EMAIL "$NEBULA_ALERT_EMAIL"
+# Only lines that no longer apply go: a rerun leaves agent.env as it is.
+agentdel() { for key; do sed -i "/^$key=/d" $ETC/agent.env; done; }
+SMTP_KEYS=(NEBULA_ALERT_SMTP_HOST NEBULA_ALERT_SMTP_PORT NEBULA_ALERT_SMTP_USERNAME NEBULA_ALERT_SMTP_PASSWORD_FILE)
+if [ "$NEBULA_ALERT_EMAIL" = off ] || [ "$NEBULA_EMAIL_MODE" = skip ]; then
+  agentdel NEBULA_ALERT_RECIPIENT NEBULA_ALERT_SENDER NEBULA_ALERT_API_KEY_FILE "${SMTP_KEYS[@]}"
+  alerts="checked, but not mailed ($([ "$NEBULA_EMAIL_MODE" = skip ] && echo "email is off" || echo "NEBULA_ALERT_EMAIL=off"))"
+else
+  agentset NEBULA_ALERT_RECIPIENT "$NEBULA_ALERT_EMAIL"
+  agentset NEBULA_ALERT_SENDER "$NEBULA_EMAIL_FROM"
+  agentset NEBULA_ALERT_HOSTNAME "${NEBULA_DOMAIN%%.*}"
+  if [ "$NEBULA_EMAIL_MODE" = smtp ]; then
+    agentset NEBULA_ALERT_SMTP_HOST "$NEBULA_SMTP_HOST"
+    agentset NEBULA_ALERT_SMTP_PORT "$NEBULA_SMTP_PORT"
+    agentset NEBULA_ALERT_SMTP_USERNAME "$NEBULA_SMTP_USERNAME"
+    agentset NEBULA_ALERT_SMTP_PASSWORD_FILE $SECRETS/smtp_password
+    agentdel NEBULA_ALERT_API_KEY_FILE
+  else
+    agentset NEBULA_ALERT_API_KEY_FILE $SECRETS/resend_api_key
+    agentdel "${SMTP_KEYS[@]}"
+  fi
+  alerts="mailed to $NEBULA_ALERT_EMAIL"
+fi
+cp "$REPO"/infrastructure/systemd/nebula-healthcheck.{service,timer} /etc/systemd/system/
+systemctl daemon-reload; systemctl enable --now nebula-healthcheck.timer >/dev/null 2>&1
+ok "this server and the joined ones checked every 20 minutes; problems $alerts"
 
 # --- The administrator --------------------------------------------------------
 

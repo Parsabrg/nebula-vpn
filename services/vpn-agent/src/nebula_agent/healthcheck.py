@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from nebula_agent.alerting import AlertNotSent, Mailer, ping_dead_man_switch
+from nebula_agent.alerting import AlertNotSent, mailer_for, ping_dead_man_switch
 from nebula_agent.drivers.xray import _SYSTEMCTL_BINARY
 from nebula_agent.preflight import (
     check_advertised_endpoints,
@@ -78,10 +78,10 @@ class Problem:
     detail: str
 
 
-def _run(argv: list[str]) -> subprocess.CompletedProcess[str] | None:
+def _run(argv: list[str], timeout: float = 15) -> subprocess.CompletedProcess[str] | None:
     try:
         return subprocess.run(  # noqa: S603 - fixed binaries, no shell, literal args
-            argv, capture_output=True, text=True, timeout=15, check=False
+            argv, capture_output=True, text=True, timeout=timeout, check=False
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -244,12 +244,42 @@ def check_certificates(settings: Settings, now: datetime) -> list[Problem]:
     return []
 
 
+# The control plane asks every other server's agent; it bounds each call
+# itself, so this only stops a wedged container from holding the check.
+_OTHER_SERVERS_TIMEOUT = 90
+_API_CONTAINER = "nebula-production-api-1"
+
+
+def check_other_servers() -> list[Problem]:
+    """The joined servers, which have no mail of their own: the control plane
+    says which it cannot reach and which have failed units. One line each,
+    "<server>: <what>" (nebula-api server-problems)."""
+
+    result = _run(
+        [_DOCKER_BINARY, "exec", _API_CONTAINER, "nebula-api", "server-problems"],
+        timeout=_OTHER_SERVERS_TIMEOUT,
+    )
+    if result is None or result.returncode != 0:
+        detail = (result.stderr.strip() if result is not None else "") or "(no output)"
+        return [Problem("the other servers could not be checked", detail)]
+    return [
+        Problem(
+            f"server {line}",
+            "Reported by the control plane, which asks each server's agent.\n"
+            "On that server: systemctl --failed; journalctl -u <unit>.",
+        )
+        for line in result.stdout.splitlines()
+        if line.strip()
+    ]
+
+
 async def collect_problems(settings: Settings, now: datetime) -> list[Problem]:
     problems: list[Problem] = []
     problems.extend(check_timers_are_still_firing(now))
     problems.extend(check_units_are_active())
     problems.extend(check_containers_are_healthy())
     problems.extend(check_certificates(settings, now))
+    problems.extend(check_other_servers())
 
     for unit, healthy, detail in await check_units_are_not_crash_looping():
         if healthy is False:
@@ -355,22 +385,15 @@ def main() -> None:
 
     if not should_send(problems, Path(str(settings.alert_state_file)), now):
         return
-    if (
-        settings.alert_recipient is None
-        or settings.alert_api_key_file is None
-        or settings.alert_sender is None
-    ):
-        raise SystemExit(
-            "there is something to report but no alert recipient is configured; "
-            "set NEBULA_ALERT_RECIPIENT and NEBULA_ALERT_API_KEY_FILE"
-        )
     subject, body = compose(problems, settings.alert_hostname)
-    mailer = Mailer.from_files(
-        Path(str(settings.alert_api_key_file)),
-        settings.alert_sender,
-        settings.alert_recipient,
-    )
     try:
+        mailer = mailer_for(settings)
+        if mailer is None:
+            raise SystemExit(
+                "there is something to report but no alert recipient is configured; "
+                "set NEBULA_ALERT_RECIPIENT and NEBULA_ALERT_SENDER, with "
+                "NEBULA_ALERT_API_KEY_FILE or NEBULA_ALERT_SMTP_HOST"
+            )
         message_id = mailer.send(subject=subject, body=body)
     except AlertNotSent as error:
         # Exit non-zero so the unit fails and OnFailure fires, which at least
@@ -391,15 +414,16 @@ def alert_unit_main() -> None:
 
     unit = sys.argv[1] if len(sys.argv) > 1 else "an unnamed unit"
     settings = get_settings()
-    if (
-        settings.alert_recipient is None
-        or settings.alert_api_key_file is None
-        or settings.alert_sender is None
-    ):
-        raise SystemExit(
-            f"{unit} failed, and no alert recipient is configured to report it; "
-            "set NEBULA_ALERT_RECIPIENT and NEBULA_ALERT_API_KEY_FILE"
-        )
+    try:
+        mailer = mailer_for(settings)
+    except AlertNotSent as error:
+        raise SystemExit(f"alert could not be sent: {error}") from error
+    if mailer is None:
+        # A joined server: the control plane asks its agent which units have
+        # failed and reports them (check_other_servers on the first server).
+        # Failing here too would only leave a second failed unit behind.
+        print(f"{unit} failed; no alert recipient here, so the first server reports it")
+        return
     body = "\n".join(
         [
             f"{unit} entered a failed state on {settings.alert_hostname}.",
@@ -410,11 +434,6 @@ def alert_unit_main() -> None:
             "",
             "Runbook: docs/runbooks/monitoring.md",
         ]
-    )
-    mailer = Mailer.from_files(
-        Path(str(settings.alert_api_key_file)),
-        settings.alert_sender,
-        settings.alert_recipient,
     )
     try:
         message_id = mailer.send(

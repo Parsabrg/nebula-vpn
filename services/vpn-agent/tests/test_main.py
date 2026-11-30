@@ -52,6 +52,8 @@ def test_agent_exposes_only_the_allowlisted_operation_surface() -> None:
         # (api/v1_relay.py, nebula-relay.path).
         "/v1/relay",
         "/v1/dns-tunnel",
+        # Read-only: which Nebula units have failed (api/v1_units.py).
+        "/v1/units/failed",
     }
 
 

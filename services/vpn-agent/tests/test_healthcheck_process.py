@@ -107,6 +107,7 @@ def _stub_all(
     units: list[Problem] | None = None,
     certs: list[Problem] | None = None,
     containers: list[Problem] | None = None,
+    others: list[Problem] | None = None,
     loops: tuple[tuple[str, bool | None, str], ...] = (),
     endpoints: tuple[EndpointCheck, ...] = (),
 ) -> None:
@@ -114,6 +115,7 @@ def _stub_all(
     monkeypatch.setattr(healthcheck, "check_units_are_active", lambda: units or [])
     monkeypatch.setattr(healthcheck, "check_certificates", lambda _s, _now: certs or [])
     monkeypatch.setattr(healthcheck, "check_containers_are_healthy", lambda: containers or [])
+    monkeypatch.setattr(healthcheck, "check_other_servers", lambda: others or [])
 
     async def _loops() -> tuple[tuple[str, bool | None, str], ...]:
         return loops
@@ -246,3 +248,33 @@ def test_a_corrupt_state_file_reads_as_no_timestamp(tmp_path: Path) -> None:
 
     assert fingerprint == "xray down"
     assert sent_at is None
+
+
+def test_other_servers_are_reported_as_the_control_plane_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[list[str]] = []
+
+    def _answer(argv: list[str], timeout: float = 15) -> _Completed:
+        seen.append(argv)
+        return _Completed("netherlands: nebula-xray.service failed\ntehran: unreachable\n")
+
+    monkeypatch.setattr(healthcheck, "_run", _answer)
+
+    problems = healthcheck.check_other_servers()
+
+    assert seen[0][-2:] == ["nebula-api", "server-problems"]
+    assert [p.subject for p in problems] == [
+        "server netherlands: nebula-xray.service failed",
+        "server tehran: unreachable",
+    ]
+
+
+def test_a_control_plane_that_cannot_be_asked_is_a_problem(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(healthcheck, "_run", lambda _argv, timeout=15: _Completed("", returncode=1))
+
+    assert [p.subject for p in healthcheck.check_other_servers()] == [
+        "the other servers could not be checked"
+    ]

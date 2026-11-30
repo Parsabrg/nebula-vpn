@@ -250,6 +250,13 @@ class Settings(BaseSettings):
     # mail provider. No default, since any default would be someone's domain.
     alert_sender: str | None = None
     alert_api_key_file: PurePosixPath | None = None
+    # Instead of Resend's API key: the deployment's own SMTP server (port 465
+    # is TLS from the start, any other port STARTTLS). install.sh sets these
+    # from the answers it was given for account mail.
+    alert_smtp_host: str | None = None
+    alert_smtp_port: int = Field(default=587, ge=1, le=65_535)
+    alert_smtp_username: str | None = None
+    alert_smtp_password_file: PurePosixPath | None = None
     alert_hostname: str = "vpn"
     # Survives reboots deliberately: /run is tmpfs, and losing this on every
     # boot would re-send every standing problem at boot time.
