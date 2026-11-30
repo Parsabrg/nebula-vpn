@@ -165,6 +165,9 @@ services:
       NEBULA_CDN_ORIGIN_PORT: ${NEBULA_CDN_ORIGIN_PORT:-8445}
       NEBULA_CDN_GRPC_PORT: ${NEBULA_CDN_GRPC_PORT:-8447}
       NEBULA_MAIL_DOMAIN: ${NEBULA_MAIL_DOMAIN:-}
+      # Whether a new server gets a DNS tunnel of its own (install.sh
+      # NEBULA_DNS_TUNNEL); the panel's Settings page overrides it once saved.
+      NEBULA_NEW_SERVER_DNS_TUNNEL: ${NEBULA_NEW_SERVER_DNS_TUNNEL:-true}
       NEBULA_ALLOWED_ORIGINS: ${NEBULA_ALLOWED_ORIGINS:?NEBULA_ALLOWED_ORIGINS must be set}
       # The Cloudflare-proxied hostname clients fall back to when this
       # server's own address is blocked. Optional: empty disables the route.

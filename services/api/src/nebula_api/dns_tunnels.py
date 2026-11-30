@@ -23,6 +23,7 @@ from uuid import UUID, uuid4
 import httpx
 from sqlalchemy import delete, select
 
+from nebula_api import deployment_settings
 from nebula_api.agent_client.client import (
     AgentClientBuilder,
     AgentRejected,
@@ -33,8 +34,9 @@ from nebula_api.agent_client.client import (
 from nebula_api.agent_client.models import SetDnsTunnelRequest
 from nebula_api.auth.audit import add_audit_event
 from nebula_api.db.engine import SessionFactory
-from nebula_api.dns_records import delegated_to, doh, tunnel_records
+from nebula_api.dns_records import delegated_to, doh, tunnel_records, url_host
 from nebula_api.models import DnsTunnel, VPNServer
+from nebula_api.settings import Settings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -135,6 +137,42 @@ async def set_tunnel(
             list(domains),
             tunnel.key if domains and tunnel else "",
         )
+
+
+def default_name(settings: Settings, server_code: str) -> str | None:
+    """t-<code> beside the API's name (api.example.org: t-<code>.example.org),
+    or None when the API's name gives no zone to put it in."""
+
+    host = url_host(settings.api_public_url)
+    if host is None or host.count(".") < 2:
+        return None
+    try:
+        return clean_names([f"t-{server_code}.{host.split('.', 1)[1]}"])[0]
+    except ValueError:
+        return None
+
+
+async def give_default(
+    session_factory: SessionFactory, settings: Settings, server_id: UUID
+) -> TunnelEntry | None:
+    """A new server's own DNS tunnel, so it offers every protocol from the
+    start: when the deployment gives one (panel Settings, or
+    NEBULA_NEW_SERVER_DNS_TUNNEL) and the server has none. Only where a server
+    first appears (enrollment, the first install): a tunnel an administrator
+    removed later stays removed."""
+
+    async with session_factory() as session:
+        if not (await deployment_settings.read(session, settings)).new_server_dns_tunnel:
+            return None
+        server = await session.get(VPNServer, server_id)
+        if server is None:
+            return None
+        code = server.code
+    name = default_name(settings, code)
+    tunnels = await list_tunnels(session_factory)
+    if name is None or any(e.server_id == server_id or name in e.domains for e in tunnels):
+        return None
+    return await set_tunnel(session_factory, server_id=server_id, domains=[name])
 
 
 async def push(

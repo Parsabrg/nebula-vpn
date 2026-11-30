@@ -7,7 +7,11 @@ const saveDeploymentSettings = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/settings-actions", () => ({ saveDeploymentSettings }));
 vi.mock("@/components/step-up-modal", () => ({ StepUpModal: () => null }));
 
-const initial = { accountRequestsEnabled: true, defaultDeviceLimit: 3 };
+const initial = {
+  accountRequestsEnabled: true,
+  defaultDeviceLimit: 3,
+  newServerDnsTunnel: true,
+};
 
 describe("DeploymentSettingsForm", () => {
   beforeEach(() => saveDeploymentSettings.mockReset());
@@ -55,5 +59,28 @@ describe("DeploymentSettingsForm", () => {
       defaultDeviceLimit: 5,
     });
     expect(await screen.findByText("5")).toBeInTheDocument();
+  });
+
+  it("turns the DNS tunnel for new servers off", async () => {
+    saveDeploymentSettings.mockResolvedValueOnce({
+      ok: true,
+      data: { ...initial, newServerDnsTunnel: false },
+    });
+    const user = userEvent.setup();
+    render(<DeploymentSettingsForm initial={initial} />);
+
+    expect(screen.getByText(/^On: each server you add/)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Turn off for new servers" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Turn off" }));
+
+    expect(saveDeploymentSettings).toHaveBeenCalledWith({
+      ...initial,
+      newServerDnsTunnel: false,
+    });
+    expect(
+      await screen.findByText(/^Off: servers you add get no DNS tunnel/),
+    ).toBeInTheDocument();
   });
 });

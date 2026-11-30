@@ -293,17 +293,19 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     return palette.textMuted;
   }
 
-  /// `de-fra-1 · 3 protocols`, pluralised, because "1 protocols" is the kind
-  /// of thing that makes a careful design look careless.
+  /// `3 protocols`, pluralised, because "1 protocols" is the kind of thing
+  /// that makes a careful design look careless. Not the server's code: the
+  /// name above already says which server, and a code means nothing to the
+  /// person reading it.
   static String _serverMeta(AppText text, AvailableServer server) {
     if (server.maintenance) {
-      return '${server.code} · ${text.serverUnderMaintenance}';
+      return text.serverUnderMaintenance;
     }
     // A group of this device's own links: how many, not an internal code.
     if (isOwnLinkCode(server.code) && server.publicHost.isEmpty) {
       return text.freeSubscriptionCount(server.profiles.length);
     }
-    return '${server.code} · ${text.protocolCount(server.profiles.length)}';
+    return text.protocolCount(server.profiles.length);
   }
 }
 

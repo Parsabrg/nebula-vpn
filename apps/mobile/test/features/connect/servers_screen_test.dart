@@ -171,14 +171,16 @@ void main() {
 
     expect(find.text('2 PERMITTED'), findsOneWidget);
     expect(find.text('Frankfurt'), findsOneWidget);
-    expect(find.text('de-fra-1 · 3 protocols'), findsOneWidget);
+    expect(find.text('3 protocols'), findsOneWidget);
+    // The server's code means nothing to the reader; the name says it.
+    expect(find.textContaining('de-fra-1'), findsNothing);
   });
 
   testWidgets('a server with one protocol is not "1 protocols"', (
     WidgetTester tester,
   ) async {
     await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
-    expect(find.text('fi-hel-1 · 1 protocol'), findsOneWidget);
+    expect(find.text('1 protocol'), findsOneWidget);
   });
 
   testWidgets('choosing a server shows that server\'s protocols', (

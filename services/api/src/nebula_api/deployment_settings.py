@@ -27,12 +27,14 @@ from nebula_api.settings import Settings
 
 REQUESTS_KEY = "account_requests_enabled"
 DEVICE_LIMIT_KEY = "default_device_limit"
+DNS_TUNNEL_KEY = "new_server_dns_tunnel"
 
 
 @dataclass(frozen=True)
 class DeploymentSettings:
     account_requests_enabled: bool
     default_device_limit: int
+    new_server_dns_tunnel: bool
 
 
 async def read(session: AsyncSession, settings: Settings) -> DeploymentSettings:
@@ -40,12 +42,15 @@ async def read(session: AsyncSession, settings: Settings) -> DeploymentSettings:
         row.key: row
         for row in (
             await session.scalars(
-                select(Setting).where(Setting.key.in_((REQUESTS_KEY, DEVICE_LIMIT_KEY)))
+                select(Setting).where(
+                    Setting.key.in_((REQUESTS_KEY, DEVICE_LIMIT_KEY, DNS_TUNNEL_KEY))
+                )
             )
         ).all()
     }
     requests = rows.get(REQUESTS_KEY)
     limit = rows.get(DEVICE_LIMIT_KEY)
+    tunnel = rows.get(DNS_TUNNEL_KEY)
     return DeploymentSettings(
         account_requests_enabled=(
             requests.boolean_value
@@ -57,6 +62,11 @@ async def read(session: AsyncSession, settings: Settings) -> DeploymentSettings:
             if limit is not None and limit.integer_value is not None
             else settings.default_device_limit
         ),
+        new_server_dns_tunnel=(
+            tunnel.boolean_value
+            if tunnel is not None and tunnel.boolean_value is not None
+            else settings.new_server_dns_tunnel
+        ),
     )
 
 
@@ -67,6 +77,8 @@ class SettingsBody(BaseModel):
     account_requests_enabled: bool
     # The settings table's own range; a user's limit is set on their page.
     default_device_limit: int = Field(ge=1, le=100)
+    # Left out (a panel from before it): unchanged.
+    new_server_dns_tunnel: bool | None = None
 
 
 def _sessions(request: Request) -> SessionFactory:
@@ -80,6 +92,7 @@ def _body(current: DeploymentSettings) -> SettingsBody:
     return SettingsBody(
         account_requests_enabled=current.account_requests_enabled,
         default_device_limit=current.default_device_limit,
+        new_server_dns_tunnel=current.new_server_dns_tunnel,
     )
 
 
@@ -112,6 +125,11 @@ async def save_settings(
             ),
             DEVICE_LIMIT_KEY: (current.default_device_limit, payload.default_device_limit),
         }
+        if payload.new_server_dns_tunnel is not None:
+            wanted[DNS_TUNNEL_KEY] = (
+                current.new_server_dns_tunnel,
+                payload.new_server_dns_tunnel,
+            )
         for key, (was, now) in wanted.items():
             if was == now:
                 continue

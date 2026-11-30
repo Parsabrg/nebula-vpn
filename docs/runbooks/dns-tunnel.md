@@ -41,6 +41,17 @@ phone -> ISP resolver -> ... -> NS for t1.<domain> = this server, port 53
 
 ## Turning it on
 
+**Every new server has one already.** A server that joins, and the first one,
+gets `t-<server code>` beside the API's name (API at `api.example.org`:
+`t-nl.example.org`), so it offers every protocol from the start. With a
+Cloudflare token the control plane makes its two records too; without one,
+Server health → DNS records lists them. Port 53 on the server's address must
+be free for it to answer (the installer warns when it is not). Turned off for
+servers added later in the panel's **Settings** (DNS tunnel for new servers),
+or with `NEBULA_DNS_TUNNEL=off` to the installer. Servers that existed before
+keep what they had; give one the default with
+`nebula-api set-dns-tunnel --server-code <code> --default`.
+
 **Admin panel:** Servers → Manage → **DNS tunnel**: type the name (for
 example `t1.example.org`) and Save. The dialog then lists the two records to
 add at the DNS provider, with a copy button, and checks them: the name is
@@ -51,6 +62,7 @@ delegated to this server, and something answers on port 53.
 ```sh
 nebula-api set-dns-tunnel --server-code <code> --domains t1.example.org
 nebula-api set-dns-tunnel --server-code <code> --domains ""   # off
+nebula-api set-dns-tunnel --server-code <code> --default      # t-<code>, if it has none
 ```
 
 **Installer:** `NEBULA_COTTENDNS_DOMAINS=t1.example.org` on the first server

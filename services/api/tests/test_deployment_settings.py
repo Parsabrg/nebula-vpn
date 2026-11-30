@@ -90,7 +90,11 @@ def _client(database: FakeDatabase, *, owner: bool = True) -> TestClient:
 def test_nothing_saved_means_open_requests_and_the_environments_limit() -> None:
     with _client(FakeDatabase()) as client:
         body = client.get("/v1/admin/settings").json()
-    assert body == {"account_requests_enabled": True, "default_device_limit": 3}
+    assert body == {
+        "account_requests_enabled": True,
+        "default_device_limit": 3,
+        "new_server_dns_tunnel": True,
+    }
 
 
 def test_an_owner_saves_them_and_each_change_is_audited() -> None:
@@ -102,13 +106,41 @@ def test_an_owner_saves_them_and_each_change_is_audited() -> None:
             headers=HEADERS,
         )
     assert response.status_code == 200
-    assert response.json() == {"account_requests_enabled": False, "default_device_limit": 5}
+    assert response.json() == {
+        "account_requests_enabled": False,
+        "default_device_limit": 5,
+        "new_server_dns_tunnel": True,
+    }
     assert database.rows["account_requests_enabled"].boolean_value is False
     assert database.rows["default_device_limit"].integer_value == 5
     assert sorted(event.reason_code for event in database.audited) == [
         "account_requests_enabled",
         "default_device_limit",
     ]
+
+
+def test_the_dns_tunnel_for_new_servers_is_saved_and_a_panel_without_it_keeps_it() -> None:
+    database = FakeDatabase()
+    with _client(database) as client:
+        client.post(
+            "/v1/admin/settings",
+            json={
+                "account_requests_enabled": True,
+                "default_device_limit": 3,
+                "new_server_dns_tunnel": False,
+            },
+            headers=HEADERS,
+        )
+    # A panel from before the setting sends only the first two.
+    with _client(database) as client:
+        kept = client.post(
+            "/v1/admin/settings",
+            json={"account_requests_enabled": True, "default_device_limit": 3},
+            headers=HEADERS,
+        ).json()
+    assert database.rows["new_server_dns_tunnel"].boolean_value is False
+    assert kept["new_server_dns_tunnel"] is False
+    assert [event.reason_code for event in database.audited] == ["new_server_dns_tunnel"]
 
 
 def test_an_unchanged_value_is_not_written_or_audited() -> None:
