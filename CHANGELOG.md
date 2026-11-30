@@ -67,6 +67,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- The reconciliation sweep no longer fails when a device connects to a server while the sweep
+  is repairing the same device (common right after a server joins): it leaves that device to
+  the connect and reports it as busy, so no alert is mailed for it.
 - Problems on any server are mailed without setup: `install.sh` turns alerts on for the first
   server (to the admin email, through Resend or the deployment's own SMTP server;
   `NEBULA_ALERT_EMAIL` for another address or `off`) and installs the health check. Joined servers,

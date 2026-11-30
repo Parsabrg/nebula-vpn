@@ -41,6 +41,7 @@ def sweep(problems: bool) -> SimpleNamespace:
         repair_failed=0,
         ambiguous=0,
         errored=0,
+        busy=0,
         servers=2,
         removed=1,
         kept=4,
