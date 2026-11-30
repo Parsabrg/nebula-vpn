@@ -33,10 +33,13 @@ if TYPE_CHECKING:
 
 DOH = "https://cloudflare-dns.com/dns-query"
 UNKNOWN_ADDRESS = "<this server's address>"
-_TYPES = {"A": 1, "NS": 2, "CNAME": 5}
+_TYPES = {"A": 1, "NS": 2, "CNAME": 5, "TXT": 16}
 
-Kind = Literal["A", "NS"]
-Purpose = Literal["control-plane", "server", "cdn", "dns-tunnel"]
+Kind = Literal["A", "NS", "TXT"]
+# Published when account mail is sent: receivers trust mail with a DMARC
+# policy, and "none" changes nothing but that (docs/runbooks/mail-authentication.md).
+DMARC = "v=DMARC1; p=none"
+Purpose = Literal["control-plane", "server", "cdn", "dns-tunnel", "mail"]
 
 
 @dataclass(frozen=True)
@@ -169,6 +172,8 @@ def needed(
         for domain in tunnel.domains:
             for record in tunnel_records(domain, address, tunnel.server_code):
                 add(record)
+    if mail := settings.mail_domain.strip().lower():
+        add(Record(f"_dmarc.{mail}", "TXT", DMARC, "mail", server_code=control_code))
     return list(found.values())
 
 
@@ -222,6 +227,12 @@ def judge(record: Record, found: list[str]) -> Status:
 
     if not found:
         return Status(record, False, found, f"{record.name} has no {record.type} record yet")
+    if record.type == "TXT":
+        # Any DMARC policy will do: one the administrator wrote is theirs.
+        policies = [f for f in found if f.strip('"').lower().startswith("v=dmarc1")]
+        if policies:
+            return Status(record, True, found, "a DMARC policy is published")
+        return Status(record, False, found, "no DMARC policy among its TXT records")
     if record.proxied:
         # A proxied name answers with the CDN's addresses, never the server's.
         if record.value in found:

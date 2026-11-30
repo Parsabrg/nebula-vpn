@@ -100,7 +100,13 @@ describe("DnsRecordsView", () => {
         provider: "cloudflare",
         items: [panel],
         applied: [
-          { name: panel.name, type: "A", change: "created", detail: "created" },
+          {
+            name: panel.name,
+            type: "A",
+            change: "created",
+            detail: "created",
+            ok: true,
+          },
         ],
       },
     });
@@ -130,5 +136,61 @@ describe("DnsRecordsView", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The API did not answer.",
     );
+  });
+
+  it("sets the CDN route up again when every record is in place", async () => {
+    checkDnsRecords.mockResolvedValueOnce({
+      ok: true,
+      data: { provider: "cloudflare", items: [panel] },
+    });
+    applyDnsRecords.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        provider: "cloudflare",
+        items: [panel],
+        applied: [
+          {
+            name: "cdn.example.org",
+            type: "origin rules",
+            change: "created",
+            detail: "cdn.example.org to the server's port",
+            ok: true,
+          },
+          {
+            name: "cdn.example.org",
+            type: "websockets",
+            change: null,
+            detail: "websockets already on",
+            ok: true,
+          },
+          {
+            name: "cdn.example.org",
+            type: "cdn",
+            change: null,
+            detail: "Cloudflare refused it",
+            ok: false,
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    render(<DnsRecordsView />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Set up again at Cloudflare" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Set up again" }));
+
+    expect(
+      await screen.findByText(
+        /✓ origin rules cdn\.example\.org: created at Cloudflare: cdn\.example\.org to the server's port/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/· websockets cdn\.example\.org: websockets already on/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/✗ cdn cdn\.example\.org: Cloudflare refused it/),
+    ).toBeInTheDocument();
   });
 });

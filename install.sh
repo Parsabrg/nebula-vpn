@@ -17,9 +17,10 @@
 # for the site REALITY borrows (default www.speedtest.net).
 # Optional: NEBULA_ADMIN_ALLOW (addresses that may open the admin panel;
 # default any), NEBULA_WG_CLIENT_POOL (WireGuard's range on a new install),
-# NEBULA_CLOUDFLARE_DNS_TOKEN (a Cloudflare API token with Zone:Read and
-# DNS:Edit: the control plane then makes its DNS records itself; kept in the
-# secrets folder, so later runs keep it),
+# NEBULA_CLOUDFLARE_DNS_TOKEN (a Cloudflare API token, docs/runbooks/
+# dns-records.md: the control plane then makes its DNS records and CDN route
+# itself; kept in the secrets folder, so later runs keep it),
+# NEBULA_CDN_NAME (the CDN route's name: cdn.<domain> with a token, or "off"),
 # NEBULA_XRAY_HYSTERIA_HOP_PORTS (Hysteria2's hopping range, or empty for none),
 # NEBULA_ALERT_EMAIL (where problems on any server are mailed: the admin
 # email by default, or "off").
@@ -499,6 +500,32 @@ PANEL=panel.$NEBULA_DOMAIN; APIHOST=api.$NEBULA_DOMAIN
 if [ -n "$JOIN_URL" ]; then CERTNAME=$NEBULA_DOMAIN; NAMES=("$NEBULA_DOMAIN"); else
   CERTNAME=$PANEL; NAMES=("$NEBULA_DOMAIN" "$PANEL" "$APIHOST"); fi
 CERT=/etc/letsencrypt/live/$CERTNAME
+# The CDN route (infrastructure/nginx/README.md): a Cloudflare-proxied name
+# for apps that cannot reach this server's own address. With a Cloudflare
+# token the control plane makes all of it -- the record, the rules, the
+# zone's settings -- so a first server gets cdn.<domain> unless
+# NEBULA_CDN_NAME names another or says "off". Without a token it is off
+# unless named (and then made at Cloudflare by hand).
+CDN=""
+if [ -z "$JOIN_URL" ]; then
+  if [ -z "${NEBULA_CDN_NAME:-}" ] && { [ -n "${NEBULA_CLOUDFLARE_DNS_TOKEN:-}" ] || [ -s $SECRETS/cloudflare_dns_token ]; }; then
+    # One label under the zone: Cloudflare's free certificate covers
+    # *.<zone> and nothing deeper. vpn.example.org -> cdn-vpn.example.org;
+    # a domain that is itself the zone (example.org) -> cdn.example.org.
+    if [[ $NEBULA_DOMAIN == *.*.* ]]; then
+      NEBULA_CDN_NAME=cdn-${NEBULA_DOMAIN%%.*}.${NEBULA_DOMAIN#*.}
+    else
+      NEBULA_CDN_NAME=cdn.$NEBULA_DOMAIN
+    fi
+  fi
+  if [ -n "${NEBULA_CDN_NAME:-}" ]; then
+    NEBULA_CDN_NAME=${NEBULA_CDN_NAME,,}
+    [ "$NEBULA_CDN_NAME" = off ] || [[ $NEBULA_CDN_NAME =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] \
+      || die "NEBULA_CDN_NAME '$NEBULA_CDN_NAME' is not a domain name (or off)"
+    remember NEBULA_CDN_NAME "$NEBULA_CDN_NAME"
+    [ "$NEBULA_CDN_NAME" = off ] || CDN=$NEBULA_CDN_NAME
+  fi
+fi
 # New installs also serve the panel, API and XHTTP on TCP 443 (nginx picks the
 # site by name) and Hysteria2 on UDP 443. An existing server keeps the ports
 # its apps know (docs/runbooks/port-443.md).
@@ -665,6 +692,28 @@ routes="https://$APIHOST:8444,https://$NEBULA_DOMAIN:8445"
 envval() { sed -n "s/^$1=//p" $ETC/compose.env | tail -1; }
 was=$(envval NEBULA_API_ROUTES)
 setenv NEBULA_API_ROUTES "${was:-$routes}"
+# The CDN name joins the names the API serves the route on and the routes
+# apps learn; one an administrator listed already stays where it is.
+# Written every run (setenv moves a line to the end), so a rerun leaves the
+# file as it was.
+if [ -n "$CDN" ]; then
+  was=$(envval NEBULA_CDN_HOST)
+  [[ ",$was," == *",$CDN,"* ]] || was=${was:+$was,}$CDN
+  setenv NEBULA_CDN_HOST "$was"
+  was=$(envval NEBULA_API_ROUTES)
+  [[ ",$was," == *",https://$CDN,"* ]] || was="$was,https://$CDN"
+  setenv NEBULA_API_ROUTES "$was"
+fi
+# Where Cloudflare sends the CDN names' gRPC: the inbound's own port.
+grpc=$( { [ -f $ETC/agent.env ] && sed -n 's/^NEBULA_XRAY_GRPC_PORT=//p' $ETC/agent.env | tail -1; } || true)
+setenv NEBULA_CDN_GRPC_PORT "${grpc:-8447}"
+# The domain account mail comes from, whose DMARC record the deployment
+# needs; none when mail is off.
+if [ "$NEBULA_EMAIL_MODE" = skip ]; then
+  sed -i '/^NEBULA_MAIL_DOMAIN=/d' $ETC/compose.env
+else
+  mail=${NEBULA_EMAIL_FROM##*@}; setenv NEBULA_MAIL_DOMAIN "${mail%%>*}"
+fi
 # What relay servers report in with (docs/runbooks/relay.md): made once and
 # kept, so relays already reporting keep working. Each relay's agent is given
 # it when the control plane sets the relay up.
@@ -786,8 +835,11 @@ dns_ok() {
 }
 # With a Cloudflare token the control plane makes the records itself
 # (docs/runbooks/dns-records.md); whatever it cannot, the loop below asks for.
-if [ -z "$JOIN_URL" ] && [ -s $SECRETS/cloudflare_dns_token ] && ! dns_ok >/dev/null; then
-  compose exec -T api nebula-api dns-records --apply || warn "Cloudflare did not take every record"
+# Every run: it changes only what is wrong, and also makes the CDN names'
+# rules and the mail domain's DMARC record. A name it just made can take a
+# minute to show in the public DNS, so the wait below decides, not its answer.
+if [ -z "$JOIN_URL" ] && [ -s $SECRETS/cloudflare_dns_token ]; then
+  compose exec -T api nebula-api dns-records --apply || true
   for _ in $(seq 1 12); do dns_ok >/dev/null && break; sleep 5; done
 fi
 # A joining server asks the control plane for its own name with its join
@@ -821,6 +873,10 @@ done
 ok "names point at $PUBLIC_IP"
 
 step "Certificate"
+# The certificate's check arrives on port 80. The firewall step below opens
+# it too, but a server whose firewall is already on (a reinstall after
+# --uninstall) would refuse the check before getting there.
+ufw allow 80/tcp comment nebula >/dev/null 2>&1 || true
 install -d /var/www/nebula-acme /etc/nginx/snippets
 # Who may open the admin panel and the admin API: NEBULA_ADMIN_ALLOW, addresses
 # or ranges separated by commas; "any" (the default) is everyone. Saved like
@@ -885,10 +941,22 @@ if [ ! -f $CERT/fullchain.pem ]; then
        DNS records above must point here. (A domain filtered in the server's own country cannot pass.)"
   rm -f /etc/nginx/sites-available/nebula-acme
 fi
+# The CDN name on the same certificate, as its own step: its check comes
+# through Cloudflare, and a zone that will not pass it yet must not stop the
+# rest. Cloudflare checks this certificate for that name (the rule the
+# control plane makes), so the route waits for it.
+if [ -n "$CDN" ] && ! openssl x509 -in $CERT/fullchain.pem -noout -ext subjectAltName 2>/dev/null \
+    | tr ', ' '\n\n' | grep -qx "DNS:$CDN"; then
+  domains=(); for h in "${NAMES[@]}" "$CDN"; do domains+=(-d "$h"); done
+  certbot certonly --webroot -w /var/www/nebula-acme --cert-name "$CERTNAME" "${domains[@]}" --expand \
+    --email "$NEBULA_ADMIN_EMAIL" --agree-tos --no-eff-email --non-interactive -q \
+    && ok "certificate covers $CDN" \
+    || warn "the certificate does not cover $CDN yet, so the CDN route will not work; rerun ./install.sh in a few minutes"
+fi
 ln -sf /etc/nginx/sites-available/nebula /etc/nginx/sites-enabled/nebula
 cp "$REPO/infrastructure/nginx/nebula-ratelimit.conf" /etc/nginx/conf.d/
 cp "$REPO/infrastructure/nginx/cloudflare-real-ip.conf" /etc/nginx/snippets/
-sed -e "s/vpn.example.com/$NEBULA_DOMAIN/g" -e "s#live/$NEBULA_DOMAIN/#live/$CERTNAME/#g" -e "s/ cdn.example.com//" \
+sed -e "s/vpn.example.com/$NEBULA_DOMAIN/g" -e "s#live/$NEBULA_DOMAIN/#live/$CERTNAME/#g" -e "s/ cdn.example.com/${CDN:+ $CDN}/" \
   -e "s#location /xhttp {#location $XHTTP_PATH {#" -e "s#location /ws {#location $WS_PATH {#" -e "s#location /grpc/ {#location /$GRPC_NAME/ {#" \
   "$REPO/infrastructure/nginx/xray-8445.conf" > /etc/nginx/conf.d/xray-8445.conf
 # Each TLS site also on 443; nginx chooses between them by the name asked for.
