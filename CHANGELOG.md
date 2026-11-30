@@ -31,6 +31,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Connecting to a server far from the control plane (Tehran) no longer fails with "An Xray
   operation is already in progress": the app's second route got that answer while the first was
   still being served, took it, and dropped the one that worked. It now waits for the first.
+- The server address can be typed as a plain name (`vpn.example.org`): the app adds `https://`
+  and, with no port typed, tries 443 and then the installer's API ports (8444, 8445).
+- The line under a sign-in screen's title is a plain sentence in every look; in the minimal look
+  it was small capitals in mono and hard to read.
 - The DNS tunnel connects in about half the time: a connect tests its resolvers once each
   with a short timeout, as the resolver scan does, instead of waiting ~45 s on slow ones.
 - "Block ads" in Settings (Routing) blocks ads and trackers on every server and protocol;
