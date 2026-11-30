@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     # The domain account mail is sent from, when mail is sent: its DMARC
     # record is one of the records the deployment needs. Empty: none.
     mail_domain: str = ""
+    # Whether a server that joins (and the first one, from install.sh) gets a
+    # DNS tunnel of its own, t-<code> beside the API's name. The panel's
+    # Settings page overrides it once saved (deployment_settings.py).
+    new_server_dns_tunnel: bool = True
     # Names on a web host (Vercel, Netlify) whose rewrite forwards plain HTTP
     # requests here; only XHTTP crosses one. Comma-separated. See cdn.py.
     front_hosts: str = ""

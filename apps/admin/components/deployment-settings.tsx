@@ -8,8 +8,9 @@ import {
 import { MutationButton } from "./mutation-button";
 
 /**
- * Whether people may ask for an account, and the device limit new accounts
- * get. Each change asks for a fresh code and is in the audit log.
+ * Whether people may ask for an account, the device limit new accounts get,
+ * and whether new servers get a DNS tunnel. Each change asks for a fresh code
+ * and is in the audit log.
  */
 export function DeploymentSettingsForm({
   initial,
@@ -21,6 +22,7 @@ export function DeploymentSettingsForm({
     String(initial.defaultDeviceLimit),
   );
   const open = settings.accountRequestsEnabled;
+  const tunnel = settings.newServerDnsTunnel;
 
   return (
     <>
@@ -94,6 +96,38 @@ export function DeploymentSettingsForm({
             setSettings(saved);
             setDraftLimit(String(saved.defaultDeviceLimit));
           }}
+        />
+      </section>
+
+      <section className="status-card" aria-labelledby="tunnel-setting">
+        <h2 id="tunnel-setting">DNS tunnel for new servers</h2>
+        <p className="status-card__desc">
+          {tunnel
+            ? "On: each server you add gets a DNS tunnel of its own (t-<server> beside the API's name), so it offers every protocol from the start. With a Cloudflare token its records are made too."
+            : "Off: servers you add get no DNS tunnel; give one to a server under Servers, DNS tunnel."}{" "}
+          Servers you already have keep theirs as they are.
+        </p>
+        <MutationButton
+          triggerLabel={
+            tunnel ? "Turn off for new servers" : "Turn on for new servers"
+          }
+          triggerClassName="button"
+          confirmTitle="DNS tunnel for new servers"
+          confirmLabel={tunnel ? "Turn off" : "Turn on"}
+          confirmBody={
+            <p>
+              {tunnel
+                ? "Servers added from now on get no DNS tunnel."
+                : "Servers added from now on get a DNS tunnel of their own."}
+            </p>
+          }
+          action={() =>
+            saveDeploymentSettings({
+              ...settings,
+              newServerDnsTunnel: !tunnel,
+            })
+          }
+          onSuccess={setSettings}
         />
       </section>
     </>

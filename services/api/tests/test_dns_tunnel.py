@@ -200,3 +200,66 @@ def test_the_list_and_the_check(calls: Calls) -> None:
     ]
     assert [c["ok"] for c in checked["checks"]] == [True, False]
     assert missing.status_code == 404
+
+
+def test_a_new_server_s_default_name_sits_beside_the_api() -> None:
+    from nebula_api.dns_tunnels import default_name
+
+    settings = Settings(env="test", api_public_url="https://api.example.org:8445")
+    assert default_name(settings, "Netherlands") == "t-netherlands.example.org"
+    # No zone to put it in: the API's name is the zone itself.
+    assert default_name(Settings(env="test", api_public_url="https://example.org"), "x") is None
+
+
+def test_a_new_server_gets_the_default_only_when_it_has_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    import nebula_api.dns_tunnels as tunnels
+    from nebula_api.deployment_settings import DeploymentSettings
+
+    server_id, other_id = uuid4(), uuid4()
+    settings = Settings(env="test", api_public_url="https://api.example.org")
+    existing: list[TunnelEntry] = []
+    made: list[list[str]] = []
+    on = {"value": True}
+
+    class Session:
+        async def get(self, _model: object, wanted: UUID) -> object | None:
+            return SimpleNamespace(code="nl") if wanted == server_id else None
+
+    @asynccontextmanager
+    async def sessions():  # type: ignore[no-untyped-def]
+        yield Session()
+
+    async def read(_session: object, _settings: Settings) -> DeploymentSettings:
+        return DeploymentSettings(True, 3, on["value"])
+
+    async def listed(_sessions: object) -> list[TunnelEntry]:
+        return existing
+
+    async def set_tunnel(_sessions: object, *, server_id: UUID, domains: list[str]) -> TunnelEntry:
+        made.append(domains)
+        return TunnelEntry(server_id, "nl", "nl.example.org", domains, "k")
+
+    monkeypatch.setattr("nebula_api.deployment_settings.read", read)
+    monkeypatch.setattr(tunnels, "list_tunnels", listed)
+    monkeypatch.setattr(tunnels, "set_tunnel", set_tunnel)
+
+    def give() -> TunnelEntry | None:
+        return asyncio.run(tunnels.give_default(sessions, settings, server_id))  # type: ignore[arg-type]
+
+    given = give()
+    assert given is not None and given.domains == ["t-nl.example.org"]
+    on["value"] = False
+    assert give() is None  # turned off for new servers
+    on["value"] = True
+    existing.append(TunnelEntry(server_id, "nl", "nl.example.org", ["mine.example.org"], "k"))
+    assert give() is None  # it has one already
+    existing[:] = [TunnelEntry(other_id, "de", "de.example.org", ["t-nl.example.org"], "k")]
+    assert give() is None  # the name is another server's
+    assert made == [["t-nl.example.org"]]

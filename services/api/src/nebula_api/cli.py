@@ -49,7 +49,7 @@ from nebula_api.dns_profiles import ResolverHealth
 from nebula_api.dns_records import check as check_dns_records
 from nebula_api.dns_records import needed as needed_dns_records
 from nebula_api.dns_records import servers as dns_record_servers
-from nebula_api.dns_tunnels import clean_names, list_tunnels, set_tunnel
+from nebula_api.dns_tunnels import clean_names, give_default, list_tunnels, set_tunnel
 from nebula_api.dns_tunnels import push as push_dns_tunnel
 from nebula_api.dns_tunnels import push_all as push_all_dns_tunnels
 from nebula_api.enrollment.service import EnrollmentService, certificate_hostnames
@@ -323,6 +323,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="keep this key (a tunnel moved here from a server's own settings)",
+    )
+    dns_tunnel.add_argument(
+        "--default",
+        action="store_true",
+        help="the tunnel a new server gets (t-<code>), only if it has none and the "
+        "deployment gives new servers one (install.sh, on the first server)",
     )
     commands.add_parser(
         "push-dns-tunnels",
@@ -969,7 +975,9 @@ def _enrollment_service(settings: Settings, engine: AsyncEngine) -> EnrollmentSe
     )
 
 
-async def run_set_dns_tunnel(*, server_code: str, domains: str, key_file: Path | None) -> int:
+async def run_set_dns_tunnel(
+    *, server_code: str, domains: str, key_file: Path | None, default: bool = False
+) -> int:
     try:
         names = clean_names(domains.split(","))
         key = (
@@ -994,7 +1002,14 @@ async def run_set_dns_tunnel(*, server_code: str, domains: str, key_file: Path |
         if server_id is None:
             print(f"set-dns-tunnel: no server {server_code}", file=sys.stderr)
             return 1
-        await set_tunnel(sessions, server_id=server_id, domains=names, key=key)
+        if default:
+            given = await give_default(sessions, settings, server_id)
+            if given is None:
+                print(f"{server_code}: unchanged (it has a tunnel, or new servers get none)")
+                return 0
+            names = given.domains
+        else:
+            await set_tunnel(sessions, server_id=server_id, domains=names, key=key)
         applied = await push_dns_tunnel(
             sessions, _agents_keeping_counters(settings, engine), server_id
         )
@@ -1732,6 +1747,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     server_code=arguments.server_code,
                     domains=arguments.domains,
                     key_file=arguments.key_file,
+                    default=arguments.default,
                 )
             )
         if arguments.command == "push-relays":

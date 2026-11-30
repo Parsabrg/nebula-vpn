@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- The server list names each server once: the line under its name says how many protocols it
+  has, not its internal code.
 - Asking for an account on a server that has closed requests says so, in every language, instead
   of a generic refusal.
 - Picking another protocol or server while connected now switches to it: the app disconnects
@@ -42,6 +44,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- Settings: "DNS tunnel for new servers", on by default.
 - New Settings page (owners): close or reopen account requests, and set the device limit new
   accounts get. Both used to need the server's environment file, and requests could not be closed
   at all. Each change asks for a fresh code and is in the audit log.
@@ -67,6 +70,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- Every new server, joined or first, gets a DNS tunnel of its own (`t-<code>` beside the API's
+  name) and so offers every protocol from the start; with a Cloudflare token its records are made
+  too. Off with `NEBULA_DNS_TUNNEL=off` or in the panel's Settings. Existing servers keep what they
+  have (`nebula-api set-dns-tunnel --default` gives one the default). A joined server's name in the
+  apps starts with a capital letter. Needs the database migration (`migrate`).
 - The reconciliation sweep no longer fails when a device connects to a server while the sweep
   is repairing the same device (common right after a server joins): it leaves that device to
   the connect and reports it as busy, so no alert is mailed for it.

@@ -23,7 +23,10 @@
 # NEBULA_CDN_NAME (the CDN route's name: cdn.<domain> with a token, or "off"),
 # NEBULA_XRAY_HYSTERIA_HOP_PORTS (Hysteria2's hopping range, or empty for none),
 # NEBULA_ALERT_EMAIL (where problems on any server are mailed: the admin
-# email by default, or "off").
+# email by default, or "off"),
+# NEBULA_DNS_TUNNEL (whether each new server, this one included, gets a DNS
+# tunnel of its own, t-<server>.<zone>: "on" by default, or "off"; the panel's
+# Settings page changes it later, and Servers, DNS tunnel each server's).
 #
 # Rebuilding a lost server from a backup, on a fresh one:
 #   sudo ./install.sh --restore nebula-backup-<time>.tar.gz.age
@@ -714,6 +717,12 @@ if [ "$NEBULA_EMAIL_MODE" = skip ]; then
 else
   mail=${NEBULA_EMAIL_FROM##*@}; setenv NEBULA_MAIL_DOMAIN "${mail%%>*}"
 fi
+# Whether new servers get a DNS tunnel of their own (NEBULA_DNS_TUNNEL).
+NEBULA_DNS_TUNNEL=${NEBULA_DNS_TUNNEL:-$(sed -n 's/^NEBULA_DNS_TUNNEL=//p' "$STATE" 2>/dev/null | tail -1 || true)}
+NEBULA_DNS_TUNNEL=${NEBULA_DNS_TUNNEL:-on}
+case "$NEBULA_DNS_TUNNEL" in on|off) ;; *) die "NEBULA_DNS_TUNNEL is on or off, not '$NEBULA_DNS_TUNNEL'" ;; esac
+remember NEBULA_DNS_TUNNEL "$NEBULA_DNS_TUNNEL"
+setenv NEBULA_NEW_SERVER_DNS_TUNNEL "$([ "$NEBULA_DNS_TUNNEL" = on ] && echo true || echo false)"
 # What relay servers report in with (docs/runbooks/relay.md): made once and
 # kept, so relays already reporting keep working. Each relay's agent is given
 # it when the control plane sets the relay up.
@@ -1438,6 +1447,7 @@ if [ ! -f $SECRETS/agent_tls_key ]; then
     || die "enrolling this server failed: the token may be used or expired (make a new one with Add server)"
   # Its code on the control plane, for the commands --configure prints.
   remember NEBULA_SERVER_CODE "$(sed -n 's/^enrolled as //p' <<<"$enrolled")"
+  JUST_ENROLLED=1
   chmod 0644 $SECRETS/agent_ca $SECRETS/agent_tls_cert
 fi
 for p in "${CLOSE_PORTS[@]}"; do
@@ -1514,7 +1524,17 @@ if [ -n "$COTTENDNS_DOMAIN" ]; then
   else
     warn "set this server's DNS tunnel ($COTTENDNS_DOMAIN) in the admin panel: Servers, DNS tunnel"
   fi
+elif [ -z "$JOIN_URL" ] && ! grep -q '^NEBULA_DNS_TUNNEL_GIVEN=' "$STATE" 2>/dev/null; then
+  # The first server's own tunnel, as every joining server gets one; once
+  # only, so a tunnel removed in the panel stays removed on later runs.
+  if api set-dns-tunnel --server-code "$server" --default; then
+    remember NEBULA_DNS_TUNNEL_GIVEN 1
+    [ -s $SECRETS/cloudflare_dns_token ] && { api dns-records --apply >/dev/null || true; }
+  fi
 fi
+# A new server gets a DNS tunnel (unless the deployment says otherwise),
+# which answers only on port 53 of this server's address.
+[ -z "${JUST_ENROLLED:-}" ] || [ -n "$DNS_TUNNEL_PORT" ]   || warn "port 53 on this server's address is in use, so its DNS tunnel cannot answer: free it, or remove the tunnel in the admin panel (Servers, DNS tunnel)"
 
 step "Checking what clients will see"
 # Right after the restarts above, a connection to this host's own address can

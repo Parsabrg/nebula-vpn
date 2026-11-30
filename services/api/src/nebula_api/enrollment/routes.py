@@ -12,12 +12,14 @@ certificate's contents come from the token rather than from the request.
 
 import logging
 from typing import Annotated, cast
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
-from nebula_api import dns_provider, dns_records
+from nebula_api import dns_provider, dns_records, dns_tunnels
 from nebula_api.auth.admin_authorization import authorize_admin_mutation
 from nebula_api.auth.http import apply_auth_response_headers
+from nebula_api.db.engine import SessionFactory
 from nebula_api.enrollment.schemas import (
     EnrollNodeRequest,
     EnrollNodeResponse,
@@ -108,12 +110,47 @@ async def enroll_node(
             status_code=status.HTTP_400_BAD_REQUEST, detail=_GENERIC_DETAIL
         ) from None
 
+    if enrolled.created:
+        address = payload.agent_host or (request.client.host if request.client else "")
+        await _give_dns_tunnel(request, settings, enrolled.server_id, address)
     return EnrollNodeResponse(
         server_id=enrolled.server_id,
         label=enrolled.label,
         certificate=enrolled.certificate_pem,
         ca_certificate=enrolled.ca_certificate_pem,
     )
+
+
+async def _give_dns_tunnel(
+    request: Request, settings: Settings, server_id: UUID, address: str
+) -> None:
+    """A new server's own DNS tunnel and, with a Cloudflare token, its two
+    records. Never fails the enrollment: what is missing shows in the panel
+    (Servers, DNS tunnel; Server health, DNS records) to be fixed there."""
+
+    sessions = cast(SessionFactory | None, getattr(request.app.state, "dns_tunnel_sessions", None))
+    if sessions is None:
+        return
+    try:
+        tunnel = await dns_tunnels.give_default(sessions, settings, server_id)
+        secret = dns_provider.token(settings)
+        if tunnel is None or secret is None or not dns_records.public_ip(address):
+            return
+        records = [
+            record
+            for name in tunnel.domains
+            for record in dns_records.tunnel_records(name, address, tunnel.server_code)
+        ]
+        for result in await dns_provider.apply(secret, records):
+            _LOGGER.info(
+                "dns tunnel record for %s: %s %s (%s)",
+                tunnel.server_code,
+                result.record.type,
+                result.record.name,
+                result.detail,
+            )
+    except Exception:
+        _LOGGER.exception("the new server's DNS tunnel was not set up")
 
 
 def join_name(settings: Settings, ticket: JoinTicket) -> str | None:

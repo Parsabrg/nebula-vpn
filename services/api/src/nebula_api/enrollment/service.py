@@ -84,6 +84,8 @@ class EnrolledNode:
     label: str
     certificate_pem: str
     ca_certificate_pem: str
+    # A server that did not exist before (not a rebuild).
+    created: bool = False
 
 
 class EnrollmentService:
@@ -268,6 +270,7 @@ class EnrollmentService:
             if rebuilt is not None and server is None:
                 # The server was removed after the token was made.
                 raise EnrollmentRejected()
+            created = server is None
             if server is not None:
                 # Its name, users, relays and protocols stay; only the node changes.
                 server.public_host = public_host
@@ -280,7 +283,9 @@ class EnrollmentService:
                 server = VPNServer(
                     id=uuid4(),
                     code=row.label,
-                    display_name=row.label,
+                    # What the apps show: "Netherlands", not the label's
+                    # "netherlands". Renamed in the panel at will.
+                    display_name=row.label[:1].upper() + row.label[1:],
                     public_host=public_host,
                     agent_host=agent_host,
                     agent_port=agent_port,
@@ -349,6 +354,7 @@ class EnrollmentService:
         return EnrolledNode(
             server_id=server_id,
             label=row.label,
+            created=created,
             certificate_pem=certificate.decode("ascii"),
             # The CA the node trusts for clients; the node CA when none given.
             ca_certificate_pem=(client_authority_pem or authority.certificate_pem()).decode(
