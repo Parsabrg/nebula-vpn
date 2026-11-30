@@ -19,8 +19,8 @@ _INTEGER = (
 
 
 def _constraints(boolean: str) -> None:
-    op.drop_constraint("ck_settings_key_allowlist", "settings", type_="check")
-    op.drop_constraint("ck_settings_key_value_type_pair", "settings", type_="check")
+    op.drop_constraint(op.f("ck_settings_key_allowlist"), "settings", type_="check")
+    op.drop_constraint(op.f("ck_settings_key_value_type_pair"), "settings", type_="check")
     op.create_check_constraint(
         op.f("ck_settings_key_allowlist"), "settings", f"key IN ({_INTEGER}, {boolean})"
     )
