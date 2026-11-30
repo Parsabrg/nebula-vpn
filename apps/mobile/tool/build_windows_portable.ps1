@@ -77,7 +77,8 @@ try {
         throw "Flutter did not produce its Windows executable at the expected x64 release path."
     }
 
-    $destination = Join-Path $appRoot $OutputDirectory
+    # Combine keeps an absolute -OutputDirectory as given; Join-Path would glue it on.
+    $destination = [System.IO.Path]::Combine($appRoot, $OutputDirectory)
     New-Item -ItemType Directory -Path $destination -Force | Out-Null
     $staging = Join-Path $destination "NebulaVPN-windows-x64-portable"
     if (Test-Path -LiteralPath $staging) {
