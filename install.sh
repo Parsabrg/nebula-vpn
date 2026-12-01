@@ -28,7 +28,12 @@
 # tunnel of its own, the first free tN.<zone>: "on" by default, or "off"; the panel's
 # Settings page changes it later, and Servers, DNS tunnel each server's),
 # NEBULA_DNS_UPSTREAMS (a joined server's resolver upstreams, as dnsproxy -u
-# options: DNS over HTTPS and over TCP to 1.1.1.1/8.8.8.8 by default).
+# options: DNS over HTTPS and over TCP to 1.1.1.1/8.8.8.8 by default),
+# NEBULA_SSH_KEY_ONLY ("yes" turns SSH password login off, only once this
+# login used a key or a new key made here was saved; "no" keeps passwords;
+# asked when unset, "no" without a terminal),
+# NEBULA_ALERT_TRAFFIC_GB_PER_DAY (alert when the server moves more than this
+# in and out a day: 300 by default, 0 is off).
 #
 # Rebuilding a lost server from a backup, on a fresh one:
 #   sudo ./install.sh --restore nebula-backup-<time>.tar.gz.age
@@ -304,7 +309,7 @@ get() { if [ -n "$PAYLOAD" ]; then cp "$PAYLOAD/$(basename "$2")" "$1"; else fet
 # Whether this server reaches the internet over IPv6. Where it does not, its
 # resolver must not answer IPv6 addresses: clients try those first, through
 # the tunnel to a server that cannot reach them, and fail (curl outright,
-# browsers after a slow fallback; Netherlands and Tehran, 2026-12-01).
+# browsers after a slow fallback).
 reaches_ipv6() {
   curl -6 -fsS -m 6 -o /dev/null https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null \
     || curl -6 -fsS -m 6 -o /dev/null https://www.google.com/generate_204 2>/dev/null
@@ -642,6 +647,73 @@ apt-get -qq install -y ca-certificates curl openssl nginx certbot wireguard-tool
 # and M-5): fail2ban's sshd jail (on by default in Debian/Ubuntu), security
 # updates installed daily, and swap on a small server with none.
 systemctl enable --now fail2ban >/dev/null 2>&1 || warn "fail2ban did not start: journalctl -u fail2ban"
+# SSH password login: the operator's choice, never made for them. Off is
+# safer (a password is something anyone can keep guessing), but only a key
+# the operator actually holds may replace it: a key a provider put on the
+# server at creation may be one they no longer have. So passwords go only
+# when this very login used a key, or after the operator has saved a new key
+# made here (shown once, then deleted from the server, like the backup key).
+# NEBULA_SSH_KEY_ONLY: yes, no, or unset to be asked (no without a terminal).
+ssh_passwords_on() { [ "$(sshd -T 2>/dev/null | awk '/^passwordauthentication /{print $2}')" = yes ]; }
+# This login came in with a key: sshd logged it against this client's port.
+login_used_key() {
+  local port; port=$(awk '{print $2}' <<<"${SSH_CLIENT:-}")
+  [ -n "$port" ] && journalctl -q --no-pager -u ssh -u sshd --since "-7 days" 2>/dev/null \
+    | grep -q "Accepted publickey for root from .* port $port "
+}
+ssh_key_only() {
+  printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' \
+    > /etc/ssh/sshd_config.d/01-nebula-key-only.conf
+  if sshd -t 2>/dev/null; then
+    systemctl reload ssh >/dev/null 2>&1 || systemctl reload sshd >/dev/null 2>&1 || true
+    ok "SSH takes keys only (passwords are off)"
+  else
+    rm -f /etc/ssh/sshd_config.d/01-nebula-key-only.conf
+    warn "sshd rejected the key-only setting; SSH is unchanged"
+  fi
+}
+# A new key for root: installed, shown once, its private half then deleted.
+# Returns non-zero unless the operator confirmed saving it.
+hand_over_ssh_key() {
+  local dir saved=""
+  dir=$(mktemp -d); ssh-keygen -q -t ed25519 -N '' -C "nebula-admin@$(hostname)" -f "$dir/key"
+  install -d -m 0700 /root/.ssh
+  cat "$dir/key.pub" >> /root/.ssh/authorized_keys; chmod 0600 /root/.ssh/authorized_keys
+  cat <<EOF
+
+${yellow}${bold}Your SSH key for this server.${reset}
+Save everything between the lines as a file (for example ~/.ssh/nebula_admin)
+on your own computer, and keep a second copy in a password manager. Log in with:
+  ssh -i ~/.ssh/nebula_admin root@<this server>
+-----
+$(cat "$dir/key")
+-----
+EOF
+  read -rp "Type 'saved' once it is stored, and you have logged in with it from another window: " saved
+  shred -u "$dir/key" 2>/dev/null || rm -f "$dir/key"; rm -rf "$dir"
+  [ "$saved" = saved ]
+}
+if ssh_passwords_on; then
+  if [ -z "${NEBULA_SSH_KEY_ONLY:-}" ] && [ -t 0 ]; then
+    echo "SSH on this server accepts passwords. Key-only login is safer; you keep a key file instead."
+    read -rp "Turn SSH password login off? [y/N]: " ssh_answer
+    [[ $ssh_answer =~ ^[Yy] ]] && NEBULA_SSH_KEY_ONLY=yes || NEBULA_SSH_KEY_ONLY=no
+  fi
+  NEBULA_SSH_KEY_ONLY=${NEBULA_SSH_KEY_ONLY:-no}
+  if [ "$NEBULA_SSH_KEY_ONLY" = yes ]; then
+    if login_used_key; then
+      ssh_key_only
+    elif [ -t 0 ] && hand_over_ssh_key; then
+      ssh_key_only
+    else
+      NEBULA_SSH_KEY_ONLY=no
+      warn "SSH passwords stay on: this login did not use a key and no new key was confirmed saved"
+    fi
+  else
+    warn "SSH accepts passwords (your choice; fail2ban blocks repeated guesses). NEBULA_SSH_KEY_ONLY=yes turns them off"
+  fi
+  remember NEBULA_SSH_KEY_ONLY "$NEBULA_SSH_KEY_ONLY"
+fi
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
 if [ -z "$(swapon --show --noheadings)" ] && [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 4194304 ] \
   && [ "$(df --output=avail -k / | tail -1)" -gt 6291456 ]; then
@@ -942,12 +1014,9 @@ if [ -f $ETC/agent.env ]; then
   WS_PATH=$(envget NEBULA_XRAY_WS_PATH); WS_PATH=${WS_PATH:-/ws}
   GRPC_NAME=$(envget NEBULA_XRAY_GRPC_SERVICE_NAME); GRPC_NAME=${GRPC_NAME:-grpc}
   VMESS_WS_PATH=$(envget NEBULA_XRAY_VMESS_WS_PATH); VMESS_WS_PATH=${VMESS_WS_PATH:-/vw}
-  DECOY=$(envget NEBULA_XRAY_HYSTERIA_MASQUERADE_URL); DECOY=${DECOY:-https://news.ycombinator.com}
 else
   XHTTP_PATH=/$(openssl rand -hex 6); WS_PATH=/$(openssl rand -hex 6)
   GRPC_NAME=s$(openssl rand -hex 5); VMESS_WS_PATH=/$(openssl rand -hex 6)
-  DECOYS=(https://www.wikipedia.org https://www.mozilla.org https://www.apple.com https://www.bing.com https://www.debian.org https://www.python.org https://www.gnu.org https://news.ycombinator.com)
-  DECOY=${DECOYS[$(( $(od -An -N2 -tu2 /dev/urandom) % ${#DECOYS[@]} ))]}
 fi
 sed -e "s/panel.example.com/$PANEL/g" -e "s/api.example.com/$APIHOST/g" -e "s/vpn.example.com/$NEBULA_DOMAIN/g" \
   "$REPO/infrastructure/nginx/nebula-8444.conf" > /etc/nginx/sites-available/nebula
@@ -1239,7 +1308,6 @@ NEBULA_XRAY_XHTTP_PATH=$XHTTP_PATH
 NEBULA_XRAY_WS_PATH=$WS_PATH
 NEBULA_XRAY_GRPC_SERVICE_NAME=$GRPC_NAME
 NEBULA_XRAY_VMESS_WS_PATH=$VMESS_WS_PATH
-NEBULA_XRAY_HYSTERIA_MASQUERADE_URL=$DECOY
 NEBULA_XRAY_TLS_CERT_FILE=$CERT/fullchain.pem
 NEBULA_XRAY_TLS_KEY_FILE=$CERT/privkey.pem
 EOF
@@ -1644,6 +1712,14 @@ NEBULA_ALERT_EMAIL=${NEBULA_ALERT_EMAIL:-$NEBULA_ADMIN_EMAIL}
 [ "$NEBULA_ALERT_EMAIL" = off ] || [[ $NEBULA_ALERT_EMAIL == *@*.* ]] \
   || die "NEBULA_ALERT_EMAIL '$NEBULA_ALERT_EMAIL' is not an email address (or off)"
 remember NEBULA_ALERT_EMAIL "$NEBULA_ALERT_EMAIL"
+# Traffic nobody accounts for is how strangers using a server show up: the
+# health check alerts above this many GB a day in and out (0 turns it off).
+NEBULA_ALERT_TRAFFIC_GB_PER_DAY="${NEBULA_ALERT_TRAFFIC_GB_PER_DAY:-300}"
+[[ "$NEBULA_ALERT_TRAFFIC_GB_PER_DAY" =~ ^[0-9]+$ ]] || die "NEBULA_ALERT_TRAFFIC_GB_PER_DAY must be a number of GB (0 is off)"
+remember NEBULA_ALERT_TRAFFIC_GB_PER_DAY "$NEBULA_ALERT_TRAFFIC_GB_PER_DAY"
+agentset NEBULA_ALERT_TRAFFIC_GB_PER_DAY "$NEBULA_ALERT_TRAFFIC_GB_PER_DAY"
+# Passwords kept on purpose are not mailed about every day.
+agentset NEBULA_ALERT_SSH_PASSWORDS "$([ "${NEBULA_SSH_KEY_ONLY:-}" = no ] && echo false || echo true)"
 # Only lines that no longer apply go: a rerun leaves agent.env as it is.
 agentdel() { for key; do sed -i "/^$key=/d" $ETC/agent.env; done; }
 SMTP_KEYS=(NEBULA_ALERT_SMTP_HOST NEBULA_ALERT_SMTP_PORT NEBULA_ALERT_SMTP_USERNAME NEBULA_ALERT_SMTP_PASSWORD_FILE)

@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from nebula_agent import security_check
 from nebula_agent.alerting import AlertNotSent, mailer_for, ping_dead_man_switch
 from nebula_agent.drivers.xray import _SYSTEMCTL_BINARY
 from nebula_agent.preflight import (
@@ -283,6 +284,23 @@ def check_other_servers() -> list[Problem]:
     ]
 
 
+def check_security(settings: Settings, now: datetime) -> list[Problem]:
+    """Doors a stranger could use: see nebula_agent.security_check."""
+
+    findings = security_check.check_open_doors()
+    if settings.alert_ssh_passwords:
+        findings += security_check.check_ssh_passwords()
+    try:
+        current = security_check.interface_bytes(Path("/proc/net/dev").read_text())
+    except OSError:
+        current = None
+    if current is not None:
+        findings += security_check.check_traffic(
+            Path(settings.traffic_state_file), now, settings.alert_traffic_gb_per_day, current
+        )
+    return [Problem(finding.summary, finding.detail) for finding in findings]
+
+
 async def collect_problems(settings: Settings, now: datetime) -> list[Problem]:
     problems: list[Problem] = []
     problems.extend(check_timers_are_still_firing(now))
@@ -290,6 +308,7 @@ async def collect_problems(settings: Settings, now: datetime) -> list[Problem]:
     problems.extend(check_containers_are_healthy())
     problems.extend(check_certificates(settings, now))
     problems.extend(check_other_servers())
+    problems.extend(check_security(settings, now))
 
     for unit, healthy, detail in await check_units_are_not_crash_looping():
         if healthy is False:

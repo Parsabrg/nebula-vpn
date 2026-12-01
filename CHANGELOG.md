@@ -84,6 +84,20 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- Security: nobody without a user's key can spend a server's traffic any more.
+  - REALITY handed every connection without a key to its camouflage site with no limit, so
+    the server worked as an open relay to that site's CDN (scanners publish such servers as
+    "clean IPs"). Such a connection now gets the site's handshake and then 1 byte a second.
+  - Hysteria2's masquerade proxied a real website to anyone without a password; it is now a
+    fixed "Not Found" page served by the server itself. `NEBULA_XRAY_HYSTERIA_MASQUERADE_URL`
+    is ignored.
+  - The installer asks whether to turn SSH password login off (default no; `NEBULA_SSH_KEY_ONLY`
+    answers ahead). It does so only when the login running it used a key, or after making a new
+    key, showing it once and waiting until the operator has saved it, so nobody is locked out.
+  - The health check mails a problem when a REALITY inbound has no fallback limit or a
+    Hysteria2 masquerade proxies a site (in Nebula's configs or a hand-made Xray or Hysteria
+    on the same server), when SSH accepts passwords, and when the server moves more than
+    `NEBULA_ALERT_TRAFFIC_GB_PER_DAY` (300 by default, 0 is off) in and out over a day.
 - A server without IPv6 no longer hands its clients IPv6 addresses: they tried those first through
   the tunnel and failed (curl at once, browsers after a slow fallback). The installer checks on
   every run and turns IPv6 answers off where the server cannot reach IPv6.

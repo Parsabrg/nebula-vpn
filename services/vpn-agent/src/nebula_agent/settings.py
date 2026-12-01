@@ -173,10 +173,12 @@ class Settings(BaseSettings):
     # block on one port does not end the connection. install.sh sets it on
     # new installs; unset, clients dial the one port as before.
     xray_hysteria_hop_ports: str | None = Field(default=None, pattern=r"^[0-9]{4,5}-[0-9]{4,5}$")
-    # Where the standalone binary's config is rendered, and the decoy an
-    # unauthenticated prober is proxied to instead of meeting a silent port.
+    # Where the standalone binary's config is rendered.
+    # (xray_hysteria_masquerade_url below is ignored: a prober gets a fixed page,
+    # never a proxied site anyone could download through. Kept so older
+    # agent.env files, which name it, still load.)
     xray_hysteria_config_file: PurePosixPath = PurePosixPath("/etc/nebula/hysteria/config.yaml")
-    xray_hysteria_masquerade_url: str = "https://news.ycombinator.com"
+    xray_hysteria_masquerade_url: str | None = None
     # Shared cert/key for every directly-TLS-terminating inbound above --
     # required (validated below) if any of the three enabled flags is set.
     # Reuses whatever Let's Encrypt cert the deploying host already has for
@@ -271,6 +273,13 @@ class Settings(BaseSettings):
     # cadence and reports a different kind of fact, so sharing one file would
     # let either one's transitions suppress the other's.
     reachability_state_file: PurePosixPath = PurePosixPath("/var/lib/nebula/reachability.state")
+    # A server moving more than this (in plus out, GB a day) gets an alert:
+    # traffic nobody accounts for is how strangers using it show up. 0 is off.
+    alert_traffic_gb_per_day: int = Field(default=300, ge=0)
+    # False when the operator chose to keep SSH passwords (install.sh asks):
+    # their choice, not a problem to mail about every day.
+    alert_ssh_passwords: bool = True
+    traffic_state_file: PurePosixPath = PurePosixPath("/var/lib/nebula/traffic.state")
 
     # --- Listener binding ---
     # 0.0.0.0 is the Compose/dev default: inside that container's own network
@@ -648,7 +657,6 @@ class Settings(BaseSettings):
             obfs_password=obfs,
             up_mbps=self.xray_hysteria_up_mbps,
             down_mbps=self.xray_hysteria_down_mbps,
-            masquerade_url=self.xray_hysteria_masquerade_url,
         )
 
 

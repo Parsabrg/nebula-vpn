@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -8,8 +10,29 @@ import 'package:flutter/foundation.dart';
 const bool kDebugLogs = bool.fromEnvironment('NEBULA_DEBUG_LOGS');
 
 void debugLog(String message) {
-  if (kDebugLogs) debugPrint('nebula: $message');
+  if (!kDebugLogs) return;
+  debugPrint('nebula: $message');
+  final File? file = _desktopLog;
+  if (file != null) {
+    try {
+      file.writeAsStringSync(
+        '${DateTime.now().toIso8601String()} $message\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+    } on FileSystemException {
+      // A log that cannot be written is not worth failing anything for.
+    }
+  }
 }
+
+/// Windows and Linux test builds can also write the log to the file named
+/// by NEBULA_DEBUG_LOG: a desktop app started from its icon has no console.
+/// Never a default path: a shared temp folder is readable by other users.
+final File? _desktopLog = switch (Platform.environment['NEBULA_DEBUG_LOG']) {
+  final String path when Platform.isWindows || Platform.isLinux => File(path),
+  _ => null,
+};
 
 /// A path segment that may be a secret (a subscription token): long and not
 /// a UUID, which ids are.
