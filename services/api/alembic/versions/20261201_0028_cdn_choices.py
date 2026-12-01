@@ -10,6 +10,7 @@ Create Date: 2026-12-01
 """
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "20261201_0028"
@@ -48,6 +49,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(f"DELETE FROM {_TABLE} WHERE key <> 'subscription_host'")
+    op.execute("DELETE FROM deployment_choices WHERE key <> 'subscription_host'")
     _constraints(_OLD_KEYS, _OLD_FORMAT)
     op.alter_column(_TABLE, "value", type_=sa.String(260), existing_nullable=False)
