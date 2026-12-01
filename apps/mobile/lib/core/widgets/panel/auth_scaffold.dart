@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/color_tokens.dart';
 import '../../theme/look.dart';
 import '../nebula/nebula_controls.dart';
-import '../nebula/nebula_data.dart';
 import '../nebula/nebula_page.dart';
 
 /// The shape every auth screen shares.
@@ -125,7 +124,17 @@ class AuthScaffold extends StatelessWidget {
                       const SizedBox(height: 10),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: inset),
-                        child: NebulaEyebrow(text: subline!),
+                        // A sentence telling what to do, so never the
+                        // minimal look's capitals in mono: those read as
+                        // a label and were hard to read (seen on Linux).
+                        child: Text(
+                          subline!,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 20 / 14,
+                            color: palette.textMuted,
+                          ),
+                        ),
                       ),
                     ],
                     for (final Widget field in fields) ...<Widget>[

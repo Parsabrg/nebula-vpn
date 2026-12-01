@@ -40,6 +40,7 @@ class PairingLink {
     required this.apiUrl,
     required this.deploymentId,
     required this.caSha256,
+    this.portGuessed = false,
   });
 
   /// Origin of the API, no trailing slash.
@@ -52,6 +53,13 @@ class PairingLink {
   /// certificate.
   final String? caSha256;
 
+  /// A name typed without a port (`vpn.example.org`): the API may be on the
+  /// installer's own ports instead of 443, so pairing tries those too.
+  final bool portGuessed;
+
+  /// The installer's API ports, tried after 443 for a name typed bare.
+  static const List<int> apiPorts = <int>[8444, 8445];
+
   static final RegExp _uuid = RegExp(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
   );
@@ -62,7 +70,14 @@ class PairingLink {
   /// [allowPlainHttp] exists for development builds talking to a local API;
   /// release builds never pass it, because credentials travel over this.
   static PairingLink parse(String input, {bool allowPlainHttp = false}) {
-    final String text = input.trim();
+    String text = input.trim();
+    // A name or address typed as is (vpn.example.org, 203.0.113.7:8444):
+    // https is the only scheme a release build takes anyway.
+    final bool bare =
+        text.isNotEmpty && !text.contains('://') && !text.startsWith('nebula:');
+    if (bare) {
+      text = 'https://$text';
+    }
     final Uri uri;
     try {
       uri = Uri.parse(text);
@@ -103,7 +118,12 @@ class PairingLink {
     if (pin != null && !_sha256.hasMatch(pin)) {
       throw const PairingException(PairingFailure.malformed);
     }
-    return PairingLink(apiUrl: origin, deploymentId: deployment, caSha256: pin);
+    return PairingLink(
+      apiUrl: origin,
+      deploymentId: deployment,
+      caSha256: pin,
+      portGuessed: bare && !uri.hasPort,
+    );
   }
 
   static Uri _origin(Uri? uri, bool allowPlainHttp) {
@@ -212,14 +232,32 @@ class PairingClient {
     final String? pin = link.caSha256;
     Map<String, Object?> record;
     String? caPem;
+    Uri apiUrl = link.apiUrl;
     if (pin == null) {
-      try {
-        record = await _fetch(link.apiUrl);
-      } on HandshakeException {
-        // The server's certificate is not one this device trusts, and the
-        // address carried no pin to trust it by: it needs the full link.
-        throw const PairingException(PairingFailure.needsLink);
+      final List<Uri> origins = <Uri>[
+        link.apiUrl,
+        if (link.portGuessed)
+          for (final int port in PairingLink.apiPorts)
+            link.apiUrl.replace(port: port),
+      ];
+      Map<String, Object?>? found;
+      PairingException? firstFailure;
+      for (final Uri origin in origins) {
+        try {
+          found = await _fetch(origin);
+          apiUrl = origin;
+          break;
+        } on HandshakeException {
+          // The server's certificate is not one this device trusts, and the
+          // address carried no pin to trust it by: it needs the full link.
+          throw const PairingException(PairingFailure.needsLink);
+        } on PairingException catch (error) {
+          if (error.failure != PairingFailure.unreachable) rethrow;
+          firstFailure ??= error;
+        }
       }
+      if (found == null) throw firstFailure!;
+      record = found;
     } else {
       final Map<String, Object?> first = await _fetch(
         link.apiUrl,
@@ -250,7 +288,7 @@ class PairingClient {
     return Pairing(
       // Where the link pointed, not what the record says: the record is
       // this server describing itself, the link is what the person was given.
-      apiUrl: link.apiUrl.toString(),
+      apiUrl: apiUrl.toString(),
       deploymentId: deployment.toLowerCase(),
       deploymentName: name is String ? name : null,
       caCertificatePem: caPem,

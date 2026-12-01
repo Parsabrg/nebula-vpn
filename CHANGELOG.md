@@ -31,6 +31,15 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Connecting to a server far from the control plane (Tehran) no longer fails with "An Xray
   operation is already in progress": the app's second route got that answer while the first was
   still being served, took it, and dropped the one that worked. It now waits for the first.
+- Connect with no server chosen yet opens the server list; the button looked ready and did
+  nothing.
+- Linux: when no administrator password window can appear (no polkit agent, as on some minimal
+  desktops and WSL), connecting stops after two minutes and says so, instead of waiting for good
+  and leaving a `pkexec` behind on every try.
+- The server address can be typed as a plain name (`vpn.example.org`): the app adds `https://`
+  and, with no port typed, tries 443 and then the installer's API ports (8444, 8445).
+- The line under a sign-in screen's title is a plain sentence in every look; in the minimal look
+  it was small capitals in mono and hard to read.
 - The DNS tunnel connects in about half the time: a connect tests its resolvers once each
   with a short timeout, as the resolver scan does, instead of waiting ~45 s on slow ones.
 - "Block ads" in Settings (Routing) blocks ads and trackers on every server and protocol;
@@ -75,6 +84,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- A server without IPv6 no longer hands its clients IPv6 addresses: they tried those first through
+  the tunnel and failed (curl at once, browsers after a slow fallback). The installer checks on
+  every run and turns IPv6 answers off where the server cannot reach IPv6.
 - A server inside Iran has a working resolver again: DNS over HTTPS to 1.1.1.1, 8.8.8.8 and
   9.9.9.9 is reset there, so every lookup failed. Its resolver now also asks them over TCP, which
   answers truthfully (plain UDP answers are forged). The installer updates the old default;

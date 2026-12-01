@@ -37,6 +37,18 @@ void main() {
       expect(link.deploymentId, isNull);
     });
 
+    test('a name typed without https:// or a port', () {
+      final PairingLink bare = PairingLink.parse(' api.example.org ');
+      expect(bare.apiUrl.toString(), 'https://api.example.org');
+      expect(bare.portGuessed, isTrue);
+
+      final PairingLink withPort = PairingLink.parse('203.0.113.7:8444');
+      expect(withPort.apiUrl.toString(), 'https://203.0.113.7:8444');
+      expect(withPort.portGuessed, isFalse);
+
+      expect(PairingLink.parse('https://api.example.org').portGuessed, isFalse);
+    });
+
     test('plain http is refused unless a development build allows it', () {
       expect(
         () => PairingLink.parse('http://vpn.example.org'),
@@ -53,7 +65,6 @@ void main() {
 
     test('a damaged or foreign link is refused, not half-read', () {
       for (final String bad in <String>[
-        'vpn.example.org',
         'https://vpn.example.org/pair#v=1&d=not-a-uuid',
         'https://vpn.example.org/pair#v=1&d=$_deployment&ca=short',
         'https://vpn.example.org/elsewhere#v=1&d=$_deployment',
@@ -101,6 +112,30 @@ void main() {
       expect(pairing.deploymentName, 'Home');
       expect(pairing.caCertificatePem, isNull);
       expect(pairing.profiles, <String>['wireguard-native']);
+    });
+
+    test('a bare name finds the API on the installer port', () async {
+      final List<String> asked = <String>[];
+      final PairingClient client = PairingClient(
+        fetch: (Uri origin, {String? trustOnly, bool unverified = false}) {
+          asked.add(origin.toString());
+          if (origin.port != 8444) {
+            // 443 is the web server's: no /v1/pairing there.
+            throw const PairingException(PairingFailure.unreachable, '404');
+          }
+          return Future<Map<String, Object?>>.value(record());
+        },
+      );
+
+      final Pairing pairing = await client.pair(
+        PairingLink.parse('vpn.example.org'),
+      );
+
+      expect(asked, <String>[
+        'https://vpn.example.org',
+        'https://vpn.example.org:8444',
+      ]);
+      expect(pairing.apiUrl, 'https://vpn.example.org:8444');
     });
 
     test('a server that is not the one the link names is refused', () async {
