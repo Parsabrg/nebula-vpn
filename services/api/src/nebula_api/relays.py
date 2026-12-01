@@ -48,7 +48,7 @@ def report_base(settings: "Settings") -> str:
     """Where relay servers report in: the first CDN name, which Iran reaches
     more often than the API's own address."""
 
-    cdns = [name.strip() for name in settings.cdn_host.split(",") if name.strip()]
+    cdns = settings.cdn_names()
     return f"https://{cdns[0]}" if cdns else str(settings.api_public_url).rstrip("/")
 
 

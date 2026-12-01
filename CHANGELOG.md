@@ -84,6 +84,14 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- CDN routes are set in the panel (Server health, CDN and web hosts) instead of by editing the
+  server's settings file: Cloudflare names, any other CDN's names, web hosts such as Vercel or
+  Netlify, Cloudflare's ECH and which servers the names reach. The page shows the origin to point
+  them at, with a ready `vercel.json` and Netlify `_redirects`. Saved values apply at once, and
+  every name reaches installed apps as a route on their next request. The installer takes the same
+  values (`NEBULA_OTHER_CDN_HOSTS`, `NEBULA_FRONT_HOSTS`, `NEBULA_CDN_ECH`).
+- Cloudflare's ECH is no longer handed out with another CDN's names, where it cannot work.
+- The panel's Subscription links choice can be saved: the database refused every value.
 - Security: nobody without a user's key can spend a server's traffic any more.
   - REALITY handed every connection without a key to its camouflage site with no limit, so
     the server worked as an open relay to that site's CDN (scanners publish such servers as

@@ -37,7 +37,8 @@ class ApiRouteListResponse(AuthModel):
 
 
 def configured_routes(settings: Settings) -> list[str]:
-    """`NEBULA_API_ROUTES`, in order, https only, without duplicates.
+    """`NEBULA_API_ROUTES`, in order, https only, without duplicates; then
+    the CDN and web-host names not in it.
 
     Anything that is not an https URL is dropped rather than refused: a
     typo in one entry must not take the whole list -- and with it a client's
@@ -49,6 +50,12 @@ def configured_routes(settings: Settings) -> list[str]:
         route = entry.strip().rstrip("/")
         if route.startswith("https://") and route not in seen:
             seen.append(route)
+    # Every CDN and web-host name serves the API too (/v1/ on the origin), so
+    # one added in the panel reaches apps without editing this list.
+    fronts = [name.strip().lower() for name in settings.front_hosts.split(",") if name.strip()]
+    for name in [*settings.cdn_names(), *fronts]:
+        if f"https://{name}" not in seen:
+            seen.append(f"https://{name}")
     return seen
 
 

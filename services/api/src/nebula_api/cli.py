@@ -43,6 +43,7 @@ from nebula_api.bootstrap import (
     has_administrator,
     rotate_control_plane_identity,
 )
+from nebula_api.cdn_choices import with_saved as with_saved_cdn
 from nebula_api.db.engine import create_database_engine, create_session_factory
 from nebula_api.db.schema import SCHEMA_HEAD, schema_is_current
 from nebula_api.dns_profiles import ResolverHealth
@@ -1041,6 +1042,7 @@ async def run_push_relays() -> int:
     settings = Settings()
     engine = _build_engine(settings)
     try:
+        settings = await with_saved_cdn(settings, create_session_factory(engine))
         service = TopologyAdminService(
             create_session_factory(engine),
             agent_client_builder=_agents_keeping_counters(settings, engine),
@@ -1095,6 +1097,7 @@ async def run_dns_records(*, apply: bool = False) -> int:
     made: set[tuple[str, str]] = set()
     try:
         sessions = create_session_factory(engine)
+        settings = await with_saved_cdn(settings, sessions)
         known = await dns_record_servers(sessions)
         records = needed_dns_records(settings, known, await list_tunnels(sessions))
         statuses = await check_dns_records(records)

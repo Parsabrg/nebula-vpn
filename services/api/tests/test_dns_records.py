@@ -175,6 +175,11 @@ def test_the_cli_lists_them_and_fails_when_one_needs_fixing(
     monkeypatch.setattr(cli, "_build_engine", lambda _settings: engine)
     monkeypatch.setattr(cli, "create_session_factory", lambda _engine: object())
 
+    async def no_saved_cdn(settings: object, _sessions: object) -> object:
+        return settings
+
+    monkeypatch.setattr(cli, "with_saved_cdn", no_saved_cdn)
+
     async def servers(_sessions: object) -> list[ServerAddress]:
         return SERVERS[:2]
 
