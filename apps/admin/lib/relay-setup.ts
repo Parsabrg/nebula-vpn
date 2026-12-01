@@ -20,6 +20,8 @@ export interface RelayItem {
   /** "settings": NEBULA_RELAYS on the server; "panel": added here. */
   source: "settings" | "panel";
   up: boolean;
+  /** Whether it carries REALITY; off unless turned on here. */
+  reality: boolean;
 }
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;

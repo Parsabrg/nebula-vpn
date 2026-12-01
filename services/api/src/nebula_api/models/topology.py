@@ -501,6 +501,13 @@ class RelayRoute(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # The relay's port for each of the exit's profiles (codes without
     # "-adblock"), in the order the app lists them.
     ports: Mapped[dict[str, int]] = mapped_column(JSONB, nullable=False)
+    # Whether it carries REALITY. Off unless an administrator turns it on: a
+    # REALITY port answers anyone, and a stranger's connection is passed on
+    # to the decoy site, so through a relay every stranger costs the relay
+    # server traffic (relays.REALITY_PROFILES).
+    reality: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
 
 
 class DnsTunnel(UUIDPrimaryKeyMixin, TimestampMixin, Base):

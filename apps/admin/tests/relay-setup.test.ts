@@ -17,6 +17,7 @@ const relay: RelayItem = {
   ],
   source: "panel",
   up: true,
+  reality: false,
 };
 
 describe("relaySetup", () => {

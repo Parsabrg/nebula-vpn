@@ -2,8 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { addRelay, removeRelay } from "@/lib/relays-actions";
+import { addRelay, removeRelay, setRelayReality } from "@/lib/relays-actions";
 import { MutationButton } from "./mutation-button";
+
+/** Carried by a relay only once turned on for it (RelayRealityToggle). */
+export const REALITY_PROFILES = ["vless-reality-vision", "vless-reality-xhttp"];
 
 export interface RelayServerOption {
   id: string;
@@ -122,19 +125,25 @@ export function AddRelayForm({
           the relay&apos;s server, never one already in use there. A port typed
           here is used instead.
         </p>
-        {profiles.map((profile) => (
-          <label key={profile.code} className="relay-port">
-            <span>{profile.displayName}</span>
-            <input
-              inputMode="numeric"
-              aria-label={`Port for ${profile.displayName}`}
-              value={ports[profile.code] ?? ""}
-              onChange={(event) =>
-                setPorts({ ...ports, [profile.code]: event.target.value })
-              }
-            />
-          </label>
-        ))}
+        {profiles
+          .filter((profile) => !REALITY_PROFILES.includes(profile.code))
+          .map((profile) => (
+            <label key={profile.code} className="relay-port">
+              <span>{profile.displayName}</span>
+              <input
+                inputMode="numeric"
+                aria-label={`Port for ${profile.displayName}`}
+                value={ports[profile.code] ?? ""}
+                onChange={(event) =>
+                  setPorts({ ...ports, [profile.code]: event.target.value })
+                }
+              />
+            </label>
+          ))}
+        <p className="field__hint">
+          REALITY is not carried through a relay until turned on for it, once
+          added.
+        </p>
       </details>
       {exitId !== "" && exitId === viaId ? (
         <p role="alert">The exit and the relay must be different servers.</p>
@@ -174,6 +183,67 @@ export function AddRelayForm({
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * REALITY through a relay: off by default. A REALITY port answers anyone and
+ * passes a stranger's connection on to its decoy site, so through a relay
+ * every scanner on the internet costs the relay's server traffic.
+ */
+export function RelayRealityToggle({
+  code,
+  displayName,
+  viaName,
+  enabled,
+}: {
+  code: string;
+  displayName: string;
+  viaName: string;
+  enabled: boolean;
+}) {
+  const router = useRouter();
+  return enabled ? (
+    <MutationButton
+      triggerLabel="Stop carrying REALITY"
+      triggerClassName="button"
+      confirmTitle={`Stop REALITY through ${displayName}`}
+      confirmLabel="Stop"
+      confirmBody={
+        <p>
+          REALITY leaves this relay in the app; the other protocols stay.
+          REALITY still works on the exit server directly.
+        </p>
+      }
+      action={() => setRelayReality(code, false)}
+      onSuccess={() => router.refresh()}
+    />
+  ) : (
+    <MutationButton
+      triggerLabel="Carry REALITY too"
+      triggerClassName="button"
+      confirmTitle={`Carry REALITY through ${displayName}?`}
+      confirmLabel="Turn on anyway"
+      confirmDanger
+      confirmBody={
+        <>
+          <p>
+            <strong>This can use a lot of {viaName}&apos;s traffic.</strong> A
+            REALITY port answers anyone: a connection without a valid key is
+            passed on to the decoy website, and through a relay that traffic
+            crosses {viaName} both ways. Scanners find such ports within
+            minutes; one relay measured about 19 GB a day of stranger traffic
+            this way.
+          </p>
+          <p>
+            Turn it on only if {viaName}&apos;s traffic is unmetered or large,
+            and watch its traffic on Server health for the first days.
+          </p>
+        </>
+      }
+      action={() => setRelayReality(code, true)}
+      onSuccess={() => router.refresh()}
+    />
   );
 }
 

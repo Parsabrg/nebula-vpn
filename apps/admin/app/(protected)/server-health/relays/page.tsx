@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { AddRelayForm, RemoveRelayButton } from "@/components/relay-controls";
+import {
+  AddRelayForm,
+  RelayRealityToggle,
+  RemoveRelayButton,
+} from "@/components/relay-controls";
 import { EmptyState } from "@/components/empty-state";
 import { relaySetup } from "@/lib/relay-setup";
 import { listRelays } from "@/lib/relays";
@@ -54,6 +58,11 @@ export default async function RelaysPage() {
                 .map((port) => `${port.profileCode} ${port.port}`)
                 .join(", ")}
             </p>
+            <p className={relay.reality ? "section-note" : undefined}>
+              {relay.reality
+                ? `Carries REALITY: every stranger who finds its REALITY ports costs ${relay.viaName} traffic.`
+                : "REALITY is not carried: its ports answer strangers, which through a relay costs the relay's traffic. It still works on the exit directly."}
+            </p>
             {relay.up ? null : (
               <p className="section-note">
                 Under maintenance until {relay.viaName} reports in, usually a
@@ -71,10 +80,18 @@ export default async function RelaysPage() {
               <pre className="command">{relaySetup(relay, reportUrl)}</pre>
             </details>
             {relay.source === "panel" ? (
-              <RemoveRelayButton
-                code={relay.code}
-                displayName={relay.displayName}
-              />
+              <div className="button-row">
+                <RelayRealityToggle
+                  code={relay.code}
+                  displayName={relay.displayName}
+                  viaName={relay.viaName}
+                  enabled={relay.reality}
+                />
+                <RemoveRelayButton
+                  code={relay.code}
+                  displayName={relay.displayName}
+                />
+              </div>
             ) : null}
           </section>
         ))
