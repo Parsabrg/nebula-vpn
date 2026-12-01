@@ -301,6 +301,14 @@ case "${1:-}" in
 esac
 # A download, or the same file from the bundle: $1 is where it goes, $2 its URL.
 get() { if [ -n "$PAYLOAD" ]; then cp "$PAYLOAD/$(basename "$2")" "$1"; else fetch -o "$1" "$2"; fi; }
+# Whether this server reaches the internet over IPv6. Where it does not, its
+# resolver must not answer IPv6 addresses: clients try those first, through
+# the tunnel to a server that cannot reach them, and fail (curl outright,
+# browsers after a slow fallback; Netherlands and Tehran, 2026-12-01).
+reaches_ipv6() {
+  curl -6 -fsS -m 6 -o /dev/null https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null \
+    || curl -6 -fsS -m 6 -o /dev/null https://www.google.com/generate_204 2>/dev/null
+}
 if [ "${1:-}" = --update ]; then
   # A release, not whatever main holds: the newest v* tag, or the one given.
   # Shows what changed, then installs from it as a rerun would.
@@ -820,6 +828,13 @@ if [ ! -f $ETC/adguard/conf/AdGuardHome.yaml ]; then
   install -m 600 "$REPO/infrastructure/adguard/AdGuardHome.yaml" $ETC/adguard/conf/
   ADGUARD_NEW=1
 fi
+# IPv6 answers only where this server reaches IPv6 (reaches_ipv6), checked
+# again on every run.
+want=$(reaches_ipv6 && echo false || echo true)
+if ! grep -qE "^ *aaaa_disabled: $want\$" $ETC/adguard/conf/AdGuardHome.yaml; then
+  sed -i -E "s/^( *aaaa_disabled:).*/\1 $want/" $ETC/adguard/conf/AdGuardHome.yaml
+  ADGUARD_NEW=1
+fi
 compose up -d --no-build --wait --wait-timeout 300 >$WORK/nebula-up.log 2>&1 || {
   tail -n 20 $WORK/nebula-up.log; compose logs --tail 30 api; die "the stack did not become healthy"; }
 [ -z "$ADGUARD_NEW" ] || compose restart dns >/dev/null 2>&1
@@ -1052,6 +1067,9 @@ if [ -n "$JOIN_URL" ]; then
   # redirected to it; see wireguard_dns). Their own DNS left this server in
   # plain text, which inside Iran is forged.
   grep -q '^NEBULA_DNS_WG=' $ETC/dns.env || echo "NEBULA_DNS_WG=--listen=${WG_ADDR%/*}" >> $ETC/dns.env
+  # IPv6 answers only where this server reaches IPv6 (reaches_ipv6).
+  sed -i '/^NEBULA_DNS_V6=/d' $ETC/dns.env
+  reaches_ipv6 && echo "NEBULA_DNS_V6=" >> $ETC/dns.env || echo "NEBULA_DNS_V6=--ipv6-disabled" >> $ETC/dns.env
   install -m 0644 "$REPO/infrastructure/systemd/nebula-dns.service" /etc/systemd/system/
   systemctl daemon-reload; systemctl enable nebula-dns >/dev/null 2>&1; systemctl restart nebula-dns
 fi

@@ -519,17 +519,24 @@ class _Action extends ConsumerWidget {
     final String label = view.ctaLabel(AppText.of(context))!;
     switch (view) {
       case ConnectView.off:
-        // Disabled until there is something to connect to: the controller
-        // ignores a connect with nothing selected.
+        // With nothing chosen yet, Connect opens the server list: a button
+        // that looked live and did nothing left a first launch stuck
+        // (the controller ignores a connect with nothing selected).
         final bool ready =
             state.selectedServerCode != null &&
             state.selectedProfileCode != null;
         return NebulaButton(
           label: label,
           icon: Icons.power_settings_new,
-          onPressed: deviceId == null || !ready
+          onPressed: deviceId == null
               ? null
-              : () => controller.connect(deviceId),
+              : ready
+              ? () => controller.connect(deviceId)
+              : () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) => const ServersScreen(),
+                  ),
+                ),
         );
       case ConnectView.connecting:
         // Live while a connect is in flight; a disconnect finishing has

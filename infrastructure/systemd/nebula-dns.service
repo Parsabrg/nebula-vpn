@@ -11,7 +11,7 @@ Wants=network-online.target
 EnvironmentFile=/etc/nebula/dns.env
 # $NEBULA_DNS_WG adds the WireGuard gateway (--listen=10.77.0.1) on a joined
 # server; port 53 there is redirected to 5354 for wg0 only.
-ExecStart=/usr/local/bin/dnsproxy --listen=127.0.0.1 $NEBULA_DNS_WG --port=5354 --upstream-mode=parallel --cache $NEBULA_DNS_UPSTREAMS
+ExecStart=/usr/local/bin/dnsproxy --listen=127.0.0.1 $NEBULA_DNS_WG --port=5354 --upstream-mode=parallel --cache $NEBULA_DNS_V6 $NEBULA_DNS_UPSTREAMS
 DynamicUser=yes
 Restart=always
 RestartSec=2

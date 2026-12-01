@@ -531,6 +531,18 @@ Future<void> startLinuxVpnHelper({
     }
     await Future<void>.delayed(const Duration(milliseconds: 250));
   }
+  // Still waiting on the prompt: end that pkexec, or every retry left one
+  // more behind (four seen where no prompt could show). The helper has not
+  // started when its engine has no pid yet.
+  final bool started = await File('$out/xray.pid').exists();
+  if (!started) {
+    helper.kill();
+    throw StateError(
+      'Linux did not ask for the administrator password. If no password '
+      'window appeared, this desktop runs no polkit authentication agent '
+      '(full desktops start one; some minimal ones and WSL do not).',
+    );
+  }
   throw StateError('Linux did not finish configuring the VPN routes.');
 }
 
