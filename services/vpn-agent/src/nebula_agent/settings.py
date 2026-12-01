@@ -276,6 +276,9 @@ class Settings(BaseSettings):
     # A server moving more than this (in plus out, GB a day) gets an alert:
     # traffic nobody accounts for is how strangers using it show up. 0 is off.
     alert_traffic_gb_per_day: int = Field(default=300, ge=0)
+    # False when the operator chose to keep SSH passwords (install.sh asks):
+    # their choice, not a problem to mail about every day.
+    alert_ssh_passwords: bool = True
     traffic_state_file: PurePosixPath = PurePosixPath("/var/lib/nebula/traffic.state")
 
     # --- Listener binding ---

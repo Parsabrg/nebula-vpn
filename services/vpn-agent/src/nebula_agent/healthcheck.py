@@ -287,7 +287,9 @@ def check_other_servers() -> list[Problem]:
 def check_security(settings: Settings, now: datetime) -> list[Problem]:
     """Doors a stranger could use: see nebula_agent.security_check."""
 
-    findings = security_check.check_open_doors() + security_check.check_ssh_passwords()
+    findings = security_check.check_open_doors()
+    if settings.alert_ssh_passwords:
+        findings += security_check.check_ssh_passwords()
     try:
         current = security_check.interface_bytes(Path("/proc/net/dev").read_text())
     except OSError:

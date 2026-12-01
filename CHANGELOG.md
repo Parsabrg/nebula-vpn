@@ -91,8 +91,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   - Hysteria2's masquerade proxied a real website to anyone without a password; it is now a
     fixed "Not Found" page served by the server itself. `NEBULA_XRAY_HYSTERIA_MASQUERADE_URL`
     is ignored.
-  - The installer turns SSH password login off once root logs in with a key
-    (`NEBULA_SSH_KEY_ONLY=no` leaves sshd as it is) and warns while passwords still work.
+  - The installer asks whether to turn SSH password login off (default no; `NEBULA_SSH_KEY_ONLY`
+    answers ahead). It does so only when the login running it used a key, or after making a new
+    key, showing it once and waiting until the operator has saved it, so nobody is locked out.
   - The health check mails a problem when a REALITY inbound has no fallback limit or a
     Hysteria2 masquerade proxies a site (in Nebula's configs or a hand-made Xray or Hysteria
     on the same server), when SSH accepts passwords, and when the server moves more than
