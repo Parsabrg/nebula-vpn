@@ -217,6 +217,11 @@ def test_the_cli_applies_then_reports_and_needs_a_token(
     monkeypatch.setattr(cli, "Settings", lambda: settings)
     monkeypatch.setattr(cli, "_build_engine", lambda _settings: engine)
     monkeypatch.setattr(cli, "create_session_factory", lambda _engine: object())
+
+    async def no_saved_cdn(settings: object, _sessions: object) -> object:
+        return settings
+
+    monkeypatch.setattr(cli, "with_saved_cdn", no_saved_cdn)
     fixed: set[str] = set()
     audited: list[dict[str, Any]] = []
 

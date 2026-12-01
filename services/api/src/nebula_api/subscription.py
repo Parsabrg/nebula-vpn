@@ -99,9 +99,8 @@ async def link_options(request: Request) -> list[tuple[str, str]]:
         (AUTOMATIC, "Automatic: a relay server in Iran while it is up, else the CDN"),
     ]
     settings = request.app.state.settings
-    for cdn in (name.strip() for name in settings.cdn_host.split(",")):
-        if cdn:
-            options.append((cdn, f"CDN ({cdn})"))
+    for cdn in settings.cdn_names():
+        options.append((cdn, f"CDN ({cdn})"))
     topology = getattr(request.app.state, "topology_admin_service", None)
     relays = await relay_list(request)
     if topology is not None and relays:
@@ -139,7 +138,7 @@ async def _link_base(request: Request) -> str | None:
             if relay.code in up and via is not None and via[2]:
                 return f"https://{via[2]}:{_NODE_SITE_PORT}"
     settings = request.app.state.settings
-    cdns = [name.strip() for name in settings.cdn_host.split(",") if name.strip()]
+    cdns = settings.cdn_names()
     return f"https://{cdns[0]}" if cdns else None
 
 

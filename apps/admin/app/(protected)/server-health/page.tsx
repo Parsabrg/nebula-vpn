@@ -154,6 +154,9 @@ export default async function ServerHealthPage({
           <Link className="button" href="/server-health/subscription-link">
             Subscription links
           </Link>
+          <Link className="button" href="/server-health/cdn">
+            CDN and web hosts
+          </Link>
         </div>
       </section>
 

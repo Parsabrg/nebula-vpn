@@ -169,15 +169,22 @@ services:
       # NEBULA_DNS_TUNNEL); the panel's Settings page overrides it once saved.
       NEBULA_NEW_SERVER_DNS_TUNNEL: ${NEBULA_NEW_SERVER_DNS_TUNNEL:-true}
       NEBULA_ALLOWED_ORIGINS: ${NEBULA_ALLOWED_ORIGINS:?NEBULA_ALLOWED_ORIGINS must be set}
-      # The Cloudflare-proxied hostname clients fall back to when this
-      # server's own address is blocked. Optional: empty disables the route.
-      # See infrastructure/nginx/README.md, "The Cloudflare backup route".
+      # The CDN routes clients fall back to when this server's own address is
+      # blocked. These are defaults: the panel's CDN page (Server health ->
+      # CDN and web hosts) replaces each once saved there.
+      # Cloudflare-proxied names (empty: none). See infrastructure/nginx/
+      # README.md, "The Cloudflare backup route".
       NEBULA_CDN_HOST: ${NEBULA_CDN_HOST:-}
-      # Names on a web host (Vercel, Netlify) that forwards to this server;
-      # XHTTP only. Optional: a web-host front's name, if one is used.
+      # Any other CDN's names, sending their requests to this server's port
+      # NEBULA_CDN_ORIGIN_PORT.
+      NEBULA_OTHER_CDN_HOSTS: ${NEBULA_OTHER_CDN_HOSTS:-}
+      # Names on a web host (Vercel, Netlify) whose rewrite forwards to this
+      # server; XHTTP only.
       NEBULA_FRONT_HOSTS: ${NEBULA_FRONT_HOSTS:-}
-      # Which servers sit behind NEBULA_CDN_HOST, by code; empty means all.
-      # Set it once a second server joins. See settings.py.
+      # Encrypted Client Hello for the Cloudflare names only (Xray's
+      # echConfigList); empty turns it off.
+      NEBULA_CDN_ECH: ${NEBULA_CDN_ECH-cloudflare-ech.com+udp://1.1.1.1}
+      # Which servers sit behind the CDN names, by code; empty means all.
       NEBULA_CDN_SERVERS: ${NEBULA_CDN_SERVERS:-}
       # Every address this API answers on, in the order to try them. Served to
       # signed-in clients so an address added later reaches installed apps

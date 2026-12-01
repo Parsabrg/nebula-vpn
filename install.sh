@@ -21,6 +21,11 @@
 # dns-records.md: the control plane then makes its DNS records and CDN route
 # itself; kept in the secrets folder, so later runs keep it),
 # NEBULA_CDN_NAME (the CDN route's name: cdn.<domain> with a token, or "off"),
+# NEBULA_OTHER_CDN_HOSTS (names on any other CDN, comma-separated),
+# NEBULA_FRONT_HOSTS (names on a web host such as Vercel or Netlify that
+# forwards to this server; XHTTP only), NEBULA_CDN_ECH (Encrypted Client
+# Hello for the Cloudflare names, empty for none): all three also on the
+# panel's CDN page, which shows the origin to point them at,
 # NEBULA_XRAY_HYSTERIA_HOP_PORTS (Hysteria2's hopping range, or empty for none),
 # NEBULA_ALERT_EMAIL (where problems on any server are mailed: the admin
 # email by default, or "off"),
@@ -788,6 +793,21 @@ if [ -n "$CDN" ]; then
   was=$(envval NEBULA_API_ROUTES)
   [[ ",$was," == *",https://$CDN,"* ]] || was="$was,https://$CDN"
   setenv NEBULA_API_ROUTES "$was"
+fi
+# Any other CDN, a web host in front (Vercel, Netlify) and Cloudflare's ECH:
+# given here they go to compose.env; the panel's CDN page (Server health)
+# changes them later and its values win once saved. Each points at this
+# server's TLS site (port NEBULA_CDN_ORIGIN_PORT); the panel shows how.
+names_ok() { [[ $1 =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(,([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})*$ ]]; }
+for key in NEBULA_OTHER_CDN_HOSTS NEBULA_FRONT_HOSTS; do
+  [ -n "${!key+given}" ] || continue
+  value=${!key,,}; value=${value// /}
+  [ -z "$value" ] || names_ok "$value" || die "$key: comma-separated domain names, not '${!key}'"
+  setenv "$key" "$value"
+done
+if [ -n "${NEBULA_CDN_ECH+given}" ]; then
+  [[ $NEBULA_CDN_ECH =~ ^[A-Za-z0-9+/=._:-]*$ ]] || die "NEBULA_CDN_ECH: an echConfigList (name+dns server, or base64)"
+  setenv NEBULA_CDN_ECH "$NEBULA_CDN_ECH"
 fi
 # Where Cloudflare sends the CDN names' gRPC: the inbound's own port.
 grpc=$( { [ -f $ETC/agent.env ] && sed -n 's/^NEBULA_XRAY_GRPC_PORT=//p' $ETC/agent.env | tail -1; } || true)

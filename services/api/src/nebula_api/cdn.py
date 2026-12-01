@@ -1,11 +1,14 @@
 """The Cloudflare route, for when the server's own address is blocked.
 
 A client that cannot reach the server directly reaches the API through a
-Cloudflare-proxied hostname instead (`NEBULA_CDN_HOST`). More than one, from
-different CDNs, may be listed comma-separated: a network that throttles one
-provider's names often leaves another's alone, and the tunnel is pointed back
-through whichever one the client arrived by. `NEBULA_FRONT_HOSTS` does the
-same for a web host such as Vercel or Netlify, which carries XHTTP only.
+CDN name instead: Cloudflare-proxied names (`NEBULA_CDN_HOST`, which get
+Cloudflare's ECH) and any other CDN's (`NEBULA_OTHER_CDN_HOSTS`, which get
+nothing Cloudflare-specific). A network that throttles one provider's names
+often leaves another's alone, and the tunnel is pointed back through
+whichever one the client arrived by. `NEBULA_FRONT_HOSTS` does the same for
+a web host such as Vercel or Netlify, which carries XHTTP only. All of them
+are set on the panel's CDN page (cdn_choices.py), compose.env giving the
+defaults; nothing about any one deployment is built in.
 
 When a web host is configured, XHTTP goes through it on every route, and
 only WebSocket and gRPC through Cloudflare. Since October 2026 Iran gives
@@ -86,8 +89,15 @@ def cdn_route_for(request: Request) -> CdnRoute | None:
     """
 
     settings: Settings = request.app.state.settings
-    cdns, fronts = _names(settings.cdn_host), _names(settings.front_hosts)
-    ech = settings.cdn_ech.strip() or None
+    ordered = settings.cdn_names()
+    cdns, fronts = set(ordered), _names(settings.front_hosts)
+    cloudflare = set(settings.cloudflare_names())
+    ech_value = settings.cdn_ech.strip() or None
+
+    def ech(name: str) -> str | None:
+        # Cloudflare's ECH key means nothing to another CDN.
+        return ech_value if name in cloudflare else None
+
     # The one the client arrived by if that was a web host, else the first.
     front = min(fronts) if fronts else None
     arrived = [
@@ -96,11 +106,11 @@ def cdn_route_for(request: Request) -> CdnRoute | None:
     ]
     for name in (entry.rsplit(":", 1)[0].strip().lower() for entry in arrived):
         if name in cdns:
-            return CdnRoute(name, CDN_TRANSPORTS, ech, front)
+            return CdnRoute(name, CDN_TRANSPORTS, ech(name), front)
         if name in fronts:
             # WebSocket and gRPC cannot cross a web host; they take the CDN.
-            if cdns:
-                return CdnRoute(min(cdns), CDN_TRANSPORTS, ech, name)
+            if ordered:
+                return CdnRoute(ordered[0], CDN_TRANSPORTS, ech(ordered[0]), name)
             return CdnRoute(name, FRONT_TRANSPORTS)
     # Arriving directly proves only that the API answers there. The direct
     # address carried the API's small requests while every tunnel through it
@@ -108,8 +118,8 @@ def cdn_route_for(request: Request) -> CdnRoute | None:
     # phone showing "Protected" over nothing, where the same credential
     # through Cloudflare loaded every page. So with a CDN
     # configured, every tunnel that can cross it does.
-    if cdns:
-        return CdnRoute(min(cdns), CDN_TRANSPORTS, ech, front)
+    if ordered:
+        return CdnRoute(ordered[0], CDN_TRANSPORTS, ech(ordered[0]), front)
     if front:
         return CdnRoute(front, FRONT_TRANSPORTS)
     return None

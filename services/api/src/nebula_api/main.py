@@ -36,6 +36,8 @@ from nebula_api.auth.key_material import load_auth_key_material
 from nebula_api.auth.redis_state import RedisAuthState, RedisClient
 from nebula_api.auth.user_routes import router as user_auth_router
 from nebula_api.auth.user_service import PasswordResetDelivery, UserAuthService
+from nebula_api.cdn_choices import load_saved as load_saved_cdn
+from nebula_api.cdn_choices import router as cdn_admin_router
 from nebula_api.client_release import router as client_release_router
 from nebula_api.db.engine import SessionFactory, create_database_engine, create_session_factory
 from nebula_api.db.schema import schema_is_current
@@ -286,11 +288,21 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        loading: asyncio.Task[None] | None = None
+        if database_engine is not None:
+            loading = asyncio.create_task(
+                load_saved_cdn(app, runtime_settings, create_session_factory(database_engine))
+            )
+            # Normally done before the first request; a database not up yet
+            # leaves compose.env's values and the task retries meanwhile.
+            await asyncio.wait({loading}, timeout=10)
         app.state.ready = True
         try:
             yield
         finally:
             app.state.ready = False
+            if loading is not None:
+                loading.cancel()
             if database_engine is not None:
                 await database_engine.dispose()
             if redis_client is not None:
@@ -306,6 +318,8 @@ def create_app(
     )
     application.state.ready = False
     application.state.settings = runtime_settings
+    # compose.env's, before the panel's CDN choices go on top (cdn_choices).
+    application.state.base_settings = runtime_settings
     application.state.pairing_service = pairing_service
     application.state.database_engine = database_engine
     application.state.redis_client = redis_client
@@ -376,6 +390,7 @@ def create_app(
     application.include_router(deployment_settings_router)
     application.include_router(relays_admin_router)
     application.include_router(subscription_link_admin_router)
+    application.include_router(cdn_admin_router)
     application.include_router(enrollment_router)
     application.include_router(enrollment_admin_router)
 

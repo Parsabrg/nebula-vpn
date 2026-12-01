@@ -43,10 +43,15 @@ class Settings(BaseSettings):
     # plane create the records dns_records.py lists; an absent or empty file
     # means records are made by hand (dns_provider.py).
     cloudflare_dns_token_file: Path | None = None
-    # The Cloudflare-proxied hostname clients fall back to when the server's
-    # own address is blocked; empty disables the route. Comma-separated for
-    # more than one (another CDN's name too). See nebula_api/cdn.py.
+    # The Cloudflare-proxied names clients fall back to when the server's own
+    # address is blocked, comma-separated; empty: none. Cloudflare's own
+    # settings (ECH, the proxied DNS record, the Origin Rules) apply to these
+    # only. Another CDN's names go in other_cdn_hosts. The panel's CDN page
+    # overrides both once saved (cdn_choices.py). See nebula_api/cdn.py.
     cdn_host: str = ""
+    # Names on any other CDN, set up by the operator to send this server's
+    # TLS site (cdn_origin_port) their requests. Comma-separated.
+    other_cdn_hosts: str = ""
     # Where Cloudflare sends a CDN name's requests on the server: the XHTTP/
     # WebSocket site, and gRPC's own inbound (dns_provider.apply_cdn makes
     # the rules; infrastructure/nginx/README.md explains them).
@@ -72,14 +77,23 @@ class Settings(BaseSettings):
         codes = {code.strip() for code in self.cdn_servers.split(",") if code.strip()}
         return not codes or server_code in codes
 
+    def cloudflare_names(self) -> list[str]:
+        return [n.strip().lower() for n in self.cdn_host.split(",") if n.strip()]
+
+    def cdn_names(self) -> list[str]:
+        """Every CDN name, Cloudflare's first, each once."""
+
+        others = [n.strip().lower() for n in self.other_cdn_hosts.split(",") if n.strip()]
+        return list(dict.fromkeys([*self.cloudflare_names(), *others]))
+
     # The certificate authority behind this API's TLS certificate, when it is
     # not one clients already trust (an install reached by IP address with a
     # CA of its own). Served in the pairing record so a client can pin it.
     # Unset means a publicly trusted certificate. See pairing.py.
     pairing_ca_file: Path | None = None
-    # Xray echConfigList handed out with tunnels through the CDN (Cloudflare
-    # publishes one ECH key for every proxied name, under this public name).
-    # Empty turns it off. See cdn.py.
+    # Xray echConfigList handed out with tunnels through a Cloudflare name
+    # (cdn_host): Cloudflare publishes one ECH key for every proxied name,
+    # under this public name. Never with another CDN's. Empty turns it off.
     cdn_ech: str = "cloudflare-ech.com+udp://1.1.1.1"
     # Every address this API answers on, in the order a client should try
     # them, comma-separated. Served by /v1/routes so an address added later

@@ -20,6 +20,11 @@ def test_push_relays_names_the_servers_it_missed(
     push = AsyncMock(return_value=["tehran"])
     monkeypatch.setattr(TopologyAdminService, "push_all_relays", push)
 
+    async def no_saved_cdn(settings: object, _sessions: object) -> object:
+        return settings
+
+    monkeypatch.setattr(cli, "with_saved_cdn", no_saved_cdn)
+
     # A server out of reach is not a failed sweep: it hears at its check-in.
     assert asyncio.run(cli.run_push_relays()) == 0
     assert "Not reached: tehran" in capsys.readouterr().out

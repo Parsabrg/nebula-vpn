@@ -528,17 +528,31 @@ class DnsTunnel(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 class DeploymentChoice(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """A choice an administrator makes for the whole deployment, by name:
     "subscription_host" is the address subscription links name ("auto", or a
-    host[:port] from the options the panel offers)."""
+    host[:port] from the options the panel offers); the CDN routes
+    (nebula_api.cdn_choices) override their compose.env values."""
 
     __tablename__ = "deployment_choices"
     __table_args__ = (
-        CheckConstraint("key IN ('subscription_host')", name="key_allowlist"),
-        CheckConstraint("value ~ '^[A-Za-z0-9.:-]{1,260}$'", name="value_format"),
+        CheckConstraint(
+            "key IN ('subscription_host', 'cdn_hosts', 'other_cdn_hosts', 'front_hosts', "
+            "'cdn_ech', 'cdn_servers')",
+            name="key_allowlist",
+        ),
+        CheckConstraint(
+            "(key = 'subscription_host' AND value ~ '^[A-Za-z0-9.:-]+$' "
+            "AND char_length(value) <= 260) OR "
+            "(key IN ('cdn_hosts', 'other_cdn_hosts', 'front_hosts') "
+            "AND value ~ '^[a-z0-9.,-]*$' AND char_length(value) <= 2000) OR "
+            "(key = 'cdn_ech' AND value ~ '^[A-Za-z0-9+/=._:-]*$' "
+            "AND char_length(value) <= 4000) OR "
+            "(key = 'cdn_servers' AND value ~ '^[A-Za-z0-9_,-]*$' AND char_length(value) <= 2000)",
+            name="value_format",
+        ),
         UniqueConstraint("key", name="uq_deployment_choices_key"),
     )
 
     key: Mapped[str] = mapped_column(String(64), nullable=False)
-    value: Mapped[str] = mapped_column(String(260), nullable=False)
+    value: Mapped[str] = mapped_column(String(4000), nullable=False)
     updated_by_admin_id: Mapped[UUID | None] = mapped_column(
         PostgreSQLUUID(as_uuid=True),
         ForeignKey("admin_users.id", ondelete="SET NULL"),
