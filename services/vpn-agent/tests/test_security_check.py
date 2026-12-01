@@ -8,7 +8,7 @@ from nebula_agent import security_check as sc
 
 
 def test_reality_without_fallback_limits_is_reported(tmp_path: Path) -> None:
-    reality = {"dest": "www.example.com:443"}
+    reality: dict[str, object] = {"dest": "www.example.com:443"}
     config = {
         "inbounds": [{"tag": "r", "port": 8456, "streamSettings": {"realitySettings": reality}}]
     }
