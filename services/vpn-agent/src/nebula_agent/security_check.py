@@ -11,7 +11,6 @@ SSH that accepts passwords, and a server moving far more than it should.
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -51,11 +50,20 @@ def open_reality_fallbacks(config: dict[str, object], source: str) -> list[Findi
     return found
 
 
-_PROXY_MASQUERADE = re.compile(r"(?m)^masquerade:\s*\n(?:[ \t]+.*\n)*?[ \t]+type:\s*proxy\b")
+def _masquerade_type(text: str) -> str | None:
+    """The `type` under the top-level `masquerade:` block, if any."""
+
+    inside = False
+    for line in text.splitlines():
+        if line and not line[0].isspace():
+            inside = line.split("#", 1)[0].rstrip() == "masquerade:"
+        elif inside and line.strip().startswith("type:"):
+            return line.split(":", 1)[1].split("#", 1)[0].strip().strip("\"'")
+    return None
 
 
 def proxying_masquerade(text: str, source: str) -> list[Finding]:
-    if not _PROXY_MASQUERADE.search(text):
+    if _masquerade_type(text) != "proxy":
         return []
     return [
         Finding(

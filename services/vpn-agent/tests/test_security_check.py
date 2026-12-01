@@ -49,3 +49,10 @@ def test_traffic_surge_alerts_and_reboot_starts_over(tmp_path: Path) -> None:
     assert sc.check_traffic(state, start + timedelta(hours=4), 300, 100 * 10**9)  # 600/day
     assert sc.check_traffic(state, start + timedelta(hours=5), 300, 1) == []  # counter reset
     assert sc.check_traffic(state, start + timedelta(hours=9), 0, 10**15) == []  # off
+
+
+def test_masquerade_type_reads_only_its_own_block() -> None:
+    other = "auth:\n  type: proxy\nmasquerade:\n  type: string\n"
+    assert sc.proxying_masquerade(other, "x") == []
+    quoted = 'masquerade: # decoy\n  type: "proxy" # yes\n'
+    assert sc.proxying_masquerade(quoted, "x")
