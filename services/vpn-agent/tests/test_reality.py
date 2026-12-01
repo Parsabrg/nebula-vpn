@@ -99,6 +99,9 @@ def test_vision_is_served_with_the_borrowed_name(
         "serverNames": ["www.example.com"],
         "privateKey": _PRIVATE,
         "shortIds": ["0123abcd"],
+        # Without a user's key: the handshake, then nothing usable.
+        "limitFallbackUpload": {"afterBytes": 32768, "bytesPerSec": 1, "burstBytesPerSec": 1},
+        "limitFallbackDownload": {"afterBytes": 32768, "bytesPerSec": 1, "burstBytesPerSec": 1},
     }
     assert inbound["settings"]["clients"] == [  # type: ignore[index]
         {

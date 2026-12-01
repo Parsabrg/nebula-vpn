@@ -14,7 +14,6 @@ PROFILE = HysteriaServerProfile(
     obfs_password="s3cret-salamander",  # noqa: S106 - test fixture, not real
     up_mbps=100,
     down_mbps=100,
-    masquerade_url="https://news.ycombinator.com",
 )
 
 CLIENT_A = UUID("11111111-1111-1111-1111-111111111111")
@@ -89,11 +88,15 @@ def test_bandwidth_is_advisory_and_bbr_is_in_charge() -> None:
     assert "ignoreClientBandwidth: true" in rendered
 
 
-def test_masquerade_gives_a_prober_a_real_site() -> None:
+def test_masquerade_is_a_page_never_a_proxy() -> None:
+    """Without a password a prober gets a page from this server; a proxy to
+    a real site let anyone download through it."""
+
     rendered = render_hysteria_server_config((CLIENT_A,), PROFILE)
-    assert "type: proxy" in rendered
-    assert 'url: "https://news.ycombinator.com"' in rendered
-    assert "rewriteHost: true" in rendered
+    assert "  type: string" in rendered
+    assert "statusCode: 404" in rendered
+    assert "type: proxy" not in rendered
+    assert "news.ycombinator.com" not in rendered
 
 
 def test_values_needing_escapes_do_not_break_the_document() -> None:
@@ -105,7 +108,6 @@ def test_values_needing_escapes_do_not_break_the_document() -> None:
         obfs_password='has"quote\\and-backslash',  # noqa: S106 - test fixture, not real
         up_mbps=1,
         down_mbps=1,
-        masquerade_url="https://example.test/?a=1&b=2",
     )
     rendered = render_hysteria_server_config((CLIENT_A,), profile)
     assert 'password: "has\\"quote\\\\and-backslash"' in rendered

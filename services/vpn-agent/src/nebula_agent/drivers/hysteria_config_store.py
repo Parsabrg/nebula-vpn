@@ -40,7 +40,6 @@ class HysteriaServerProfile:
     obfs_password: str
     up_mbps: int
     down_mbps: int
-    masquerade_url: str
 
 
 TRAFFIC_STATS_PORT = 25413
@@ -76,6 +75,9 @@ def _no_clients_secret(profile: "HysteriaServerProfile") -> str:
 
     digest = hashlib.sha256(f"nebula-no-clients:{profile.obfs_password}".encode())
     return digest.hexdigest()
+
+
+_MASQUERADE_PAGE = "<!doctype html><title>404 Not Found</title><h1>Not Found</h1>"
 
 
 def _quote(value: str) -> str:
@@ -244,13 +246,16 @@ def _after_auth(
         f"    addr: {resolver or '8.8.8.8:53'}",
         "    timeout: 10s",
         "",
-        "# Anything failing authentication is transparently proxied to a real",
-        "# site, so an active prober sees a working website rather than a port",
-        "# that answers nothing.",
+        "# Anything failing authentication gets a plain web page from this",
+        "# server, so an active prober sees a website rather than a silent",
+        "# port. Never a proxy to a real site: that let anyone without a",
+        "# password download through this server.",
         "masquerade:",
-        "  type: proxy",
-        "  proxy:",
-        f"    url: {_quote(profile.masquerade_url)}",
-        "    rewriteHost: true",
+        "  type: string",
+        "  string:",
+        f"    content: {_quote(_MASQUERADE_PAGE)}",
+        "    headers:",
+        "      content-type: text/html",
+        "    statusCode: 404",
         "",
     ]

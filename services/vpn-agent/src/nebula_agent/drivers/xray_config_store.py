@@ -233,8 +233,20 @@ def _stream_settings(profile: XrayInboundProfile) -> dict[str, object]:
             "serverNames": [profile.reality_server_name],
             "privateKey": profile.reality_private_key,
             "shortIds": [profile.reality_short_id],
+            # A connection without a user's key is handed to dest; past the
+            # TLS handshake it gets 1 byte a second. A probe still sees the
+            # real site's certificate; nobody can use it as a proxy. Without
+            # the limit, anyone can reach the dest's CDN through this server,
+            # and scanners publish such servers as "clean IPs" for their own
+            # tunnels: the server's traffic, spent by strangers.
+            "limitFallbackUpload": _FALLBACK_LIMIT,
+            "limitFallbackDownload": _FALLBACK_LIMIT,
         }
     return network
+
+
+# Enough for the handshake (certificate chain), then next to nothing.
+_FALLBACK_LIMIT = {"afterBytes": 32 * 1024, "bytesPerSec": 1, "burstBytesPerSec": 1}
 
 
 VISION_FLOW = "xtls-rprx-vision"

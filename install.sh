@@ -642,6 +642,23 @@ apt-get -qq install -y ca-certificates curl openssl nginx certbot wireguard-tool
 # and M-5): fail2ban's sshd jail (on by default in Debian/Ubuntu), security
 # updates installed daily, and swap on a small server with none.
 systemctl enable --now fail2ban >/dev/null 2>&1 || warn "fail2ban did not start: journalctl -u fail2ban"
+# Key-only SSH: a password is something anyone on the internet can keep
+# guessing. Only once root already logs in with a key, or this would lock the
+# operator out; NEBULA_SSH_KEY_ONLY=no leaves sshd as it is.
+if [ "${NEBULA_SSH_KEY_ONLY:-yes}" = yes ] && [ -s /root/.ssh/authorized_keys ]; then
+  printf 'PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+'     > /etc/ssh/sshd_config.d/01-nebula-key-only.conf
+  if sshd -t 2>/dev/null; then
+    systemctl reload ssh >/dev/null 2>&1 || systemctl reload sshd >/dev/null 2>&1 || true
+  else
+    rm -f /etc/ssh/sshd_config.d/01-nebula-key-only.conf
+    warn "sshd rejected the key-only setting; SSH is unchanged"
+  fi
+elif [ "$(sshd -T 2>/dev/null | awk '/^passwordauthentication /{print $2}')" = yes ]; then
+  warn "SSH accepts passwords: put your public key in /root/.ssh/authorized_keys and rerun to turn them off"
+fi
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
 if [ -z "$(swapon --show --noheadings)" ] && [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 4194304 ] \
   && [ "$(df --output=avail -k / | tail -1)" -gt 6291456 ]; then
@@ -942,12 +959,9 @@ if [ -f $ETC/agent.env ]; then
   WS_PATH=$(envget NEBULA_XRAY_WS_PATH); WS_PATH=${WS_PATH:-/ws}
   GRPC_NAME=$(envget NEBULA_XRAY_GRPC_SERVICE_NAME); GRPC_NAME=${GRPC_NAME:-grpc}
   VMESS_WS_PATH=$(envget NEBULA_XRAY_VMESS_WS_PATH); VMESS_WS_PATH=${VMESS_WS_PATH:-/vw}
-  DECOY=$(envget NEBULA_XRAY_HYSTERIA_MASQUERADE_URL); DECOY=${DECOY:-https://news.ycombinator.com}
 else
   XHTTP_PATH=/$(openssl rand -hex 6); WS_PATH=/$(openssl rand -hex 6)
   GRPC_NAME=s$(openssl rand -hex 5); VMESS_WS_PATH=/$(openssl rand -hex 6)
-  DECOYS=(https://www.wikipedia.org https://www.mozilla.org https://www.apple.com https://www.bing.com https://www.debian.org https://www.python.org https://www.gnu.org https://news.ycombinator.com)
-  DECOY=${DECOYS[$(( $(od -An -N2 -tu2 /dev/urandom) % ${#DECOYS[@]} ))]}
 fi
 sed -e "s/panel.example.com/$PANEL/g" -e "s/api.example.com/$APIHOST/g" -e "s/vpn.example.com/$NEBULA_DOMAIN/g" \
   "$REPO/infrastructure/nginx/nebula-8444.conf" > /etc/nginx/sites-available/nebula
@@ -1239,7 +1253,6 @@ NEBULA_XRAY_XHTTP_PATH=$XHTTP_PATH
 NEBULA_XRAY_WS_PATH=$WS_PATH
 NEBULA_XRAY_GRPC_SERVICE_NAME=$GRPC_NAME
 NEBULA_XRAY_VMESS_WS_PATH=$VMESS_WS_PATH
-NEBULA_XRAY_HYSTERIA_MASQUERADE_URL=$DECOY
 NEBULA_XRAY_TLS_CERT_FILE=$CERT/fullchain.pem
 NEBULA_XRAY_TLS_KEY_FILE=$CERT/privkey.pem
 EOF
@@ -1644,6 +1657,12 @@ NEBULA_ALERT_EMAIL=${NEBULA_ALERT_EMAIL:-$NEBULA_ADMIN_EMAIL}
 [ "$NEBULA_ALERT_EMAIL" = off ] || [[ $NEBULA_ALERT_EMAIL == *@*.* ]] \
   || die "NEBULA_ALERT_EMAIL '$NEBULA_ALERT_EMAIL' is not an email address (or off)"
 remember NEBULA_ALERT_EMAIL "$NEBULA_ALERT_EMAIL"
+# Traffic nobody accounts for is how strangers using a server show up: the
+# health check alerts above this many GB a day in and out (0 turns it off).
+NEBULA_ALERT_TRAFFIC_GB_PER_DAY="${NEBULA_ALERT_TRAFFIC_GB_PER_DAY:-300}"
+[[ "$NEBULA_ALERT_TRAFFIC_GB_PER_DAY" =~ ^[0-9]+$ ]] || die "NEBULA_ALERT_TRAFFIC_GB_PER_DAY must be a number of GB (0 is off)"
+remember NEBULA_ALERT_TRAFFIC_GB_PER_DAY "$NEBULA_ALERT_TRAFFIC_GB_PER_DAY"
+agentset NEBULA_ALERT_TRAFFIC_GB_PER_DAY "$NEBULA_ALERT_TRAFFIC_GB_PER_DAY"
 # Only lines that no longer apply go: a rerun leaves agent.env as it is.
 agentdel() { for key; do sed -i "/^$key=/d" $ETC/agent.env; done; }
 SMTP_KEYS=(NEBULA_ALERT_SMTP_HOST NEBULA_ALERT_SMTP_PORT NEBULA_ALERT_SMTP_USERNAME NEBULA_ALERT_SMTP_PASSWORD_FILE)
