@@ -68,6 +68,18 @@ the panel shows the commands to set the server up by hand (below). A server
 installed before this needs `install.sh` run once more for the root unit.
 A relay in `NEBULA_RELAYS` is changed in that file.
 
+### REALITY through a relay
+
+A panel relay does not carry REALITY (Vision and XHTTP) unless **Carry
+REALITY too** is pressed for it, which asks first. A REALITY port answers
+anyone: a connection without a valid key is passed on to the decoy site, and
+through a relay that traffic crosses the relay server both ways. Scanners
+find such ports within minutes; one relay measured about 19 GB a day of it
+even with the exit's fallback limit. Turn it on only where the relay
+server's traffic is unmetered or large, and watch Server health. **Stop
+carrying REALITY** takes its ports away at once; on gives them at the next
+usage poll. REALITY still works on the exit itself either way.
+
 ## On the relay
 
 Write `/etc/nebula/relay.env`, then rerun the installer:

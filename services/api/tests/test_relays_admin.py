@@ -48,6 +48,7 @@ class FakeService:
     def __init__(self) -> None:
         self.added: list[dict[str, object]] = []
         self.removed: list[str] = []
+        self.reality: list[tuple[str, bool]] = []
         self.pushed: list[dict[str, object]] = []
         self.taken = False
 
@@ -66,6 +67,10 @@ class FakeService:
         if self.taken:
             raise ValueError("taken")
         self.added.append(kwargs)
+
+    async def set_relay_reality(self, *, code: str, enabled: bool, **_: object) -> UUID | None:
+        self.reality.append((code, enabled))
+        return THR if code == "de-1-via-thr" else None
 
     async def remove_relay(self, *, code: str, **_: object) -> UUID | None:
         self.removed.append(code)
@@ -168,14 +173,15 @@ def test_adding_names_it_from_its_servers_and_forgets_the_cache() -> None:
         "exit_server_id": str(DE),
         "via_server_id": str(THR),
         "host": "198.51.100.7",
-        "ports": {"vless-tcp-tls-adblock": 443, "hysteria2": 443},
+        "ports": {"vless-tcp-tls-adblock": 443, "hysteria2": 443, "vless-reality-vision": 8443},
     }
     with client(service, catalog) as c:
         answer = c.post("/v1/admin/relays", json=body, headers=HEADERS)
     assert answer.status_code == 204
     added = service.added[0]
     assert (added["code"], added["display_name"]) == ("de-1-via-thr", "Germany via Tehran")
-    # An ad-block sibling shares its base profile's port.
+    # An ad-block sibling shares its base profile's port; REALITY waits until
+    # it is turned on for the relay.
     assert added["ports"] == {"vless-tcp-tls": 443, "hysteria2": 443}
     assert catalog.forgotten == 1
     # And the relay server is set up through its agent, reporting to the CDN.
@@ -223,6 +229,23 @@ def test_removing_only_the_panels_own() -> None:
     assert catalog.forgotten == 1
     # Its server stops forwarding.
     assert [push["via_server_id"] for push in service.pushed] == [THR]
+
+
+def test_reality_is_turned_on_or_off_only_for_the_panels_own_with_step_up() -> None:
+    service = FakeService()
+    catalog = FakeCatalog((PANEL_RELAY,))
+    on = {"enabled": True}
+    codes = [
+        post(f"/v1/admin/relays/{code}/reality", on, service, catalog)
+        for code in ("de-via-old", "nope", "de-1-via-thr")
+    ]
+    assert codes == [409, 404, 204]
+    assert post("/v1/admin/relays/de-1-via-thr/reality", {"enabled": False}, service) == 204
+    assert service.reality == [("nope", True), ("de-1-via-thr", True), ("de-1-via-thr", False)]
+    assert [push["via_server_id"] for push in service.pushed] == [THR, THR]
+    assert catalog.forgotten == 1
+    assert post("/v1/admin/relays/de-1-via-thr/reality", on, service, step_up=False) == 403
+    assert post("/v1/admin/relays/de-1-via-thr/reality", {}, service) == 422
 
 
 def test_no_service_is_503() -> None:

@@ -20,6 +20,7 @@ interface RelayListBody {
     }[];
     source: "settings" | "panel";
     up: boolean;
+    reality: boolean;
   }[];
   report_url: string;
 }
@@ -49,6 +50,7 @@ export async function listRelays(): Promise<{
       })),
       source: item.source,
       up: item.up,
+      reality: item.reality,
     })),
   };
 }

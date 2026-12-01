@@ -134,6 +134,38 @@ def test_a_panel_relay_round_trips() -> None:
                     admin_id=admin_id,
                     request_id=uuid4(),
                 )
+            # REALITY: off when added; on keeps the ports, off takes its away.
+            assert not mine[0].reality
+            assert (
+                await service.set_relay_reality(
+                    code=code, enabled=True, admin_id=admin_id, request_id=uuid4()
+                )
+                == via_id
+            )
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text(
+                        "UPDATE relay_routes SET ports = ports || "
+                        """'{"vless-reality-vision": 8443}'::jsonb WHERE code = :c"""
+                    ),
+                    {"c": code},
+                )
+            async with factory() as session:
+                (on,) = [r for r in await load_panel_relays(session) if r.code == code]
+            assert on.reality and on.ports["vless-reality-vision"] == 8443
+            await service.set_relay_reality(
+                code=code, enabled=False, admin_id=admin_id, request_id=uuid4()
+            )
+            async with factory() as session:
+                (off,) = [r for r in await load_panel_relays(session) if r.code == code]
+            assert not off.reality
+            assert off.ports == {"vless-tcp-tls": 443, "hysteria2": 443}
+            assert (
+                await service.set_relay_reality(
+                    code="nope", enabled=True, admin_id=admin_id, request_id=uuid4()
+                )
+                is None
+            )
             assert await service.remove_relay(code=code, admin_id=admin_id, request_id=uuid4())
             assert not await service.remove_relay(code=code, admin_id=admin_id, request_id=uuid4())
             # And once removed, asked to forward nothing.

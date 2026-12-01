@@ -58,6 +58,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- Relays no longer carry REALITY unless it is turned on for the relay (Server health > Relays,
+  with a warning): through a relay, every stranger who finds a REALITY port costs the relay
+  server traffic. Existing relays lose their REALITY ports when upgraded.
 - Settings: "DNS tunnel for new servers", on by default.
 - New Settings page (owners): close or reopen account requests, and set the device limit new
   accounts get. Both used to need the server's environment file, and requests could not be closed

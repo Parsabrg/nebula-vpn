@@ -411,6 +411,11 @@ def test_relay_ports_never_overlap_what_is_taken_or_reserved() -> None:
         False,
         False,
     ]
+    # REALITY only through a relay it was turned on for.
+    assert not relayed_profile("vless-reality-vision")
+    assert not relayed_profile("vless-reality-xhttp")
+    assert relayed_profile("vless-reality-vision", reality=True)
+    assert not relayed_profile("vless-reality-vision-adblock", reality=True)
 
 
 class _FakeRedis:
@@ -437,8 +442,9 @@ def test_server_ports_keep_what_each_server_reported() -> None:
 
 
 class _Route:
-    def __init__(self, code: str, via: str, ports: dict[str, int]) -> None:
+    def __init__(self, code: str, via: str, ports: dict[str, int], reality: bool = False) -> None:
         self.code = code
+        self.reality = reality
         self.exit_server_id = f"exit-{code}"
         self.via_server_id = via
         self.ports = ports
@@ -483,13 +489,14 @@ def test_relays_get_free_ports_for_what_their_exit_offers() -> None:
 
     # Germany's relay has 2053 already; the Netherlands' is new. The relay
     # server listens on 2052 and hops on 2080-2090.
+    # Only the Netherlands' carries REALITY.
     germany = _Route("de-via-tehran", "tehran", {"vless-tcp-tls": 2053})
-    netherlands = _Route("nl-via-tehran", "tehran", {})
+    netherlands = _Route("nl-via-tehran", "tehran", {}, reality=True)
     session = _FillSession(
         [germany, netherlands],
         [
-            ["vless-tcp-tls", "vless-tcp-tls-adblock", "wireguard-native"],  # nothing new
-            ["hysteria2", "vless-enc-dns", "vless-ws-tls"],
+            ["vless-reality-vision", "vless-tcp-tls", "vless-tcp-tls-adblock", "wireguard-native"],
+            ["hysteria2", "vless-enc-dns", "vless-reality-xhttp", "vless-ws-tls"],
         ],
     )
 
@@ -501,9 +508,17 @@ def test_relays_get_free_ports_for_what_their_exit_offers() -> None:
     ports = ServerPorts(redis)
     asyncio.run(ports.record({"tehran": (frozenset({2052}), ("2080-2090",))}))
     given = asyncio.run(fill_relay_ports(cast(Any, lambda: scope()), ports))
-    assert netherlands.ports == {"hysteria2": 2095, "vless-ws-tls": 2096}
+    assert netherlands.ports == {
+        "hysteria2": 2095,
+        "vless-reality-xhttp": 2096,
+        "vless-ws-tls": 8443,
+    }
     assert germany.ports == {"vless-tcp-tls": 2053}
-    assert given == ["nl-via-tehran:hysteria2=2095", "nl-via-tehran:vless-ws-tls=2096"]
+    assert given == [
+        "nl-via-tehran:hysteria2=2095",
+        "nl-via-tehran:vless-reality-xhttp=2096",
+        "nl-via-tehran:vless-ws-tls=8443",
+    ]
     assert session.committed
 
 

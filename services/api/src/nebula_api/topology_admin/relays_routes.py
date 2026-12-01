@@ -18,6 +18,7 @@ from nebula_api.auth.admin_authorization import authorize_admin_mutation, requir
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.models.types import AdminRole
 from nebula_api.relays import (
+    REALITY_PROFILES,
     Relay,
     RelayCatalog,
     RelayHealth,
@@ -55,6 +56,8 @@ class RelayItem(BaseModel):
     # "settings" (NEBULA_RELAYS, changed on the server) or "panel".
     source: str
     up: bool
+    # Whether it carries REALITY (off unless turned on; see relays.py).
+    reality: bool
 
 
 class RelayListResponse(BaseModel):
@@ -75,6 +78,12 @@ class AddRelayRequest(BaseModel):
     # Empty: free ports are given for every protocol the exit offers, at the
     # next usage poll (relays.fill_relay_ports).
     ports: dict[str, int] = Field(default_factory=dict)
+
+
+class RelayRealityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
 
 
 def _service(request: Request) -> TopologyAdminService:
@@ -117,6 +126,7 @@ async def list_relays(request: Request, response: Response) -> RelayListResponse
             ],
             source="settings" if relay.code in configured else "panel",
             up=relay.code in up,
+            reality=relay.reality or any(code in REALITY_PROFILES for code in relay.ports),
         )
 
     return RelayListResponse(
@@ -145,7 +155,12 @@ async def add_relay(payload: AddRelayRequest, request: Request, response: Respon
             exit=exit_code,
             via=via_code,
             host=payload.host.strip(),
-            ports={base_profile(p): port for p, port in payload.ports.items()},
+            # REALITY only once turned on for the relay (set_relay_reality).
+            ports={
+                base_profile(p): port
+                for p, port in payload.ports.items()
+                if base_profile(p) not in REALITY_PROFILES
+            },
         )
     except ValidationError as error:
         raise HTTPException(
@@ -185,6 +200,29 @@ async def remove_relay(code: str, request: Request, response: Response) -> Respo
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="relay_in_settings")
     via_server_id = await _service(request).remove_relay(
         code=code, admin_id=principal.admin_id, request_id=uuid4()
+    )
+    if via_server_id is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Relay not found")
+    _forget(request)
+    await _push(request, via_server_id)
+    apply_auth_response_headers(response)
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers=dict(response.headers))
+
+
+@router.post("/{code}/reality", status_code=status.HTTP_204_NO_CONTENT)
+async def set_relay_reality(
+    code: str, payload: RelayRealityRequest, request: Request, response: Response
+) -> Response:
+    """Step-up: turning it on lets every stranger reaching the relay cost
+    its server traffic."""
+
+    principal = await authorize_admin_mutation(
+        request, allowed_roles=_MUTATION_ROLES, require_step_up=True
+    )
+    if any(relay.code == code for relay in request.app.state.settings.relay_list()):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="relay_in_settings")
+    via_server_id = await _service(request).set_relay_reality(
+        code=code, enabled=payload.enabled, admin_id=principal.admin_id, request_id=uuid4()
     )
     if via_server_id is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Relay not found")

@@ -437,6 +437,40 @@ class TopologyAdminService:
             await session.commit()
             return via
 
+    async def set_relay_reality(
+        self, *, code: str, enabled: bool, admin_id: UUID, request_id: UUID
+    ) -> UUID | None:
+        """Whether panel relay [code] carries REALITY; the relay server it is
+        on, or None for a code that is not a relay added in the panel. Off
+        takes REALITY's ports away now; on gives them at the next usage poll
+        (relays.fill_relay_ports)."""
+
+        from nebula_api.relays import REALITY_PROFILES
+
+        async with self._session_factory() as session:
+            route = await session.scalar(
+                select(RelayRoute).where(RelayRoute.code == code).with_for_update()
+            )
+            if route is None:
+                return None
+            route.reality = enabled
+            if not enabled:
+                # A new dict: the JSON column sees the change.
+                route.ports = {k: v for k, v in route.ports.items() if k not in REALITY_PROFILES}
+            add_audit_event(
+                session,
+                actor_kind="admin",
+                actor_id=admin_id,
+                target_kind="vpn_server",
+                target_id=route.via_server_id,
+                event_code="server_changed",
+                outcome="succeeded",
+                request_id=request_id,
+                reason_code="relay_reality_on" if enabled else "relay_reality_off",
+            )
+            await session.commit()
+            return route.via_server_id
+
     async def relay_request(
         self, *, via_server_id: UUID, report_base: str, report_token: str
     ) -> tuple[VPNServer, SetRelayRequest] | None:

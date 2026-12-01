@@ -69,6 +69,8 @@ class Relay(BaseModel):
     # exit's profiles (codes without "-adblock").
     host: str = Field(min_length=1, max_length=253, pattern=r"^[A-Za-z0-9.:-]+$")
     ports: dict[str, int] = Field(min_length=1)
+    # Turned on in the panel; a relay in NEBULA_RELAYS carries what it lists.
+    reality: bool = False
 
     @model_validator(mode="after")
     def check(self) -> Self:
@@ -142,6 +144,7 @@ async def load_panel_relays(session: "AsyncSession") -> tuple[Relay, ...]:
             via=via_code,
             host=route.host,
             ports=dict(route.ports),
+            reality=route.reality,
         )
         for route, exit_code, via_code in rows
         # A relay just added has no ports until its server's are known.
@@ -318,6 +321,11 @@ RELAY_PORT_CANDIDATES = (
 # reaches its server through resolvers) and the ad-block twins (they share
 # their profile's port).
 _NOT_RELAYED = ("wireguard", "vless-enc-dns")
+# Carried only by a relay with REALITY turned on in the panel. A REALITY port
+# answers any stranger, and a stranger's connection is forwarded to the decoy
+# site; through a relay that is the relay's traffic, both ways, for every
+# scanner on the internet (about 19 GB a day measured on one relay).
+REALITY_PROFILES = ("vless-reality-vision", "vless-reality-xhttp")
 BUSY_SECONDS = 3600
 
 
@@ -341,7 +349,9 @@ def pick_relay_ports(
     return {profile: next(free) for profile in profiles}
 
 
-def relayed_profile(code: str) -> bool:
+def relayed_profile(code: str, *, reality: bool = False) -> bool:
+    if base_profile(code) in REALITY_PROFILES and not reality:
+        return False
     return not code.endswith("-adblock") and not any(code.startswith(n) for n in _NOT_RELAYED)
 
 
@@ -395,7 +405,7 @@ async def fill_relay_ports(session_factory: "SessionFactory", ports: ServerPorts
                         .order_by(ProtocolProfile.code)
                     )
                 ).all()
-                if relayed_profile(code) and code not in route.ports
+                if relayed_profile(code, reality=route.reality) and code not in route.ports
             ]
             if not offered:
                 continue
