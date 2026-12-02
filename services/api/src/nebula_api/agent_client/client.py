@@ -178,6 +178,10 @@ class _EmptyRequest(BaseModel):
     """The body of a question that needs no detail."""
 
 
+class _SecurityRequest(BaseModel):
+    traffic_gb_per_day: int | None
+
+
 class AgentClient:
     """One VPN agent's typed operation API, over mutual TLS."""
 
@@ -307,6 +311,28 @@ class AgentClient:
         if not isinstance(failed, list) or not all(isinstance(u, str) for u in failed):
             raise AgentResponseInvalid("failed units are not a list of names")
         return [str(unit) for unit in failed]
+
+    async def security(
+        self, traffic_gb_per_day: int | None
+    ) -> tuple[str | None, list[tuple[str, str]]] | None:
+        """The server's latest security findings (when checked, ISO time, and
+        summary/detail pairs), handing it the deployment's traffic limit;
+        None from an agent too old to say."""
+
+        response = await self._post(
+            "/v1/security", _SecurityRequest(traffic_gb_per_day=traffic_gb_per_day)
+        )
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            raise AgentRejected(response.status_code, _extract_detail(response))
+        try:
+            body = response.json()
+            findings = [(str(f["summary"]), str(f["detail"])) for f in body["findings"]]
+            checked = body["checked_at"]
+        except (ValueError, TypeError, KeyError) as error:
+            raise AgentResponseInvalid(str(error)) from error
+        return (str(checked) if checked is not None else None), findings
 
     async def reconcile(self, request: ReconcileRequest) -> ReconcileResponse:
         return await self._call("/v1/operations/reconcile", request, ReconcileResponse)

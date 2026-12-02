@@ -1090,6 +1090,9 @@ system_user nebula-agent
 system_user nebula-xray
 usermod -aG nebula-secrets nebula-agent; usermod -aG nebula-agent nebula-xray
 install -d -o nebula-agent -g nebula-agent -m 0700 /var/lib/nebula/wireguard
+# The health check (root) leaves its security findings here for the control
+# plane, readable by the agent's group; the agent leaves the panel's traffic limit.
+install -d -o nebula-agent -g nebula-agent -m 0750 /var/lib/nebula/alerts
 install -d -o nebula-agent -g nebula-agent -m 0750 /etc/nebula/xray
 install -d -o nebula-agent -g root -m 2750 /etc/nebula/hysteria
 # A rerun brings an older Xray up to the pinned one, never down: a server
@@ -1666,6 +1669,10 @@ grep -E '^\[' <<<"$report" || true
 grep -q '^\[FAIL' <<<"$report" && warn "an endpoint did not answer; check the firewall and nginx, then rerun"
 
 if [ -n "$JOIN_URL" ]; then
+  # Its own security check: findings are saved for the control plane, which
+  # mails them; the first server's health check covers it there.
+  cp "$REPO"/infrastructure/systemd/nebula-security-check.{service,timer} /etc/systemd/system/
+  systemctl daemon-reload; systemctl enable --now nebula-security-check.timer >/dev/null 2>&1
   cat <<EOF
 
 ${green}${bold}This server has joined.${reset}
@@ -1727,7 +1734,8 @@ ok "daily, encrypted, kept 14 days in /var/backups/nebula${latest:+ (latest: $(b
 # Every 20 minutes this server checks itself and, through the control plane,
 # every joined server (docs/runbooks/monitoring.md); a problem is mailed the
 # way account mail goes. NEBULA_ALERT_EMAIL: where to (the admin by default),
-# or "off".
+# or "off". Both this and the traffic limit can be changed later in the admin
+# panel (Settings > Alerts), which then takes precedence.
 
 step "Alerts"
 NEBULA_ALERT_EMAIL=${NEBULA_ALERT_EMAIL:-$NEBULA_ADMIN_EMAIL}

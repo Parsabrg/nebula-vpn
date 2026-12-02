@@ -58,6 +58,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- Alerts can be set under Settings > Alerts: where they are emailed (or off) and the daily
+  traffic limit per server. Alerts go out with the email settings saved in the panel.
+- Joined servers' security checks (an open door for strangers, traffic over the limit) now
+  reach the alert email: the control plane collects them on its 20-minute check, with a
+  warning when a server's check has stopped running. Before, only failed services and
+  unreachable servers were reported for them, and their security checks never ran: joined
+  servers now run them every 20 minutes (`nebula-security-check.timer`).
 - Email can be set up and changed under Settings > Email: SMTP or Resend, the sender, and a
   test email whose result the page shows. Saved there, it replaces the installer's choice; the
   password or API key is stored encrypted (AES-256-GCM under a new key file,
