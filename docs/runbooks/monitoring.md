@@ -136,6 +136,12 @@ Nebula units have failed; a server whose agent does not answer is reported
 as unreachable, which is how a crash-looping agent shows. Their
 `nebula-alert@` units only print that the first server reports it.
 
+Their security checks (open doors, SSH passwords, traffic) run every 20
+minutes from `nebula-security-check.timer` and are saved to
+`/var/lib/nebula/alerts/findings.json`. The same ask collects them, hands
+each server the traffic limit set in the admin panel (Settings > Alerts),
+and reports a server whose findings are more than an hour old.
+
 **The alerter deliberately shares nothing with what it monitors.** It runs on
 the host, not in a container, with nothing but the standard library. An
 alerter that needed the API container up could not tell you the API container
@@ -146,7 +152,8 @@ is reported too.
 ## Installing
 
 `install.sh` installs `nebula-alert@.service` on every server and
-`nebula-healthcheck.timer` on the first. On a server set up by hand:
+`nebula-healthcheck.timer` on the first, `nebula-security-check.timer` on
+joined ones. On a server set up by hand:
 
 ```shell
 cp infrastructure/systemd/nebula-alert@.service /etc/systemd/system/

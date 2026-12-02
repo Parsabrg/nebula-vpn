@@ -105,6 +105,10 @@ class SmtpMailer:
     password_file: Path | None
     sender: str
     recipient: str
+    # The admin panel's saved password, when it is the one in use.
+    password: str = ""
+    # "starttls", "tls" (from the first byte) or "none"; by port when unset.
+    tls: str = ""
 
     def send(self, *, subject: str, body: str) -> str:
         message = EmailMessage()
@@ -118,16 +122,17 @@ class SmtpMailer:
             password = (
                 self.password_file.read_text(encoding="utf-8").strip()
                 if self.password_file is not None
-                else ""
+                else self.password
             )
-            if self.port == 465:
+            tls = self.tls or ("tls" if self.port == 465 else "starttls")
+            if tls == "tls":
                 smtp: smtplib.SMTP = smtplib.SMTP_SSL(
                     self.host, self.port, timeout=_TIMEOUT_SECONDS, context=context
                 )
             else:
                 smtp = smtplib.SMTP(self.host, self.port, timeout=_TIMEOUT_SECONDS)
             with smtp:
-                if self.port != 465:
+                if tls == "starttls":
                     smtp.starttls(context=context)
                 if self.username and password:
                     smtp.login(self.username, password)

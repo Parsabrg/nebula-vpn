@@ -54,6 +54,8 @@ def test_agent_exposes_only_the_allowlisted_operation_surface() -> None:
         "/v1/dns-tunnel",
         # Read-only: which Nebula units have failed (api/v1_units.py).
         "/v1/units/failed",
+        # The health check's findings, and the panel's traffic limit (api/v1_security.py).
+        "/v1/security",
     }
 
 

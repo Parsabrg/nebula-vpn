@@ -25,6 +25,7 @@ load-bearing security control, so it needs a dead man's switch.
 """
 
 import asyncio
+import json
 import os
 import subprocess
 import sys
@@ -33,7 +34,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from nebula_agent import security_check
-from nebula_agent.alerting import AlertNotSent, mailer_for, ping_dead_man_switch
+from nebula_agent.alerting import (
+    AlertNotSent,
+    Mailer,
+    SmtpMailer,
+    mailer_for,
+    ping_dead_man_switch,
+)
+from nebula_agent.api.v1_security import Finding, saved_traffic_limit, write_findings
 from nebula_agent.drivers.xray import _SYSTEMCTL_BINARY
 from nebula_agent.preflight import (
     check_advertised_endpoints,
@@ -284,20 +292,40 @@ def check_other_servers() -> list[Problem]:
     ]
 
 
-def check_security(settings: Settings, now: datetime) -> list[Problem]:
-    """Doors a stranger could use: see nebula_agent.security_check."""
+def _interface_bytes() -> int | None:
+    try:
+        return security_check.interface_bytes(Path("/proc/net/dev").read_text())
+    except OSError:
+        return None
 
+
+def check_security(settings: Settings, now: datetime) -> list[Problem]:
+    """Doors a stranger could use: see nebula_agent.security_check. What it
+    finds is also saved for the control plane, which mails it for a joined
+    server (api/v1_security.py); the traffic limit is the admin panel's when
+    the control plane has handed one over, else agent.env's."""
+
+    alerts = Path(str(settings.alerts_dir))
+    limit = saved_traffic_limit(alerts / "settings.json")
     findings = security_check.check_open_doors()
     if settings.alert_ssh_passwords:
         findings += security_check.check_ssh_passwords()
-    try:
-        current = security_check.interface_bytes(Path("/proc/net/dev").read_text())
-    except OSError:
-        current = None
+    current = _interface_bytes()
     if current is not None:
         findings += security_check.check_traffic(
-            Path(settings.traffic_state_file), now, settings.alert_traffic_gb_per_day, current
+            Path(settings.traffic_state_file),
+            now,
+            settings.alert_traffic_gb_per_day if limit is None else limit,
+            current,
         )
+    try:
+        write_findings(
+            alerts / "findings.json",
+            [Finding(summary=f.summary, detail=f.detail) for f in findings],
+            now,
+        )
+    except OSError as error:
+        print(f"security findings not saved for the control plane: {error}", file=sys.stderr)
     return [Problem(finding.summary, finding.detail) for finding in findings]
 
 
@@ -394,6 +422,55 @@ def compose(problems: list[Problem], host: str) -> tuple[str, str]:
     return subject, "\n".join(lines)
 
 
+def panel_alert_settings() -> dict[str, object] | None:
+    """The alert settings saved in the admin panel (nebula-api alert-settings
+    in the API container, on the first server only); None on a joined server,
+    or when the API cannot say, and agent.env's then apply."""
+
+    result = _run(
+        [_DOCKER_BINARY, "exec", _API_CONTAINER, "nebula-api", "alert-settings"], timeout=30
+    )
+    if result is None or result.returncode != 0:
+        return None
+    try:
+        value = json.loads(result.stdout)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def panel_mailer(settings: Settings, panel: dict[str, object] | None) -> Mailer | SmtpMailer | None:
+    """Where alerts go: the panel's choice over agent.env's (the caller
+    handles "off")."""
+
+    if panel is None:
+        return mailer_for(settings)
+    recipient = panel.get("alert_email")
+    to = str(recipient) if isinstance(recipient, str) else settings.alert_recipient
+    mail = panel.get("mail")
+    if not isinstance(mail, dict):
+        if to is None or settings.alert_sender is None:
+            return None
+        return mailer_for(settings.model_copy(update={"alert_recipient": to}))
+    if to is None:
+        return None
+    sender = str(mail.get("sender", ""))
+    secret = str(mail.get("secret", ""))
+    if mail.get("provider") == "resend":
+        return Mailer(api_key=secret, sender=sender, recipient=to)
+    security = mail.get("smtp_security")
+    return SmtpMailer(
+        host=str(mail.get("smtp_host", "")),
+        port=int(str(mail.get("smtp_port", 587))),
+        username=str(mail.get("smtp_username", "")) or None,
+        password_file=None,
+        sender=sender,
+        recipient=to,
+        password=secret,
+        tls="tls" if security == "tls" else "starttls" if security == "starttls" else "none",
+    )
+
+
 def main() -> None:
     # systemctl prints timestamps in the server's own zone, and LastTriggerUSec
     # ignores --timestamp=utc: on a server set to Europe/Berlin every timer
@@ -420,7 +497,11 @@ def main() -> None:
         return
     subject, body = compose(problems, settings.alert_hostname)
     try:
-        mailer = mailer_for(settings)
+        panel = panel_alert_settings()
+        if panel is not None and panel.get("alert_email") == "off":
+            print("alerts are turned off in the admin panel; not mailed")
+            return
+        mailer = panel_mailer(settings, panel)
         if mailer is None:
             raise SystemExit(
                 "there is something to report but no alert recipient is configured; "
@@ -434,6 +515,16 @@ def main() -> None:
         # nothing is the exact failure mode this whole thing exists to remove.
         raise SystemExit(f"alert could not be sent: {error}") from error
     print(f"alert sent ({message_id})")
+
+
+def security_main() -> None:
+    """A joined server's own check: only the security findings, saved for the
+    control plane, which mails them. It sends nothing itself."""
+    problems = check_security(get_settings(), datetime.now(UTC))
+    for problem in problems:
+        print(f"[FINDING] {problem.subject}", file=sys.stderr)
+    if not problems:
+        print("no security findings")
 
 
 def alert_unit_main() -> None:

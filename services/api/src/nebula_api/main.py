@@ -26,6 +26,7 @@ from nebula_api.accounts.service import AccountRequestService
 from nebula_api.admin_management import AdminManagementService
 from nebula_api.admin_management import router as admin_management_router
 from nebula_api.agent_client.client import AgentClient, AgentClientBuilder
+from nebula_api.alert_settings import router as alert_admin_router
 from nebula_api.api_routes import router as api_routes_router
 from nebula_api.audit.routes import router as audit_log_router
 from nebula_api.audit.service import AuditLogService
@@ -393,6 +394,7 @@ def create_app(
     application.include_router(subscription_link_admin_router)
     application.include_router(cdn_admin_router)
     application.include_router(mail_admin_router)
+    application.include_router(alert_admin_router)
     application.include_router(enrollment_router)
     application.include_router(enrollment_admin_router)
 

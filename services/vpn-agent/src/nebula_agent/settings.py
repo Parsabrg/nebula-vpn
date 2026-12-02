@@ -280,6 +280,9 @@ class Settings(BaseSettings):
     # their choice, not a problem to mail about every day.
     alert_ssh_passwords: bool = True
     traffic_state_file: PurePosixPath = PurePosixPath("/var/lib/nebula/traffic.state")
+    # The health check's findings and the panel's alert settings, shared with
+    # the control plane through this agent (api/v1_security.py).
+    alerts_dir: PurePosixPath = PurePosixPath("/var/lib/nebula/alerts")
 
     # --- Listener binding ---
     # 0.0.0.0 is the Compose/dev default: inside that container's own network
