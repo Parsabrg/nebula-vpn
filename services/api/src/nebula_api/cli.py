@@ -24,7 +24,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from nebula_api import alert_settings, backup_settings, dns_provider, server_problems
+from nebula_api import (
+    alert_settings,
+    backup_settings,
+    cloudflare_token,
+    dns_provider,
+    server_problems,
+)
 from nebula_api.access.expiry import ExpirySummary, enforce_access_expiry
 from nebula_api.accounts.email_outbox import EmailOutboxRedisClient
 from nebula_api.accounts.service import (
@@ -1123,11 +1129,15 @@ async def run_dns_records(*, apply: bool = False) -> int:
     1 when any is still missing or wrong, for scripts."""
 
     settings = Settings()
-    secret = dns_provider.token(settings)
-    if apply and secret is None:
-        print("No Cloudflare DNS token: give one to install.sh (NEBULA_CLOUDFLARE_DNS_TOKEN).")
-        return 2
     engine = _build_engine(settings)
+    secret = await cloudflare_token.current_token(settings, create_session_factory(engine))
+    if apply and secret is None:
+        await engine.dispose()
+        print(
+            "No Cloudflare token: save one in the admin panel (Server health > DNS records) "
+            "or give one to install.sh (NEBULA_CLOUDFLARE_DNS_TOKEN)."
+        )
+        return 2
     cdn_ok = True
     made: set[tuple[str, str]] = set()
     try:

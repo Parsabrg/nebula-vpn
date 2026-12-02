@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from nebula_api import dns_provider, dns_records, dns_tunnels
 from nebula_api.auth.admin_authorization import authorize_admin_mutation
 from nebula_api.auth.http import apply_auth_response_headers
+from nebula_api.cloudflare_token import current_token, request_token
 from nebula_api.db.engine import SessionFactory
 from nebula_api.enrollment.schemas import (
     EnrollNodeRequest,
@@ -133,7 +134,7 @@ async def _give_dns_tunnel(
         return
     try:
         tunnel = await dns_tunnels.give_default(sessions, settings, server_id)
-        secret = dns_provider.token(settings)
+        secret = await current_token(settings, sessions)
         if tunnel is None or secret is None or not dns_records.public_ip(address):
             return
         records = [
@@ -183,7 +184,7 @@ async def make_join_record(
     used up; enrollment does that."""
 
     settings = cast(Settings, request.app.state.settings)
-    secret = dns_provider.token(settings)
+    secret = await request_token(request)
     if secret is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="no_dns_provider")
     try:
@@ -247,7 +248,7 @@ async def mint_enrollment_token(
     apply_auth_response_headers(response)
     settings = cast(Settings, request.app.state.settings)
     dns_name = None
-    if dns_provider.token(settings):
+    if await request_token(request):
         # The name the new server can have made for it (dns-record); the
         # panel puts it in the join command.
         dns_name = join_name(settings, await service.redeemable(minted.token))

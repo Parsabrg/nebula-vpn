@@ -13,7 +13,7 @@ from test_relays_admin import FakeAuth
 
 import nebula_api.cli as cli
 import nebula_api.topology_admin.dns_records_routes as routes
-from nebula_api import dns_records
+from nebula_api import cloudflare_token, dns_provider, dns_records
 from nebula_api.auth.admin_service import AdminAuthService
 from nebula_api.auth.http import install_auth_http_safeguards
 from nebula_api.dns_records import (
@@ -123,7 +123,14 @@ def test_a_failed_lookup_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch)
     ]
 
 
+async def installer_token(settings: Settings, _sessions: object) -> str | None:
+    """No token saved in the panel: the installer's file alone."""
+    return dns_provider.token(settings)
+
+
 def _admin_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setattr(routes, "current_token", installer_token)
+
     async def servers(_sessions: object) -> list[ServerAddress]:
         return SERVERS
 
@@ -174,6 +181,7 @@ def test_the_cli_lists_them_and_fails_when_one_needs_fixing(
     monkeypatch.setattr(cli, "Settings", lambda: SETTINGS)
     monkeypatch.setattr(cli, "_build_engine", lambda _settings: engine)
     monkeypatch.setattr(cli, "create_session_factory", lambda _engine: object())
+    monkeypatch.setattr(cloudflare_token, "current_token", installer_token)
 
     async def no_saved_cdn(settings: object, _sessions: object) -> object:
         return settings

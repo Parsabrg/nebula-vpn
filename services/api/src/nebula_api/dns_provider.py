@@ -53,6 +53,21 @@ def token(settings: Settings) -> str | None:
     return value or None
 
 
+async def zones(secret: str) -> list[str]:
+    """The zones a token can see, which every working token may list: how a
+    token is tried before the panel saves it. ProviderError with Cloudflare's
+    words otherwise."""
+
+    async with httpx.AsyncClient(
+        base_url=API, timeout=15, headers={"Authorization": f"Bearer {secret}"}
+    ) as client:
+        try:
+            result = await _call(client, "GET", "/zones", params={"per_page": 50})
+        except httpx.HTTPError as error:
+            raise ProviderError("Cloudflare could not be reached") from error
+    return [str(zone["name"]) for zone in result or []]
+
+
 async def _call(client: httpx.AsyncClient, method: str, path: str, **kwargs: Any) -> Any:
     response = await client.request(method, path, **kwargs)
     try:

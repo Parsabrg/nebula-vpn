@@ -64,6 +64,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- The Cloudflare token can be saved and replaced in the admin panel (Server health > DNS
+  records), owners only. It is tried at Cloudflare first, which names the domains it can manage,
+  then stored encrypted and used instead of the one given to the installer.
 - Off-site backups can be set under Settings > Backups: any S3-compatible bucket (Backblaze B2,
   AWS S3, Cloudflare R2, ...) or none, with the last backup and the last copy that reached the
   bucket. It overrides the installer's choice; the secret key is stored encrypted. The installer

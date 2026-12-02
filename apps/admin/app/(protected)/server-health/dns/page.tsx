@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { CloudflareTokenControl } from "@/components/cloudflare-token-control";
 import { DnsRecordsView } from "@/components/dns-records";
+import { getCloudflareToken } from "@/lib/cloudflare";
 
 export const metadata: Metadata = {
   title: "DNS records",
 };
 
-export default function DnsRecordsPage() {
+export default async function DnsRecordsPage() {
+  const cloudflare = await getCloudflareToken();
   return (
     <>
       <section className="page-heading" aria-labelledby="dns-records-title">
@@ -16,6 +19,10 @@ export default function DnsRecordsPage() {
           own name, the CDN names and the DNS tunnels. Add any marked
           &ldquo;Fix&rdquo; at your DNS provider, then check again.
         </p>
+      </section>
+      <section className="status-card" aria-labelledby="cloudflare-title">
+        <h2 id="cloudflare-title">Cloudflare token</h2>
+        <CloudflareTokenControl initial={cloudflare} />
       </section>
       <DnsRecordsView />
     </>

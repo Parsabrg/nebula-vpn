@@ -41,6 +41,7 @@ from nebula_api.backup_settings import router as backup_admin_router
 from nebula_api.cdn_choices import load_saved as load_saved_cdn
 from nebula_api.cdn_choices import router as cdn_admin_router
 from nebula_api.client_release import router as client_release_router
+from nebula_api.cloudflare_token import router as cloudflare_token_router
 from nebula_api.db.engine import SessionFactory, create_database_engine, create_session_factory
 from nebula_api.db.schema import schema_is_current
 from nebula_api.deployment_settings import router as deployment_settings_router
@@ -397,6 +398,7 @@ def create_app(
     application.include_router(mail_admin_router)
     application.include_router(alert_admin_router)
     application.include_router(backup_admin_router)
+    application.include_router(cloudflare_token_router)
     application.include_router(enrollment_router)
     application.include_router(enrollment_admin_router)
 

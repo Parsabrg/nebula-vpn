@@ -27,15 +27,19 @@ Changes can take a few minutes to show up.
    - **Zone → Zone → Read** and **Zone → DNS → Edit** (the records);
    - **Zone → Origin Rules → Edit**, **Zone → Config Rules → Edit** and
      **Zone → Zone Settings → Edit** (the CDN route, below).
-2. Give the token to the installer once:
+2. Save it in the admin panel (**Server health → DNS records → Cloudflare
+   token**, owners only). It is tried at Cloudflare first, which lists the
+   domains it can manage, then stored encrypted; **Use the installer's token**
+   deletes it again. Or give it to the installer:
 
    ```sh
    sudo NEBULA_CLOUDFLARE_DNS_TOKEN=<token> ./install.sh
    ```
 
-   The token is stored in `/etc/nebula/secrets/cloudflare_dns_token`, so later
-   runs keep it. To remove it, empty that file. The token is read every time
-   it is needed, so a new token works without a restart.
+   The installer's is stored in `/etc/nebula/secrets/cloudflare_dns_token`, so
+   later runs keep it; to remove it, empty that file. One saved in the panel
+   is used instead of it. The token is read every time it is needed, so a new
+   one works without a restart.
 
 With a token, these all create or correct the records that need fixing:
 
