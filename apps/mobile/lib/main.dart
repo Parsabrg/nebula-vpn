@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:io' show Platform, SecurityContext;
+import 'dart:io'
+    show Platform, Process, ProcessException, ProcessStartMode, SecurityContext;
 
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -141,7 +142,24 @@ Future<void> main(List<String> arguments) async {
 /// The window is the one found at start: `getCurrent()` means the active
 /// window, and a hidden one is not, so asking again from the tray found none
 /// and the tray icon did nothing.
+///
+/// On Windows the app is also started again, as opening it from its icon
+/// does: the runner finds this window, shows it and brings it forward with
+/// Win32 itself, then exits (windows/runner/main.cpp). The tray asking only
+/// through the window wrapper left the window hidden after the computer had
+/// slept, while opening the app from its icon still worked.
 Future<void> _showWindow(Window window) async {
+  if (Platform.isWindows) {
+    try {
+      await Process.start(
+        Platform.resolvedExecutable,
+        const <String>[],
+        mode: ProcessStartMode.detached,
+      );
+    } on ProcessException {
+      // The wrapper below is still tried.
+    }
+  }
   window.show();
   window.focus();
   WidgetsBinding.instance.scheduleForcedFrame();

@@ -3274,6 +3274,58 @@ void _tunnelHonestyTests() {
     expect(harness.repository.revokePeerCalls, 0);
   });
 
+  test('on a computer, an adapter that reads down while its engine runs stays '
+      'Protected', () async {
+    // After sleep the adapter read down for a moment while Hysteria2 ran
+    // on: the screen said Off over a working VPN it no longer knew of.
+    final harness = _harness(watchInterval: interval);
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await xraySelected(
+      harness.container,
+      harness.repository,
+    );
+    harness.tunnel.vpnOwner = VpnOwner.own;
+    await notifier.connect(_deviceId);
+    final int stops = harness.xrayTunnel.disconnectCalls;
+    harness.xrayTunnel.engineAlive = true;
+
+    harness.tunnel.vpnOwner = VpnOwner.none;
+    await Future<void>.delayed(interval * 10);
+
+    final DevicesState state = harness.container.read(
+      devicesControllerProvider,
+    );
+    expect(state.tunnelEstablished, isTrue);
+    expect(harness.xrayTunnel.disconnectCalls, stops);
+  }, skip: Platform.isAndroid);
+
+  test(
+    "on a computer, a tunnel gone for good is Off with nothing of it left up",
+    () async {
+      final harness = _harness(watchInterval: interval);
+      addTearDown(harness.container.dispose);
+      final DevicesController notifier = await xraySelected(
+        harness.container,
+        harness.repository,
+      );
+      harness.tunnel.vpnOwner = VpnOwner.own;
+      await notifier.connect(_deviceId);
+      final int stops = harness.xrayTunnel.disconnectCalls;
+
+      // The engine unknown (a tunnel adopted from an earlier run): the
+      // adapter's reading stands.
+      harness.tunnel.vpnOwner = VpnOwner.none;
+      await Future<void>.delayed(interval * 10);
+
+      expect(
+        harness.container.read(devicesControllerProvider).tunnelEstablished,
+        isFalse,
+      );
+      expect(harness.xrayTunnel.disconnectCalls, greaterThan(stops));
+    },
+    skip: Platform.isAndroid,
+  );
+
   test("another VPN app taking over turns Nebula off completely", () async {
     final harness = _harness(watchInterval: interval);
     addTearDown(harness.container.dispose);

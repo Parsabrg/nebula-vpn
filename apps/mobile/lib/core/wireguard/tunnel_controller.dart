@@ -194,7 +194,11 @@ class WindowsTunnelController implements TunnelController {
 
   @override
   Future<VpnOwner?> activeVpn() async =>
-      await WindowsNetworkMonitor.isAdapterUp() ? VpnOwner.own : VpnOwner.none;
+      switch (await WindowsNetworkMonitor.adapterUp()) {
+        true => VpnOwner.own,
+        false => VpnOwner.none,
+        null => null,
+      };
 
   @override
   Stream<void> disconnectRequests() => const Stream<void>.empty();

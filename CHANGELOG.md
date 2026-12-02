@@ -8,6 +8,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Windows and Linux: after sleep the app could show Off over a VPN that was still connected, and
+  could not pick it back up. A moment's adapter reading no longer ends a tunnel whose engine still
+  runs, a failed check is not read as the tunnel gone, and a tunnel the app does end is stopped,
+  never left running under Off.
+- Windows: the tray icon opens the window again after the computer has slept; it brings the
+  window forward the way opening the app from its icon does.
 - The server list names each server once: the line under its name says how many protocols it
   has, not its internal code.
 - Asking for an account on a server that has closed requests says so, in every language, instead
