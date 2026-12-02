@@ -43,21 +43,21 @@ class WindowsNetworkMonitor {
   }
 
   /// Whether the Nebula adapter is present and reported Up (MediaSenseState == 1).
-  static Future<bool> isAdapterUp() async {
+  static Future<bool> isAdapterUp() async => await adapterUp() == true;
+
+  /// The same, with null when netsh could not be run at all: a question not
+  /// asked is not a tunnel gone. Anything netsh answers stands; for a missing
+  /// adapter it fails with an unrelated, translated message.
+  static Future<bool?> adapterUp() async {
     try {
       final ProcessResult result = await Process.run(
         'netsh.exe',
         const <String>['interface', 'ipv4', 'show', 'subinterfaces', 'Nebula'],
       );
-      if (result.exitCode != 0) {
-        return false;
-      }
       final RegExpMatch? match = matchSubinterface(result.stdout as String);
-      if (match != null) {
-        final int mediaSenseState = int.tryParse(match.group(2)!) ?? 0;
-        return mediaSenseState == 1;
-      }
-    } catch (_) {}
-    return false;
+      return match != null && int.tryParse(match.group(2)!) == 1;
+    } catch (_) {
+      return null;
+    }
   }
 }

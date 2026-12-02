@@ -163,6 +163,14 @@ mixin _HealthChecks on _DevicesCore {
     await _endTunnel(reason: null, revokeOnServer: false);
   }
 
+  Future<bool> _xrayEngineAlive() async {
+    try {
+      return await _xrayTunnel.engineRunning() == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Whether the engine behind a present interface still carries traffic.
   ///
   /// The interface check above cannot see this. A WireGuard session whose
@@ -420,6 +428,17 @@ mixin _HealthChecks on _DevicesCore {
       }
       return;
     }
+    // On a computer no other app can take this tunnel's adapter, and the
+    // engine that made it still runs: an adapter that reads down for a
+    // moment after sleep or a network change is not the connection gone.
+    // (Android's plugin keeps saying CONNECTED after another VPN takes over,
+    // so there the reading stands.)
+    if (!Platform.isAndroid &&
+        state.xrayClient != null &&
+        await _xrayEngineAlive()) {
+      _tunnelMissingReadings = 0;
+      return;
+    }
     _tunnelMissingReadings++;
     // A disconnect in progress takes the tunnel down on purpose.
     if (_tunnelMissingReadings < 2 ||
@@ -429,6 +448,15 @@ mixin _HealthChecks on _DevicesCore {
     }
     _stopWatchingTunnel();
     unawaited(_forgetConnection());
+    // Whatever of this app's own engine is left goes too: the screen is about
+    // to say Off, and Off over a tunnel still up is worse than either.
+    if (!Platform.isAndroid && state.xrayClient != null) {
+      try {
+        await _xrayTunnel.disconnect();
+      } catch (_) {
+        // Already gone, most likely.
+      }
+    }
     // Gone without this app taking it down: another VPN app connected, or it
     // was disconnected from Android's settings. That is the end of the
     // connection, not a fault to retry -- somebody chose a different VPN --
