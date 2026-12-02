@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # A private CA for the mail server, when it is not publicly trusted.
     smtp_ca_file: Path | None = None
     resend_api_key_file: Path | None = None
+    # Opens the password or Resend key saved in the admin panel (saved_mail.py).
+    settings_encryption_key_file: Path | None = None
+    # Set only from a saved panel row, never from the environment.
+    smtp_password_value: SecretStr | None = Field(default=None, exclude=True, repr=False)
+    resend_api_key_value: SecretStr | None = Field(default=None, exclude=True, repr=False)
 
     poll_interval_seconds: float = Field(default=5.0, ge=0.5, le=60.0)
     lease_seconds: int = Field(default=60, ge=5, le=3_600)
@@ -93,12 +98,16 @@ class Settings(BaseSettings):
     def smtp_password(self) -> str:
         """Read the mounted SMTP password file, or an empty string for local Mailpit."""
 
+        if self.smtp_password_value is not None:
+            return self.smtp_password_value.get_secret_value()
         if self.smtp_password_file is None:
             return ""
         return self.smtp_password_file.read_text(encoding="utf-8").strip()
 
     @property
     def resend_api_key(self) -> str:
+        if self.resend_api_key_value is not None:
+            return self.resend_api_key_value.get_secret_value()
         if self.resend_api_key_file is None:
             raise ValueError("Resend API key file is not configured")
         return self.resend_api_key_file.read_text(encoding="utf-8").strip()

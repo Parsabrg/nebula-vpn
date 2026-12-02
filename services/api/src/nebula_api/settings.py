@@ -159,6 +159,10 @@ class Settings(BaseSettings):
     token_key_version: int = Field(default=1, ge=1, le=2_147_483_647)
     token_previous_peppers_dir: Path | None = None
     mfa_encryption_key_file: Path | None = None
+    # Encrypts the SMTP password or Resend key saved in the admin panel; the
+    # mail worker reads the same file. Without it the panel cannot save one.
+    settings_encryption_key_file: Path | None = None
+    settings_key_version: int = Field(default=1, ge=1, le=2_147_483_647)
     mfa_key_version: int = Field(default=1, ge=1, le=2_147_483_647)
     mfa_previous_encryption_keys_dir: Path | None = None
     xray_encryption_key_file: Path | None = None

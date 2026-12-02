@@ -431,7 +431,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     generate_symmetric_key.add_argument(
         "--purpose",
-        choices=["token-pepper", "mfa-encryption", "xray-encryption"],
+        choices=["token-pepper", "mfa-encryption", "xray-encryption", "settings-encryption"],
         required=True,
     )
     generate_symmetric_key.add_argument("--out", required=True, type=Path)

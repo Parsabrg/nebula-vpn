@@ -51,6 +51,7 @@ from nebula_api.email_deliveries.service import EmailDeliveryService
 from nebula_api.enrollment.routes import admin_router as enrollment_admin_router
 from nebula_api.enrollment.routes import router as enrollment_router
 from nebula_api.enrollment.service import EnrollmentService
+from nebula_api.mail_settings import router as mail_admin_router
 from nebula_api.metrics import MetricsMiddleware, exposition
 from nebula_api.pairing import PairingService
 from nebula_api.pairing import router as pairing_router
@@ -391,6 +392,7 @@ def create_app(
     application.include_router(relays_admin_router)
     application.include_router(subscription_link_admin_router)
     application.include_router(cdn_admin_router)
+    application.include_router(mail_admin_router)
     application.include_router(enrollment_router)
     application.include_router(enrollment_admin_router)
 

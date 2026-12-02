@@ -223,6 +223,8 @@ services:
       NEBULA_MFA_ENCRYPTION_KEY_FILE: /etc/nebula/secrets/mfa_encryption_key
       NEBULA_XRAY_KEY_VERSION: ${NEBULA_XRAY_KEY_VERSION:?NEBULA_XRAY_KEY_VERSION must be set}
       NEBULA_XRAY_ENCRYPTION_KEY_FILE: /etc/nebula/secrets/xray_encryption_key
+      # Seals the SMTP password or Resend key saved in the admin panel.
+      NEBULA_SETTINGS_ENCRYPTION_KEY_FILE: /etc/nebula/secrets/settings_encryption_key
       # Empty on a fresh install: `nebula-api initialize` then issues the
       # control plane's agent identity into nebula-state, from the node CA it
       # also creates there. /etc/nebula/secrets is read-only to this container,
@@ -343,12 +345,15 @@ services:
       NEBULA_SMTP_IMPLICIT_TLS: ${NEBULA_SMTP_IMPLICIT_TLS:-false}
       NEBULA_SMTP_PASSWORD_FILE: /etc/nebula/secrets/smtp_password
       NEBULA_RESEND_API_KEY_FILE: /etc/nebula/secrets/resend_api_key
-    # Only the two files it reads, not the JWT key, peppers and the rest
-    # (AUD-020). install.sh creates both, empty if unused, so neither mount
+      # Opens the password or key saved in the admin panel (Settings > Email).
+      NEBULA_SETTINGS_ENCRYPTION_KEY_FILE: /etc/nebula/secrets/settings_encryption_key
+    # Only the files it reads, not the JWT key, peppers and the rest
+    # (AUD-020). install.sh creates each, empty if unused, so no mount
     # source is ever missing.
     volumes:
       - /etc/nebula/secrets/smtp_password:/etc/nebula/secrets/smtp_password:ro
       - /etc/nebula/secrets/resend_api_key:/etc/nebula/secrets/resend_api_key:ro
+      - /etc/nebula/secrets/settings_encryption_key:/etc/nebula/secrets/settings_encryption_key:ro
     # See the identical note on the api service above.
     group_add:
       - "9443"

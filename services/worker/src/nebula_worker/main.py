@@ -15,6 +15,7 @@ from nebula_worker.adapters.smtp import SmtpAdapter
 from nebula_worker.db import create_worker_engine
 from nebula_worker.outbox import OutboxRedisClient
 from nebula_worker.poller import poll_once
+from nebula_worker.saved_mail import effective
 from nebula_worker.settings import Settings, get_settings
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,7 +59,13 @@ async def run_loop(
     """Poll until `iterations` batches have been attempted, or forever if `None`."""
 
     completed = 0
+    sending_with = settings
     while iterations is None or completed < iterations:
+        # Settings saved in the admin panel, read each batch.
+        now_with = await effective(engine, settings)
+        if now_with != sending_with:
+            adapter = build_adapter(now_with)
+            sending_with = now_with
         try:
             processed = await poll_once(
                 engine, redis_client, adapter, settings, on_progress=_record_poll

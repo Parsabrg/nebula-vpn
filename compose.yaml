@@ -23,6 +23,21 @@ services:
     networks: [backend]
     restart: unless-stopped
 
+  # The key that seals email passwords saved in the admin panel, shared by
+  # the API and the worker; made once (install.sh does it in production).
+  dev-keys:
+    build:
+      context: ./services/api
+    entrypoint: []
+    user: "0"
+    command:
+      - python
+      - -c
+      - "import os,pathlib; p=pathlib.Path('/keys/settings_encryption_key'); p.exists() or p.write_bytes(os.urandom(32)); p.chmod(0o644)"
+    volumes:
+      - dev-keys:/keys
+    networks: []
+
   migrate:
     build:
       context: ./services/api
@@ -131,6 +146,7 @@ services:
       NEBULA_VPN_AGENT_URL: http://vpn-agent:9443
       NEBULA_SMTP_HOST: mailpit
       NEBULA_SMTP_PORT: "1025"
+      NEBULA_SETTINGS_ENCRYPTION_KEY_FILE: /run/nebula-dev-keys/settings_encryption_key
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     read_only: true
@@ -144,7 +160,10 @@ services:
       # deployment secret above all. A named volume so `compose down`
       # does not silently hand the next `up` a new identity.
       - nebula-state:/var/lib/nebula
+      - dev-keys:/run/nebula-dev-keys:ro
     depends_on:
+      dev-keys:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       migrate:
@@ -183,13 +202,18 @@ services:
       NEBULA_SMTP_HOST: mailpit
       NEBULA_SMTP_PORT: "1025"
       NEBULA_SMTP_STARTTLS: "false"
+      NEBULA_SETTINGS_ENCRYPTION_KEY_FILE: /run/nebula-dev-keys/settings_encryption_key
     read_only: true
     tmpfs:
       - /tmp:mode=1777
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    volumes:
+      - dev-keys:/run/nebula-dev-keys:ro
     depends_on:
+      dev-keys:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       migrate:
@@ -247,3 +271,4 @@ volumes:
   redis-data:
   mailpit-data:
   nebula-state:
+  dev-keys:

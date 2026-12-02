@@ -573,8 +573,9 @@ remember NEBULA_ADMIN_EMAIL "$NEBULA_ADMIN_EMAIL"
 
 if [ -z "$JOIN_URL" ]; then
 step "Email delivery"
-# A choice saved by an earlier run is shown and can be changed, so a rerun is
-# how to add or fix email; a skip is asked again outright.
+# A choice saved by an earlier run is shown and can be changed; a skip is
+# asked again outright. Settings saved in the admin panel (Settings > Email)
+# take precedence over these once saved there.
 if [ -n "${NEBULA_EMAIL_MODE:-}" ] && [ "$NEBULA_EMAIL_MODE" != skip ] && [ -z "$GIVEN_EMAIL_MODE" ] && [ -t 0 ]; then
   echo "Email is sent with $NEBULA_EMAIL_MODE, from $NEBULA_EMAIL_FROM."
   read -rp "Change it? [y/N]: " change
@@ -587,7 +588,7 @@ if [ -z "${NEBULA_EMAIL_MODE:-}" ] || { [ "$NEBULA_EMAIL_MODE" = skip ] && [ -z 
   echo "Nebula emails people their activation and password-reset links."
   echo "  1) SMTP server (Gmail, Zoho, your host's mail server, ...)"
   echo "  2) Resend (resend.com API key)"
-  echo "  3) Skip for now (no emails until you rerun this installer)"
+  echo "  3) Skip for now (set it later in the admin panel, Settings > Email, or rerun this)"
   unset NEBULA_EMAIL_MODE
   ask NEBULA_EMAIL_MODE "Choose 1, 2 or 3" 3
   case $NEBULA_EMAIL_MODE in 1|smtp) NEBULA_EMAIL_MODE=smtp ;; 2|resend) NEBULA_EMAIL_MODE=resend ;; *) NEBULA_EMAIL_MODE=skip ;; esac
@@ -894,6 +895,7 @@ keygen() { docker run --rm --user 0 --entrypoint nebula-api -v $SECRETS:/out $PR
 [ -f $SECRETS/token_pepper ] || keygen generate-symmetric-key --purpose token-pepper --out /out/token_pepper
 [ -f $SECRETS/mfa_encryption_key ] || keygen generate-symmetric-key --purpose mfa-encryption --out /out/mfa_encryption_key
 [ -f $SECRETS/xray_encryption_key ] || keygen generate-symmetric-key --purpose xray-encryption --out /out/xray_encryption_key
+[ -f $SECRETS/settings_encryption_key ] || keygen generate-symmetric-key --purpose settings-encryption --out /out/settings_encryption_key
 [ -f $SECRETS/wireguard_server_private_key ] || (umask 077; wg genkey > $SECRETS/wireguard_server_private_key)
 chown root:nebula-secrets $SECRETS/*; chmod 0640 $SECRETS/*
 ok "keys in $SECRETS"
@@ -1789,7 +1791,7 @@ if [ "$NEBULA_EMAIL_MODE" != skip ] && [ -t 0 ]; then
     if compose exec -T worker python -m nebula_worker.send_test "$NEBULA_ADMIN_EMAIL"; then
       ok "sent; check the inbox (and spam) of $NEBULA_ADMIN_EMAIL"
     else
-      warn "not sent; rerun sudo ./install.sh and answer y to 'Change it?' under Email delivery"
+      warn "not sent; fix it in the admin panel (Settings > Email), or rerun sudo ./install.sh and answer y to 'Change it?' under Email delivery"
     fi
   fi
 fi

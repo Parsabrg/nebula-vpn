@@ -213,6 +213,22 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
                 + _p("If you did not request this, no action is needed.", muted=True),
             ),
         )
+    if template_code == "mail_test":
+        return RenderedEmail(
+            subject="Nebula: email works",
+            body=(
+                "This is the test email sent from your Nebula admin panel.\n\n"
+                "Sign-up confirmations and password resets will arrive the same way.\n"
+            ),
+            html=_page(
+                "Email works",
+                _p("This is the test email sent from your Nebula admin panel.")
+                + _p(
+                    "Sign-up confirmations and password resets will arrive the same way.",
+                    muted=True,
+                ),
+            ),
+        )
     if template_code == "request_rejected":
         return RenderedEmail(
             subject="Your Nebula account request was not approved",
