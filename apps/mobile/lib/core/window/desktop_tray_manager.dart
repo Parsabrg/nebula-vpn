@@ -30,6 +30,7 @@ class DesktopTrayManager {
     final Menu? menu = Menu.create();
     if (icon == null || menu == null) return;
     _icon = icon;
+    _menu = menu;
 
     icon.icon = ImageAsset.fromAsset('assets/app_icon.ico');
     icon.setTooltip('Nebula VPN');
@@ -44,6 +45,9 @@ class DesktopTrayManager {
     });
     icon.setVisible(true);
   }
+
+  // Held like the icon: a collected menu releases its native handle too.
+  Menu? _menu;
 
   // Held like the icon, so the labels can change with the app's language.
   MenuItem? _open;
@@ -72,5 +76,7 @@ class DesktopTrayManager {
   Future<void> dispose() async {
     _icon?.dispose();
     _icon = null;
+    _menu?.dispose();
+    _menu = null;
   }
 }
