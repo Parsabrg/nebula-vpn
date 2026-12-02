@@ -9,8 +9,9 @@ from pydantic import BaseModel
 
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers
+from nebula_api.cloudflare_token import current_token
 from nebula_api.db.engine import SessionFactory
-from nebula_api.dns_provider import apply, apply_cdn, audit, audit_cdn, token
+from nebula_api.dns_provider import apply, apply_cdn, audit, audit_cdn
 from nebula_api.dns_records import Status, check, needed, servers
 from nebula_api.dns_tunnels import list_tunnels
 from nebula_api.models.types import AdminRole
@@ -82,7 +83,8 @@ async def list_dns_records(request: Request, response: Response) -> RecordsRespo
     statuses = await check(needed(settings, await servers(sessions), await list_tunnels(sessions)))
     apply_auth_response_headers(response)
     return RecordsResponse(
-        provider="cloudflare" if token(settings) else None, items=_items(statuses)
+        provider="cloudflare" if await current_token(settings, sessions) else None,
+        items=_items(statuses),
     )
 
 
@@ -97,7 +99,7 @@ async def apply_dns_records(request: Request, response: Response) -> ApplyRespon
         request, allowed_roles=_MUTATION_ROLES, require_step_up=True
     )
     sessions, settings = _context(request)
-    secret = token(settings)
+    secret = await current_token(settings, sessions)
     if secret is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="no_dns_provider")
     known = await servers(sessions)

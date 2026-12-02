@@ -953,14 +953,17 @@ dns_ok() {
     [ "$ip" = "$PUBLIC_IP" ] || { echo "  $h -> ${ip:-nothing} (needs $PUBLIC_IP)"; return 1; }
   done
 }
-# With a Cloudflare token the control plane makes the records itself
-# (docs/runbooks/dns-records.md); whatever it cannot, the loop below asks for.
-# Every run: it changes only what is wrong, and also makes the CDN names'
-# rules and the mail domain's DMARC record. A name it just made can take a
-# minute to show in the public DNS, so the wait below decides, not its answer.
-if [ -z "$JOIN_URL" ] && [ -s $SECRETS/cloudflare_dns_token ]; then
-  compose exec -T api nebula-api dns-records --apply || true
-  for _ in $(seq 1 12); do dns_ok >/dev/null && break; sleep 5; done
+# With a Cloudflare token (this folder's, or one saved in the admin panel)
+# the control plane makes the records itself (docs/runbooks/dns-records.md);
+# whatever it cannot, the loop below asks for. Every run: it changes only
+# what is wrong, and also makes the CDN names' rules and the mail domain's
+# DMARC record. A name it just made can take a minute to show in the public
+# DNS, so the wait below decides, not its answer. Exit 2: no token at all.
+if [ -z "$JOIN_URL" ]; then
+  made=0; compose exec -T api nebula-api dns-records --apply || made=$?
+  if [ "$made" != 2 ]; then
+    for _ in $(seq 1 12); do dns_ok >/dev/null && break; sleep 5; done
+  fi
 fi
 # A joining server asks the control plane for its own name with its join
 # token; that works when the control plane has a Cloudflare token and the
@@ -1651,7 +1654,7 @@ elif [ -z "$JOIN_URL" ] && ! grep -q '^NEBULA_DNS_TUNNEL_GIVEN=' "$STATE" 2>/dev
   # only, so a tunnel removed in the panel stays removed on later runs.
   if api set-dns-tunnel --server-code "$server" --default; then
     remember NEBULA_DNS_TUNNEL_GIVEN 1
-    [ -s $SECRETS/cloudflare_dns_token ] && { api dns-records --apply >/dev/null || true; }
+    api dns-records --apply >/dev/null 2>&1 || true
   fi
 fi
 # A new server gets a DNS tunnel (unless the deployment says otherwise),

@@ -10,11 +10,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
-from test_dns_records import _admin_client
+from test_dns_records import _admin_client, installer_token
 from test_relays_admin import HEADERS
 
 import nebula_api.topology_admin.dns_records_routes as routes
-from nebula_api import dns_provider
+from nebula_api import cloudflare_token, dns_provider
 from nebula_api.dns_records import UNKNOWN_ADDRESS, Record, judge
 from nebula_api.settings import Settings
 
@@ -217,6 +217,7 @@ def test_the_cli_applies_then_reports_and_needs_a_token(
     monkeypatch.setattr(cli, "Settings", lambda: settings)
     monkeypatch.setattr(cli, "_build_engine", lambda _settings: engine)
     monkeypatch.setattr(cli, "create_session_factory", lambda _engine: object())
+    monkeypatch.setattr(cloudflare_token, "current_token", installer_token)
 
     async def no_saved_cdn(settings: object, _sessions: object) -> object:
         return settings
@@ -260,7 +261,7 @@ def test_the_cli_applies_then_reports_and_needs_a_token(
     monkeypatch.setattr(dns_provider, "audit_cdn", _cdn_audit)
 
     assert asyncio.run(cli.run_dns_records(apply=True)) == 2
-    assert "No Cloudflare DNS token" in capsys.readouterr().out
+    assert "No Cloudflare token" in capsys.readouterr().out
 
     token_file.write_text("secret-token")
     assert asyncio.run(cli.run_dns_records(apply=True)) == 0

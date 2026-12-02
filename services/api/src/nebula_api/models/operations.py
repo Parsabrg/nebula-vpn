@@ -582,6 +582,29 @@ class BackupSettings(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
 
+class CloudflareToken(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """The Cloudflare API token saved in the admin panel; used instead of the
+    installer's token file. One row at most, kept only encrypted
+    (cloudflare_token.py)."""
+
+    __tablename__ = "cloudflare_token"
+    __table_args__ = (
+        CheckConstraint("singleton", name="singleton"),
+        UniqueConstraint("singleton", name="uq_cloudflare_token_singleton"),
+        CheckConstraint("secret ~ '^v1:[0-9]{1,10}:[A-Za-z0-9_-]+$'", name="secret_format"),
+    )
+
+    singleton: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+    # "v1:<key version>:<base64url nonce + AES-256-GCM ciphertext>"; never plain.
+    secret: Mapped[str] = mapped_column(String(2048), nullable=False)
+    updated_by_admin_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+    )
+
+
 class MailSettings(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """How email is sent, chosen in the admin panel; overrides the installer's
     NEBULA_EMAIL_* for the worker. One row at most. The SMTP password or

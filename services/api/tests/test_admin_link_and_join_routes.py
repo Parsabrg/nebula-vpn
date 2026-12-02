@@ -165,9 +165,12 @@ def test_a_join_token_names_this_server_and_refuses_a_taken_name() -> None:
 def test_with_a_dns_provider_the_join_token_comes_with_its_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from nebula_api import dns_provider
+    import nebula_api.enrollment.routes as enrollment_routes
 
-    monkeypatch.setattr(dns_provider, "token", lambda _settings: "secret-token")
+    async def a_token(_request: object) -> str:
+        return "secret-token"
+
+    monkeypatch.setattr(enrollment_routes, "request_token", a_token)
     with client(enrollment=FakeEnrollment()) as c:
         body = c.post(
             "/v1/admin/nodes/enrollment-tokens", json={"label": "node-02"}, headers=HEADERS

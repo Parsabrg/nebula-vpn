@@ -32,7 +32,11 @@ def test_a_new_server_gets_its_tunnel_and_records(monkeypatch: pytest.MonkeyPatc
         return [SimpleNamespace(record=r, detail="created") for r in records]
 
     monkeypatch.setattr("nebula_api.dns_tunnels.give_default", give)
-    monkeypatch.setattr(dns_provider, "token", lambda _settings: "secret")
+
+    async def a_token(_settings: Settings, _sessions: object) -> str:
+        return "secret"
+
+    monkeypatch.setattr(routes, "current_token", a_token)
     monkeypatch.setattr(dns_provider, "apply", apply)
 
     asyncio.run(routes._give_dns_tunnel(_request(object()), SETTINGS, server_id, "203.0.113.7"))
