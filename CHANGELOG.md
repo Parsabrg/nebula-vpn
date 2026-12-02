@@ -58,6 +58,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- Email can be set up and changed under Settings > Email: SMTP or Resend, the sender, and a
+  test email whose result the page shows. Saved there, it replaces the installer's choice; the
+  password or API key is stored encrypted (AES-256-GCM under a new key file,
+  `settings_encryption_key`, which `install.sh` creates) and never shown again. Owners only.
 - Relays no longer carry REALITY unless it is turned on for the relay (Server health > Relays,
   with a warning): through a relay, every stranger who finds a REALITY port costs the relay
   server traffic. Existing relays lose their REALITY ports when upgraded.

@@ -71,3 +71,6 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = true
+# SQLAlchemy's async engine runs queries in greenlets; without this the
+# lines after a query in a database test are reported as never run.
+concurrency = ["thread", "greenlet"]

@@ -121,7 +121,10 @@ EMAIL_TEMPLATE_CODES = (
     "user_activation",
     "password_reset",
     "request_rejected",
+    "mail_test",
 )
+MAIL_PROVIDERS = ("smtp", "resend")
+SMTP_SECURITY = ("starttls", "tls", "none")
 EMAIL_STATES = ("pending", "sending", "sent", "failed", "cancelled")
 EMAIL_SUBJECT_KINDS = ("account_request", "user", "admin")
 HEALTH_STATES = ("healthy", "degraded", "unreachable", "unknown")
@@ -543,3 +546,47 @@ class Setting(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     def __repr__(self) -> str:
         return f"Setting(id={self.id!r}, key={self.key!r}, value_type={self.value_type!r})"
+
+
+class MailSettings(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """How email is sent, chosen in the admin panel; overrides the installer's
+    NEBULA_EMAIL_* for the worker. One row at most. The SMTP password or
+    Resend key is kept only encrypted (mail_settings.py), under a key only
+    the API and the worker read."""
+
+    __tablename__ = "mail_settings"
+    __table_args__ = (
+        CheckConstraint("singleton", name="singleton"),
+        UniqueConstraint("singleton", name="uq_mail_settings_singleton"),
+        CheckConstraint(
+            f"provider IN ({_sql_vocabulary(MAIL_PROVIDERS)})", name="provider_vocabulary"
+        ),
+        CheckConstraint(
+            f"smtp_security IN ({_sql_vocabulary(SMTP_SECURITY)})",
+            name="smtp_security_vocabulary",
+        ),
+        CheckConstraint("char_length(email_from) BETWEEN 3 AND 320", name="email_from_length"),
+        CheckConstraint("smtp_port BETWEEN 1 AND 65535", name="smtp_port_range"),
+        CheckConstraint(
+            "secret IS NULL OR secret ~ '^v1:[0-9]{1,10}:[A-Za-z0-9_-]+$'", name="secret_format"
+        ),
+    )
+
+    singleton: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+    provider: Mapped[str] = mapped_column(String(8), nullable=False)
+    email_from: Mapped[str] = mapped_column(String(320), nullable=False)
+    smtp_host: Mapped[str] = mapped_column(String(255), nullable=False, server_default="")
+    smtp_port: Mapped[int] = mapped_column(Integer, nullable=False, server_default="587")
+    smtp_username: Mapped[str] = mapped_column(String(320), nullable=False, server_default="")
+    smtp_security: Mapped[str] = mapped_column(String(8), nullable=False, server_default="starttls")
+    # "v1:<key version>:<base64url nonce + AES-256-GCM ciphertext>"; never plain.
+    secret: Mapped[str | None] = mapped_column(String(2048))
+    updated_by_admin_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+    )
+
+    def __repr__(self) -> str:
+        return f"MailSettings(provider={self.provider!r}, secret=<redacted>)"

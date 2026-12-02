@@ -60,6 +60,7 @@ it is never accepted as an environment variable or command-line argument.
 | `NEBULA_TOKEN_PEPPER_FILE`                | Exactly 32 raw random bytes      | Key opaque-token digests               |
 | `NEBULA_TOKEN_PREVIOUS_PEPPERS_DIR`       | Directory of 32-byte files       | Retired token peppers (optional)       |
 | `NEBULA_MFA_ENCRYPTION_KEY_FILE`          | Exactly 32 raw random bytes      | Encrypt administrator TOTP seed        |
+| `NEBULA_SETTINGS_ENCRYPTION_KEY_FILE`     | Exactly 32 raw random bytes      | Encrypt the SMTP password or Resend key saved in the admin panel (API and worker) |
 | `NEBULA_MFA_PREVIOUS_ENCRYPTION_KEYS_DIR` | Directory of 32-byte files       | Retired MFA encryption keys (optional) |
 | `NEBULA_JWT_KEY_ID`                       | `v1`                             | JWT verification-key version           |
 | `NEBULA_TOKEN_KEY_VERSION`                | `1`                              | Opaque-token pepper version            |

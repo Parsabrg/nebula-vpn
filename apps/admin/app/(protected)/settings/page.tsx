@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { DeploymentSettingsForm } from "@/components/deployment-settings";
+import { MailControl } from "@/components/mail-control";
+import { getMailSettings } from "@/lib/mail";
 import { getDeploymentSettings } from "@/lib/settings-actions";
 
 export const metadata: Metadata = {
@@ -7,7 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default async function SettingsPage() {
-  const settings = await getDeploymentSettings();
+  const [settings, mail] = await Promise.all([
+    getDeploymentSettings(),
+    getMailSettings(),
+  ]);
   return (
     <>
       <section className="page-heading" aria-labelledby="settings-title">
@@ -17,6 +22,11 @@ export default async function SettingsPage() {
         </p>
       </section>
       <DeploymentSettingsForm initial={settings} />
+      <section className="status-card" aria-labelledby="mail-title">
+        <h2 id="mail-title">Email</h2>
+        <p>How sign-up confirmations, password resets and alerts are sent.</p>
+        <MailControl initial={mail} />
+      </section>
     </>
   );
 }
