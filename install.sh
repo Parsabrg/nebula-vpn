@@ -1090,9 +1090,10 @@ system_user nebula-agent
 system_user nebula-xray
 usermod -aG nebula-secrets nebula-agent; usermod -aG nebula-agent nebula-xray
 install -d -o nebula-agent -g nebula-agent -m 0700 /var/lib/nebula/wireguard
-# The health check (root) leaves its security findings here for the control
-# plane, readable by the agent's group; the agent leaves the panel's traffic limit.
-install -d -o nebula-agent -g nebula-agent -m 0750 /var/lib/nebula/alerts
+# The health check (root, no capabilities but reading) leaves its security
+# findings here for the control plane; the agent leaves the panel's traffic
+# limit. Setgid: new files keep the agent's group.
+install -d -o root -g nebula-agent -m 2770 /var/lib/nebula/alerts
 install -d -o nebula-agent -g nebula-agent -m 0750 /etc/nebula/xray
 install -d -o nebula-agent -g root -m 2750 /etc/nebula/hysteria
 # A rerun brings an older Xray up to the pinned one, never down: a server

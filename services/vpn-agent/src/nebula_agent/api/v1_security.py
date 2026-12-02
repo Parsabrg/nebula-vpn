@@ -5,13 +5,12 @@ findings.json; a joined server has no mail credentials, so the control plane
 asks here on its own check and reports for it, as it does for failed units.
 The same call carries the deployment's traffic limit from the admin panel,
 saved to settings.json for the next check here. Both files live in the
-alerts directory, which install.sh gives to this agent; root reads the
-settings and writes the findings readable to the agent's group.
+alerts directory (root:nebula-agent, setgid), which both may write.
 """
 
 import json
 import os
-import shutil
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -53,7 +52,8 @@ def read_findings(path: Path) -> SecurityResponse:
 
 
 def write_findings(path: Path, findings: list[Finding], now: datetime) -> None:
-    """Root writes; the agent's group reads (mode 0640)."""
+    """Root writes; the agent's group reads (mode 0640, the group from the
+    setgid folder)."""
 
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
@@ -66,10 +66,8 @@ def write_findings(path: Path, findings: list[Finding], now: datetime) -> None:
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(body)
-    try:
-        shutil.chown(temporary, group=path.parent.stat().st_gid)
-    except (OSError, AttributeError):  # AttributeError: no chown (Windows tests)
-        pass
+    # Set, not asked of os.open: the units' UMask=0077 would make it 0600.
+    os.chmod(temporary, 0o640)
     temporary.replace(path)
 
 
@@ -95,9 +93,12 @@ def security(
     if payload.traffic_gb_per_day is not None:
         target = folder / "settings.json"
         wanted = json.dumps({"traffic_gb_per_day": payload.traffic_gb_per_day})
-        if not (target.is_file() and target.read_text(encoding="utf-8") == wanted):
-            folder.mkdir(parents=True, exist_ok=True)
-            temporary = target.with_name(target.name + ".tmp")
-            temporary.write_text(wanted, encoding="utf-8")
-            temporary.replace(target)
+        try:
+            if not (target.is_file() and target.read_text(encoding="utf-8") == wanted):
+                folder.mkdir(parents=True, exist_ok=True)
+                temporary = target.with_name(target.name + ".tmp")
+                temporary.write_text(wanted, encoding="utf-8")
+                temporary.replace(target)
+        except OSError as error:  # the findings are still worth handing over
+            print(f"traffic limit not saved: {error}", file=sys.stderr)
     return read_findings(folder / "findings.json")
