@@ -24,7 +24,7 @@ export function AlertsControl({ initial }: { initial: AlertSettings }) {
   const gb = Number(traffic);
   const trafficOk = traffic.trim() !== "" && Number.isInteger(gb) && gb >= 0;
   const emailOk =
-    !mailed || /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(email.trim());
+    !mailed || /^[^@\s,;<>]+@[^@\s,;<>.]+(?:\.[^@\s,;<>.]+)+$/.test(email.trim());
   const ready = trafficOk && emailOk;
 
   return (

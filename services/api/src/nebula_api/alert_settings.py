@@ -30,7 +30,7 @@ from nebula_api.topology_admin.service import TopologyAdminService
 
 ALERT_EMAIL = "alert_email"
 TRAFFIC = "alert_traffic_gb_per_day"
-_ADDRESS = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$")
+_ADDRESS = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>.]+(?:\.[^@\s,;<>.]+)+$")
 
 router = APIRouter(prefix="/v1/admin/alerts", tags=["admin-alerts"])
 _ROLES = frozenset({AdminRole.OWNER})
