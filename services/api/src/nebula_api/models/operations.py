@@ -548,6 +548,40 @@ class Setting(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         return f"Setting(id={self.id!r}, key={self.key!r}, value_type={self.value_type!r})"
 
 
+class BackupSettings(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Where the nightly backup is copied off the server, chosen in the admin
+    panel; overrides the installer's backup.env for backup.sh. One row at
+    most. The bucket's secret key is kept only encrypted (backup_settings.py)."""
+
+    __tablename__ = "backup_settings"
+    __table_args__ = (
+        CheckConstraint("singleton", name="singleton"),
+        UniqueConstraint("singleton", name="uq_backup_settings_singleton"),
+        CheckConstraint(
+            "NOT offsite OR (bucket <> '' AND endpoint <> '' AND key_id <> '' "
+            "AND secret IS NOT NULL)",
+            name="offsite_complete",
+        ),
+        CheckConstraint(
+            "secret IS NULL OR secret ~ '^v1:[0-9]{1,10}:[A-Za-z0-9_-]+$'", name="secret_format"
+        ),
+    )
+
+    singleton: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+    offsite: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    bucket: Mapped[str] = mapped_column(String(63), nullable=False, server_default="")
+    endpoint: Mapped[str] = mapped_column(String(300), nullable=False, server_default="")
+    key_id: Mapped[str] = mapped_column(String(128), nullable=False, server_default="")
+    # "v1:<key version>:<base64url nonce + AES-256-GCM ciphertext>"; never plain.
+    secret: Mapped[str | None] = mapped_column(String(2048))
+    updated_by_admin_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+    )
+
+
 class MailSettings(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """How email is sent, chosen in the admin panel; overrides the installer's
     NEBULA_EMAIL_* for the worker. One row at most. The SMTP password or

@@ -5,8 +5,9 @@
 # /etc/nebula, archived and age-encrypted to the operator's public key.
 #
 # Kept in $NEBULA_BACKUP_DIR (default /var/backups/nebula) for
-# $NEBULA_BACKUP_KEEP_DAYS days, and also uploaded to Backblaze B2 when
-# NEBULA_BACKUP_B2_BUCKET is set, where copies older than
+# $NEBULA_BACKUP_KEEP_DAYS days, and also uploaded to an S3-compatible bucket
+# (Backblaze B2 or another) when one is chosen -- in the admin panel
+# (Settings > Backups), else by NEBULA_BACKUP_B2_BUCKET -- where copies older than
 # $NEBULA_BACKUP_REMOTE_KEEP_DAYS (default 30) are deleted. Never decrypts anything; `install.sh
 # --restore` does that, with the private key the operator kept.
 #
@@ -72,26 +73,52 @@ install -d -m 0700 "$BACKUP_DIR"
 cp "$encrypted_file" "$BACKUP_DIR/"
 find "$BACKUP_DIR" -name 'nebula-backup-*.tar.gz.age' -mtime +"$KEEP_DAYS" -delete
 
+# Recorded only after the backup is stored (set -e stops before this on any
+# failure), so the admin panel's "Last backup" is one that exists. Not fatal:
+# a missing record shows there as overdue, the safe direction.
+record() {
+  compose exec -T -e PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" postgres \
+    psql --username "$POSTGRES_SUPERUSER" --dbname "$POSTGRES_DB" --quiet -c \
+    "insert into audit_logs (id, actor_kind, target_kind, target_id, event_code, outcome, reason_code)
+     values (gen_random_uuid(), 'system', 'setting', gen_random_uuid(), 'operation_changed', 'succeeded', '$1')" \
+    || echo "[$timestamp] warning: could not record $1 in the audit log"
+}
+
+# The admin panel's choice when one is saved, over backup.env's; backup.env's
+# when the API cannot be asked, so a backup never waits on the panel.
+panel_key_id="" panel_secret=""
+if panel="$(compose exec -T api nebula-api backup-settings 2>/dev/null)" \
+  && chosen="$(printf '%s' "$panel" | python3 -c '
+import json, shlex, sys
+d = json.load(sys.stdin)
+if d["saved"]:
+    on = d["offsite"]
+    for name, key in (("NEBULA_BACKUP_B2_BUCKET", "bucket"), ("NEBULA_BACKUP_B2_ENDPOINT", "endpoint"),
+                      ("panel_key_id", "key_id"), ("panel_secret", "secret")):
+        print(name + "=" + shlex.quote(d[key] if on else ""))
+')"; then
+  eval "$chosen"
+else
+  echo "[$timestamp] warning: the admin panel's backup settings could not be read; using backup.env"
+fi
+
 if [ -n "${NEBULA_BACKUP_B2_BUCKET:-}" ]; then
   : "${NEBULA_BACKUP_B2_ENDPOINT:?NEBULA_BACKUP_B2_ENDPOINT is required with a bucket}"
-  # Raw-value secret files, since aws-cli only reads these two as env vars.
-  AWS_ACCESS_KEY_ID="$(cat "${NEBULA_BACKUP_B2_KEY_ID_FILE:?}")"
-  AWS_SECRET_ACCESS_KEY="$(cat "${NEBULA_BACKUP_B2_APPLICATION_KEY_FILE:?}")"
+  if [ -n "$panel_key_id" ]; then
+    AWS_ACCESS_KEY_ID="$panel_key_id" AWS_SECRET_ACCESS_KEY="$panel_secret"
+  else
+    # Raw-value secret files, since aws-cli only reads these two as env vars.
+    AWS_ACCESS_KEY_ID="$(cat "${NEBULA_BACKUP_B2_KEY_ID_FILE:?}")"
+    AWS_SECRET_ACCESS_KEY="$(cat "${NEBULA_BACKUP_B2_APPLICATION_KEY_FILE:?}")"
+  fi
   export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
   aws s3 cp "$encrypted_file" "s3://$NEBULA_BACKUP_B2_BUCKET/$(basename "$encrypted_file")" \
     --endpoint-url "$NEBULA_BACKUP_B2_ENDPOINT"
+  record backup_offsite_completed
 fi
+record backup_completed
 
-# Recorded only after the backup is stored (set -e stops before this on any
-# failure), so the admin security page's "Last backup" is one that exists.
-# Not fatal: a missing record shows there as overdue, the safe direction.
-compose exec -T -e PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" postgres \
-  psql --username "$POSTGRES_SUPERUSER" --dbname "$POSTGRES_DB" --quiet -c \
-  "insert into audit_logs (id, actor_kind, target_kind, target_id, event_code, outcome, reason_code)
-   values (gen_random_uuid(), 'system', 'setting', gen_random_uuid(), 'operation_changed', 'succeeded', 'backup_completed')" \
-  || echo "[$timestamp] warning: could not record the backup in the audit log"
-
-echo "[$timestamp] backup complete: $BACKUP_DIR/$(basename "$encrypted_file")${NEBULA_BACKUP_B2_BUCKET:+ and B2}"
+echo "[$timestamp] backup complete: $BACKUP_DIR/$(basename "$encrypted_file")${NEBULA_BACKUP_B2_BUCKET:+ and the off-site bucket}"
 
 # Off-site copies age out here too, not only by a bucket rule someone had
 # to remember to add: docs/privacy.md promises 30 days (audit AUD-021). Run

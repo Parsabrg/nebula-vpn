@@ -64,19 +64,20 @@ def load_key(settings: Settings) -> bytes | None:
     return key
 
 
-def encrypt_secret(key: bytes, version: int, plain: str) -> str:
+def encrypt_secret(key: bytes, version: int, plain: str, purpose: bytes = SECRET_PURPOSE) -> str:
+    """The purpose is bound in: a value saved for one setting opens for no other."""
     nonce = secrets.token_bytes(12)
-    sealed = AESGCM(key).encrypt(nonce, plain.encode(), SECRET_PURPOSE)
+    sealed = AESGCM(key).encrypt(nonce, plain.encode(), purpose)
     return f"v1:{version}:{base64.urlsafe_b64encode(nonce + sealed).decode().rstrip('=')}"
 
 
-def decrypt_secret(key: bytes, value: str) -> str:
+def decrypt_secret(key: bytes, value: str, purpose: bytes = SECRET_PURPOSE) -> str:
     """For tests and checks; the worker does the same."""
     match = _SECRET.match(value)
     if match is None:
         raise ValueError("not a saved secret")
     raw = base64.urlsafe_b64decode(match[2] + "=" * (-len(match[2]) % 4))
-    return AESGCM(key).decrypt(raw[:12], raw[12:], SECRET_PURPOSE).decode()
+    return AESGCM(key).decrypt(raw[:12], raw[12:], purpose).decode()
 
 
 class MailChoice(BaseModel):

@@ -629,7 +629,7 @@ if [ "$NEBULA_BACKUP_OFFSITE" = b2 ]; then
   remember NEBULA_BACKUP_B2_BUCKET "$NEBULA_BACKUP_B2_BUCKET"
   remember NEBULA_BACKUP_B2_ENDPOINT "$NEBULA_BACKUP_B2_ENDPOINT"
 else
-  warn "backups stay on this server only: if it is lost, so are they. Copy /var/backups/nebula elsewhere, or rerun and choose 1."
+  warn "backups stay on this server only: if it is lost, so are they. Choose a bucket later in the admin panel (Settings > Backups), or rerun and choose 1."
 fi
 remember NEBULA_BACKUP_OFFSITE "$NEBULA_BACKUP_OFFSITE"
 fi
@@ -1715,9 +1715,12 @@ if ! grep -qs '^NEBULA_BACKUP_AGE_RECIPIENT=' $ETC/backup.env; then
   chmod 0640 $ETC/backup.env
 fi
 backupset() { sed -i "/^$1=/d" $ETC/backup.env; printf '%s=%s\n' "$1" "$2" >> $ETC/backup.env; }
+# The uploader, even with backups kept here: a bucket can be chosen later in
+# the admin panel (Settings > Backups), which overrides what is set below.
+command -v aws >/dev/null || apt-get -qq install -y awscli >/dev/null 2>&1 || {
+  python3 -m venv /opt/nebula-awscli && /opt/nebula-awscli/bin/pip install -q awscli \
+    && ln -sf /opt/nebula-awscli/bin/aws /usr/local/bin/aws; } || warn "could not install the AWS CLI; off-site uploads will fail until it is"
 if [ "${NEBULA_BACKUP_OFFSITE:-local}" = b2 ]; then
-  command -v aws >/dev/null || apt-get -qq install -y awscli >/dev/null 2>&1 || {
-    python3 -m venv /opt/nebula-awscli && /opt/nebula-awscli/bin/pip install -q awscli       && ln -sf /opt/nebula-awscli/bin/aws /usr/local/bin/aws; } || warn "could not install the AWS CLI; uploads will fail until it is"
   backupset NEBULA_BACKUP_B2_BUCKET "$NEBULA_BACKUP_B2_BUCKET"
   backupset NEBULA_BACKUP_B2_ENDPOINT "$NEBULA_BACKUP_B2_ENDPOINT"
   backupset NEBULA_BACKUP_B2_KEY_ID_FILE $SECRETS/b2_key_id

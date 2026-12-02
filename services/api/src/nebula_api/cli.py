@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from nebula_api import alert_settings, dns_provider, server_problems
+from nebula_api import alert_settings, backup_settings, dns_provider, server_problems
 from nebula_api.access.expiry import ExpirySummary, enforce_access_expiry
 from nebula_api.accounts.email_outbox import EmailOutboxRedisClient
 from nebula_api.accounts.service import (
@@ -355,6 +355,10 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "alert-settings",
         help="the alert settings saved in the panel, as JSON, for the health check",
+    )
+    commands.add_parser(
+        "backup-settings",
+        help="the off-site backup settings saved in the panel, as JSON, for backup.sh",
     )
     enroll_token = commands.add_parser(
         "create-enrollment-token",
@@ -1101,6 +1105,18 @@ async def run_alert_settings() -> int:
     return 0
 
 
+async def run_backup_settings() -> int:
+    """For backup.sh: see backup_settings.for_backup."""
+
+    settings = Settings()
+    engine = _build_engine(settings)
+    try:
+        print(await backup_settings.for_backup(settings, create_session_factory(engine)))
+    finally:
+        await engine.dispose()
+    return 0
+
+
 async def run_dns_records(*, apply: bool = False) -> int:
     """Every DNS record the deployment needs and whether it works, as the
     panel shows them; with apply, the wrong ones made at Cloudflare first.
@@ -1780,6 +1796,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return asyncio.run(run_server_problems())
         if arguments.command == "alert-settings":
             return asyncio.run(run_alert_settings())
+        if arguments.command == "backup-settings":
+            return asyncio.run(run_backup_settings())
         if arguments.command == "push-dns-tunnels":
             return asyncio.run(run_push_dns_tunnels())
         if arguments.command == "create-enrollment-token":

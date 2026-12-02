@@ -58,6 +58,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- Off-site backups can be set under Settings > Backups: any S3-compatible bucket (Backblaze B2,
+  AWS S3, Cloudflare R2, ...) or none, with the last backup and the last copy that reached the
+  bucket. It overrides the installer's choice; the secret key is stored encrypted. The installer
+  now always installs the uploader, so a bucket can be chosen later.
 - Alerts can be set under Settings > Alerts: where they are emailed (or off) and the daily
   traffic limit per server. Alerts go out with the email settings saved in the panel.
 - Joined servers' security checks (an open door for strangers, traffic over the limit) now

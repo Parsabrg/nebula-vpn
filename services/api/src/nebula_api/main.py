@@ -37,6 +37,7 @@ from nebula_api.auth.key_material import load_auth_key_material
 from nebula_api.auth.redis_state import RedisAuthState, RedisClient
 from nebula_api.auth.user_routes import router as user_auth_router
 from nebula_api.auth.user_service import PasswordResetDelivery, UserAuthService
+from nebula_api.backup_settings import router as backup_admin_router
 from nebula_api.cdn_choices import load_saved as load_saved_cdn
 from nebula_api.cdn_choices import router as cdn_admin_router
 from nebula_api.client_release import router as client_release_router
@@ -395,6 +396,7 @@ def create_app(
     application.include_router(cdn_admin_router)
     application.include_router(mail_admin_router)
     application.include_router(alert_admin_router)
+    application.include_router(backup_admin_router)
     application.include_router(enrollment_router)
     application.include_router(enrollment_admin_router)
 
