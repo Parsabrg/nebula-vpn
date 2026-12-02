@@ -39,7 +39,8 @@ RestrictRealtime=true
 RestrictSUIDSGID=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
-CapabilityBoundingSet=
+# Read only: the Xray config it checks for open doors belongs to the agent.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 StateDirectory=nebula
 ReadWritePaths=/var/lib/nebula
 ReadOnlyPaths=/etc/nebula/secrets /etc/letsencrypt

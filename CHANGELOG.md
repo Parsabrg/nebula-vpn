@@ -65,6 +65,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   warning when a server's check has stopped running. Before, only failed services and
   unreachable servers were reported for them, and their security checks never ran: joined
   servers now run them every 20 minutes (`nebula-security-check.timer`).
+- The health check can read the Xray config again, so its open-door check runs: the unit's empty
+  capability set kept even root out of the agent's files. It now keeps read-only access
+  (`CAP_DAC_READ_SEARCH`).
 - Email can be set up and changed under Settings > Email: SMTP or Resend, the sender, and a
   test email whose result the page shows. Saved there, it replaces the installer's choice; the
   password or API key is stored encrypted (AES-256-GCM under a new key file,

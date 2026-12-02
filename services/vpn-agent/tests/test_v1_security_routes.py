@@ -47,7 +47,11 @@ def test_findings_are_handed_over_and_the_limit_is_kept(client: TestClient, aler
     assert first == {"checked_at": None, "findings": []}
     assert not (alerts / "settings.json").exists()
 
-    write_findings(alerts / "findings.json", [Finding(summary="traffic", detail="d")], NOW)
+    old_umask = os.umask(0o077)  # as under the systemd units
+    try:
+        write_findings(alerts / "findings.json", [Finding(summary="traffic", detail="d")], NOW)
+    finally:
+        os.umask(old_umask)
     if os.name != "nt":
         assert (alerts / "findings.json").stat().st_mode & 0o777 == 0o640
     answer = client.post("/v1/security", json={"traffic_gb_per_day": 50}).json()
