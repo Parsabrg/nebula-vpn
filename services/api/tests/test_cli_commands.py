@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 
 import nebula_api.cli as cli_module
+from nebula_api import alert_settings, backup_settings, server_problems
 
 
 @pytest.fixture
@@ -138,3 +139,33 @@ def test_reconciliation_and_orphan_prune_report_problems_in_the_exit_code(
     assert "Reconciled 3 peer(s)" in out
     assert "Reconciled 3 xray client(s)" in out
     assert "Pruned 2 server(s)" in out
+
+
+def test_the_panel_settings_commands_print_json_for_the_host(
+    engine: MagicMock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(alert_settings, "for_health_check", AsyncMock(return_value='{"a": 1}'))
+    monkeypatch.setattr(backup_settings, "for_backup", AsyncMock(return_value='{"saved": false}'))
+    assert cli_module.main(["alert-settings"]) == 0
+    assert cli_module.main(["backup-settings"]) == 0
+    assert capsys.readouterr().out.splitlines() == ['{"a": 1}', '{"saved": false}']
+    assert engine.dispose.await_count == 2
+
+
+def test_server_problems_hands_over_the_saved_traffic_limit(
+    engine: MagicMock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(server_problems, "targets", AsyncMock(return_value=["t"]))
+    monkeypatch.setattr(
+        alert_settings,
+        "saved",
+        AsyncMock(return_value=SimpleNamespace(traffic_gb_per_day=40)),
+    )
+    check = AsyncMock(return_value=["nl: open door"])
+    monkeypatch.setattr(server_problems, "check", check)
+    assert cli_module.main(["server-problems"]) == 0
+    assert capsys.readouterr().out == "nl: open door\n"
+    assert check.await_args is not None
+    found, build, traffic = check.await_args.args
+    assert (found, traffic) == (["t"], 40)
+    assert build("h", 9443) is not None

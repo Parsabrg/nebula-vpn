@@ -7,6 +7,14 @@ you confirm it is saved; encrypting needs only the public half in
 `/etc/nebula/backup.env`. `--restore` uses the key you type and never stores
 it. The manual steps below are for installs from before then.
 
+**The bucket can be changed in the admin panel** (Settings > Backups, owners
+only): any S3-compatible bucket (B2, AWS S3, Cloudflare R2, ...) or none. A
+choice saved there overrides the `NEBULA_BACKUP_B2_*` lines in `backup.env`;
+`backup.sh` asks for it each night (`nebula-api backup-settings`) and uses
+`backup.env` when nothing is saved or the API does not answer. The secret key
+is stored encrypted under the settings key, like the email password. The page
+shows the last backup and the last copy that reached the bucket.
+
 > **`install.sh` sets this up:** the daily timer, encrypted copies kept 14 days
 > in `/var/backups/nebula`, and the B2 upload when chosen (above). Each backup
 > holds the database, the secrets, the `nebula-state` volume and
