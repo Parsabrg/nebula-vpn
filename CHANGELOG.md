@@ -67,7 +67,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Each server's protocols can be changed in the admin panel (Server health, Protocols), owners
   only: which are on, their ports, the WireGuard port and Hysteria2's hop range. The server
   applies the change itself with its installer and the page says whether it worked; protocols
-  turned on or off are offered or withdrawn at once, on joined servers too. XHTTP's port, the
+  turned on or off are offered or withdrawn within a minute, on joined servers too. XHTTP's port, the
   first server's gRPC port and the ports of relayed protocols stay as they are.
 - The Cloudflare token can be saved and replaced in the admin panel (Server health > DNS
   records), owners only. It is tried at Cloudflare first, which names the domains it can manage,

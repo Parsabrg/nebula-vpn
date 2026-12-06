@@ -2,18 +2,16 @@
 admin panel: what install.sh --configure asks, changed without SSH.
 
 The server's agent writes the change for root, which runs the installer with
-it (infrastructure/configure/apply-request.py) and reports back. Reading a
-finished change here acts on it -- the profiles turned on and off are
-offered or withdrawn, as the installer does for the first server itself --
-and acknowledges it, so it is acted on once.
+it (infrastructure/configure/apply-request.py) and reports back; a finished
+change is acted on by protocol_changes.finish, here and in the usage poll.
 
 Not changed here: XHTTP's port (nginx's site is written again on every
 installer run), the first server's gRPC port (the CDN route's), and the
 port of a protocol a relay forwards (relays forward to the usual port;
-Hysteria2 always answers there too).
+Hysteria2 always answers there too). Refused too: a port a relay on this
+server forwards, and UDP 8450 for another protocol (it leads to Hysteria2).
 """
 
-import logging
 from typing import cast
 from uuid import UUID, uuid4
 
@@ -34,26 +32,16 @@ from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.db.engine import SessionFactory
 from nebula_api.models.topology import VPNServer
 from nebula_api.models.types import AdminRole
+from nebula_api.protocol_changes import PROFILES, finish
 from nebula_api.relays import relay_list
-from nebula_api.topology_seed import disable_server_capability, enable_server_capability
-
-_LOGGER = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/admin/vpn-servers", tags=["admin-protocols"])
 # Owners only: it opens and closes ports on the server.
 _ROLES = frozenset({AdminRole.OWNER})
 # The first server's agent, on the compose network (install.sh enrols it so).
 LOCAL_AGENT_HOST = "172.30.101.1"
-PROFILES = {
-    "grpc": ("vless-grpc-tls",),
-    "ws": ("vless-ws-tls",),
-    "tcp": ("vless-tcp-tls",),
-    "hysteria": ("hysteria2",),
-    "ss2022": ("shadowsocks-2022",),
-    "vlessenc": ("vless-enc",),
-    "vmess": ("vmess-raw", "vmess-ws"),
-    "reality": ("vless-reality-vision", "vless-reality-xhttp"),
-}
+# VMess and REALITY take their port and the next one.
+_WIDTH = {"vmess": 2, "reality": 2}
 
 
 class ProtocolItem(BaseModel):
@@ -126,31 +114,12 @@ async def fixed_ports(request: Request, server: VPNServer) -> dict[str, str]:
     return fixed
 
 
-async def act_on(sessions: SessionFactory, server_code: str, state: AgentProtocols) -> None:
-    """Offer and withdraw what a finished change turned on and off."""
-
-    job = state.job
-    if job is None or job.state != "done":
-        return
-    for code in job.enabled:
-        for each in (code, f"{code}-adblock"):
-            try:
-                await enable_server_capability(
-                    sessions, server_code=server_code, protocol_profile_code=each
-                )
-            except ValueError:
-                _LOGGER.info("no profile %s to offer on %s", each, server_code)
-    for code in job.disabled:
-        for each in (code, f"{code}-adblock"):
-            await disable_server_capability(
-                sessions, server_code=server_code, protocol_profile_code=each
-            )
-
-
-async def _read(agents: AgentClientBuilder, server: VPNServer) -> AgentProtocols:
+async def _read(
+    sessions: SessionFactory, agents: AgentClientBuilder, server: VPNServer
+) -> AgentProtocols:
     try:
         async with agents(server.agent_host, server.agent_port) as agent:
-            state = await agent.protocols()
+            state = await finish(sessions, agent, server.code)
     except AgentClientError as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="server_unreachable"
@@ -165,15 +134,8 @@ async def get_protocols(server_id: UUID, request: Request, response: Response) -
     await require_admin_session(request)
     sessions, agents = _state(request)
     server = await _server(sessions, server_id)
-    state = await _read(agents, server)
+    state = await _read(sessions, agents, server)
     job = state.job
-    if job is not None and job.state in ("done", "failed") and job.job:
-        await act_on(sessions, server.code, state)
-        try:
-            async with agents(server.agent_host, server.agent_port) as agent:
-                await agent.ack_protocols(job.job)
-        except AgentClientError:
-            pass  # Acted on again next time: enabling and disabling repeat safely.
     fixed = await fixed_ports(request, server)
     apply_auth_response_headers(response)
     return ProtocolsView(
@@ -206,8 +168,27 @@ async def set_protocols(
     principal = await authorize_admin_mutation(request, allowed_roles=_ROLES, require_step_up=True)
     sessions, agents = _state(request)
     server = await _server(sessions, server_id)
-    state = await _read(agents, server)
+    state = await _read(sessions, agents, server)
     now = {p.name: p.port for p in state.protocols}
+    # Redirected, not listened on: the agent cannot see these as taken.
+    forwarded = {
+        port
+        for relay in await relay_list(request)
+        if relay.via == server.code
+        for port in relay.ports.values()
+    }
+    for name, port in choice.protocols.items():
+        mine = {port + i for i in range(_WIDTH.get(name, 1))}
+        if mine & forwarded:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{name}: port {min(mine & forwarded)} is a relay's on this server",
+            )
+    if choice.protocols.get("ss2022") == 8450:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="ss2022: UDP 8450 is Hysteria2's on every server",
+        )
     for name, why in (await fixed_ports(request, server)).items():
         if name in choice.protocols and choice.protocols[name] != now.get(name):
             raise HTTPException(

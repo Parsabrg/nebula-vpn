@@ -46,8 +46,9 @@ server's agent leaves the change in `/var/lib/nebula/configure/request.json`;
 (root), which checks it again and runs `install.sh --configure` with it, as
 above. The page shows whether the change was made or why not (the
 installer's `error:` line; the whole run is in `/var/log/nebula-configure.log`).
-A finished change offers and withdraws the protocols in the control plane too,
-on every server.
+Within a minute of a finished change the control plane offers and withdraws
+the protocols too, on every server (the usage poll acts on it, whether or not
+the page is open).
 
 Not changed there, by design:
 
@@ -57,4 +58,5 @@ Not changed there, by design:
 - The port of a protocol a relay forwards: relays forward to the usual port.
   Hysteria2 is the exception, since 8450 always leads to it.
 - Ports the server itself uses (SSH's, 22, 53, 80, 8444, 8446, 9443), TCP 443
-  (nginx), and any port something else already listens on.
+  (nginx), any port something else already listens on, a port a relay on this
+  server forwards, and UDP 8450 for Shadowsocks (it always leads to Hysteria2).

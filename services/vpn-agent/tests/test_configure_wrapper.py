@@ -65,7 +65,19 @@ def test_the_installer_gets_only_what_was_asked(tmp_path: Path) -> None:
     assert env["NEBULA_XRAY_HYSTERIA_PORT"] == "443"
     assert env["NEBULA_XRAY_VMESS_PORT"] == "8454"
     assert env["NEBULA_XRAY_HYSTERIA_HOP_PORTS"] == "20000-50000"
-    assert "HOME" not in env and "NEBULA_XRAY_GRPC_PORT" not in env
+    # Built here, nothing inherited: only what the run needs.
+    assert set(env) == {
+        "PATH",
+        "LANG",
+        "HOME",
+        "NEBULA_ASSUME_YES",
+        "NEBULA_PROTOCOLS",
+        "NEBULA_WG_LISTEN_PORT",
+        "NEBULA_XRAY_HYSTERIA_HOP_PORTS",
+        "NEBULA_CODES_FILE",
+        "NEBULA_XRAY_HYSTERIA_PORT",
+        "NEBULA_XRAY_VMESS_PORT",
+    }
     # None on, and no range: still said, never left to a question.
     none = wrapper.environment(wrapper.check(_request(protocols={}), wrapper.RESERVED), tmp_path)
     assert none["NEBULA_PROTOCOLS"] == "none" and none["NEBULA_XRAY_HYSTERIA_HOP_PORTS"] == ""

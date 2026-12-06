@@ -105,6 +105,8 @@ def environment(request: dict[str, object], codes_file: Path) -> dict[str, str]:
     env = {
         "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
         "LANG": "C.UTF-8",
+        # Docker and the installer's helpers look for root's own settings.
+        "HOME": "/root",
         "NEBULA_ASSUME_YES": "1",
         # None on: the installer's word for it (empty would ask).
         "NEBULA_PROTOCOLS": " ".join(sorted(protocols)) or "none",

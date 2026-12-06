@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from test_relays_admin import HEADERS, FakeAuth
 
+import nebula_api.protocol_changes as changes
 import nebula_api.topology_admin.protocols_routes as routes
 from nebula_api.agent_client.client import (
     AgentClient,
@@ -47,6 +48,7 @@ class World:
         self.away = False
         self.old = False
         self.audited: list[str] = []
+        self.seeded = 0
 
 
 class FakeAgent:
@@ -117,8 +119,13 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
 
     monkeypatch.setattr(routes, "_server", server)
     monkeypatch.setattr(routes, "relay_list", relay_list)
-    monkeypatch.setattr(routes, "enable_server_capability", enable)
-    monkeypatch.setattr(routes, "disable_server_capability", disable)
+
+    async def seed(_sessions: object) -> None:
+        seen.seeded += 1
+
+    monkeypatch.setattr(changes, "enable_server_capability", enable)
+    monkeypatch.setattr(changes, "disable_server_capability", disable)
+    monkeypatch.setattr(changes, "seed_direct_protocols", seed)
     return seen
 
 
@@ -172,6 +179,7 @@ def test_a_finished_change_is_acted_on_once(world: World) -> None:
     assert {"name": "grpc", "enabled": True, "port": 8447, "port_fixed": None} in view["protocols"]
     assert view["hop"] == "20000-50000" and view["xhttp_port"] == 443
     assert world.enabled == ["vmess-raw", "vmess-ws"]  # the twins it has none of are skipped
+    assert world.seeded == 1  # a joined server's VMess needs its profiles
     assert world.disabled == ["vless-enc", "vless-enc-adblock"]
     assert world.acked == [JOB]
 
@@ -346,3 +354,50 @@ def test_the_agent_client_speaks_the_agent_s_protocols_api() -> None:
                 await client.ack_protocols(JOB)
 
     asyncio.run(scenario())
+
+
+def test_a_relay_s_ports_and_hysteria_s_8450_are_refused(world: World) -> None:
+    world.relays = (
+        Relay(
+            code="de-via-nl",
+            display_name="DE via NL",
+            exit="de",
+            via="nl",
+            host="203.0.113.20",
+            ports={"vless-tcp-tls": 10003},
+        ),
+    )
+    with _admin(world) as client:
+        moved = {**BODY, "protocols": {"vmess": 10002}}  # and 10003, its WebSocket port
+        response = client.post(f"/v1/admin/vpn-servers/{NL}/protocols", json=moved, headers=HEADERS)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "vmess: port 10003 is a relay's on this server"
+    with _admin(world) as client:
+        ss = {**BODY, "protocols": {"ss2022": 8450}}
+        response = client.post(f"/v1/admin/vpn-servers/{NL}/protocols", json=ss, headers=HEADERS)
+    assert response.status_code == 409
+    assert world.sent == []
+
+
+def test_the_usage_poll_acts_on_a_finished_change(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nebula_api.usage import poll
+
+    seeded: list[str] = []
+
+    async def seed_ss(_sessions: object) -> None:
+        seeded.append("ss")
+
+    monkeypatch.setattr(changes, "seed_ss2022_protocol", seed_ss)
+    monkeypatch.setattr(changes, "seed_ss2022_adblock_protocol", seed_ss)
+    world.job = AgentProtocolJob(job=JOB, state="done", enabled=["shadowsocks-2022"])
+    agent = cast(AgentClient, FakeAgent(world))
+    asyncio.run(poll._finish_protocol_change(cast(object, None), agent, "nl"))  # type: ignore[arg-type]
+    assert seeded == ["ss", "ss"]
+    assert world.enabled == ["shadowsocks-2022", "shadowsocks-2022-adblock"]
+    assert world.acked == [JOB]
+    # A server that does not answer: tried again at the next poll.
+    world.away = True
+    asyncio.run(poll._finish_protocol_change(cast(object, None), agent, "nl"))  # type: ignore[arg-type]
+    assert world.acked == [JOB]
