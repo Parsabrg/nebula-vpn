@@ -36,3 +36,25 @@ is kept. The control plane reads what each server serves at its usage poll and
 offers a protocol that is new there within a minute. A protocol turned off on
 a server is not withdrawn on the server's word yet: `--configure` prints the
 command for the control plane.
+
+### From the admin panel
+
+Server health, a server's **Protocols** (owners, with step-up): each protocol
+on or off with its port, the WireGuard port and Hysteria2's hop range. The
+server's agent leaves the change in `/var/lib/nebula/configure/request.json`;
+`nebula-configure.path` starts `infrastructure/configure/apply-request.py`
+(root), which checks it again and runs `install.sh --configure` with it, as
+above. The page shows whether the change was made or why not (the
+installer's `error:` line; the whole run is in `/var/log/nebula-configure.log`).
+A finished change offers and withdraws the protocols in the control plane too,
+on every server.
+
+Not changed there, by design:
+
+- XHTTP's port: the installer writes nginx's site for it again on every run.
+  Use `--configure` on the server.
+- The first server's gRPC port: the CDN route forwards to it.
+- The port of a protocol a relay forwards: relays forward to the usual port.
+  Hysteria2 is the exception, since 8450 always leads to it.
+- Ports the server itself uses (SSH's, 22, 53, 80, 8444, 8446, 9443), TCP 443
+  (nginx), and any port something else already listens on.

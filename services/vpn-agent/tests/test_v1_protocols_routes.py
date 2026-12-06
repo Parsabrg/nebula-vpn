@@ -1,0 +1,127 @@
+"""Protocol changes from the admin panel: the request for root, and its result."""
+
+import json
+from collections.abc import Iterator
+from pathlib import Path, PurePosixPath
+
+import pytest
+from fastapi.testclient import TestClient
+
+from nebula_agent.api import v1_protocols
+from nebula_agent.api.v1_protocols import ProtocolsRequest, problem, read_job
+from nebula_agent.drivers.fake import FakeXrayRunner
+from nebula_agent.ledger import OperationLedger
+from nebula_agent.main import create_app
+from nebula_agent.settings import Settings
+
+JOB = "0" * 32
+
+
+def _settings(folder: Path) -> Settings:
+    return Settings(
+        env="test",
+        configure_dir=PurePosixPath(str(folder)),
+        xray_grpc_enabled=True,
+        xray_tls_cert_file=PurePosixPath("/etc/cert.pem"),
+        xray_tls_key_file=PurePosixPath("/etc/key.pem"),
+        xray_hysteria_hop_ports="20000-50000",
+    )
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    return tmp_path / "configure"
+
+
+@pytest.fixture
+def client(tmp_path: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setattr(
+        v1_protocols, "listening_ports", lambda kind="": [22, 8447] if kind == "tcp" else []
+    )
+    ledger = OperationLedger(PurePosixPath(str(tmp_path / "ledger.jsonl")), 100)
+    app = create_app(_settings(folder), xray_driver=FakeXrayRunner(), ledger=ledger)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_a_change_becomes_a_request_and_its_result_is_acknowledged(
+    client: TestClient, folder: Path
+) -> None:
+    now = client.post("/v1/protocols/state").json()
+    assert {"name": "grpc", "enabled": True, "port": 8447} in now["protocols"]
+    assert now["hop"] == "20000-50000" and now["job"] is None
+
+    # gRPC stays where it listens (its own port is not "in use").
+    body = {"protocols": {"grpc": 8447, "vmess": 8454}, "wg_port": 51820, "hop": ""}
+    answer = client.post("/v1/protocols", json=body)
+    assert answer.status_code == 202
+    job = answer.json()["job"]
+    written = json.loads((folder / "request.json").read_text(encoding="utf-8"))
+    assert written == {"job": job, **body}
+    assert client.post("/v1/protocols/state").json()["job"] == {
+        "job": job, "state": "pending", "reason": None, "enabled": [], "disabled": [],
+    }  # fmt: skip
+    assert client.post("/v1/protocols", json=body).status_code == 409
+
+    # Root took it and finished.
+    (folder / "request.json").unlink()
+    (folder / "result.json").write_text(
+        json.dumps(
+            {"job": job, "state": "done", "started_at": 1, "enabled": ["vmess-raw"], "disabled": []}
+        ),
+        encoding="utf-8",
+    )
+    assert client.post("/v1/protocols/state").json()["job"]["enabled"] == ["vmess-raw"]
+    assert client.post("/v1/protocols/ack", json={"job": JOB}).status_code == 204
+    assert (folder / "result.json").exists()  # another job's ack changes nothing
+    assert client.post("/v1/protocols/ack", json={"job": job}).status_code == 204
+    assert not (folder / "result.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("protocols", "wg_port", "hop", "reason"),
+    [
+        ({"grpc": 8447, "ws": 8447}, 51820, "", "two protocols on one port"),
+        ({"vmess": 8454, "ws": 8455}, 51820, "", "two protocols on one port"),
+        ({"ss2022": 51820}, 51820, "", "two protocols on one port"),
+        ({"hysteria": 443}, 51820, "", None),  # UDP 443 beside nginx
+        ({"grpc": 443}, 51820, "", "TCP 443 is nginx's"),
+        ({"grpc": 22}, 51820, "", "port 22 is kept for the server itself"),
+        ({"tcp": 3000}, 51820, "", "TCP port 3000 is in use on this server"),
+        ({"reality": 65535}, 51820, "", "reality: 65535 is not a port it can use"),
+        ({"hysteria": 8450}, 30000, "20000-50000", "UDP port 30000 is inside the hop range"),
+        ({}, 51820, "5000-4000", "the hop range is not low-high within 1024-65535"),
+    ],
+)
+def test_problems(
+    tmp_path: Path, protocols: dict[str, int], wg_port: int, hop: str, reason: str | None
+) -> None:
+    payload = ProtocolsRequest(protocols=protocols, wg_port=wg_port, hop=hop)
+    assert problem(payload, _settings(tmp_path), {22, 3000, 8445, 8447}, {51820}) == reason
+
+
+def test_refused_changes_say_why(client: TestClient, folder: Path) -> None:
+    answer = client.post(
+        "/v1/protocols", json={"protocols": {"grpc": 22}, "wg_port": 51820, "hop": ""}
+    )
+    assert answer.status_code == 422
+    assert answer.json()["detail"] == "port 22 is kept for the server itself"
+    bad = client.post("/v1/protocols", json={"protocols": {"x": 1}, "wg_port": 51820, "hop": ""})
+    assert bad.status_code == 422
+    assert not (folder / "request.json").exists()
+
+
+def test_a_run_that_never_finished_reads_as_failed(folder: Path) -> None:
+    folder.mkdir()
+    (folder / "result.json").write_text(
+        json.dumps({"job": JOB, "state": "running", "started_at": 1000}), encoding="utf-8"
+    )
+    assert read_job(folder, 1500).state == "running"  # type: ignore[union-attr]
+    stale = read_job(folder, 1000 + 2401)
+    assert (
+        stale is not None
+        and stale.state == "failed"
+        and stale.reason == "the change did not finish"
+    )
+    (folder / "result.json").write_text("{", encoding="utf-8")
+    assert read_job(folder, 0) is None

@@ -1,0 +1,214 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { ServerProtocols } from "@/lib/protocols";
+import { setServerProtocols } from "@/lib/protocols-actions";
+import { MutationButton } from "./mutation-button";
+
+/** Each protocol as an administrator knows it. */
+const NAMES: Record<string, string> = {
+  grpc: "VLESS gRPC (TLS)",
+  ws: "VLESS WebSocket (TLS)",
+  tcp: "VLESS TCP (TLS)",
+  hysteria: "Hysteria2 (UDP)",
+  ss2022: "Shadowsocks-2022",
+  vlessenc: "VLESS Encryption",
+  vmess: "VMess raw + WebSocket (also uses the next port)",
+  reality: "VLESS REALITY (also uses the next port)",
+};
+
+const JOB: Record<string, string> = {
+  pending: "A change is waiting to be made on the server.",
+  running:
+    "The server is making the change; it takes a few minutes. Refresh to see when it is done.",
+  done: "The last change was made. Apps pick up the new ports the next time they load the server list.",
+};
+
+interface Row {
+  on: boolean;
+  port: string;
+}
+
+function validPort(value: string): boolean {
+  return (
+    /^[0-9]{1,5}$/.test(value) && Number(value) >= 1 && Number(value) <= 65535
+  );
+}
+
+/** A server's protocols and ports: what install.sh --configure asks. */
+export function ProtocolsControl({
+  serverId,
+  initial,
+}: {
+  serverId: string;
+  initial: ServerProtocols;
+}) {
+  const router = useRouter();
+  const [rows, setRows] = useState<Record<string, Row>>(() =>
+    Object.fromEntries(
+      initial.protocols.map((p) => [
+        p.name,
+        { on: p.enabled, port: String(p.port) },
+      ]),
+    ),
+  );
+  const [wg, setWg] = useState(String(initial.wg_port));
+  const [hop, setHop] = useState(initial.hop);
+  const [sent, setSent] = useState(false);
+  const busy =
+    initial.job !== null && ["pending", "running"].includes(initial.job.state);
+  const valid =
+    validPort(wg) &&
+    /^(|[0-9]{4,5}-[0-9]{4,5})$/.test(hop) &&
+    Object.values(rows).every((row) => !row.on || validPort(row.port));
+
+  function update(name: string, change: Partial<Row>) {
+    setRows((current) => {
+      const row = current[name];
+      return row ? { ...current, [name]: { ...row, ...change } } : current;
+    });
+  }
+
+  const choice = () => ({
+    protocols: Object.fromEntries(
+      Object.entries(rows)
+        .filter(([, row]) => row.on)
+        .map(([name, row]) => [name, Number(row.port)]),
+    ),
+    wg_port: Number(wg),
+    hop,
+  });
+
+  return (
+    <div className="auth-form">
+      {initial.job ? (
+        <p role={initial.job.state === "failed" ? "alert" : "status"}>
+          {initial.job.state === "failed"
+            ? `The last change was not made: ${initial.job.reason ?? "the installer stopped"}.`
+            : JOB[initial.job.state]}
+        </p>
+      ) : null}
+      {sent ? (
+        <p role="status">
+          Sent. The server is making the change; refresh in a few minutes.
+        </p>
+      ) : null}
+      <table className="data-table">
+        <caption className="visually-hidden">Protocols</caption>
+        <thead>
+          <tr>
+            <th scope="col">Protocol</th>
+            <th scope="col">On</th>
+            <th scope="col">Port</th>
+          </tr>
+        </thead>
+        <tbody>
+          {initial.protocols.map((p) => (
+            <tr key={p.name}>
+              <th scope="row">{NAMES[p.name] ?? p.name}</th>
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label={`${NAMES[p.name] ?? p.name} on`}
+                  checked={rows[p.name]?.on ?? false}
+                  onChange={(event) =>
+                    update(p.name, { on: event.target.checked })
+                  }
+                />
+              </td>
+              <td>
+                <input
+                  aria-label={`${NAMES[p.name] ?? p.name} port`}
+                  inputMode="numeric"
+                  value={rows[p.name]?.port ?? ""}
+                  disabled={p.port_fixed !== null}
+                  maxLength={5}
+                  size={6}
+                  onChange={(event) =>
+                    update(p.name, { port: event.target.value })
+                  }
+                />
+                {p.port_fixed ? (
+                  <span className="muted"> Fixed: {p.port_fixed}.</span>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <th scope="row">VLESS XHTTP (TLS, through nginx)</th>
+            <td>Always on</td>
+            <td>
+              {initial.xhttp_port}{" "}
+              <span className="muted">
+                Changed only with sudo ./install.sh --configure.
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="field">
+        <label className="field__label" htmlFor={`wg-${serverId}`}>
+          WireGuard port (UDP, always on)
+        </label>
+        <input
+          id={`wg-${serverId}`}
+          inputMode="numeric"
+          value={wg}
+          maxLength={5}
+          onChange={(event) => setWg(event.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor={`hop-${serverId}`}>
+          Hysteria2 port hopping
+        </label>
+        <p className="field__hint" id={`hop-${serverId}-hint`}>
+          A UDP range such as 20000-50000 that leads to Hysteria2, so a blocked
+          port matters less. Empty for none.
+        </p>
+        <input
+          id={`hop-${serverId}`}
+          aria-describedby={`hop-${serverId}-hint`}
+          value={hop}
+          maxLength={11}
+          placeholder="20000-50000"
+          onChange={(event) => setHop(event.target.value)}
+        />
+      </div>
+      <div className="button-row">
+        {valid && !busy ? (
+          <MutationButton
+            triggerLabel="Apply on the server"
+            triggerClassName="button button--primary"
+            confirmTitle={`Change protocols on ${initial.server_code}`}
+            confirmLabel="Apply"
+            confirmBody={
+              <>
+                <p>
+                  The server runs its installer with these settings: it opens
+                  and closes ports and restarts its VPN services, so tunnels on
+                  it drop for a moment.
+                </p>
+                <p>
+                  A moved port reaches apps the next time they load the server
+                  list; until then they try the old one. A protocol turned off
+                  stops being offered here.
+                </p>
+              </>
+            }
+            action={() => setServerProtocols(serverId, choice())}
+            onSuccess={() => {
+              setSent(true);
+              router.refresh();
+            }}
+          />
+        ) : (
+          <button type="button" className="button button--primary" disabled>
+            Apply on the server
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

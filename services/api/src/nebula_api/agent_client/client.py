@@ -182,6 +182,41 @@ class _SecurityRequest(BaseModel):
     traffic_gb_per_day: int | None
 
 
+class AgentProtocol(BaseModel):
+    name: str
+    enabled: bool
+    port: int
+
+
+class AgentProtocolJob(BaseModel):
+    """A change root is making, or made (state pending/running/done/failed)."""
+
+    job: str | None
+    state: str
+    reason: str | None = None
+    enabled: list[str] = []
+    disabled: list[str] = []
+
+
+class AgentProtocols(BaseModel):
+    protocols: list[AgentProtocol]
+    xhttp_port: int
+    wg_port: int
+    hop: str
+    job: AgentProtocolJob | None
+
+
+class SetProtocolsRequest(BaseModel):
+    # The protocols to have on, each with its port; the rest go off.
+    protocols: dict[str, int]
+    wg_port: int
+    hop: str
+
+
+class _ProtocolsAck(BaseModel):
+    job: str
+
+
 class AgentClient:
     """One VPN agent's typed operation API, over mutual TLS."""
 
@@ -336,6 +371,36 @@ class AgentClient:
 
     async def reconcile(self, request: ReconcileRequest) -> ReconcileResponse:
         return await self._call("/v1/operations/reconcile", request, ReconcileResponse)
+
+    async def protocols(self) -> AgentProtocols | None:
+        """The server's protocols, ports and any change in progress; None from
+        an agent too old to say."""
+
+        response = await self._post("/v1/protocols/state", _EmptyRequest())
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            raise AgentRejected(response.status_code, _extract_detail(response))
+        try:
+            return AgentProtocols.model_validate(response.json())
+        except (ValueError, TypeError) as error:
+            raise AgentResponseInvalid(str(error)) from error
+
+    async def set_protocols(self, request: SetProtocolsRequest) -> str:
+        """Ask root on the server to make this change; the job's id."""
+
+        response = await self._post("/v1/protocols", request)
+        if response.status_code >= 400:
+            raise AgentRejected(response.status_code, _extract_detail(response))
+        try:
+            return str(response.json()["job"])
+        except (ValueError, TypeError, KeyError) as error:
+            raise AgentResponseInvalid(str(error)) from error
+
+    async def ack_protocols(self, job: str) -> None:
+        response = await self._post("/v1/protocols/ack", _ProtocolsAck(job=job))
+        if response.status_code >= 400:
+            raise AgentRejected(response.status_code, _extract_detail(response))
 
     async def set_relay(self, request: SetRelayRequest) -> None:
         """Ask the agent's server to be this relay; root applies it there."""
