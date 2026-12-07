@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Applies one change asked for in the admin panel (root): protocols, or
-the resolver's upstreams.
+"""Applies one change asked for in the admin panel (root): protocols, the
+resolver's upstreams, or who may open the panel (NEBULA_ADMIN_ALLOW).
 
 The agent (services/vpn-agent, api/v1_protocols.py) leaves request.json in
 /var/lib/nebula/configure; nebula-configure.path starts this. It checks the
@@ -48,6 +48,11 @@ UPSTREAM = re.compile(
     r"([0-9.]+|\[[0-9a-fA-F:.]+\])(?::([0-9]{1,5}))?(/[A-Za-z0-9._~/-]*)?"
 )
 MAX_UPSTREAMS = 8
+# The first server's panel and admin API: who may open them (install.sh
+# writes the same file from NEBULA_ADMIN_ALLOW, and keeps the answer).
+ALLOW_SNIPPET = Path("/etc/nginx/snippets/nebula-admin-allow.conf")
+INSTALL_CONF = Path("/etc/nebula/install.conf")
+MAX_NETWORKS = 32
 
 
 class Refused(ValueError):
@@ -103,12 +108,29 @@ def check_dns(raw: dict[str, object]) -> dict[str, object]:
     return {"job": raw["job"], "dns": list(upstreams)}
 
 
+def allow_list(value: object) -> str:
+    """ "any", or the networks as nginx will get them, comma separated."""
+
+    if not isinstance(value, str) or len(value) > 2000:
+        raise Refused("the address list is malformed")
+    if value == "any":
+        return value
+    parts = [p.strip() for p in value.split(",") if p.strip()]
+    if not 1 <= len(parts) <= MAX_NETWORKS:
+        raise Refused(f"from 1 to {MAX_NETWORKS} addresses or ranges, or any")
+    try:
+        return ",".join(str(ipaddress.ip_network(p, strict=False)) for p in parts)
+    except ValueError as error:
+        raise Refused("an entry is not an address or range") from error
+
+
 def check(raw: object, reserved: set[int]) -> dict[str, object]:
     """The request as the installer gets it, or Refused."""
 
     if not isinstance(raw, dict) or set(raw) not in (
         {"job", "protocols", "wg_port", "hop"},
         {"job", "dns"},
+        {"job", "admin_allow"},
     ):
         raise Refused("the request has the wrong fields")
     job = raw["job"]
@@ -116,6 +138,8 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
         raise Refused("the job id is malformed")
     if "dns" in raw:
         return check_dns(raw)
+    if "admin_allow" in raw:
+        return {"job": job, "admin_allow": allow_list(raw["admin_allow"])}
     protocols, hop = raw["protocols"], raw["hop"]
     if not isinstance(protocols, dict) or not set(protocols) <= set(PROTOCOLS):
         raise Refused("an unknown protocol")
@@ -280,6 +304,63 @@ def apply_dns(request: dict[str, object], dns_env: Path = DNS_ENV) -> tuple[int,
     )
 
 
+def allow_snippet(allow: str) -> str:
+    lines = [f"# From NEBULA_ADMIN_ALLOW={allow} (admin panel)."]
+    if allow != "any":
+        lines += [f"allow {n};" for n in allow.split(",")] + ["deny all;"]
+    return "\n".join(lines) + "\n"
+
+
+def run(*args: str) -> str:
+    """The command's complaint, or "" when it worked."""
+
+    done = subprocess.run(  # noqa: S603 - fixed commands from this file
+        list(args), capture_output=True, text=True, timeout=60, check=False
+    )
+    return "" if done.returncode == 0 else (done.stderr or f"{args[0]} failed")
+
+
+def apply_allow(
+    request: dict[str, object],
+    snippet: Path = ALLOW_SNIPPET,
+    install_conf: Path = INSTALL_CONF,
+) -> tuple[int, str]:
+    """The list written for nginx and kept for the installer; nginx checked
+    and reloaded, or the old files back."""
+
+    if not snippet.is_file():
+        return 1, "error: this server has no admin panel\n"
+    allow = str(request["admin_allow"])
+    old_snippet = snippet.read_text(encoding="utf-8")
+    old_conf = install_conf.read_text(encoding="utf-8") if install_conf.is_file() else None
+    try:
+        snippet.write_text(allow_snippet(allow), encoding="utf-8")
+        complaint = run("/usr/sbin/nginx", "-t") or run("/usr/bin/systemctl", "reload", "nginx")
+        if not complaint:
+            # The installer's saved answer (%q of these characters is
+            # themselves), so a rerun keeps it.
+            kept = [
+                line
+                for line in (old_conf or "").splitlines()
+                if not line.startswith("NEBULA_ADMIN_ALLOW=")
+            ]
+            install_conf.write_text(
+                "\n".join([*kept, f"NEBULA_ADMIN_ALLOW={allow}"]) + "\n", encoding="utf-8"
+            )
+            os.chmod(install_conf, 0o600)
+            return 0, f"admin allow: {allow}\n"
+    except (OSError, subprocess.SubprocessError) as error:
+        complaint = str(error)
+    snippet.write_text(old_snippet, encoding="utf-8")
+    if old_conf is not None:
+        install_conf.write_text(old_conf, encoding="utf-8")
+    try:
+        run("/usr/bin/systemctl", "reload", "nginx")
+    except (OSError, subprocess.SubprocessError) as error:
+        complaint += f"\n{error}"
+    return 1, f"{complaint}\nerror: nginx did not take the list; the old one is back\n"
+
+
 def main() -> int:
     path = FOLDER / "request.json"
     codes_file = FOLDER / "codes.root"
@@ -314,8 +395,8 @@ def main() -> int:
         os.chmod(LOG, 0o600)
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} job {job}\n")
         log.flush()
-        if "dns" in request:
-            returncode, output = apply_dns(request)
+        if "dns" in request or "admin_allow" in request:
+            returncode, output = apply_dns(request) if "dns" in request else apply_allow(request)
             log.write(output)
             body: dict[str, object] = {
                 "job": job, "started_at": started, "finished_at": int(time.time()),

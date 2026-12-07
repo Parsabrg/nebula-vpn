@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { AdminAllowControl } from "@/components/admin-allow-control";
 import { DeploymentSettingsForm } from "@/components/deployment-settings";
 import { AlertsControl } from "@/components/alerts-control";
 import { BackupsControl } from "@/components/backups-control";
 import { MailControl } from "@/components/mail-control";
 import { SettingCard } from "@/components/setting-card";
+import { type AdminAllow, getAdminAllow } from "@/lib/admin-allow";
 import { getAlertSettings } from "@/lib/alerts";
 import { getBackupSettings } from "@/lib/backups";
 import { getMailSettings } from "@/lib/mail";
@@ -20,6 +22,7 @@ const SECTIONS = [
   ["email", "Email"],
   ["alerts", "Alerts"],
   ["backups", "Backups"],
+  ["panel-access", "Panel access"],
 ] as const;
 
 export default async function SettingsPage() {
@@ -29,6 +32,13 @@ export default async function SettingsPage() {
     getAlertSettings(),
     getBackupSettings(),
   ]);
+  // The first server's agent answers this; Settings opens without it.
+  let adminAllow: AdminAllow | null = null;
+  try {
+    adminAllow = await getAdminAllow();
+  } catch {
+    adminAllow = null;
+  }
   return (
     <>
       <section className="page-heading" aria-labelledby="settings-title">
@@ -68,6 +78,20 @@ export default async function SettingsPage() {
         intro="A backup is taken every night and kept on this server for 14 days. It is encrypted with your backup key first, so nobody holding a copy can read it."
       >
         <BackupsControl initial={backups} />
+      </SettingCard>
+      <SettingCard
+        id="panel-access"
+        title="Panel access"
+        intro="Which addresses may open this panel and the admin API."
+      >
+        {adminAllow ? (
+          <AdminAllowControl initial={adminAllow} />
+        ) : (
+          <p>
+            The first server did not answer, so who may open the panel cannot be
+            read now. Check it under Server health.
+          </p>
+        )}
       </SettingCard>
     </>
   );

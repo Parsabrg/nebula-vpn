@@ -69,6 +69,7 @@ from nebula_api.servers.routes import router as server_discovery_router
 from nebula_api.servers.service import ServerDiscoveryService
 from nebula_api.settings import Settings, get_settings
 from nebula_api.subscription import router as subscription_router
+from nebula_api.topology_admin.admin_allow_routes import router as admin_allow_router
 from nebula_api.topology_admin.dns_records_routes import router as dns_records_admin_router
 from nebula_api.topology_admin.dns_tunnel_routes import router as dns_tunnel_admin_router
 from nebula_api.topology_admin.protocols_routes import router as protocols_admin_router
@@ -401,6 +402,7 @@ def create_app(
         access_router,
         dns_tunnel_admin_router,
         protocols_admin_router,
+        admin_allow_router,
         dns_records_admin_router,
         deployment_settings_router,
         relays_admin_router,
