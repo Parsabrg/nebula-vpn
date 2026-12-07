@@ -1,7 +1,7 @@
 """User-facing, session-gated routes for the caller's own account."""
 
 import logging
-from typing import Annotated, cast
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -19,6 +19,7 @@ from nebula_api.account.service import (
     DeviceRenameRefused,
     DeviceRevocationRefused,
 )
+from nebula_api.app_state import service_from
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.auth.schemas import AccountDeletionRequest, PasswordChangeRequest
 from nebula_api.auth.user_authorization import require_user_session
@@ -35,13 +36,9 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _service(request: Request) -> AccountService:
-    service = getattr(request.app.state, "account_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Account information is temporarily unavailable",
-        )
-    return cast(AccountService, service)
+    return service_from(
+        request, "account_service", AccountService, "Account information is temporarily unavailable"
+    )
 
 
 @router.get("", response_model=AccountResponse)
@@ -154,13 +151,9 @@ async def revoke_device(
 
 
 def _auth_service(request: Request) -> UserAuthService:
-    service = getattr(request.app.state, "user_auth_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication is temporarily unavailable",
-        )
-    return cast(UserAuthService, service)
+    return service_from(
+        request, "user_auth_service", UserAuthService, "Authentication is temporarily unavailable"
+    )
 
 
 def _password_refused(error: AuthenticationRejected) -> HTTPException:

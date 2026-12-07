@@ -119,6 +119,17 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- The API writes an access log: one JSON line per request with method, route template, status,
+  duration and request id (also sent back as `X-Request-ID`). Paths appear only as their route
+  template, so a subscription secret never reaches a log; no bodies, headers or addresses.
+  `NEBULA_LOG_LEVEL` now applies (it was read and ignored); health probes log at DEBUG. An
+  unhandled error's log line no longer carries the raw path.
+- Every admin route needs a signed-in admin at the router, before its own role and step-up
+  checks, so a new route that forgets its check is still closed; a test calls each one without
+  a session and expects 401.
+- Audit log and email delivery pages keep one order for rows with the same time, so paging
+  neither repeats nor skips one.
+- The API's database tests run in a throwaway database instead of the configured one.
 - Subscription links answer in seconds. A link listed every protocol on every server and applied
   each credential on its server again, one after another; a fetch took minutes and apps gave up.
   Credentials already active are now read back as they are, and only missing ones go to a server,

@@ -114,3 +114,19 @@ def test_list_events_defaults_missing_total_to_zero() -> None:
     page = asyncio.run(service.list_events(filters=EmailDeliveryFilters(), limit=50, offset=0))
 
     assert page.total == 0
+
+
+def test_list_events_breaks_timestamp_ties_by_id() -> None:
+    seen: list[Any] = []
+
+    class Recording(ScriptedSession):
+        async def scalars(self, statement: object) -> ScalarRows:
+            seen.append(statement)
+            return await super().scalars(statement)
+
+    session = Recording(scalar_values=[0], scalars_values=[[]])
+    service = EmailDeliveryService(cast(SessionFactory, ScriptedFactory(session)))
+    asyncio.run(service.list_events(filters=EmailDeliveryFilters(), limit=10, offset=10))
+
+    order = [str(clause) for clause in seen[0]._order_by_clauses]
+    assert order == ["email_deliveries.available_at DESC", "email_deliveries.id DESC"]

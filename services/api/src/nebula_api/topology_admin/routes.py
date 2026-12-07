@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
+from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.models.operations import RECONCILIATION_OUTCOMES
@@ -45,13 +46,12 @@ _MUTATION_ROLES = frozenset({AdminRole.OWNER, AdminRole.OPERATOR})
 
 
 def _service(request: Request) -> TopologyAdminService:
-    service = getattr(request.app.state, "topology_admin_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Topology data is temporarily unavailable",
-        )
-    return cast(TopologyAdminService, service)
+    return service_from(
+        request,
+        "topology_admin_service",
+        TopologyAdminService,
+        "Topology data is temporarily unavailable",
+    )
 
 
 @router.get("/traffic-summary", response_model=TrafficSummaryResponse)
