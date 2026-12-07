@@ -238,11 +238,14 @@ async def xray_client_for(
     server_code: str,
     protocol_profile_code: str,
     rate_limited: bool = True,
+    reuse_active: bool = False,
 ) -> XrayClientResponse:
     """A device's credential for one profile, as the app is sent it.
 
-    Also what a subscription link lists (nebula_api/subscription.py). Raises
-    ProvisioningError and AuthStateUnavailable for the caller to word.
+    Also what a subscription link lists (nebula_api/subscription.py), which
+    passes [reuse_active]: an active credential is read back as it is rather
+    than applied on the agent again. Raises ProvisioningError and
+    AuthStateUnavailable for the caller to word.
     """
 
     settings = request.app.state.settings
@@ -257,11 +260,21 @@ async def xray_client_for(
             )
         if relay.code not in await relays_up(request, relays):
             raise ServerUnderMaintenance("This server is under maintenance. Try again later.")
-    result = await _service(request).request_xray_client(
+    # A relay hands out the device's credential on its exit.
+    exit_code = relay.exit if relay else server_code
+    result = (
+        await _service(request).active_xray_client(
+            user_id=user_id,
+            device_id=device_id,
+            server_code=exit_code,
+            protocol_profile_code=protocol_profile_code,
+        )
+        if reuse_active
+        else None
+    ) or await _service(request).request_xray_client(
         user_id=user_id,
         device_id=device_id,
-        # A relay hands out the device's credential on its exit.
-        server_code=relay.exit if relay else server_code,
+        server_code=exit_code,
         protocol_profile_code=protocol_profile_code,
         request_id=uuid4(),
         network_prefix=client_network_prefix(request),

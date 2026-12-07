@@ -114,6 +114,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- Subscription links answer in seconds. A link listed every protocol on every server and applied
+  each credential on its server again, one after another; a fetch took minutes and apps gave up.
+  Credentials already active are now read back as they are, and only missing ones go to a server,
+  all servers at once. Migration 0034 keeps what each server last told clients of a protocol.
 - CDN routes are set in the panel (Server health, CDN and web hosts) instead of by editing the
   server's settings file: Cloudflare names, any other CDN's names, web hosts such as Vercel or
   Netlify, Cloudflare's ECH and which servers the names reach. The page shows the origin to point
