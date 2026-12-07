@@ -322,3 +322,25 @@ async def test_driver_rehydrates_from_an_existing_config_store(tmp_path: Path) -
     rehydrated = FakeWireGuardRunner(config_store=ConfigStore(PurePosixPath(str(tmp_path)), "wg0"))
     health = await rehydrated.health(HealthRequest(correlation_id=uuid4()))
     assert health.peer_count == 1
+
+
+@pytest.mark.anyio
+async def test_reconcile_reports_drift_when_the_preshared_key_differs() -> None:
+    driver = FakeWireGuardRunner()
+    psk = "A" * 42 + "E="
+    await driver.provision_device(_provision_request(preshared_key=psk))
+
+    def request(key: str | None) -> ReconcileRequest:
+        return ReconcileRequest(
+            correlation_id=uuid4(),
+            target_kind="wireguard_peer",
+            target_id=uuid4(),
+            public_key=PUBLIC_KEY,
+            assigned_address="10.77.0.2",
+            desired_generation=1,
+            preshared_key=key,
+        )
+
+    assert (await driver.reconcile(request(psk))).outcome == "in_sync"
+    assert (await driver.reconcile(request(None))).outcome == "in_sync"
+    assert (await driver.reconcile(request("B" * 42 + "E="))).outcome == "drift_detected"

@@ -18,6 +18,7 @@ from uuid import UUID, uuid4
 from nebula_api.auth.key_material import AuthKeyMaterial
 from nebula_api.db.engine import SessionFactory
 from nebula_api.provisioning.key_audit import audit_credential_keys
+from nebula_api.provisioning.wireguard_psk import generate_preshared_key, store_preshared_key
 from nebula_api.provisioning.xray_credentials import (
     encrypt_xray_credential,
     key_fingerprint,
@@ -39,6 +40,7 @@ class FakeCredential:
     ) -> None:
         self.id = uuid4()
         self.device_id = DEVICE_ID
+        self.kind = "xray_bearer"
         self.state = "active"
         self.key_material_lost_at = lost_at
         self.key_fingerprint = fingerprint
@@ -59,14 +61,37 @@ class FakeCredential:
         self.key_version = str(key_version)
 
 
+class FakeWireGuardCredential:
+    """A WireGuard credential holding a preshared key."""
+
+    def __init__(self, *, key: bytes) -> None:
+        self.id = uuid4()
+        self.device_id = DEVICE_ID
+        self.kind = "wireguard_public"
+        self.key_material_lost_at: datetime | None = None
+        self.key_fingerprint: str | None = None
+        self.ciphertext: bytes | None = None
+        self.nonce: bytes | None = None
+        self.key_version: str | None = None
+        store_preshared_key(
+            cast(Any, self), generate_preshared_key(), key_version=1, key_ring={1: key}
+        )
+        self.key_fingerprint = None
+
+
 class FakeClient:
     def __init__(self, credential: FakeCredential) -> None:
         self.credential_id = credential.id
 
 
 class FakeSession:
-    def __init__(self, credentials: list[FakeCredential]) -> None:
+    def __init__(
+        self,
+        credentials: list[FakeCredential],
+        wireguard: list["FakeWireGuardCredential"] | None = None,
+    ) -> None:
         self.credentials = {c.id: c for c in credentials}
+        self.wireguard = wireguard or []
         self.commits = 0
 
     async def __aenter__(self) -> "FakeSession":
@@ -75,7 +100,9 @@ class FakeSession:
     async def __aexit__(self, *_args: object) -> None:
         return None
 
-    async def scalars(self, _statement: object) -> Any:
+    async def scalars(self, statement: object) -> Any:
+        if "wireguard_peers" in str(statement):
+            return _Rows(self.wireguard)
         return _Rows([FakeClient(c) for c in self.credentials.values()])
 
     async def scalar(self, statement: object) -> Any:
@@ -91,10 +118,10 @@ class FakeSession:
 
 
 class _Rows:
-    def __init__(self, rows: list[FakeClient]) -> None:
+    def __init__(self, rows: list[Any]) -> None:
         self._rows = rows
 
-    def all(self) -> list[FakeClient]:
+    def all(self) -> list[Any]:
         return self._rows
 
 
@@ -259,3 +286,20 @@ def test_a_fingerprint_names_the_key_without_revealing_it() -> None:
     assert printed == key_fingerprint(ORIGINAL_KEY)
     assert ORIGINAL_KEY.decode() not in printed
     assert len(printed) == 32
+
+
+def test_preshared_keys_are_audited_like_xray_credentials() -> None:
+    session = FakeSession(
+        [],
+        [
+            FakeWireGuardCredential(key=REPLACEMENT_KEY),
+            FakeWireGuardCredential(key=ORIGINAL_KEY),
+        ],
+    )
+
+    audit = _run(session, _keys(REPLACEMENT_KEY), mark_lost=True)
+
+    assert audit.readable == 1
+    assert audit.unreadable == 1
+    assert audit.marked_now == 1
+    assert session.wireguard[0].key_fingerprint == key_fingerprint(REPLACEMENT_KEY)

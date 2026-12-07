@@ -18,6 +18,9 @@ class RequestPeerRequest(AuthModel):
     # for every Xray transport.
     protocol_profile_code: str = Field(min_length=1, max_length=64, pattern=_PROFILE_CODE_PATTERN)
     public_key: str = Field(min_length=44, max_length=44, pattern=_PUBLIC_KEY_PATTERN)
+    # Sent by apps that write a PresharedKey into their WireGuard config.
+    # Older apps leave it out and get a peer without one, which they can use.
+    supports_preshared_key: bool = False
 
 
 class RevokePeerRequest(AuthModel):
@@ -33,6 +36,10 @@ class WireGuardPeerResponse(AuthModel):
     client_dns: str
     client_allowed_ips: str
     persistent_keepalive_seconds: int
+    # Set when the request said supports_preshared_key: the app must put it
+    # in the [Peer] section, or the handshake fails. Post-quantum protection
+    # for the session (docs/threat-model.md).
+    preshared_key: str | None = Field(default=None, repr=False)
 
 
 class RequestXrayClientRequest(AuthModel):

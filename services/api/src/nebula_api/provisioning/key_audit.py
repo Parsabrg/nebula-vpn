@@ -19,7 +19,8 @@ from sqlalchemy import select
 
 from nebula_api.auth.key_material import AuthKeyMaterial
 from nebula_api.db.engine import SessionFactory
-from nebula_api.models.provisioning import DeviceProtocolCredential, XrayClient
+from nebula_api.models.provisioning import DeviceProtocolCredential, WireGuardPeer, XrayClient
+from nebula_api.provisioning.wireguard_psk import read_preshared_key
 from nebula_api.provisioning.xray_credentials import (
     EncryptedXrayCredential,
     decrypt_xray_credential,
@@ -73,15 +74,27 @@ async def audit_credential_keys(
     fingerprints: dict[str, set[str]] = {}
 
     async with session_factory() as session:
-        clients = (await session.scalars(select(XrayClient))).all()
-        for client in clients:
+        credentials: list[DeviceProtocolCredential] = []
+        for client in (await session.scalars(select(XrayClient))).all():
             credential = await session.scalar(
                 select(DeviceProtocolCredential).where(
                     DeviceProtocolCredential.id == client.credential_id
                 )
             )
-            if credential is None:
-                continue
+            if credential is not None:
+                credentials.append(credential)
+        # WireGuard preshared keys, where a peer has one. One without is the
+        # normal case for older apps, not something to count.
+        credentials.extend(
+            (
+                await session.scalars(
+                    select(DeviceProtocolCredential)
+                    .join(WireGuardPeer, WireGuardPeer.credential_id == DeviceProtocolCredential.id)
+                    .where(DeviceProtocolCredential.ciphertext.is_not(None))
+                )
+            ).all()
+        )
+        for credential in credentials:
             if credential.key_material_lost_at is not None:
                 already_marked += 1
                 continue
@@ -141,6 +154,9 @@ def _try_every_key(
 
     for key in key_material.xray_encryption_keys.values():
         try:
+            if credential.kind == "wireguard_public":
+                read_preshared_key(credential, {recorded_version: key})
+                return key_fingerprint(key)
             decrypt_xray_credential(
                 EncryptedXrayCredential(
                     key_version=recorded_version,

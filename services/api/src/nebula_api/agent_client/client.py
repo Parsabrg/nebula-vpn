@@ -288,6 +288,9 @@ class AgentClient:
         if self._client is None:
             raise AgentClientError("AgentClient must be used as an async context manager")
         payload = request.model_dump(mode="json")
+        if "preshared_key" in payload and payload["preshared_key"] is None:
+            # Agents older than preshared-key support reject unknown fields.
+            del payload["preshared_key"]
         try:
             return await self._client.post(path, json=payload)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as error:

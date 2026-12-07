@@ -95,6 +95,7 @@ class WireGuardPeerResult {
     required this.clientDns,
     required this.clientAllowedIps,
     required this.persistentKeepaliveSeconds,
+    this.presharedKey,
   });
 
   final String peerId;
@@ -105,6 +106,11 @@ class WireGuardPeerResult {
   final String clientDns;
   final String clientAllowedIps;
   final int persistentKeepaliveSeconds;
+
+  /// WireGuard's optional symmetric key, mixed into the handshake so a
+  /// recorded session stays sealed even if Curve25519 is later broken by a
+  /// quantum computer. Null from a control plane that predates it.
+  final String? presharedKey;
 }
 
 /// The full Xray client configuration payload -- mirrors [WireGuardPeerResult]'s
@@ -417,6 +423,9 @@ class DioServerRepository implements ServerRepository {
           'server_code': serverCode,
           'protocol_profile_code': protocolProfileCode,
           'public_key': publicKey,
+          // This build writes the key into its config; without this the
+          // server leaves the peer without one, as older builds need.
+          'supports_preshared_key': true,
         },
       );
       final Map<String, dynamic> data = response.data as Map<String, dynamic>;
@@ -429,6 +438,7 @@ class DioServerRepository implements ServerRepository {
         clientDns: data['client_dns'] as String,
         clientAllowedIps: data['client_allowed_ips'] as String,
         persistentKeepaliveSeconds: data['persistent_keepalive_seconds'] as int,
+        presharedKey: data['preshared_key'] as String?,
       );
     } on DioException catch (error) {
       throw translateDioException(error);

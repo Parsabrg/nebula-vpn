@@ -867,6 +867,7 @@ def _agents_keeping_counters(settings: Settings, engine: AsyncEngine) -> AgentCl
 
 async def run_reconcile_wireguard() -> int:
     settings = Settings()
+    keys = load_auth_key_material(settings)
     engine = _build_engine(settings)
     try:
         sessions = create_session_factory(engine)
@@ -875,7 +876,7 @@ async def run_reconcile_wireguard() -> int:
                 print("Another reconciliation pass is running; skipped.")
                 return 0
             summary = await run_reconciliation(
-                sessions, _agents_keeping_counters(settings, engine), settings
+                sessions, _agents_keeping_counters(settings, engine), settings, keys
             )
     finally:
         await engine.dispose()
@@ -1452,7 +1453,9 @@ async def _collect_usage_once(
         # timer left an account that had spent its allowance connected for
         # another sixteen minutes -- measured.
         agents = _agents_keeping_counters(settings, engine)
-        cut_off.append(await run_reconciliation(create_session_factory(engine), agents, settings))
+        cut_off.append(
+            await run_reconciliation(create_session_factory(engine), agents, settings, keys)
+        )
         cut_off.append(
             await run_xray_reconciliation(create_session_factory(engine), agents, settings, keys)
         )

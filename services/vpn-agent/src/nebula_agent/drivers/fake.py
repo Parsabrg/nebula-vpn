@@ -115,6 +115,7 @@ class FakeWireGuardRunner:
             assigned_address=request.assigned_address,
             persistent_keepalive_seconds=request.persistent_keepalive_seconds,
             generation=request.desired_generation,
+            preshared_key=request.preshared_key,
         )
         common = {
             "server_public_key": self._server_public_key,
@@ -158,6 +159,7 @@ class FakeWireGuardRunner:
             public_key=request.public_key,
             assigned_address=request.assigned_address,
             generation=request.desired_generation,
+            preshared_key=request.preshared_key,
         )
         try:
             self._apply(self._state.with_peer(peer))
@@ -197,6 +199,8 @@ class FakeWireGuardRunner:
             return ReconcileResponse(outcome="drift_detected", observed_generation=None)
         if match.assigned_address != request.assigned_address:
             return ReconcileResponse(outcome="ambiguous", observed_generation=match.generation)
+        if request.preshared_key is not None and match.preshared_key != request.preshared_key:
+            return ReconcileResponse(outcome="drift_detected", observed_generation=None)
         return ReconcileResponse(outcome="in_sync", observed_generation=match.generation)
 
 

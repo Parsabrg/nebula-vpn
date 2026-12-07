@@ -21,7 +21,7 @@ import logging
 import re
 import secrets
 from collections.abc import Callable
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from ipaddress import ip_address, ip_network
@@ -70,6 +70,14 @@ from nebula_api.models.types import (
     ServerState,
 )
 from nebula_api.provisioning.allocator import IPAddress, allocate_next_address
+from nebula_api.provisioning.wireguard_psk import (
+    PresharedKey,
+    PresharedKeyUnreadable,
+    clear_preshared_key,
+    generate_preshared_key,
+    read_preshared_key,
+    store_preshared_key,
+)
 from nebula_api.provisioning.xray_credentials import (
     EncryptedXrayCredential,
     XrayCredentialEncryptionError,
@@ -188,6 +196,8 @@ class RequestPeerResult:
     client_dns: str
     client_allowed_ips: str
     persistent_keepalive_seconds: int
+    # None for an app that did not ask for one (older builds). Secret.
+    preshared_key: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -311,6 +321,7 @@ class ProvisioningService:
         public_key: str,
         network_prefix: str,
         request_id: UUID,
+        preshared_key_supported: bool = False,
     ) -> RequestPeerResult:
         if not _PUBLIC_KEY_PATTERN.fullmatch(public_key) or public_key == _ALL_ZERO_PUBLIC_KEY:
             raise ProvisioningRejected()
@@ -426,6 +437,8 @@ class ProvisioningService:
                 session.add(peer)
                 await session.flush()
 
+            preshared_key = self._settle_preshared_key(credential, preshared_key_supported)
+
             operation = AgentOperation(
                 vpn_server_id=server.id,
                 idempotency_key=uuid4(),
@@ -461,6 +474,7 @@ class ProvisioningService:
                         desired_generation=desired_generation,
                         public_key=public_key,
                         assigned_address=address,
+                        preshared_key=preshared_key.value if preshared_key else None,
                     )
                 )
         except (AgentResponseAmbiguous, AgentResponseInvalid):
@@ -500,7 +514,39 @@ class ProvisioningService:
             assigned_address=str(address),
             response=response,
             ad_block=ad_block,
+            preshared_key=preshared_key,
         )
+
+    def _settle_preshared_key(
+        self, credential: DeviceProtocolCredential, supported: bool
+    ) -> PresharedKey | None:
+        """The peer's preshared key: kept, created, or removed.
+
+        Only for an app that says it can use one. WireGuard checks the key on
+        both sides, so a key the app does not know would fail every handshake
+        silently: an older app gets none, and asking without one removes a
+        key an earlier, newer build was given. An existing key is kept, so a
+        reconnect does not invalidate a config another tunnel start is using;
+        one that no longer decrypts is replaced.
+        """
+
+        if not supported:
+            clear_preshared_key(credential)
+            return None
+        try:
+            existing = read_preshared_key(credential, self._keys.xray_encryption_keys)
+        except PresharedKeyUnreadable:
+            existing = None
+        if existing is not None:
+            return existing
+        created = generate_preshared_key()
+        store_preshared_key(
+            credential,
+            created,
+            key_version=self._settings.xray_key_version,
+            key_ring=self._keys.xray_encryption_keys,
+        )
+        return created
 
     async def revoke_peer(
         self,
@@ -1429,6 +1475,7 @@ class ProvisioningService:
         assigned_address: str,
         response: ProvisionDeviceResponse,
         ad_block: bool,
+        preshared_key: PresharedKey | None = None,
     ) -> RequestPeerResult:
         now = self._now()
         async with self._session_factory() as session:
@@ -1465,6 +1512,7 @@ class ProvisioningService:
             client_dns=_AD_BLOCK_DNS_SERVER if ad_block else response.client_dns,
             client_allowed_ips=response.client_allowed_ips,
             persistent_keepalive_seconds=response.persistent_keepalive_seconds,
+            preshared_key=preshared_key.value if preshared_key else None,
         )
 
     async def _finalize_revoke_success(

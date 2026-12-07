@@ -74,6 +74,7 @@ from nebula_api.models.types import (
     OperationState,
     ProvisioningState,
 )
+from nebula_api.provisioning.wireguard_psk import PresharedKeyUnreadable, read_preshared_key
 from nebula_api.provisioning.xray_credentials import (
     EncryptedXrayCredential,
     XrayCredentialEncryptionError,
@@ -184,7 +185,7 @@ async def reconcile_now(
         if not acquired:
             raise ReconciliationBusy
         wireguard = await run_reconciliation(
-            session_factory, agent_client_builder, settings, target_id=target_id
+            session_factory, agent_client_builder, settings, keys, target_id=target_id
         )
         xray = await run_xray_reconciliation(
             session_factory, agent_client_builder, settings, keys, target_id=target_id
@@ -196,6 +197,7 @@ async def run_reconciliation(
     session_factory: SessionFactory,
     agent_client_builder: AgentClientBuilder,
     settings: Settings,
+    keys: AuthKeyMaterial,
     *,
     clock: Clock = lambda: datetime.now(UTC),
     target_id: UUID | None = None,
@@ -240,6 +242,7 @@ async def run_reconciliation(
                 peer,
                 summary,
                 clock,
+                keys,
             )
         except Exception:
             # One peer must never strand the rest of the batch: without this
@@ -314,10 +317,17 @@ async def _reconcile_one(
     peer: WireGuardPeer,
     summary: ReconciliationSummary,
     clock: Clock,
+    keys: AuthKeyMaterial,
 ) -> None:
     wants_present = peer.state != ProvisioningState.REVOKING.value
     desired_generation = peer.applied_generation if peer.applied_generation > 0 else 1
     correlation_id = uuid4()
+    # Only for a peer that should stay: the agent reports a missing or
+    # different key as drift, and for a peer being removed that would read
+    # as "already gone" while it is still on the interface.
+    preshared_key = (
+        await _peer_preshared_key(session_factory, peer, keys) if wants_present else None
+    )
 
     try:
         async with agent_client_builder(server.agent_host, server.agent_port) as agent:
@@ -329,6 +339,7 @@ async def _reconcile_one(
                     public_key=peer.public_key,
                     assigned_address=peer.assigned_address,
                     desired_generation=desired_generation,
+                    preshared_key=preshared_key,
                 )
             )
     except (AgentUnreachable, AgentResponseAmbiguous, AgentResponseInvalid, AgentRejected) as error:
@@ -391,6 +402,7 @@ async def _reconcile_one(
             desired_generation,
             correlation_id,
             clock,
+            preshared_key,
         )
     except _RowBusy:
         summary.busy += 1
@@ -516,6 +528,7 @@ async def _repair(
     desired_generation: int,
     correlation_id: UUID,
     clock: Clock,
+    preshared_key: str | None = None,
 ) -> tuple[str, UUID, str | None]:
     now = _now(clock)
     async with session_factory() as session:
@@ -563,6 +576,7 @@ async def _repair(
                         desired_generation=desired_generation,
                         public_key=peer.public_key,
                         assigned_address=peer.assigned_address,
+                        preshared_key=preshared_key,
                     )
                 )
                 succeeded = provision_response.state == "active"
@@ -974,6 +988,29 @@ async def _reconcile_one_xray_client(
         agent_operation_id=operation_id,
         error_code=error_code,
     )
+
+
+async def _peer_preshared_key(
+    session_factory: SessionFactory, peer: WireGuardPeer, keys: AuthKeyMaterial
+) -> str | None:
+    """The key the peer should have, or None if it has none -- or has one
+    that no longer decrypts: then nothing is checked, and the app is given a
+    new key the next time it asks for the peer."""
+
+    async with session_factory() as session:
+        credential = await session.scalar(
+            select(DeviceProtocolCredential).where(
+                DeviceProtocolCredential.id == peer.credential_id
+            )
+        )
+    if credential is None:
+        return None
+    try:
+        psk = read_preshared_key(credential, keys.xray_encryption_keys)
+    except PresharedKeyUnreadable:
+        _LOGGER.warning("preshared key of peer %s does not decrypt; not checked", peer.id)
+        return None
+    return psk.value if psk else None
 
 
 async def _decrypt_client_uuid(

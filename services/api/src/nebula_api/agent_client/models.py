@@ -66,6 +66,15 @@ def _validate_public_key(value: str) -> str:
     return value
 
 
+def _validate_preshared_key(value: str | None) -> str | None:
+    """A WireGuard preshared key: 32 random bytes, base64 (same shape as a
+    public key, so the same pattern)."""
+
+    if value is not None and not _PUBLIC_KEY_PATTERN.fullmatch(value):
+        raise ValueError("must be a 32-byte base64-encoded WireGuard preshared key")
+    return value
+
+
 def _validate_error_code(value: str | None) -> str | None:
     if value is not None and not _ERROR_CODE_PATTERN.fullmatch(value):
         raise ValueError("must match the agent_operations error_code format")
@@ -94,6 +103,16 @@ class ProvisionDeviceRequest(_OperationModel):
     public_key: str
     assigned_address: IPvAnyAddress
     persistent_keepalive_seconds: int | None = Field(default=None, ge=1, le=3600)
+
+    # Sent only when set: an agent that predates preshared keys rejects the
+    # field (extra="forbid"), so AgentClient drops it when None. Secret:
+    # excluded from the repr.
+    preshared_key: str | None = Field(default=None, repr=False)
+
+    @field_validator("preshared_key")
+    @classmethod
+    def validate_preshared_key(cls, value: str | None) -> str | None:
+        return _validate_preshared_key(value)
 
     @field_validator("public_key")
     @classmethod
@@ -140,6 +159,16 @@ class EnableDeviceRequest(_OperationModel):
     public_key: str
     assigned_address: IPvAnyAddress
     desired_generation: int = Field(ge=0)
+
+    # Sent only when set: an agent that predates preshared keys rejects the
+    # field (extra="forbid"), so AgentClient drops it when None. Secret:
+    # excluded from the repr.
+    preshared_key: str | None = Field(default=None, repr=False)
+
+    @field_validator("preshared_key")
+    @classmethod
+    def validate_preshared_key(cls, value: str | None) -> str | None:
+        return _validate_preshared_key(value)
 
     @field_validator("public_key")
     @classmethod
@@ -192,6 +221,16 @@ class ReconcileRequest(_OperationModel):
     public_key: str
     assigned_address: IPvAnyAddress
     desired_generation: int = Field(ge=0)
+
+    # Sent only when set: an agent that predates preshared keys rejects the
+    # field (extra="forbid"), so AgentClient drops it when None. Secret:
+    # excluded from the repr.
+    preshared_key: str | None = Field(default=None, repr=False)
+
+    @field_validator("preshared_key")
+    @classmethod
+    def validate_preshared_key(cls, value: str | None) -> str | None:
+        return _validate_preshared_key(value)
 
     @field_validator("public_key")
     @classmethod

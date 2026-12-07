@@ -219,6 +219,9 @@ def check_xray(agent: Agent, code: str, workdir: Path, socks_port: int) -> str:
 def check_wireguard(agent: Agent, pool: str) -> str:
     private = run("wg", "genkey").strip()
     public = run("wg", "pubkey", input=private).strip()
+    # A preshared key as the app now gets one: the handshake below only
+    # completes if the agent wrote it on the server side too.
+    preshared = run("wg", "genpsk").strip()
     address = str(list(ipaddress.ip_network(pool).hosts())[-1])
     target = str(uuid.uuid4())
     answer = agent.post(
@@ -231,6 +234,7 @@ def check_wireguard(agent: Agent, pool: str) -> str:
             "public_key": public,
             "assigned_address": address,
             "persistent_keepalive_seconds": 25,
+            "preshared_key": preshared,
         },
     )
     ns = "nebula-check"
@@ -258,12 +262,15 @@ def check_wireguard(agent: Agent, pool: str) -> str:
             run(*step)
         key = Path(tempfile.mkstemp()[1])
         key.write_text(private)
+        psk = Path(tempfile.mkstemp()[1])
+        psk.write_text(preshared)
         run(
             "ip", "netns", "exec", ns, "wg", "set", "wg-check", "private-key", str(key),
-            "peer", str(answer["server_public_key"]), "endpoint", endpoint,
-            "allowed-ips", "0.0.0.0/0", "persistent-keepalive", "25",
+            "peer", str(answer["server_public_key"]), "preshared-key", str(psk),
+            "endpoint", endpoint, "allowed-ips", "0.0.0.0/0", "persistent-keepalive", "25",
         )
         key.unlink()
+        psk.unlink()
         run("ip", "-n", ns, "link", "set", "wg-check", "up")
         run("ip", "-n", ns, "route", "add", "default", "dev", "wg-check")
         resolv = Path(f"/etc/netns/{ns}")

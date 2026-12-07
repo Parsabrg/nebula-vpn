@@ -20,6 +20,7 @@ from nebula_agent.drivers.base import (
 from nebula_agent.drivers.config_store import ConfigStore, RenderedPeer
 from nebula_agent.drivers.errors import ApplyError, RollbackFailedError, ValidationError
 from nebula_agent.drivers.wireguard import (
+    LivePeer,
     NativeWireGuardDriver,
     build_pubkey_argv,
     build_show_dump_argv,
@@ -32,6 +33,8 @@ from nebula_agent.settings import Settings
 
 PUBLIC_KEY = base64.b64encode(bytes(range(1, 33))).decode()
 FAKE_SERVER_PUBLIC_KEY = "server-pubkey-marker"
+PRESHARED_KEY = base64.b64encode(bytes(range(40, 72))).decode()
+OTHER_PRESHARED_KEY = base64.b64encode(bytes(range(80, 112))).decode()
 
 RunFixedArgv = Callable[..., Awaitable[CompletedRun]]
 
@@ -85,7 +88,7 @@ def test_parse_show_dump_extracts_peer_allowed_ips() -> None:
         f"{PUBLIC_KEY}\t(none)\t203.0.113.5:51820\t10.77.0.2/32\t0\t0\t0\toff\n"
     )
     peers = parse_show_dump(output)
-    assert peers == {PUBLIC_KEY: "10.77.0.2/32"}
+    assert peers == {PUBLIC_KEY: LivePeer(allowed_ips="10.77.0.2/32")}
 
 
 def test_parse_show_dump_with_no_peers_returns_empty() -> None:
@@ -100,7 +103,7 @@ def test_parse_show_dump_skips_blank_and_malformed_lines() -> None:
         "too\tshort\n"
         f"{PUBLIC_KEY}\t(none)\t203.0.113.5:51820\t10.77.0.2/32\t0\t0\t0\toff\n"
     )
-    assert parse_show_dump(output) == {PUBLIC_KEY: "10.77.0.2/32"}
+    assert parse_show_dump(output) == {PUBLIC_KEY: LivePeer(allowed_ips="10.77.0.2/32")}
 
 
 def test_expected_allowed_ips_uses_a_32_prefix_for_ipv4() -> None:
@@ -577,3 +580,130 @@ async def test_reconcile_reports_ambiguous_when_show_fails(
     )
     assert response.outcome == "ambiguous"
     assert response.error_code == "show_failed"
+
+
+# --- preshared keys ----------------------------------------------------------
+
+
+def test_parse_show_dump_reads_a_preshared_key() -> None:
+    output = (
+        "private-key-marker\tserver-pubkey-marker\t51820\toff\n"
+        f"{PUBLIC_KEY}\t{PRESHARED_KEY}\t203.0.113.5:51820\t10.77.0.2/32\t0\t0\t0\toff\n"
+    )
+    live = parse_show_dump(output)[PUBLIC_KEY]
+    assert live.preshared_key == PRESHARED_KEY
+    assert PRESHARED_KEY not in repr(live)
+
+
+def test_a_preshared_key_never_appears_in_a_request_repr() -> None:
+    request = _provision_request(preshared_key=PRESHARED_KEY)
+    assert PRESHARED_KEY not in repr(request)
+    assert PRESHARED_KEY not in str(request)
+
+
+def test_a_malformed_preshared_key_is_rejected() -> None:
+    with pytest.raises(ValueError, match="preshared key"):
+        _provision_request(preshared_key="not-a-key")
+
+
+async def _provisioned_with_psk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live_psk: str
+) -> NativeWireGuardDriver:
+    driver = _driver(tmp_path, monkeypatch)
+    ok = _stub(
+        {
+            "pubkey": CompletedRun(0, FAKE_SERVER_PUBLIC_KEY.encode(), b""),
+            "syncconf": CompletedRun(0, b"", b""),
+        }
+    )
+    monkeypatch.setattr(wireguard, "run_fixed_argv", ok)
+    await driver.provision_device(
+        _provision_request(desired_generation=3, preshared_key=PRESHARED_KEY)
+    )
+    dump = (
+        "private-key-marker\tserver-pubkey-marker\t51820\toff\n"
+        f"{PUBLIC_KEY}\t{live_psk}\t203.0.113.5:51820\t10.77.0.2/32\t0\t0\t0\toff\n"
+    )
+    monkeypatch.setattr(
+        wireguard, "run_fixed_argv", _stub({"show": CompletedRun(0, dump.encode(), b"")})
+    )
+    return driver
+
+
+def _reconcile_request(preshared_key: str | None) -> ReconcileRequest:
+    return ReconcileRequest(
+        correlation_id=uuid4(),
+        target_kind="wireguard_peer",
+        target_id=uuid4(),
+        public_key=PUBLIC_KEY,
+        assigned_address="10.77.0.2",
+        desired_generation=3,
+        preshared_key=preshared_key,
+    )
+
+
+@pytest.mark.anyio
+async def test_provision_writes_the_preshared_key_into_the_applied_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _provisioned_with_psk(tmp_path, monkeypatch, PRESHARED_KEY)
+    text = (tmp_path / "wg0.conf").read_text()
+    assert f"PresharedKey = {PRESHARED_KEY}" in text
+
+
+@pytest.mark.anyio
+async def test_reconcile_is_in_sync_when_the_preshared_key_matches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    driver = await _provisioned_with_psk(tmp_path, monkeypatch, PRESHARED_KEY)
+    response = await driver.reconcile(_reconcile_request(PRESHARED_KEY))
+    assert response.outcome == "in_sync"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("live_psk", ["(none)", OTHER_PRESHARED_KEY])
+async def test_reconcile_reports_drift_for_a_missing_or_different_live_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live_psk: str
+) -> None:
+    driver = await _provisioned_with_psk(tmp_path, monkeypatch, live_psk)
+    response = await driver.reconcile(_reconcile_request(PRESHARED_KEY))
+    assert response.outcome == "drift_detected"
+
+
+@pytest.mark.anyio
+async def test_reconcile_reports_drift_when_the_recorded_key_differs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    driver = await _provisioned_with_psk(tmp_path, monkeypatch, OTHER_PRESHARED_KEY)
+    response = await driver.reconcile(_reconcile_request(OTHER_PRESHARED_KEY))
+    assert response.outcome == "drift_detected"
+
+
+@pytest.mark.anyio
+async def test_reconcile_without_a_key_does_not_compare_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    driver = await _provisioned_with_psk(tmp_path, monkeypatch, PRESHARED_KEY)
+    response = await driver.reconcile(_reconcile_request(None))
+    assert response.outcome == "in_sync"
+
+
+@pytest.mark.anyio
+async def test_enable_device_keeps_the_preshared_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    driver = await _provisioned_with_psk(tmp_path, monkeypatch, PRESHARED_KEY)
+    monkeypatch.setattr(wireguard, "run_fixed_argv", _stub({"syncconf": CompletedRun(0, b"", b"")}))
+    await driver.enable_device(
+        EnableDeviceRequest(
+            idempotency_key=uuid4(),
+            correlation_id=uuid4(),
+            target_kind="wireguard_peer",
+            target_id=uuid4(),
+            public_key=PUBLIC_KEY,
+            assigned_address="10.77.0.2",
+            desired_generation=4,
+            preshared_key=PRESHARED_KEY,
+        )
+    )
+    assert f"PresharedKey = {PRESHARED_KEY}" in (tmp_path / "wg0.conf").read_text()

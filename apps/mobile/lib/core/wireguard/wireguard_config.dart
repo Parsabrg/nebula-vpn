@@ -20,6 +20,9 @@ String renderWireGuardConfig({
     ..writeln()
     ..writeln('[Peer]')
     ..writeln('PublicKey = ${peer.serverPublicKey}')
+    ..write(
+      peer.presharedKey == null ? '' : 'PresharedKey = ${peer.presharedKey}\n',
+    )
     ..writeln('Endpoint = ${peer.publicEndpoint}')
     ..writeln(
       'AllowedIPs = '

@@ -33,7 +33,8 @@ CREDENTIAL_KINDS = ("wireguard_public", "xray_bearer")
 
 
 class DeviceProtocolCredential(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    """Credential lifecycle metadata with optional envelope-encrypted Xray material."""
+    """Credential lifecycle metadata with optional envelope-encrypted material:
+    an Xray client's UUID, or a WireGuard peer's preshared key."""
 
     __tablename__ = "device_protocol_credentials"
     __table_args__ = (
@@ -50,11 +51,6 @@ class DeviceProtocolCredential(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "(ciphertext IS NULL AND nonce IS NULL AND key_version IS NULL) OR "
             "(ciphertext IS NOT NULL AND nonce IS NOT NULL AND key_version IS NOT NULL)",
             name="aead_tuple_complete",
-        ),
-        CheckConstraint(
-            "kind <> 'wireguard_public' OR "
-            "(ciphertext IS NULL AND nonce IS NULL AND key_version IS NULL)",
-            name="wireguard_no_encrypted_secret",
         ),
         CheckConstraint(
             "kind <> 'xray_bearer' OR state NOT IN ('active', 'revoking') OR "
@@ -150,7 +146,10 @@ class DeviceProtocolCredential(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
 
 class WireGuardPeer(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    """WireGuard public peer state; client and server private keys are never stored."""
+    """WireGuard peer state; client and server private keys are never stored.
+
+    The peer's preshared key, when it has one, is encrypted on its credential
+    (provisioning/wireguard_psk.py)."""
 
     __tablename__ = "wireguard_peers"
     __table_args__ = (

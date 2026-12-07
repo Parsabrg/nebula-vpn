@@ -62,6 +62,17 @@ def _validate_public_key(value: str) -> str:
     return value
 
 
+def _validate_preshared_key(value: str | None) -> str | None:
+    """A WireGuard preshared key: 32 random bytes, base64. Its value is a
+    secret, so the error never repeats it."""
+
+    if value is None:
+        return None
+    if not _PUBLIC_KEY_PATTERN.fullmatch(value):
+        raise ValueError("must be a 32-byte base64-encoded WireGuard preshared key")
+    return value
+
+
 def _validate_error_code(value: str | None) -> str | None:
     if value is not None and not _ERROR_CODE_PATTERN.fullmatch(value):
         raise ValueError("must match the agent_operations error_code format")
@@ -92,6 +103,15 @@ class ProvisionDeviceRequest(_OperationModel):
     public_key: str
     assigned_address: IPvAnyAddress
     persistent_keepalive_seconds: int | None = Field(default=None, ge=1, le=3600)
+    # Optional so an API that predates preshared keys keeps working; when
+    # set, the peer is configured with it (post-quantum protection: see
+    # docs/threat-model.md). Never logged; excluded from the model's repr.
+    preshared_key: str | None = Field(default=None, repr=False)
+
+    @field_validator("preshared_key")
+    @classmethod
+    def validate_preshared_key(cls, value: str | None) -> str | None:
+        return _validate_preshared_key(value)
 
     @field_validator("public_key")
     @classmethod
@@ -138,6 +158,15 @@ class EnableDeviceRequest(_OperationModel):
     public_key: str
     assigned_address: IPvAnyAddress
     desired_generation: int = Field(ge=0)
+    # Optional so an API that predates preshared keys keeps working; when
+    # set, the peer is configured with it (post-quantum protection: see
+    # docs/threat-model.md). Never logged; excluded from the model's repr.
+    preshared_key: str | None = Field(default=None, repr=False)
+
+    @field_validator("preshared_key")
+    @classmethod
+    def validate_preshared_key(cls, value: str | None) -> str | None:
+        return _validate_preshared_key(value)
 
     @field_validator("public_key")
     @classmethod
@@ -190,6 +219,15 @@ class ReconcileRequest(_OperationModel):
     public_key: str
     assigned_address: IPvAnyAddress
     desired_generation: int = Field(ge=0)
+    # Optional so an API that predates preshared keys keeps working; when
+    # set, the peer is configured with it (post-quantum protection: see
+    # docs/threat-model.md). Never logged; excluded from the model's repr.
+    preshared_key: str | None = Field(default=None, repr=False)
+
+    @field_validator("preshared_key")
+    @classmethod
+    def validate_preshared_key(cls, value: str | None) -> str | None:
+        return _validate_preshared_key(value)
 
     @field_validator("public_key")
     @classmethod

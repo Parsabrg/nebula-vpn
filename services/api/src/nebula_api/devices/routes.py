@@ -111,6 +111,7 @@ def _to_response(result: RequestPeerResult) -> WireGuardPeerResponse:
         client_dns=result.client_dns,
         client_allowed_ips=result.client_allowed_ips,
         persistent_keepalive_seconds=result.persistent_keepalive_seconds,
+        preshared_key=result.preshared_key,
     )
 
 
@@ -177,6 +178,7 @@ async def request_wireguard_peer(
             public_key=payload.public_key,
             network_prefix=client_network_prefix(request),
             request_id=uuid4(),
+            preshared_key_supported=payload.supports_preshared_key,
         )
     except (ProvisioningError, AuthStateUnavailable) as error:
         _raise_provisioning_error(error)
