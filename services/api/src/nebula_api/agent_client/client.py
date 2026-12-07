@@ -204,6 +204,12 @@ class AgentProtocols(BaseModel):
     wg_port: int
     hop: str
     job: AgentProtocolJob | None
+    # A joined server's resolver upstreams; None on the first server.
+    dns_upstreams: list[str] | None = None
+
+
+class SetDnsUpstreamsRequest(BaseModel):
+    upstreams: list[str]
 
 
 class SetProtocolsRequest(BaseModel):
@@ -390,6 +396,17 @@ class AgentClient:
         """Ask root on the server to make this change; the job's id."""
 
         response = await self._post("/v1/protocols", request)
+        if response.status_code >= 400:
+            raise AgentRejected(response.status_code, _extract_detail(response))
+        try:
+            return str(response.json()["job"])
+        except (ValueError, TypeError, KeyError) as error:
+            raise AgentResponseInvalid(str(error)) from error
+
+    async def set_dns_upstreams(self, request: SetDnsUpstreamsRequest) -> str:
+        """Ask root on the server for these resolver upstreams; the job's id."""
+
+        response = await self._post("/v1/protocols/dns", request)
         if response.status_code >= 400:
             raise AgentRejected(response.status_code, _extract_detail(response))
         try:

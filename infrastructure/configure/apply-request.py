@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Applies one protocol change asked for in the admin panel (root).
+"""Applies one change asked for in the admin panel (root): protocols, or
+the resolver's upstreams.
 
 The agent (services/vpn-agent, api/v1_protocols.py) leaves request.json in
 /var/lib/nebula/configure; nebula-configure.path starts this. It checks the
-request again -- names from a fixed list, ports as numbers -- and runs
-`install.sh --configure` with an environment it builds itself, as an
-administrator would over SSH. result.json tells the agent how it went.
+request again -- names from a fixed list, ports as numbers, upstreams as
+addresses -- and for protocols runs `install.sh --configure` with an
+environment it builds itself, as an administrator would over SSH; upstreams
+it writes to dns.env and restarts the resolver. result.json tells the agent
+how it went.
 
 Stdlib only; run as `python3 -I`.
 """
 
+import ipaddress
 import json
 import os
 import re
+import socket
 import stat
 import subprocess
 import sys
@@ -34,6 +39,15 @@ BOTH = {"ss2022"}
 RESERVED = {22, 53, 80, 8444, 8446, 9443}
 JOB = re.compile(r"[0-9a-f]{32}")
 HOP = re.compile(r"([0-9]{4,5})-([0-9]{4,5})")
+DNS_ENV = Path("/etc/nebula/dns.env")
+# A dnsproxy upstream by address (no lookup first, which inside Iran is
+# forged): scheme, address, port, and a path for DNS over HTTPS. Kept in step
+# with the agent's (api/v1_protocols.py).
+UPSTREAM = re.compile(
+    r"(?:(https|h3|tls|quic|tcp|udp)://)?"
+    r"([0-9.]+|\[[0-9a-fA-F:.]+\])(?::([0-9]{1,5}))?(/[A-Za-z0-9._~/-]*)?"
+)
+MAX_UPSTREAMS = 8
 
 
 class Refused(ValueError):
@@ -56,14 +70,53 @@ def ssh_ports() -> set[int]:
     return {int(m) for m in re.findall(r"(?m)^port ([0-9]+)$", out)}
 
 
+def upstream_problem(upstream: object) -> str | None:
+    """Why this is not an upstream by address, or None."""
+
+    match = UPSTREAM.fullmatch(upstream) if isinstance(upstream, str) else None
+    if match is None:
+        return "an upstream is not scheme://address[:port][/path]"
+    scheme, address, port, path = match.groups()
+    try:
+        ipaddress.ip_address(address.strip("[]"))
+    except ValueError:
+        return f"{address} is not an IP address"
+    if address.startswith("[") != (":" in address):
+        return "an IPv6 address goes in brackets"
+    if port is not None and not 1 <= int(port) <= 65535:
+        return f"{port} is not a port"
+    if (path is not None) != (scheme in ("https", "h3")):
+        return "a path goes with https:// and h3:// only, and they need one"
+    return None
+
+
+def check_dns(raw: dict[str, object]) -> dict[str, object]:
+    upstreams = raw["dns"]
+    if not isinstance(upstreams, list) or not 1 <= len(upstreams) <= MAX_UPSTREAMS:
+        raise Refused(f"from 1 to {MAX_UPSTREAMS} upstreams")
+    for upstream in upstreams:
+        reason = upstream_problem(upstream)
+        if reason:
+            raise Refused(reason)
+    if len(set(upstreams)) != len(upstreams):
+        raise Refused("an upstream is listed twice")
+    return {"job": raw["job"], "dns": list(upstreams)}
+
+
 def check(raw: object, reserved: set[int]) -> dict[str, object]:
     """The request as the installer gets it, or Refused."""
 
-    if not isinstance(raw, dict) or set(raw) != {"job", "protocols", "wg_port", "hop"}:
+    if not isinstance(raw, dict) or set(raw) not in (
+        {"job", "protocols", "wg_port", "hop"},
+        {"job", "dns"},
+    ):
         raise Refused("the request has the wrong fields")
-    job, protocols, hop = raw["job"], raw["protocols"], raw["hop"]
+    job = raw["job"]
     if not isinstance(job, str) or not JOB.fullmatch(job):
         raise Refused("the job id is malformed")
+    if "dns" in raw:
+        return check_dns(raw)
+    protocols, hop = raw["protocols"], raw["hop"]
     if not isinstance(protocols, dict) or not set(protocols) <= set(PROTOCOLS):
         raise Refused("an unknown protocol")
     wg = _port(raw["wg_port"])
@@ -156,6 +209,77 @@ def last_error(log: str) -> str:
     return re.sub(r"[^\x20-\x7e]", "", reason)[:300]
 
 
+def set_upstreams(dns_env: Path, upstreams: list[str]) -> None:
+    """NEBULA_DNS_UPSTREAMS in dns.env, the rest of it kept (the installer
+    keeps it too when run again)."""
+
+    line = "NEBULA_DNS_UPSTREAMS=" + " ".join(f"-u {u}" for u in upstreams)
+    kept = [
+        old
+        for old in dns_env.read_text(encoding="utf-8").splitlines()
+        if not old.startswith("NEBULA_DNS_UPSTREAMS=")
+    ]
+    temporary = dns_env.with_name(f".dns.env.{os.getpid()}.tmp")
+    temporary.write_text("\n".join([line, *kept]) + "\n", encoding="utf-8")
+    os.chmod(temporary, 0o644)
+    os.replace(temporary, dns_env)
+
+
+def restart_resolver() -> str:
+    """systemctl's complaint, or "" once it restarted."""
+
+    done = subprocess.run(
+        ["/usr/bin/systemctl", "restart", "nebula-dns"],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    return "" if done.returncode == 0 else done.stderr or "the restart failed"
+
+
+def resolver_answers(tries: int = 6, wait: float = 2.0) -> bool:
+    """A real query through the resolver: up is not enough, the upstreams
+    must answer (a server in Iran with DNS over HTTPS only starts fine and
+    answers nothing)."""
+
+    query = bytes.fromhex("abcd01000001000000000000076578616d706c6503636f6d0000010001")
+    for _ in range(tries):
+        time.sleep(wait)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+            udp.settimeout(3)
+            try:
+                udp.sendto(query, ("127.0.0.1", 5354))
+                reply = udp.recv(512)
+            except OSError:
+                continue
+        # An answer to this query (same id) that is not an error (rcode 0).
+        if len(reply) > 12 and reply[:2] == query[:2] and reply[3] & 0x0F == 0:
+            return True
+    return False
+
+
+def apply_dns(request: dict[str, object], dns_env: Path = DNS_ENV) -> tuple[int, str]:
+    """The upstreams written and the resolver restarted: (exit code, output).
+    If it does not answer with them, the old ones are put back."""
+
+    if not dns_env.is_file():
+        return 1, "error: this server has no resolver of its own\n"
+    old = dns_env.read_text(encoding="utf-8")
+    try:
+        set_upstreams(dns_env, request["dns"])  # type: ignore[arg-type]
+        complaint = restart_resolver()
+        if not complaint and resolver_answers():
+            return 0, f"upstreams: {' '.join(request['dns'])}\n"  # type: ignore[arg-type]
+    except (OSError, subprocess.SubprocessError) as error:
+        complaint = str(error)
+    dns_env.write_text(old, encoding="utf-8")
+    try:
+        restart_resolver()
+    except (OSError, subprocess.SubprocessError) as error:
+        complaint += f"\n{error}"
+    return 1, (
+        f"{complaint}\nerror: the resolver did not answer with them; the old ones are back\n"
+    )
+
+
 def main() -> int:
     path = FOLDER / "request.json"
     codes_file = FOLDER / "codes.root"
@@ -190,6 +314,20 @@ def main() -> int:
         os.chmod(LOG, 0o600)
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} job {job}\n")
         log.flush()
+        if "dns" in request:
+            returncode, output = apply_dns(request)
+            log.write(output)
+            body: dict[str, object] = {
+                "job": job, "started_at": started, "finished_at": int(time.time()),
+                "enabled": [], "disabled": [],
+            }  # fmt: skip
+            body |= (
+                {"state": "done"}
+                if returncode == 0
+                else {"state": "failed", "reason": last_error(output)}
+            )
+            write_result(body)
+            return returncode
         completed = subprocess.run(  # noqa: S603 - the installer, fixed args, built env
             ["/bin/bash", str(REPO / "install.sh"), "--configure"],
             stdin=subprocess.DEVNULL,
@@ -212,7 +350,7 @@ def main() -> int:
         codes_file.unlink()
     except OSError:
         pass
-    body: dict[str, object] = {
+    body = {
         "job": job,
         "started_at": started,
         "finished_at": int(time.time()),

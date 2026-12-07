@@ -23,12 +23,28 @@ export async function setServerProtocols(
   serverId: string,
   choice: ProtocolsChoice,
 ): Promise<ActionResult<{ job: string }>> {
+  return send(serverId, "protocols", choice);
+}
+
+/** A joined server's resolver upstreams, by address; root restarts it. */
+export async function setServerDnsUpstreams(
+  serverId: string,
+  upstreams: string[],
+): Promise<ActionResult<{ job: string }>> {
+  return send(serverId, "dns-upstreams", { upstreams });
+}
+
+async function send(
+  serverId: string,
+  path: string,
+  body: object,
+): Promise<ActionResult<{ job: string }>> {
   try {
     return {
       ok: true,
       data: await apiFetch<{ job: string }>(
-        `/v1/admin/vpn-servers/${encodeURIComponent(serverId)}/protocols`,
-        { method: "POST", body: choice },
+        `/v1/admin/vpn-servers/${encodeURIComponent(serverId)}/${path}`,
+        { method: "POST", body },
       ),
     };
   } catch (error) {

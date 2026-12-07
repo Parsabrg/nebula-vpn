@@ -33,7 +33,8 @@
 # tunnel of its own, the first free tN.<zone>: "on" by default, or "off"; the panel's
 # Settings page changes it later, and Servers, DNS tunnel each server's),
 # NEBULA_DNS_UPSTREAMS (a joined server's resolver upstreams, as dnsproxy -u
-# options: DNS over HTTPS and over TCP to 1.1.1.1/8.8.8.8 by default),
+# options: DNS over HTTPS and over TCP to 1.1.1.1/8.8.8.8 by default; the
+# admin panel changes them later, on the server's Protocols page),
 # NEBULA_SSH_KEY_ONLY ("yes" turns SSH password login off, only once this
 # login used a key or a new key made here was saved; "no" keeps passwords;
 # asked when unset, "no" without a terminal),
