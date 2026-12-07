@@ -13,7 +13,7 @@ mixin _Connecting on _DevicesCore {
     if (serverCode == null || profileCode == null) {
       return;
     }
-    if (state.selectedServer?.maintenance ?? false) {
+    if (!rank && (state.selectedServer?.maintenance ?? false)) {
       // Said before anything is registered or started: the server would
       // refuse, and this says why.
       state = state.copyWith(
@@ -139,17 +139,23 @@ mixin _Connecting on _DevicesCore {
   /// got through and undo it if not, so a failed try leaves nothing behind.
   /// Stops at once for what no other protocol would change: an allowance
   /// used up, or the server asking the device to slow down.
-  Future<void> _connectAutomatically({
+  ///
+  /// With [settle] false (Fastest, trying one server of several), a
+  /// protocol that carried data but failed the whole check is returned
+  /// rather than connected, and nothing closing is said: the next server
+  /// may pass the whole check.
+  Future<String?> _connectAutomatically({
     required int attempt,
     required String deviceId,
     required String serverCode,
     int tries = _automaticTries,
+    bool settle = true,
   }) async {
     final AvailableServer? server = state.servers
         .where((AvailableServer s) => s.code == serverCode)
         .firstOrNull;
     if (server == null || server.profiles.isEmpty) {
-      return;
+      return null;
     }
     // Hand-picked only (see AvailableProfile.manualOnly), unless a server
     // offers nothing else.
@@ -209,7 +215,7 @@ mixin _Connecting on _DevicesCore {
     try {
       for (final AvailableProfile profile in order) {
         if (!ref.mounted || _cancelled(attempt)) {
-          return;
+          return null;
         }
         state = state.copyWith(actionErrorMessage: () => null);
         await _connectProfile(
@@ -219,10 +225,10 @@ mixin _Connecting on _DevicesCore {
           profileCode: profile.code,
         );
         if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
-          return;
+          return null;
         }
         if (_endsEveryTry(state.actionErrorMessage)) {
-          return;
+          return null;
         }
       }
     } finally {
@@ -232,6 +238,9 @@ mixin _Connecting on _DevicesCore {
     // reach YouTube (a server inside Iran), which no protocol changes.
     final String? dataOnly = _dataOnlyProfile;
     _dataOnlyProfile = null;
+    if (!settle) {
+      return dataOnly;
+    }
     if (dataOnly != null && ref.mounted && !_cancelled(attempt)) {
       state = state.copyWith(actionErrorMessage: () => null);
       await _connectProfile(
@@ -241,7 +250,7 @@ mixin _Connecting on _DevicesCore {
         profileCode: dataOnly,
       );
       if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
-        return;
+        return null;
       }
     }
     if (ref.mounted && !_cancelled(attempt)) {
@@ -250,6 +259,7 @@ mixin _Connecting on _DevicesCore {
         actionErrorMessage: () => text.errorNoProtocolWorked,
       );
     }
+    return null;
   }
 
   /// What no other protocol or server would change: an allowance used up,
@@ -314,17 +324,26 @@ mixin _Connecting on _DevicesCore {
       delays: state.delaysFor,
       now: now.toUtc(),
     ).take(fastestServers).toList();
+    final AppText text = ref.read(appTextProvider);
+    // A server that moved data but failed the whole check (its exit is
+    // inside Iran): used only once every ranked server has failed it, so a
+    // nearby server in Iran never wins over one that leaves the country.
+    (String, String)? dataOnly;
     for (final AvailableServer server in ranked) {
       if (!ref.mounted || _cancelled(attempt)) {
         return;
       }
       _showPicked(server.code);
-      state = state.copyWith(actionErrorMessage: () => null);
-      await _connectAutomatically(
+      state = state.copyWith(
+        isSubmitting: true,
+        actionErrorMessage: () => null,
+      );
+      final String? partly = await _connectAutomatically(
         attempt: attempt,
         deviceId: deviceId,
         serverCode: server.code,
         tries: fastestTriesPerServer,
+        settle: false,
       );
       if (!ref.mounted ||
           _cancelled(attempt) ||
@@ -332,12 +351,39 @@ mixin _Connecting on _DevicesCore {
           _endsEveryTry(state.actionErrorMessage)) {
         return;
       }
+      if (partly != null) {
+        dataOnly ??= (server.code, partly);
+      }
+    }
+    final (String, String)? fallback = dataOnly;
+    if (fallback != null) {
+      _showPicked(fallback.$1);
+      state = state.copyWith(
+        isSubmitting: true,
+        actionErrorMessage: () => null,
+      );
+      await _connectProfile(
+        attempt: attempt,
+        deviceId: deviceId,
+        serverCode: fallback.$1,
+        profileCode: fallback.$2,
+      );
+      if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
+        return;
+      }
+    }
+    if (!ref.mounted || _cancelled(attempt)) {
+      return;
     }
     // Nothing got through on the servers ranked best: the figures are no
     // guide on this network now, and the next connect measures again.
-    if (ref.mounted) {
-      probe.expire();
-    }
+    probe.expire();
+    state = state.copyWith(
+      isSubmitting: false,
+      actionErrorMessage: () => ranked.isEmpty
+          ? text.errorServerMaintenance
+          : text.errorNoProtocolWorked,
+    );
   }
 
   /// Whether Cancel can do anything: a connect is in flight and has not been

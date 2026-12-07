@@ -21,6 +21,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -192,6 +193,10 @@ class ServerLatencyController extends Notifier<ServerLatencyState> {
       network: network,
     );
   }
+
+  /// Readings given rather than measured: tests have no sockets to probe.
+  @visibleForTesting
+  void seed(ServerLatencyState readings) => state = readings;
 
   /// Keeps the figures on screen but no longer trusts them for ranking:
   /// every server Fastest picked from them failed.
