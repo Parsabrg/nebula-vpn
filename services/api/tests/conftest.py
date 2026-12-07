@@ -77,7 +77,7 @@ def pytest_configure(config: pytest.Config) -> None:
     os.environ["MIGRATION_DATABASE_URL"] = _with_database(migration_url, name)
     # Marks the run, so a nested pytest (a test that runs one) reuses it.
     os.environ["NEBULA_TEST_DATABASE"] = name
-    migrated = subprocess.run(  # noqa: S603 -- this interpreter, fixed arguments
+    migrated = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=_API_ROOT,
         check=False,
@@ -86,8 +86,7 @@ def pytest_configure(config: pytest.Config) -> None:
     )
     if migrated.returncode != 0:
         pytest_unconfigure(config)
-        pytest.exit(f"migrating the test database failed:
-{migrated.stderr[-2000:]}", 4)
+        pytest.exit(f"migrating the test database failed:\n{migrated.stderr[-2000:]}", 4)
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
