@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ActionResult } from "@/lib/api/action-result";
-import { checkDnsTunnel, type DnsTunnelStatus } from "@/lib/topology-actions";
+import {
+  checkDnsTunnel,
+  type DnsTunnelEngine,
+  type DnsTunnelStatus,
+} from "@/lib/topology-actions";
 import { CopyButton } from "./copy-button";
 
 /**
@@ -10,7 +14,13 @@ import { CopyButton } from "./copy-button";
  * provider (copyable) and whether the name already reaches the server.
  * Asked when shown and again on "Check again"; DNS changes take minutes.
  */
-export function DnsTunnelStatusView({ serverId }: { serverId: string }) {
+export function DnsTunnelStatusView({
+  serverId,
+  engine = "cottendns",
+}: {
+  serverId: string;
+  engine?: DnsTunnelEngine;
+}) {
   const [status, setStatus] = useState<DnsTunnelStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
@@ -27,12 +37,12 @@ export function DnsTunnelStatusView({ serverId }: { serverId: string }) {
 
   const run = () => {
     setBusy(true);
-    void checkDnsTunnel(serverId).then(show);
+    void checkDnsTunnel(serverId, engine).then(show);
   };
 
   useEffect(() => {
-    void checkDnsTunnel(serverId).then(show);
-  }, [serverId, show]);
+    void checkDnsTunnel(serverId, engine).then(show);
+  }, [serverId, engine, show]);
 
   const records = status?.records ?? [];
   const asText = records
