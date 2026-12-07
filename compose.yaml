@@ -2,7 +2,7 @@ name: nebula
 
 services:
   postgres:
-    image: postgres:17.11
+    image: postgres:17.12
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-nebula}
       POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
@@ -61,7 +61,7 @@ services:
     restart: "no"
 
   redis:
-    image: redis:8.10.3-alpine3.23
+    image: redis:8.12.0-alpine3.23
     command:
       ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     volumes:
@@ -75,7 +75,7 @@ services:
     restart: unless-stopped
 
   mailpit:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.34.1
     environment:
       MP_DATABASE: /data/mailpit.db
     volumes:

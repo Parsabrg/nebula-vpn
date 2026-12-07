@@ -17,6 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from nebula_api import dns_provider, dns_records, dns_tunnels
+from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import authorize_admin_mutation
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.cloudflare_token import current_token, request_token
@@ -47,13 +48,12 @@ _GENERIC_DETAIL = "Enrollment was not accepted"
 
 
 def get_service(request: Request) -> EnrollmentService:
-    service = getattr(request.app.state, "enrollment_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Node enrollment is temporarily unavailable",
-        )
-    return cast(EnrollmentService, service)
+    return service_from(
+        request,
+        "enrollment_service",
+        EnrollmentService,
+        "Node enrollment is temporarily unavailable",
+    )
 
 
 @router.post("/enroll", response_model=EnrollNodeResponse)

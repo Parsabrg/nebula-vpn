@@ -1,3 +1,8 @@
+import json
+import logging
+import re
+
+import pytest
 from fastapi.testclient import TestClient
 
 from nebula_api.main import create_app
@@ -93,3 +98,25 @@ def test_metrics_count_requests_by_route_template() -> None:
     assert 'route="unmatched",status="404"' in body
     assert "12345" not in body
     assert "nebula_api_request_seconds_bucket" in body
+
+
+def test_each_request_is_logged_by_route_template_with_its_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret = "S" * 43
+    application = create_app(Settings(env="test"))
+    with caplog.at_level(logging.DEBUG, logger="nebula_api.access"):
+        client = TestClient(application)
+        answer = client.get(f"/v1/sub/{secret}", headers={"x-request-id": "a" * 32})
+        client.get("/healthz", headers={"x-request-id": "bad id\nforged"})
+
+    access = [record for record in caplog.records if record.name == "nebula_api.access"]
+    lines = [json.loads(record.getMessage()) for record in access]
+    assert answer.headers["x-request-id"] == "a" * 32
+    assert lines[0]["route"] == "/v1/sub/{secret}"
+    assert lines[0]["request_id"] == "a" * 32
+    assert set(lines[0]) == {"method", "route", "status", "ms", "request_id"}
+    assert secret not in caplog.text
+    # A probe is logged at DEBUG, and a header that is not an id is replaced.
+    assert access[1].levelno == logging.DEBUG
+    assert re.fullmatch(r"[0-9a-f]{32}", lines[1]["request_id"])

@@ -1,12 +1,12 @@
 """Read-only administrator audit log routes."""
 
 from datetime import UTC, datetime, timedelta
-from typing import cast
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
+from nebula_api.app_state import service_from
 from nebula_api.audit.chain import ChainStart, chain_lines_async
 from nebula_api.audit.schemas import AuditLogListItem, AuditLogListResponse
 from nebula_api.audit.service import AuditLogEntry, AuditLogFilters, AuditLogService
@@ -17,13 +17,9 @@ router = APIRouter(prefix="/v1/admin/audit-log", tags=["admin-audit-log"])
 
 
 def _service(request: Request) -> AuditLogService:
-    service = getattr(request.app.state, "audit_log_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Audit log is temporarily unavailable",
-        )
-    return cast(AuditLogService, service)
+    return service_from(
+        request, "audit_log_service", AuditLogService, "Audit log is temporarily unavailable"
+    )
 
 
 @router.get("/", response_model=AuditLogListResponse)

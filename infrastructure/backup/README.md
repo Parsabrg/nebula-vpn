@@ -105,28 +105,8 @@ also compromise a restore.
 
 ## Restore procedure
 
-Deliberately manual, not scripted. Do this for real every quarter (the
-decided restore-test cadence), ideally against a throwaway VPS or a local
-Postgres instance, not the production database.
-
-1. Download the encrypted backup from B2 (via the dashboard, or
-   `aws s3 cp --endpoint-url <endpoint> s3://<bucket>/<file> .`).
-2. Decrypt it with the `age` private key from your password manager:
-   ```shell
-   age --decrypt -i <(echo "AGE-SECRET-KEY-...") -o backup.tar.gz nebula-backup-<timestamp>.tar.gz.age
-   tar -xzf backup.tar.gz
-   ```
-   This produces `postgres/postgres.sql` and a `secrets/` directory mirroring
-   `/etc/nebula/secrets`.
-3. Restore the secrets directory to `/etc/nebula/secrets` on the target host
-   (matching ownership/permissions in `../compose/README.md`).
-4. Restore the database into a fresh Postgres instance:
-   ```shell
-   psql -U postgres -d <database> < postgres/postgres.sql
-   ```
-5. Bring the stack up (`systemctl start nebula-compose`) and confirm the
-   admin dashboard loads, an admin can sign in, and `GET /v1/admin/vpn-servers/health`
-   shows the expected servers -- that's the actual proof a restore worked,
-   not just that the commands ran without error.
-6. Securely delete the decrypted files (`shred -u backup.tar.gz
-   postgres/postgres.sql`, `rm -rf secrets/`) once you're done verifying.
+`sudo ./install.sh --restore <backup file>` on a fresh server restores the
+configuration, keys, the installation's state and the database together.
+What to bring, the steps, how to drill it without touching production, and
+the last drill's record: [Restoring from a backup](../../docs/runbooks/deployment.md#restoring-from-a-backup).
+Drill it every quarter.

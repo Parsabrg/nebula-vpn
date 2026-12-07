@@ -492,7 +492,105 @@ $C run --rm --no-TTY migrate alembic -c /app/alembic.ini downgrade -1
 ```
 
 Restore from backup only if a downgrade cannot do it -- the archive is
-age-encrypted and needs the operator's private key.
+age-encrypted and needs the operator's private key. How: [Restoring from a backup](#restoring-from-a-backup).
+
+## Restoring from a backup
+
+`install.sh --restore` rebuilds a lost control plane on a fresh server from
+one backup: configuration, keys, the installation's identity (node CA,
+agent client certificate) and the database. It refuses a server that already
+has an installation, and a joined VPN server.
+
+### What to bring
+
+Neither is on any server, and neither can be recovered from the backup
+itself:
+
+1. **The backup key**: the `AGE-SECRET-KEY-1...` line whose public half is
+   `NEBULA_BACKUP_AGE_RECIPIENT` in `backup.env`. Check a key before relying
+   on it: `age-keygen -y <key file>` must print that public half.
+2. **Access to the off-site bucket**: the bucket's own console login (the
+   download works from the browser, before the new server has any tools),
+   or a read-only application key for it. The key the server uploads with lives
+   in `/etc/nebula/secrets` and in the encrypted backup, so with the server
+   gone it is out of reach until the backup is open.
+
+### Steps
+
+On a fresh Ubuntu server, in a clone of this repository:
+
+```bash
+aws s3 cp --endpoint-url <bucket endpoint> s3://<bucket>/nebula-backup-<time>.tar.gz.age .
+head -c 21 nebula-backup-<time>.tar.gz.age; echo     # age-encryption.org/v1
+sudo NEBULA_BACKUP_KEY_FILE=/root/backup-key.txt ./install.sh --restore nebula-backup-<time>.tar.gz.age
+shred -u /root/backup-key.txt
+```
+
+Without `NEBULA_BACKUP_KEY_FILE` it asks for the key on the terminal and
+keeps no copy. Then point the API and panel names at the new address (see
+[dns-records.md](dns-records.md)), and check: the panel signs in, Server health lists every
+server as reachable, `docker exec nebula-production-usage-1 nebula-api
+collect-usage` prints `0 unreachable`, and an app signs in and connects.
+
+### Drills
+
+A restore drill proves the key and the bucket still open a backup.
+
+**Not safe on a second server yet.** A restored copy holds production's
+identity and acts on it at once:
+
+- `install.sh` itself runs `nebula-api dns-records --apply` with the restored
+  Cloudflare token, which points the production names at the drill server's
+  address. Blocking outbound traffic does not stop it reliably: the token's
+  API shares Cloudflare's addresses with the image and package downloads the
+  install needs.
+- Its `usage` and reconcile timers call every server's agent (port 9443) as
+  the control plane, and push relays.
+- Its worker sends mail; its backup timer uploads to the same bucket and
+  deletes copies past their retention.
+
+Until `--restore` has a drill mode that skips these, run a full drill only
+when production may be repointed anyway (a real move), or after removing the
+Cloudflare token in the panel and putting it back afterwards. Even then block
+outbound port 9443 and the production servers' addresses before the restore,
+and stop `nebula-backup.timer`, the reconcile and prune timers and the
+`worker` and `usage` containers right after it. Check the drill server with
+the panel's name pointed at it in `/etc/hosts` (or `curl --resolve`), not
+through DNS. This recipe has not been run end to end.
+
+The drill server needs room for the images and the database (several
+GB; check `df -h /`), and must be wiped first (`--uninstall`): a joined server's agent
+and keys are refused.
+
+### Drill record, 2026-12-07 (stopped at the key)
+
+| Step | Result |
+| --- | --- |
+| Newest nightly backup (00:01 UTC) | 26.8 MB, made in 12 s, uploaded off-site |
+| Download from the bucket | 1.9 s, measured from the production host; identical to its local copy |
+| Format | `age-encryption.org/v1`, one X25519 recipient |
+| Decrypt and restore | not run: the key is held offline by the operator |
+| Test server | left as it was: nothing restored, no data copied to it |
+
+Not measured: the time from decrypt to a working panel and API. The last
+full restore (2026-10-26, a wiped server rebuilt from one backup with the
+same identity, keys and data) took 16 minutes, and the database has grown
+since. To finish the drill: bring the key, wipe the test server, isolate it
+as above, run the steps and time them; then `--uninstall` it and rejoin it
+from the panel (Server health > Add server) with its earlier protocols and
+relay.
+
+Gaps found:
+
+- `infrastructure/backup/README.md` described a manual restore (decrypt,
+  copy secrets, load SQL) that misses the state volume and configuration;
+  it now points here.
+- The bucket credentials were only reachable through the server they back
+  up (above, "What to bring").
+- `--restore` accepted a joined VPN server and would have overwritten its
+  agent settings and keys; it now refuses one.
+- Nothing keeps a restored copy from acting on production, including
+  repointing its DNS names (above): `--restore` needs a drill mode.
 
 ## The CI runner that shares this host
 
