@@ -34,7 +34,9 @@ router = APIRouter(prefix="/v1/admin/admin-email", tags=["admin-email"])
 _ROLES = frozenset({AdminRole.OWNER})
 # What certbot and the installer take without quoting; the agent and root
 # check the same.
-EMAIL = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+")
+EMAIL = re.compile(
+    r"[A-Za-z0-9_][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
+)
 
 
 class AdminEmailView(BaseModel):

@@ -65,7 +65,9 @@ _UPSTREAM = re.compile(
 MAX_UPSTREAMS = 8
 MAX_NETWORKS = 32
 # Kept in step with the root wrapper's.
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+")
+_EMAIL = re.compile(
+    r"[A-Za-z0-9_][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
+)
 _ALLOW_LINE = re.compile(r"# From NEBULA_ADMIN_ALLOW=(\S+) ")
 
 

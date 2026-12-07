@@ -232,7 +232,13 @@ def test_the_admin_allowlist_is_checked_written_and_rolled_back(
 def test_the_admin_email_goes_to_certbot_and_the_saved_answers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for bad in (["a@example.com"], "a@example", "a@example.com -q", "x" * 250 + "@example.com"):
+    for bad in (
+        ["a@example.com"],
+        "a@example",
+        "a@example.com -q",
+        "-q@example.com",
+        "x" * 250 + "@example.com",
+    ):
         with pytest.raises(wrapper.Refused, match=r"^the email address is malformed$"):
             wrapper.check({"job": JOB, "admin_email": bad}, wrapper.RESERVED)
     request = wrapper.check({"job": JOB, "admin_email": "ops@example.org"}, wrapper.RESERVED)
@@ -255,7 +261,7 @@ def test_the_admin_email_goes_to_certbot_and_the_saved_answers(
     )
     (accounts / "acme-v02.api.letsencrypt.org").mkdir(parents=True)
     assert wrapper.apply_email(request, conf, accounts)[0] == 0
-    assert calls[0][:4] == ("/usr/bin/certbot", "update_account", "--email", "ops@example.org")
+    assert calls[0][:3] == ("/usr/bin/certbot", "update_account", "--email=ops@example.org")
     answer["certbot"] = "An unexpected error"
     code, output = wrapper.apply_email({"job": JOB, "admin_email": "x@example.org"}, conf, accounts)
     assert code == 1 and wrapper.last_error(output) == "certbot did not take the address"

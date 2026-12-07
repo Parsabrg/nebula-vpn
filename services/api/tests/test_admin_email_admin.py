@@ -126,7 +126,9 @@ def test_saved_then_sent_to_every_server_each_one_named(world: World) -> None:
     assert world.audited == ["admin_email_changed"]
 
 
-@pytest.mark.parametrize("email", ["nobody", "a@example", "a b@example.org", "x@example.org -q"])
+@pytest.mark.parametrize(
+    "email", ["nobody", "a@example", "a b@example.org", "x@example.org -q", "-q@example.org"]
+)
 def test_a_malformed_address_is_refused(world: World, email: str) -> None:
     with _admin(world) as client:
         response = client.post(URL, json={"email": email}, headers=HEADERS)

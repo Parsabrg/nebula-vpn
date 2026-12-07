@@ -56,7 +56,9 @@ ALLOW_SNIPPET = Path("/etc/nginx/snippets/nebula-admin-allow.conf")
 INSTALL_CONF = Path("/etc/nebula/install.conf")
 MAX_NETWORKS = 32
 # An address certbot and the installer both take as it is: no quoting needed.
-EMAIL = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+")
+EMAIL = re.compile(
+    r"[A-Za-z0-9_][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
+)
 LETSENCRYPT_ACCOUNTS = Path("/etc/letsencrypt/accounts")
 
 
@@ -383,7 +385,7 @@ def apply_email(
     try:
         if accounts.is_dir() and any(accounts.iterdir()):
             complaint = run(
-                "/usr/bin/certbot", "update_account", "--email", email,
+                "/usr/bin/certbot", "update_account", f"--email={email}",
                 "--no-eff-email", "--non-interactive", "-q",
             )  # fmt: skip
             if complaint:

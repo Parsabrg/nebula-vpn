@@ -7,7 +7,7 @@ import { type ServerOutcome, saveAdminEmail } from "@/lib/admin-email-actions";
 import { MutationButton } from "./mutation-button";
 
 const EMAIL =
-  /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})+$/;
+  /^[A-Za-z0-9_][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})+$/;
 
 const OUTCOME: Record<string, string> = {
   sent: "sent",
