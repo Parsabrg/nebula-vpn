@@ -11,7 +11,7 @@ secret value itself.
 | ------------------------------ | --------------------------------------- | ----------------------------: |
 | `NEBULA_DOMAIN`                | Public API/admin/VPN DNS base           |                            No |
 | `NEBULA_ACME_EMAIL`            | TLS certificate notices                 |                            No |
-| `NEBULA_ADMIN_EMAIL`           | Initial admin and request notifications |                 Personal data |
+| `NEBULA_ADMIN_EMAIL`           | Initial admin; certbot's contact (Settings > Admin email changes it) | Personal data |
 | `NEBULA_EMAIL_PROVIDER`        | `smtp` or `resend`                      |                            No |
 | SMTP host/user or Resend key   | Production delivery                     |        Key/password is secret |
 | `NEBULA_WG_PUBLIC_ENDPOINT`    | Client tunnel endpoint                  |                            No |

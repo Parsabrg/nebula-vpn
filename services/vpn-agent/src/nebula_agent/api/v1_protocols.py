@@ -9,7 +9,8 @@ profiles turned on and off, and acknowledges it (POST /v1/protocols/ack).
 POST /v1/protocols/state reads it all. A joined server's resolver upstreams
 (POST /v1/protocols/dns) go the same way: root writes them to dns.env. So
 does the first server's admin allowlist (POST /v1/protocols/admin-allow):
-root writes nginx's snippet and reloads it.
+root writes nginx's snippet and reloads it. And the admin email (POST
+/v1/protocols/admin-email): root tells certbot and keeps the answer.
 
 The installer restarts this agent on the way, so the settings below are the
 new ones once a change is done. XHTTP's port is shown, not changed here: the
@@ -63,6 +64,10 @@ _UPSTREAM = re.compile(
 )
 MAX_UPSTREAMS = 8
 MAX_NETWORKS = 32
+# Kept in step with the root wrapper's.
+_EMAIL = re.compile(
+    r"[A-Za-z0-9_][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
+)
 _ALLOW_LINE = re.compile(r"# From NEBULA_ADMIN_ALLOW=(\S+) ")
 
 
@@ -91,6 +96,10 @@ class ProtocolsResponse(BaseModel):
     # Who may open the admin panel ("any", or networks); None where there
     # is no panel (a joined server).
     admin_allow: str | None = None
+
+
+class EmailRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
 
 
 class AllowRequest(BaseModel):
@@ -391,6 +400,24 @@ def change_admin_allow(
             detail=f"any, or 1 to {MAX_NETWORKS} addresses or ranges separated by commas",
         )
     return Accepted(job=_submit(_folder(settings), {"admin_allow": allow}))
+
+
+@router.post(
+    "/admin-email",
+    response_model=Accepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(enforce_body_size_limit)],
+)
+def change_admin_email(
+    payload: EmailRequest, settings: Annotated[Settings, Depends(_settings)]
+) -> Accepted:
+    """certbot's contact on this server, and the installer's answer."""
+
+    if not _EMAIL.fullmatch(payload.email):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, detail="the email address is malformed"
+        )
+    return Accepted(job=_submit(_folder(settings), {"admin_email": payload.email}))
 
 
 @router.post("/ack", status_code=status.HTTP_204_NO_CONTENT)
