@@ -633,5 +633,14 @@
   "accentHexInvalid": "شش رقم هگز وارد کنید، مثل ‎#4DC9FF.",
   "accentAsShown": "به‌صورت {hex} نمایش داده می‌شود",
   "accentAdjusted": "به‌صورت {hex} نمایش داده می‌شود؛ برای خوانا ماندن متن تنظیم شد",
-  "accentUse": "استفاده از رنگ"
+  "accentUse": "استفاده از رنگ",
+  "serverVia": "{exit}، از طریق {hop}",
+  "serversFastest": "سریع‌ترین",
+  "serversFastestNote": "هنگام اتصال سرورها را می‌آزماید و بهترین را به کار می‌برد",
+  "serversFastestPicked": "آخرین انتخاب: {server}",
+  "serversLocations": "مکان‌ها",
+  "serversSearch": "جست‌وجوی مکان‌ها",
+  "serversNoMatch": "مکانی با این نام پیدا نشد",
+  "serversAdvanced": "پیشرفته",
+  "useFastest": "استفاده از سریع‌ترین"
 }

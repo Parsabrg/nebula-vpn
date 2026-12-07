@@ -181,11 +181,22 @@ class ServerLatencyController extends Notifier<ServerLatencyState> {
       return;
     }
     state = state.copyWith(isMeasuring: true);
+    final String network = await networkFingerprint();
     final Map<String, ServerLatency> results = await measureAll(
       servers,
       concurrency: ref.read(advancedSettingsControllerProvider).testConcurrency,
     );
-    state = ServerLatencyState(results: results, measuredAt: DateTime.now());
+    state = ServerLatencyState(
+      results: results,
+      measuredAt: DateTime.now(),
+      network: network,
+    );
+  }
+
+  /// Keeps the figures on screen but no longer trusts them for ranking:
+  /// every server Fastest picked from them failed.
+  void expire() {
+    state = ServerLatencyState(results: state.results);
   }
 
   /// Dropped at sign-out. These readings belong to one account's server
@@ -205,11 +216,25 @@ class ServerLatencyState {
     this.results = const <String, ServerLatency>{},
     this.isMeasuring = false,
     this.measuredAt,
+    this.network,
   });
 
   final Map<String, ServerLatency> results;
   final bool isMeasuring;
   final DateTime? measuredAt;
+
+  /// [networkFingerprint] when measured.
+  final String? network;
+
+  /// Whether these figures still describe [network] now: taken on it, and
+  /// within [ttl].
+  bool freshFor(String network, DateTime now, Duration ttl) {
+    final DateTime? at = measuredAt;
+    return at != null &&
+        this.network == network &&
+        now.difference(at) < ttl &&
+        results.isNotEmpty;
+  }
 
   bool get hasResults => results.isNotEmpty;
 
@@ -224,6 +249,7 @@ class ServerLatencyState {
       results: results ?? this.results,
       isMeasuring: isMeasuring ?? this.isMeasuring,
       measuredAt: measuredAt ?? this.measuredAt,
+      network: network,
     );
   }
 }
@@ -253,4 +279,20 @@ List<AvailableServer> sortByLatency(
     return a.displayName.compareTo(b.displayName);
   });
   return ordered;
+}
+
+/// Which network this device is on, as far as latency cares: its
+/// interfaces and their addresses. Wi-Fi to mobile data, or one Wi-Fi to
+/// another, changes it, and figures taken on the last network stop counting.
+Future<String> networkFingerprint() async {
+  try {
+    final List<NetworkInterface> interfaces = await NetworkInterface.list();
+    final List<String> parts = <String>[
+      for (final NetworkInterface i in interfaces)
+        for (final InternetAddress a in i.addresses) '${i.name}=${a.address}',
+    ]..sort();
+    return parts.join(',');
+  } catch (_) {
+    return '';
+  }
 }

@@ -4,16 +4,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/free/free_mode.dart';
 import '../../core/servers/server_latency.dart';
+import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
+import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
+import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
+import '../../core/widgets/nebula/nebula_surface.dart';
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../devices/devices_state.dart';
+import '../devices/fastest.dart';
 import '../devices/profile_order.dart';
 
 /// Whether a server or protocol test measures the direct path from this
@@ -29,12 +34,12 @@ bool testsGoDirect(DevicesState state, TargetPlatform platform) =>
     (platform == TargetPlatform.android &&
         state.activeProtocolCode != wireguardProtocolCode);
 
-/// Pick a server, then a protocol on that server.
-///
-/// Both choices live on one screen because they are not independent: the
-/// protocol list is a property of the selected server, and splitting them
-/// across two screens would let a user pick a protocol the next server does
-/// not offer.
+/// Locations past this many get a search field; fewer fit on one screen.
+const int _searchFrom = 7;
+
+/// Where to connect: Fastest on top, then every location with its flag,
+/// name and latency, this device's own links apart, and the protocol for
+/// the chosen location folded under Advanced.
 ///
 /// Selection is local until the CTA is pressed. Writing straight through to
 /// the controller on each tap would mean backing out of this screen silently
@@ -49,7 +54,10 @@ class ServersScreen extends ConsumerStatefulWidget {
 class _ServersScreenState extends ConsumerState<ServersScreen> {
   String? _serverCode;
   String? _profileCode;
+  bool? _fastest;
+  bool? _advancedOpen;
   bool _refreshing = false;
+  String _query = '';
 
   /// Fetches every subscription again, now, and reloads the list -- here,
   /// where their servers are picked, not only under Your links.
@@ -68,9 +76,15 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
   }
 
   void _pickServer(String code) => setState(() {
+    _fastest = false;
     _serverCode = code;
     // A protocol chosen on the previous server may not exist on this one;
     // the app chooses until the person does.
+    _profileCode = automaticProfileCode;
+  });
+
+  void _pickFastest() => setState(() {
+    _fastest = true;
     _profileCode = automaticProfileCode;
   });
 
@@ -80,19 +94,55 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     final DevicesState state = ref.watch(devicesControllerProvider);
     final ServerLatencyState latency = ref.watch(serverLatencyProvider);
     final NebulaPalette palette = context.palette;
-    final bool freeMode = ref.watch(freeModeProvider);
+    final String language = Localizations.localeOf(context).languageCode;
 
     final bool canMeasure = testsGoDirect(state, defaultTargetPlatform);
-    final List<AvailableServer> servers = sortByLatency(state.servers, latency);
+    final Map<String, ServerLabel> labels = serverLabels(
+      state.servers,
+      text,
+      language,
+    );
+    final List<AvailableServer> sorted = sortByLatency(state.servers, latency);
+    final List<AvailableServer> places = <AvailableServer>[
+      for (final AvailableServer s in sorted)
+        if (!isOwnLinkCode(s.code)) s,
+    ];
+    final List<AvailableServer> ownLinks = <AvailableServer>[
+      for (final AvailableServer s in sorted)
+        if (isOwnLinkCode(s.code)) s,
+    ];
+    final String query = _query.trim().toLowerCase();
+    bool matches(AvailableServer s) =>
+        query.isEmpty ||
+        labels[s.code]!.title.toLowerCase().contains(query) ||
+        s.displayName.toLowerCase().contains(query);
 
+    final bool fastestOffered = state.servers.any(fastestCandidate);
+    final bool fastest = fastestOffered && (_fastest ?? state.autoServer);
     final String? serverCode = _serverCode ?? state.selectedServerCode;
     final AvailableServer? server = _serverIn(state, serverCode);
-    final String? profileCode = _profileCode ?? state.selectedProfileCode;
+    final String? profileCode = fastest
+        ? automaticProfileCode
+        : _profileCode ?? state.selectedProfileCode;
+    final bool advancedOpen =
+        _advancedOpen ??
+        (profileCode != null && profileCode != automaticProfileCode);
 
     final bool pinging =
         server != null &&
         state.pinging &&
         state.protocolDelaysServer == server.code;
+
+    Widget row(AvailableServer candidate) => _PlaceRow(
+      server: candidate,
+      label: labels[candidate.code]!,
+      reading: latency.forServer(candidate.code),
+      selected: !fastest && candidate.code == serverCode,
+      onTap: candidate.maintenance ? null : () => _pickServer(candidate.code),
+    );
+
+    final List<AvailableServer> shownPlaces = places.where(matches).toList();
+    final List<AvailableServer> shownLinks = ownLinks.where(matches).toList();
 
     return NebulaPage(
       title: text.serversTitle,
@@ -113,10 +163,17 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
             )
           : null,
       footer: NebulaButton(
-        label: server == null
+        label: fastest
+            ? text.useFastest
+            : server == null
             ? text.useServer
-            : text.useNamedServer(server.displayName),
-        onPressed: server == null
+            : text.useNamedServer(labels[server.code]!.title),
+        onPressed: fastest
+            ? () {
+                ref.read(devicesControllerProvider.notifier).chooseFastest();
+                Navigator.of(context).maybePop();
+              }
+            : server == null
             ? null
             : () {
                 ref
@@ -126,148 +183,177 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
               },
       ),
       children: <Widget>[
-        _SectionWithTest(
-          // What the account may use: links added on this device are listed
-          // too but are no one's permission -- 123 "permitted" was one server
-          // and 122 links. Nothing is "permitted" without an account: the
-          // relays and lists there are simply available.
-          title: freeMode
-              ? text.serversAvailable(
-                  state.servers.fold<int>(
-                    0,
-                    (int n, AvailableServer s) => n + s.profiles.length,
-                  ),
-                )
-              : text.serversPermitted(
-                  state.servers
-                      .where((AvailableServer s) => !isOwnLinkCode(s.code))
-                      .length,
-                ),
-          busy: latency.isMeasuring,
-          tested: latency.hasResults,
-          canMeasure: canMeasure,
-          onTest: () =>
-              ref.read(serverLatencyProvider.notifier).measure(state.servers),
-        ),
-        RadioGroup<String>(
-          groupValue: serverCode,
-          onChanged: (String? code) {
-            if (code != null) {
-              _pickServer(code);
-            }
-          },
-          child: NebulaRowGroup(
-            children: <Widget>[
-              for (final AvailableServer candidate in servers)
-                _serverRow(text, palette, candidate, latency, serverCode),
-            ],
+        if (fastestOffered) ...<Widget>[
+          const SizedBox(height: 8),
+          _FastestCard(
+            selected: fastest,
+            picked: state.autoServer && state.selectedServerCode != null
+                ? labels[state.selectedServerCode]?.title
+                : null,
+            onTap: _pickFastest,
           ),
-        ),
-        if (server != null) ...<Widget>[
-          // Every protocol is listed, working from here or not: one blocked
-          // on this network can work on another, or on another server. The
-          // test beside the heading says which answer right now, by sending
-          // a real request through each -- v2ray's "real delay".
+        ],
+        if (state.servers.length >= _searchFrom) ...<Widget>[
+          const SizedBox(height: 16),
+          NebulaField(
+            label: text.serversSearch,
+            labelVisible: false,
+            hint: text.serversSearch,
+            prefixIcon: Icons.search,
+            autocorrect: false,
+            textInputAction: TextInputAction.search,
+            onChanged: (String value) => setState(() => _query = value),
+          ),
+        ],
+        if (places.isNotEmpty || ownLinks.isEmpty) ...<Widget>[
           _SectionWithTest(
-            title: text.protocolForServer(server.displayName),
-            busy: pinging,
-            tested: state.delaysFor(server.code).isNotEmpty,
+            title: text.serversLocations,
+            busy: latency.isMeasuring,
+            tested: latency.hasResults,
             canMeasure: canMeasure,
-            onTest: () => ref
-                .read(devicesControllerProvider.notifier)
-                .pingProtocols(
-                  ref.read(deviceIdStoreProvider).read() ?? '',
-                  server: server,
-                ),
+            onTest: () =>
+                ref.read(serverLatencyProvider.notifier).measure(state.servers),
           ),
-          RadioGroup<String>(
-            groupValue: profileCode,
-            onChanged: (String? code) {
-              if (code != null) {
-                setState(() => _profileCode = code);
-              }
-            },
-            child: NebulaRowGroup(
+          if (shownPlaces.isEmpty && query.isNotEmpty)
+            _NoMatch(text.serversNoMatch)
+          else
+            NebulaRowGroup(
               children: <Widget>[
-                // First and the default: the app tries the protocols below
-                // in this order until one works.
-                _ProtocolRow(
-                  code: automaticProfileCode,
-                  title: text.protocolAutomatic,
-                  selected: profileCode == automaticProfileCode,
-                  onTap: () =>
-                      setState(() => _profileCode = automaticProfileCode),
-                ),
-                for (final AvailableProfile profile in orderedProfiles(
-                  server.profiles,
-                  state.delaysFor(server.code),
-                  pinging: pinging,
-                ))
-                  _ProtocolRow(
-                    code: profile.code,
-                    title: state.profileLabel(profile.code),
-                    subtitle: _delayLabel(
-                      text,
-                      state.delaysFor(server.code)[profile.code],
-                    ),
-                    selected: profile.code == profileCode,
-                    onTap: () => setState(() => _profileCode = profile.code),
-                  ),
+                for (final AvailableServer s in shownPlaces) row(s),
               ],
             ),
-          ),
-          if (server.code == LocalServerRepository.importedCode && !pinging)
-            _RemoveFailed(
-              failed: <String>{
-                for (final MapEntry<String, ProtocolDelay> entry
-                    in state.delaysFor(server.code).entries)
-                  if (entry.value.outcome == DelayOutcome.failed) entry.key,
-              },
+        ],
+        if (ownLinks.isNotEmpty) ...<Widget>[
+          if (places.isEmpty)
+            _SectionWithTest(
+              title: text.ownLinksTitle,
+              busy: latency.isMeasuring,
+              tested: latency.hasResults,
+              canMeasure: canMeasure,
+              onTest: () => ref
+                  .read(serverLatencyProvider.notifier)
+                  .measure(state.servers),
+            )
+          else
+            NebulaSectionLabel(text.ownLinksTitle),
+          if (shownLinks.isEmpty && query.isNotEmpty)
+            _NoMatch(text.serversNoMatch)
+          else
+            NebulaRowGroup(
+              children: <Widget>[
+                for (final AvailableServer s in shownLinks) row(s),
+              ],
             ),
         ],
-      ],
-    );
-  }
-
-  Widget _serverRow(
-    AppText text,
-    NebulaPalette palette,
-    AvailableServer candidate,
-    ServerLatencyState latency,
-    String? serverCode,
-  ) {
-    final ServerLatency? reading = latency.forServer(candidate.code);
-    // Absent until something has actually been measured. A placeholder here
-    // would read as a reading.
-    final String? figure = reading?.label(text);
-    return NebulaRow(
-      title: candidate.displayName,
-      subtitle: _serverMeta(text, candidate),
-      // Under maintenance: listed, amber, and not to be picked.
-      subtitleColor: candidate.maintenance
-          ? palette.amberText
-          : _latencyColor(reading, palette),
-      selected: candidate.code == serverCode,
-      onTap: candidate.maintenance ? null : () => _pickServer(candidate.code),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (figure != null)
-            Text(
-              figure,
-              style: TextStyle(
-                fontFamily: 'GeistMono',
-                fontSize: 13,
-                color: _latencyColor(reading, palette) ?? palette.textPrimary,
+        // The protocol is a detail of one location. Fastest picks its own,
+        // so there is nothing to fold out under it.
+        if (server != null && !fastest) ...<Widget>[
+          const SizedBox(height: 8),
+          NebulaRowGroup(
+            children: <Widget>[
+              NebulaRow(
+                title: text.serversAdvanced,
+                subtitle: text.protocolForServer(labels[server.code]!.title),
+                toggled: advancedOpen,
+                onTap: () => setState(() => _advancedOpen = !advancedOpen),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        profileCode == null ||
+                                profileCode == automaticProfileCode
+                            ? text.protocolAutomatic
+                            : state.profileLabel(profileCode),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    ExcludeSemantics(
+                      child: AnimatedRotation(
+                        turns: advancedOpen ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOut,
+                        child: Icon(
+                          Icons.expand_more,
+                          size: 20,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (advancedOpen) ...<Widget>[
+            // Every protocol is listed, working from here or not: one blocked
+            // on this network can work on another, or on another server. The
+            // test beside the heading says which answer right now, by sending
+            // a real request through each -- v2ray's "real delay".
+            _SectionWithTest(
+              title: text.protocolForServer(labels[server.code]!.title),
+              busy: pinging,
+              tested: state.delaysFor(server.code).isNotEmpty,
+              canMeasure: canMeasure,
+              onTest: () => ref
+                  .read(devicesControllerProvider.notifier)
+                  .pingProtocols(
+                    ref.read(deviceIdStoreProvider).read() ?? '',
+                    server: server,
+                  ),
+            ),
+            RadioGroup<String>(
+              groupValue: profileCode,
+              onChanged: (String? code) {
+                if (code != null) {
+                  setState(() => _profileCode = code);
+                }
+              },
+              child: NebulaRowGroup(
+                children: <Widget>[
+                  // First and the default: the app tries the protocols below
+                  // in this order until one works.
+                  _ProtocolRow(
+                    code: automaticProfileCode,
+                    title: text.protocolAutomatic,
+                    selected: profileCode == automaticProfileCode,
+                    onTap: () =>
+                        setState(() => _profileCode = automaticProfileCode),
+                  ),
+                  for (final AvailableProfile profile in orderedProfiles(
+                    server.profiles,
+                    state.delaysFor(server.code),
+                    pinging: pinging,
+                  ))
+                    _ProtocolRow(
+                      code: profile.code,
+                      title: state.profileLabel(profile.code),
+                      subtitle: _delayLabel(
+                        text,
+                        state.delaysFor(server.code)[profile.code],
+                      ),
+                      selected: profile.code == profileCode,
+                      onTap: () => setState(() => _profileCode = profile.code),
+                    ),
+                ],
               ),
             ),
-          Radio<String>(
-            value: candidate.code,
-            enabled: !candidate.maintenance,
-            activeColor: palette.blue,
-          ),
+            if (server.code == LocalServerRepository.importedCode && !pinging)
+              _RemoveFailed(
+                failed: <String>{
+                  for (final MapEntry<String, ProtocolDelay> entry
+                      in state.delaysFor(server.code).entries)
+                    if (entry.value.outcome == DelayOutcome.failed) entry.key,
+                },
+              ),
+          ],
         ],
-      ),
+      ],
     );
   }
 
@@ -282,31 +368,252 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     }
     return null;
   }
+}
 
-  /// Unreachable servers are dimmed rather than hidden. The user is still
-  /// entitled to them, and dropping one from the list would look like the
-  /// account had lost access rather than like a port being blocked today.
-  static Color? _latencyColor(ServerLatency? latency, NebulaPalette palette) {
-    if (latency == null || latency.status == LatencyStatus.reachable) {
-      return null;
-    }
-    return palette.textMuted;
-  }
+/// The large choice on top: let the app pick the server and protocol.
+class _FastestCard extends StatelessWidget {
+  const _FastestCard({
+    required this.selected,
+    required this.picked,
+    required this.onTap,
+  });
 
-  /// `3 protocols`, pluralised, because "1 protocols" is the kind of thing
-  /// that makes a careful design look careless. Not the server's code: the
-  /// name above already says which server, and a code means nothing to the
-  /// person reading it.
-  static String _serverMeta(AppText text, AvailableServer server) {
-    if (server.maintenance) {
-      return text.serverUnderMaintenance;
-    }
-    // A group of this device's own links: how many, not an internal code.
-    if (isOwnLinkCode(server.code) && server.publicHost.isEmpty) {
-      return text.freeSubscriptionCount(server.profiles.length);
-    }
-    return text.protocolCount(server.profiles.length);
+  final bool selected;
+
+  /// The server Fastest picked last, once it has.
+  final String? picked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppText text = AppText.of(context);
+    final NebulaPalette p = context.palette;
+    final BorderRadius radius = BorderRadius.circular(p.radiusMd);
+    return NebulaPressable(
+      onTap: onTap,
+      selected: selected,
+      borderRadius: radius,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        constraints: const BoxConstraints(minHeight: 76),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: selected ? p.blue.withValues(alpha: 0.14) : p.surface,
+          borderRadius: radius,
+          border: Border.all(
+            color: selected ? p.blue : p.hairline,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: <Widget>[
+            ExcludeSemantics(
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: p.blue,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.bolt, color: p.onAccent, size: 22),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    text.serversFastest,
+                    style: TextStyle(
+                      fontSize: 17,
+                      height: 22 / 17,
+                      fontWeight: FontWeight.w600,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    picked == null
+                        ? text.serversFastestNote
+                        : text.serversFastestPicked(picked!),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 18 / 13,
+                      color: p.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            _Check(selected: selected),
+          ],
+        ),
+      ),
+    );
   }
+}
+
+/// One location: flag, name, latency, and a check when it is the one.
+class _PlaceRow extends StatelessWidget {
+  const _PlaceRow({
+    required this.server,
+    required this.label,
+    required this.reading,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AvailableServer server;
+  final ServerLabel label;
+  final ServerLatency? reading;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppText text = AppText.of(context);
+    final NebulaPalette p = context.palette;
+    final bool ownLinks = isOwnLinkCode(server.code);
+    return NebulaRow(
+      leading: ownLinks
+          ? Icon(Icons.link, size: 22, color: p.textMuted)
+          : CountryFlag(iso: label.place.country),
+      title: label.title,
+      titleColor: selected ? p.blueText : null,
+      subtitle: server.maintenance
+          ? text.serverUnderMaintenance
+          // A group of this device's own links: how many, not a code.
+          : ownLinks && server.publicHost.isEmpty
+          ? text.freeSubscriptionCount(server.profiles.length)
+          : null,
+      // Under maintenance: listed, amber, and not to be picked.
+      subtitleColor: server.maintenance ? p.amberText : null,
+      selected: selected,
+      onTap: onTap,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (reading != null) _Latency(reading!),
+          const SizedBox(width: 12),
+          _Check(selected: selected),
+        ],
+      ),
+    );
+  }
+}
+
+/// Signal bars and the figure. Bars alone are a guess; the figure is the
+/// reading, and the one a screen reader gets.
+class _Latency extends StatelessWidget {
+  const _Latency(this.reading);
+
+  final ServerLatency reading;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppText text = AppText.of(context);
+    final NebulaPalette p = context.palette;
+    final int? ms = reading.milliseconds;
+    final int bars = ms == null
+        ? 0
+        : ms < 150
+        ? 3
+        : ms < 400
+        ? 2
+        : 1;
+    final bool answered = reading.status == LatencyStatus.reachable;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        ExcludeSemantics(
+          child: SizedBox(
+            width: 14,
+            height: 12,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                for (int i = 0; i < 3; i++)
+                  Container(
+                    width: 3,
+                    height: 4.0 + 4 * i,
+                    decoration: BoxDecoration(
+                      color: i < bars ? p.textPrimary : p.border,
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          reading.label(text),
+          style: TextStyle(
+            fontFamily: answered ? 'GeistMono' : null,
+            fontSize: 13,
+            color: answered ? p.textPrimary : p.textMuted,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The selected mark: a filled check, or an empty ring of the same size so
+/// rows do not shift when the choice moves.
+class _Check extends StatelessWidget {
+  const _Check({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final NebulaPalette p = context.palette;
+    return ExcludeSemantics(
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 140),
+        switchInCurve: Curves.easeOut,
+        transitionBuilder: (Widget child, Animation<double> a) =>
+            ScaleTransition(
+              scale: Tween<double>(begin: 0.8, end: 1).animate(a),
+              child: FadeTransition(opacity: a, child: child),
+            ),
+        child: selected
+            ? Icon(
+                Icons.check_circle,
+                key: const ValueKey<bool>(true),
+                size: 22,
+                color: p.blue,
+              )
+            : Icon(
+                Icons.radio_button_unchecked,
+                key: const ValueKey<bool>(false),
+                size: 22,
+                color: p.border,
+              ),
+      ),
+    );
+  }
+}
+
+class _NoMatch extends StatelessWidget {
+  const _NoMatch(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 16),
+    child: Text(
+      message,
+      style: TextStyle(fontSize: 14, color: context.palette.textMuted),
+    ),
+  );
 }
 
 /// A protocol's last test result, as v2ray shows it: the delay in

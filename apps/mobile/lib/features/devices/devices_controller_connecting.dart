@@ -6,6 +6,8 @@ mixin _Connecting on _DevicesCore {
   @override
   Future<void> connect(String deviceId) async {
     _connectedDeviceId = deviceId;
+    final bool rank = state.autoServer && !_keepServer;
+    _keepServer = false;
     final String? serverCode = state.selectedServerCode;
     final String? profileCode = state.selectedProfileCode;
     if (serverCode == null || profileCode == null) {
@@ -46,7 +48,9 @@ mixin _Connecting on _DevicesCore {
         state = state.copyWith(isSubmitting: false);
       }
 
-      if (profileCode == automaticProfileCode) {
+      if (rank && profileCode == automaticProfileCode) {
+        await _connectFastest(attempt: attempt, deviceId: deviceId);
+      } else if (profileCode == automaticProfileCode) {
         await _connectAutomatically(
           attempt: attempt,
           deviceId: deviceId,
@@ -139,6 +143,7 @@ mixin _Connecting on _DevicesCore {
     required int attempt,
     required String deviceId,
     required String serverCode,
+    int tries = _automaticTries,
   }) async {
     final AvailableServer? server = state.servers
         .where((AvailableServer s) => s.code == serverCode)
@@ -195,7 +200,7 @@ mixin _Connecting on _DevicesCore {
             // Automatic's tries on Cloudflare routes that were stalled, and the
             // one protocol that worked was never reached.
             .where((AvailableProfile p) => inbounds.add(_inboundOf(p.code)))
-            .take(_automaticTries)
+            .take(tries)
             .toList();
 
     final AppText text = ref.read(appTextProvider);
@@ -216,18 +221,7 @@ mixin _Connecting on _DevicesCore {
         if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
           return;
         }
-        final String? error = state.actionErrorMessage;
-        // A refused VPN permission is the person's answer, not the network's:
-        // the next protocol would ask again, and the closing "none of the
-        // protocols got through" would hide why.
-        if (error == text.errorQuotaExhausted ||
-            error == text.errorRateLimited ||
-            error == text.errorOffline ||
-            error == text.vpnPermissionNotGranted ||
-            error ==
-                text.errorProxyPortInUse(
-                  '${ref.read(advancedSettingsControllerProvider).localProxyPort}',
-                )) {
+        if (_endsEveryTry(state.actionErrorMessage)) {
           return;
         }
       }
@@ -255,6 +249,94 @@ mixin _Connecting on _DevicesCore {
         isSubmitting: false,
         actionErrorMessage: () => text.errorNoProtocolWorked,
       );
+    }
+  }
+
+  /// What no other protocol or server would change: an allowance used up,
+  /// the server asking the device to slow down, no network, or a refused VPN
+  /// permission -- the person's answer, not the network's: the next try
+  /// would ask again, and the closing "none got through" would hide why.
+  bool _endsEveryTry(String? error) {
+    final AppText text = ref.read(appTextProvider);
+    return error == text.errorQuotaExhausted ||
+        error == text.errorRateLimited ||
+        error == text.errorOffline ||
+        error == text.vpnPermissionNotGranted ||
+        error ==
+            text.errorProxyPortInUse(
+              '${ref.read(advancedSettingsControllerProvider).localProxyPort}',
+            );
+  }
+
+  /// Fastest: ranks the servers, then tries the best few, each with
+  /// Automatic's protocol order cut short, until one carries traffic.
+  ///
+  /// The ranking (TCP round trip to each server, this device's record of
+  /// what got through, the last real-delay and speed tests) is kept for
+  /// [fastestRankingTtl] on the same network and taken again after that, or
+  /// on another network. Each server tried is shown as the selection while
+  /// it is tried, and the one that connects stays it.
+  Future<void> _connectFastest({
+    required int attempt,
+    required String deviceId,
+  }) async {
+    final ServerLatencyController probe = ref.read(
+      serverLatencyProvider.notifier,
+    );
+    final String network = await networkFingerprint();
+    if (!ref.mounted || _cancelled(attempt)) {
+      return;
+    }
+    final DateTime now = DateTime.now();
+    if (!ref
+        .read(serverLatencyProvider)
+        .freshFor(network, now, fastestRankingTtl)) {
+      state = state.copyWith(
+        isSubmitting: true,
+        actionErrorMessage: () => null,
+      );
+      await probe.measure(state.servers.where(fastestCandidate).toList());
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
+    }
+    ProtocolHistoryStore? histories;
+    try {
+      histories = ref.read(protocolHistoryStoreProvider);
+    } catch (_) {
+      // No history is the same as none.
+    }
+    final List<AvailableServer> ranked = rankServers(
+      servers: state.servers,
+      latency: ref.read(serverLatencyProvider).results,
+      history: (String code) =>
+          histories?.forServer(code) ?? const <String, ProtocolHistory>{},
+      delays: state.delaysFor,
+      now: now.toUtc(),
+    ).take(fastestServers).toList();
+    for (final AvailableServer server in ranked) {
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
+      _showPicked(server.code);
+      state = state.copyWith(actionErrorMessage: () => null);
+      await _connectAutomatically(
+        attempt: attempt,
+        deviceId: deviceId,
+        serverCode: server.code,
+        tries: fastestTriesPerServer,
+      );
+      if (!ref.mounted ||
+          _cancelled(attempt) ||
+          state.tunnelEstablished ||
+          _endsEveryTry(state.actionErrorMessage)) {
+        return;
+      }
+    }
+    // Nothing got through on the servers ranked best: the figures are no
+    // guide on this network now, and the next connect measures again.
+    if (ref.mounted) {
+      probe.expire();
     }
   }
 
@@ -1133,6 +1215,7 @@ mixin _Connecting on _DevicesCore {
       return;
     }
     await disconnect(deviceId);
+    _keepServer = true;
     await connect(deviceId);
   }
 

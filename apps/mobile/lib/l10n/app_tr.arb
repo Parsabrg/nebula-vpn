@@ -629,5 +629,14 @@
   "accentHexInvalid": "#4DC9FF gibi altı onaltılık basamak kullanın.",
   "accentAsShown": "{hex} olarak gösterilir",
   "accentAdjusted": "{hex} olarak gösterilir; metin okunur kalsın diye ayarlandı",
-  "accentUse": "Rengi kullan"
+  "accentUse": "Rengi kullan",
+  "serverVia": "{exit}, {hop} üzerinden",
+  "serversFastest": "En hızlı",
+  "serversFastestNote": "Bağlanırken sunucuları dener ve en iyisini kullanır",
+  "serversFastestPicked": "Son seçilen: {server}",
+  "serversLocations": "Konumlar",
+  "serversSearch": "Konum ara",
+  "serversNoMatch": "Bu adla eşleşen konum yok",
+  "serversAdvanced": "Gelişmiş",
+  "useFastest": "En hızlıyı kullan"
 }

@@ -15,6 +15,11 @@ abstract interface class SelectionStore {
   String? readProfileCode();
   Future<void> writeServerCode(String? serverCode);
   Future<void> writeProfileCode(String? profileCode);
+
+  /// Whether the person chose Fastest: the server is picked at each
+  /// connect, and the server code above is only the last one picked.
+  bool readAutoServer();
+  Future<void> writeAutoServer(bool auto);
 }
 
 class SharedPreferencesSelectionStore implements SelectionStore {
@@ -22,6 +27,7 @@ class SharedPreferencesSelectionStore implements SelectionStore {
 
   static const String _serverKey = 'nebula.selected_server_code';
   static const String _profileKey = 'nebula.selected_profile_code';
+  static const String _autoKey = 'nebula.auto_server';
 
   final SharedPreferences _preferences;
 
@@ -48,12 +54,29 @@ class SharedPreferencesSelectionStore implements SelectionStore {
     }
     return _preferences.setString(_profileKey, profileCode);
   }
+
+  @override
+  bool readAutoServer() => _preferences.getBool(_autoKey) ?? false;
+
+  @override
+  Future<void> writeAutoServer(bool auto) => auto
+      ? _preferences.setBool(_autoKey, true)
+      : _preferences.remove(_autoKey);
 }
 
 /// In-memory fake for tests.
 class InMemorySelectionStore implements SelectionStore {
   String? _serverCode;
   String? _profileCode;
+  bool _auto = false;
+
+  @override
+  bool readAutoServer() => _auto;
+
+  @override
+  Future<void> writeAutoServer(bool auto) async {
+    _auto = auto;
+  }
 
   @override
   String? readServerCode() => _serverCode;

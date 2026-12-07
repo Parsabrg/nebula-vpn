@@ -629,5 +629,14 @@
   "accentHexInvalid": "Gebruik zes hexcijfers, zoals #4DC9FF.",
   "accentAsShown": "Getoond als {hex}",
   "accentAdjusted": "Getoond als {hex}, aangepast zodat tekst leesbaar blijft",
-  "accentUse": "Kleur gebruiken"
+  "accentUse": "Kleur gebruiken",
+  "serverVia": "{exit}, via {hop}",
+  "serversFastest": "Snelste",
+  "serversFastestNote": "Test de servers bij het verbinden en gebruikt de beste",
+  "serversFastestPicked": "Laatst gekozen: {server}",
+  "serversLocations": "Locaties",
+  "serversSearch": "Locaties zoeken",
+  "serversNoMatch": "Geen locatie past bij die naam",
+  "serversAdvanced": "Geavanceerd",
+  "useFastest": "Snelste gebruiken"
 }

@@ -292,6 +292,7 @@ mixin _Credentials on _DevicesCore {
     }
     await _endTunnel(reason: null, revokeOnServer: false);
     if (ref.mounted) {
+      _keepServer = true;
       await connect(deviceId);
     }
     return true;

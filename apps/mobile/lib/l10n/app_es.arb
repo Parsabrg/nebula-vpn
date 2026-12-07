@@ -629,5 +629,14 @@
   "accentHexInvalid": "Usa seis dígitos hex, como #4DC9FF.",
   "accentAsShown": "Se muestra como {hex}",
   "accentAdjusted": "Se muestra como {hex}, ajustado para que el texto se lea bien",
-  "accentUse": "Usar color"
+  "accentUse": "Usar color",
+  "serverVia": "{exit}, vía {hop}",
+  "serversFastest": "Más rápido",
+  "serversFastestNote": "Prueba los servidores al conectar y usa el mejor",
+  "serversFastestPicked": "Última elección: {server}",
+  "serversLocations": "Ubicaciones",
+  "serversSearch": "Buscar ubicaciones",
+  "serversNoMatch": "Ninguna ubicación coincide con ese nombre",
+  "serversAdvanced": "Avanzado",
+  "useFastest": "Usar el más rápido"
 }

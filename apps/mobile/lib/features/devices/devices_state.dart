@@ -84,6 +84,7 @@ class DevicesState {
     this.loadErrorMessage,
     this.selectedServerCode,
     this.selectedProfileCode,
+    this.autoServer = false,
     this.peer,
     this.xrayClient,
     this.connectedServerCode,
@@ -114,6 +115,11 @@ class DevicesState {
   final String? loadErrorMessage;
   final String? selectedServerCode;
   final String? selectedProfileCode;
+
+  /// Fastest: the server is ranked and picked at each connect.
+  /// [selectedServerCode] then names the one picked last, so everything that
+  /// reads the selection keeps working. Never re-picked mid-session.
+  final bool autoServer;
 
   /// The active WireGuard peer configuration, once a WireGuard connect
   /// request has succeeded. Mutually exclusive with [xrayClient] -- exactly
@@ -260,6 +266,7 @@ class DevicesState {
     String? Function()? loadErrorMessage,
     String? Function()? selectedServerCode,
     String? Function()? selectedProfileCode,
+    bool? autoServer,
     WireGuardPeerResult? Function()? peer,
     XrayClientResult? Function()? xrayClient,
     String? Function()? connectedServerCode,
@@ -292,6 +299,7 @@ class DevicesState {
       selectedProfileCode: selectedProfileCode != null
           ? selectedProfileCode()
           : this.selectedProfileCode,
+      autoServer: autoServer ?? this.autoServer,
       peer: peer != null ? peer() : this.peer,
       xrayClient: xrayClient != null ? xrayClient() : this.xrayClient,
       connectedServerCode: connectedServerCode != null
