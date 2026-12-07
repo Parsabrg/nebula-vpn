@@ -155,6 +155,29 @@ void main() {
     expect(ranked, <String>['vless-xhttp-tls', 'hysteria2']);
   });
 
+  test('a protocol the speed test does not time is not sunk by it', () {
+    final List<String> ranked = rankByQuality(
+      <AvailableProfile>[
+        _profile('vless-ws-tls'),
+        _profile('vless-xhttp-tls'),
+        _profile('wireguard'),
+      ],
+      <String, ProtocolHistory>{
+        'wireguard': ProtocolHistory(
+          successes: 20,
+          lastSuccessAt: now.subtract(const Duration(hours: 1)),
+        ),
+      },
+      <String, ProtocolDelay>{
+        'vless-ws-tls': const ProtocolDelay.measured(90, megabits: 40),
+        'vless-xhttp-tls': const ProtocolDelay.measured(90, megabits: 10),
+        'wireguard': const ProtocolDelay.measured(60),
+      },
+      now,
+    ).map((AvailableProfile p) => p.code).toList();
+    expect(ranked, <String>['vless-ws-tls', 'wireguard', 'vless-xhttp-tls']);
+  });
+
   test('a recent success leads', () {
     expect(
       _ranked(<String, ProtocolHistory>{
