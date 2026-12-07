@@ -120,7 +120,7 @@ export function AddRelayForm({
         <summary className="field__label">
           Choose ports yourself (optional)
         </summary>
-        <p className="field__hint">
+        <p className="field__hint" id="relay-ports-hint">
           Leave these empty: every protocol the exit offers gets a free port on
           the relay&apos;s server, never one already in use there. A port typed
           here is used instead.
@@ -133,6 +133,7 @@ export function AddRelayForm({
               <input
                 inputMode="numeric"
                 aria-label={`Port for ${profile.displayName}`}
+                aria-describedby="relay-ports-hint"
                 value={ports[profile.code] ?? ""}
                 onChange={(event) =>
                   setPorts({ ...ports, [profile.code]: event.target.value })

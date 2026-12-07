@@ -14,6 +14,21 @@ export interface AttentionItem {
   /** The page that shows and fixes it, for the card's Where column. */
   where: string;
   tone: "warning" | "danger";
+  /** Items of one kind ("unreachable") are shown as one line with a count. */
+  kind?: string;
+  /** What the item is about (a server's code), listed under its group. */
+  name?: string;
+}
+
+/** One line of the card: a single item, or several of one kind. */
+export interface AttentionGroup {
+  key: string;
+  text: string;
+  href: string;
+  where: string;
+  tone: "warning" | "danger";
+  /** The names behind a counted line; empty for a single item. */
+  names: string[];
 }
 
 export function needsAttentionEnabled(
@@ -35,6 +50,8 @@ export function attentionItems(
         href: "/server-health",
         where: "Servers",
         tone: server.state === "unreachable" ? "danger" : "warning",
+        kind: server.state,
+        name: server.code,
       });
     }
   }
@@ -60,4 +77,44 @@ export function attentionItems(
     });
   }
   return items;
+}
+
+/**
+ * Items of the same kind on the same page become one line ("56 servers
+ * unreachable") holding their names; a kind with one item stays as it is.
+ * Order follows the first item of each kind.
+ */
+export function groupAttention(
+  items: readonly AttentionItem[],
+): AttentionGroup[] {
+  const groups = new Map<string, AttentionItem[]>();
+  for (const item of items) {
+    const key = item.kind
+      ? `${item.where}:${item.kind}`
+      : `${item.href}:${item.text}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups].map(([key, members]) => {
+    const first = members[0]!;
+    if (members.length === 1) {
+      return {
+        key,
+        text: first.text,
+        href: first.href,
+        where: first.where,
+        tone: first.tone,
+        names: [],
+      };
+    }
+    return {
+      key,
+      text: `${members.length} servers ${first.kind}`,
+      href: first.href,
+      where: first.where,
+      tone: members.some((member) => member.tone === "danger")
+        ? "danger"
+        : "warning",
+      names: members.map((member) => member.name ?? member.text),
+    };
+  });
 }

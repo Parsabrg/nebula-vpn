@@ -1,39 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { MailSettings } from "@/lib/mail";
 import type { MailChoice } from "@/lib/mail-actions";
 import { resetMail, saveMail, sendTestMail } from "@/lib/mail-actions";
+import { Field, useFieldErrors } from "./field";
 import { MutationButton } from "./mutation-button";
 
 const PORTS = { starttls: 587, tls: 465, none: 25 } as const;
-
-function Field({
-  label,
-  hint,
-  children,
-  id,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-  id: string;
-}) {
-  return (
-    <div className="field">
-      <label className="field__label" htmlFor={id}>
-        {label}
-      </label>
-      {hint ? (
-        <p className="field__hint" id={`${id}-hint`}>
-          {hint}
-        </p>
-      ) : null}
-      {children}
-    </div>
-  );
-}
 
 /** What the last test email did, in plain words. */
 export function testOutcome(test: MailSettings["last_test"]): string | null {
@@ -55,16 +30,6 @@ export function testOutcome(test: MailSettings["last_test"]): string | null {
 /** SMTP or Resend, the sender, and a test email. */
 export function MailControl({ initial }: { initial: MailSettings }) {
   const router = useRouter();
-  const ids = {
-    provider: useId(),
-    from: useId(),
-    host: useId(),
-    port: useId(),
-    user: useId(),
-    security: useId(),
-    secret: useId(),
-    to: useId(),
-  };
   const [provider, setProvider] = useState(initial.provider ?? "smtp");
   const [from, setFrom] = useState(initial.email_from ?? "");
   const [host, setHost] = useState(initial.smtp_host);
@@ -89,111 +54,148 @@ export function MailControl({ initial }: { initial: MailSettings }) {
   const keepsSecret =
     initial.secret_saved && initial.provider === provider && secret === "";
   const needsSecret = provider === "resend" || draft.smtp_username !== "";
+  const { shown, leave, revealAll } = useFieldErrors();
+  const errors = {
+    from: draft.email_from.includes("@")
+      ? null
+      : "Enter the sender's address, e.g. Nebula <you@gmail.com>.",
+    host:
+      provider === "resend" || draft.smtp_host !== ""
+        ? null
+        : "Enter the SMTP server's name.",
+    secret:
+      !needsSecret || secret !== "" || keepsSecret
+        ? null
+        : provider === "resend"
+          ? "Enter the API key."
+          : "Enter the password.",
+  };
+  // Shown at once: it follows from a choice, not from typing.
+  const securityError =
+    provider === "smtp" && draft.smtp_username && security === "none"
+      ? "A username and password need STARTTLS or TLS."
+      : null;
   const ready =
-    draft.email_from.includes("@") &&
-    (provider === "resend" || draft.smtp_host !== "") &&
-    (!needsSecret || secret !== "" || keepsSecret) &&
-    !(provider === "smtp" && draft.smtp_username && security === "none");
+    Object.values(errors).every((error) => error === null) &&
+    securityError === null;
   const outcome = testOutcome(initial.last_test);
 
   return (
-    <div className="auth-form">
-      <p className="section-note">
+    <>
+      <p className="setting-note">
         {initial.saved
           ? "Using the settings saved here."
           : "Using the settings chosen when the server was installed. Saving here replaces them."}
       </p>
-      <Field id={ids.provider} label="Send with">
-        <select
-          id={ids.provider}
-          value={provider}
-          onChange={(event) =>
-            setProvider(event.target.value as MailChoice["provider"])
-          }
-        >
-          <option value="smtp">
-            SMTP server (Gmail, Zoho, your host&apos;s)
-          </option>
-          <option value="resend">Resend (resend.com)</option>
-        </select>
+      <Field label="Send with">
+        {(control) => (
+          <select
+            {...control}
+            value={provider}
+            onChange={(event) =>
+              setProvider(event.target.value as MailChoice["provider"])
+            }
+          >
+            <option value="smtp">
+              SMTP server (Gmail, Zoho, your host&apos;s)
+            </option>
+            <option value="resend">Resend (resend.com)</option>
+          </select>
+        )}
       </Field>
       <Field
-        id={ids.from}
         label="Send emails from"
+        error={shown("from", errors.from)}
         hint={
           provider === "resend"
             ? "Must be on a domain verified in your Resend account, e.g. Nebula <no-reply@example.org>."
             : "Usually the SMTP account's own address, e.g. Nebula <you@gmail.com>."
         }
       >
-        <input
-          id={ids.from}
-          value={from}
-          maxLength={320}
-          spellCheck={false}
-          autoCapitalize="off"
-          onChange={(event) => setFrom(event.target.value)}
-        />
+        {(control) => (
+          <input
+            {...control}
+            value={from}
+            maxLength={320}
+            spellCheck={false}
+            autoCapitalize="off"
+            onBlur={leave("from")}
+            onChange={(event) => setFrom(event.target.value)}
+          />
+        )}
       </Field>
       {provider === "smtp" ? (
         <>
-          <Field id={ids.host} label="SMTP host" hint="e.g. smtp.gmail.com">
-            <input
-              id={ids.host}
-              value={host}
-              maxLength={253}
-              spellCheck={false}
-              autoCapitalize="off"
-              onChange={(event) => setHost(event.target.value)}
-            />
+          <Field
+            label="SMTP host"
+            hint="e.g. smtp.gmail.com"
+            error={shown("host", errors.host)}
+          >
+            {(control) => (
+              <input
+                {...control}
+                value={host}
+                maxLength={253}
+                spellCheck={false}
+                autoCapitalize="off"
+                onBlur={leave("host")}
+                onChange={(event) => setHost(event.target.value)}
+              />
+            )}
           </Field>
           <Field
-            id={ids.security}
             label="Encryption"
             hint="STARTTLS on 587 is the usual; TLS on 465 for some providers."
+            error={securityError}
           >
-            <select
-              id={ids.security}
-              value={security}
-              onChange={(event) => {
-                const next = event.target.value as MailChoice["smtp_security"];
-                setSecurity(next);
-                setPort(String(PORTS[next]));
-              }}
-            >
-              <option value="starttls">STARTTLS</option>
-              <option value="tls">TLS</option>
-              <option value="none">None (no username or password)</option>
-            </select>
+            {(control) => (
+              <select
+                {...control}
+                value={security}
+                onChange={(event) => {
+                  const next = event.target
+                    .value as MailChoice["smtp_security"];
+                  setSecurity(next);
+                  setPort(String(PORTS[next]));
+                }}
+              >
+                <option value="starttls">STARTTLS</option>
+                <option value="tls">TLS</option>
+                <option value="none">None (no username or password)</option>
+              </select>
+            )}
           </Field>
-          <Field id={ids.port} label="Port">
-            <input
-              id={ids.port}
-              inputMode="numeric"
-              value={port}
-              onChange={(event) => setPort(event.target.value)}
-            />
+          <Field label="Port">
+            {(control) => (
+              <input
+                {...control}
+                inputMode="numeric"
+                value={port}
+                onChange={(event) => setPort(event.target.value)}
+              />
+            )}
           </Field>
           <Field
-            id={ids.user}
             label="Username"
             hint="Leave empty for a server that needs no sign-in."
           >
-            <input
-              id={ids.user}
-              value={user}
-              maxLength={320}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoComplete="off"
-              onChange={(event) => setUser(event.target.value)}
-            />
+            {(control) => (
+              <input
+                {...control}
+                value={user}
+                maxLength={320}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoComplete="off"
+                onChange={(event) => setUser(event.target.value)}
+              />
+            )}
           </Field>
         </>
       ) : null}
       {needsSecret ? (
         <Field
-          id={ids.secret}
+          error={shown("secret", errors.secret)}
           label={provider === "resend" ? "API key" : "Password"}
           hint={
             keepsSecret ||
@@ -204,24 +206,24 @@ export function MailControl({ initial }: { initial: MailSettings }) {
                 : "From resend.com > API Keys. Stored encrypted; never shown again."
           }
         >
-          <input
-            id={ids.secret}
-            type="password"
-            value={secret}
-            maxLength={1024}
-            autoComplete="new-password"
-            onChange={(event) => setSecret(event.target.value)}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="password"
+              value={secret}
+              maxLength={1024}
+              autoComplete="new-password"
+              onBlur={leave("secret")}
+              onChange={(event) => setSecret(event.target.value)}
+            />
+          )}
         </Field>
       ) : null}
       {needsSecret && !initial.key_ready ? (
-        <p role="alert">
+        <p className="notice notice--warning" role="alert">
           This server has no key to encrypt a password with yet. Run{" "}
           <code>sudo ./install.sh</code> once more on it, then save here.
         </p>
-      ) : null}
-      {provider === "smtp" && draft.smtp_username && security === "none" ? (
-        <p role="alert">A username and password need STARTTLS or TLS.</p>
       ) : null}
       <div className="button-row">
         {ready ? (
@@ -243,7 +245,11 @@ export function MailControl({ initial }: { initial: MailSettings }) {
             }}
           />
         ) : (
-          <button type="button" className="button button--primary" disabled>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={revealAll}
+          >
             Save
           </button>
         )}
@@ -265,19 +271,17 @@ export function MailControl({ initial }: { initial: MailSettings }) {
         ) : null}
       </div>
 
-      <h3>Test</h3>
-      <Field
-        id={ids.to}
-        label="Send a test email to"
-        hint="Empty: your own address."
-      >
-        <input
-          id={ids.to}
-          type="email"
-          value={to}
-          maxLength={320}
-          onChange={(event) => setTo(event.target.value)}
-        />
+      <h3 className="setting-card__subhead">Test</h3>
+      <Field label="Send a test email to" hint="Empty: your own address.">
+        {(control) => (
+          <input
+            {...control}
+            type="email"
+            value={to}
+            maxLength={320}
+            onChange={(event) => setTo(event.target.value)}
+          />
+        )}
       </Field>
       <button
         type="button"
@@ -296,7 +300,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
         {testing ? "Sending..." : "Send test email"}
       </button>
       {testNote ? <p role="status">{testNote}</p> : null}
-      {outcome ? <p className="section-note">Last test: {outcome}</p> : null}
-    </div>
+      {outcome ? <p className="setting-note">Last test: {outcome}</p> : null}
+    </>
   );
 }
