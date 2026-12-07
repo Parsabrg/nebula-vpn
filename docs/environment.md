@@ -44,7 +44,7 @@ it is never accepted as an environment variable or command-line argument.
 | Variable                   | Default       | Notes                                          |
 | -------------------------- | ------------- | ---------------------------------------------- |
 | `NEBULA_ENV`               | `development` | Production refuses unsafe development defaults |
-| `NEBULA_LOG_LEVEL`         | `INFO`        | Structured logs with allowlisted fields        |
+| `NEBULA_LOG_LEVEL`         | `INFO`        | API log level; at `INFO` one JSON access line per request (method, route template, status, ms, request id); `WARNING` keeps only 5xx lines |
 | `NEBULA_API_PUBLIC_URL`    | local URL     | Used for API links and issuer validation       |
 | `NEBULA_ADMIN_PUBLIC_URL`  | local URL     | Activation/review destinations                 |
 | `NEBULA_ALLOWED_ORIGINS`   | local admin   | Exact origins only; never `*` with credentials |

@@ -90,6 +90,12 @@ make db-upgrade
 make db-check
 ```
 
+Tests never write to that database. With `NEBULA_DATABASE_URL` set, the API's
+test run creates a throwaway database on the same server through
+`POSTGRES_ADMIN_URL` (a role that may create databases), migrates it with the
+migration role, runs there and drops it; it stops if `POSTGRES_ADMIN_URL` is
+missing.
+
 `db-upgrade` applies the checked-in Alembic revisions. `db-check` rejects model
 changes that are missing a migration. The `/readyz` endpoint succeeds only when it
 can query PostgreSQL and the recorded schema revision exactly matches the

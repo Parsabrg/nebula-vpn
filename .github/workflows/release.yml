@@ -102,14 +102,18 @@ jobs:
       # public debug key, hence -tosign.
       - name: Build the APKs
         working-directory: apps/mobile
+        env:
+          NEBULA_ALLOW_DEBUG_SIGNED_RELEASE: "1"
         run: |
           set -eu
           v=${{ needs.prepare.outputs.version }}
           mkdir -p release
           for abi in android-arm64 android-arm android-x64 universal; do
             # Dart symbols out of the APK (smaller download), kept as an
-            # artifact of their own for reading crash stack traces (review S-10).
-            symbols="--split-debug-info=build/symbols/$abi"
+            # artifact of their own for reading crash stack traces. --obfuscate
+            # also renames Dart symbols in the APK (review S-10); the same files
+            # turn traces back: flutter symbolize -d build/symbols/<abi>/...
+            symbols="--obfuscate --split-debug-info=build/symbols/$abi"
             if [ $abi = universal ]; then flutter build apk --release $symbols; else flutter build apk --release --target-platform $abi $symbols; fi
             name=${abi#android-}
             cp build/app/outputs/flutter-apk/app-release.apk "release/nebula-vpn-v$v-android-$name-tosign.apk"

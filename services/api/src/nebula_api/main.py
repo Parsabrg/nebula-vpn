@@ -7,7 +7,7 @@ from functools import partial
 from typing import Any, Literal, cast
 from uuid import UUID
 
-from fastapi import FastAPI, Request, Response, status
+from fastapi import Depends, FastAPI, Request, Response, status
 from pydantic import BaseModel, ConfigDict
 from redis.asyncio import Redis
 
@@ -30,6 +30,7 @@ from nebula_api.alert_settings import router as alert_admin_router
 from nebula_api.api_routes import router as api_routes_router
 from nebula_api.audit.routes import router as audit_log_router
 from nebula_api.audit.service import AuditLogService
+from nebula_api.auth.admin_authorization import require_admin_session
 from nebula_api.auth.admin_routes import router as admin_auth_router
 from nebula_api.auth.admin_service import AdminAuthService
 from nebula_api.auth.http import install_auth_http_safeguards
@@ -55,7 +56,7 @@ from nebula_api.enrollment.routes import admin_router as enrollment_admin_router
 from nebula_api.enrollment.routes import router as enrollment_router
 from nebula_api.enrollment.service import EnrollmentService
 from nebula_api.mail_settings import router as mail_admin_router
-from nebula_api.metrics import MetricsMiddleware, exposition
+from nebula_api.metrics import MetricsMiddleware, configure_logging, exposition
 from nebula_api.pairing import PairingService
 from nebula_api.pairing import router as pairing_router
 from nebula_api.provisioning.reconciliation import ReconciliationSummary, reconcile_now
@@ -70,6 +71,7 @@ from nebula_api.settings import Settings, get_settings
 from nebula_api.subscription import router as subscription_router
 from nebula_api.topology_admin.dns_records_routes import router as dns_records_admin_router
 from nebula_api.topology_admin.dns_tunnel_routes import router as dns_tunnel_admin_router
+from nebula_api.topology_admin.protocols_routes import router as protocols_admin_router
 from nebula_api.topology_admin.relays_routes import router as relays_admin_router
 from nebula_api.topology_admin.routes import router as topology_admin_router
 from nebula_api.topology_admin.service import TopologyAdminService
@@ -114,6 +116,7 @@ def create_app(
     """Create an API instance with startup and database-gated readiness."""
 
     runtime_settings = settings or get_settings()
+    configure_logging(runtime_settings.log_level)
     database_engine = None
     redis_client: Redis | None = None
     effective_user_auth_service = user_auth_service
@@ -372,14 +375,7 @@ def create_app(
     application.add_middleware(MetricsMiddleware)
     application.include_router(user_auth_router)
     application.include_router(admin_auth_router)
-    application.include_router(admin_management_router)
     application.include_router(account_request_router)
-    application.include_router(account_request_admin_router)
-    application.include_router(audit_log_router)
-    application.include_router(email_delivery_router)
-    application.include_router(topology_admin_router)
-    application.include_router(user_management_router)
-    application.include_router(access_router)
     application.include_router(devices_router)
     application.include_router(server_discovery_router)
     application.include_router(api_routes_router)
@@ -389,18 +385,34 @@ def create_app(
     application.include_router(account_router)
     application.include_router(subscription_router)
     application.include_router(relay_report_router)
-    application.include_router(dns_tunnel_admin_router)
-    application.include_router(dns_records_admin_router)
-    application.include_router(deployment_settings_router)
-    application.include_router(relays_admin_router)
-    application.include_router(subscription_link_admin_router)
-    application.include_router(cdn_admin_router)
-    application.include_router(mail_admin_router)
-    application.include_router(alert_admin_router)
-    application.include_router(backup_admin_router)
-    application.include_router(cloudflare_token_router)
     application.include_router(enrollment_router)
-    application.include_router(enrollment_admin_router)
+    # Every admin router needs a signed-in admin before anything else runs,
+    # so a new route that forgets its own check is still closed. Handlers
+    # keep their calls: those return the principal and check role, CSRF and
+    # step-up. The admin auth router and pairing mix public routes in and
+    # carry the same dependency per route instead.
+    for admin_router in (
+        admin_management_router,
+        account_request_admin_router,
+        audit_log_router,
+        email_delivery_router,
+        topology_admin_router,
+        user_management_router,
+        access_router,
+        dns_tunnel_admin_router,
+        protocols_admin_router,
+        dns_records_admin_router,
+        deployment_settings_router,
+        relays_admin_router,
+        subscription_link_admin_router,
+        cdn_admin_router,
+        mail_admin_router,
+        alert_admin_router,
+        backup_admin_router,
+        cloudflare_token_router,
+        enrollment_admin_router,
+    ):
+        application.include_router(admin_router, dependencies=[Depends(require_admin_session)])
 
     @application.get("/healthz", response_model=ProbeResponse, tags=["probes"])
     async def health() -> ProbeResponse:

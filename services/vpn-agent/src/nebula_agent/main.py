@@ -12,6 +12,7 @@ from nebula_agent import __version__
 from nebula_agent.api._dispatch import MAX_OPERATION_BODY_BYTES
 from nebula_agent.api.v1 import router as operations_router
 from nebula_agent.api.v1_dns_tunnel import router as dns_tunnel_router
+from nebula_agent.api.v1_protocols import router as protocols_router
 from nebula_agent.api.v1_relay import router as relay_router
 from nebula_agent.api.v1_security import router as security_router
 from nebula_agent.api.v1_units import router as units_router
@@ -164,6 +165,7 @@ def create_app(
     application.include_router(usage_router)
     application.include_router(relay_router)
     application.include_router(security_router)
+    application.include_router(protocols_router)
     application.include_router(dns_tunnel_router)
     application.include_router(units_router)
 

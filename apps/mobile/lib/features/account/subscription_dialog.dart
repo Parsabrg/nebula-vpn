@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/account/account_repository.dart';
 import '../../core/network/error_copy.dart';
+import '../../core/platform/secure_screen.dart';
 import '../../core/platform/sensitive_clipboard.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/widgets/qr_code_view.dart';
@@ -13,8 +14,11 @@ import '../../l10n/app_localizations.dart';
 Future<void> showSubscriptionLink(BuildContext context, WidgetRef ref) =>
     showDialog<void>(
       context: context,
-      builder: (BuildContext context) =>
-          _SubscriptionDialog(repository: ref.read(accountRepositoryProvider)),
+      builder: (BuildContext context) => SecureScreen(
+        child: _SubscriptionDialog(
+          repository: ref.read(accountRepositoryProvider),
+        ),
+      ),
     );
 
 class _SubscriptionDialog extends StatefulWidget {

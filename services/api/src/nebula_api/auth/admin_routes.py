@@ -5,8 +5,10 @@ import json
 from typing import NoReturn, cast
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
+from nebula_api.app_state import service_from
+from nebula_api.auth.admin_authorization import require_admin_session
 from nebula_api.auth.admin_service import (
     AdminAuthentication,
     AdminAuthService,
@@ -51,13 +53,9 @@ router = APIRouter(prefix="/v1/admin/auth", tags=["admin-auth"])
 
 
 def _service(request: Request) -> AdminAuthService:
-    service = getattr(request.app.state, "admin_auth_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication is temporarily unavailable",
-        )
-    return cast(AdminAuthService, service)
+    return service_from(
+        request, "admin_auth_service", AdminAuthService, "Authentication is temporarily unavailable"
+    )
 
 
 def _settings(request: Request) -> Settings:
@@ -258,7 +256,9 @@ async def verify_mfa(
     )
 
 
-@router.get("/session", response_model=AdminSessionResponse)
+@router.get(
+    "/session", response_model=AdminSessionResponse, dependencies=[Depends(require_admin_session)]
+)
 async def current_session(request: Request) -> AdminSessionResponse:
     try:
         principal = await _service(request).principal(_session_token(request))
@@ -271,7 +271,9 @@ async def current_session(request: Request) -> AdminSessionResponse:
     )
 
 
-@router.post("/step-up", response_model=AdminSessionResponse)
+@router.post(
+    "/step-up", response_model=AdminSessionResponse, dependencies=[Depends(require_admin_session)]
+)
 async def step_up(
     payload: AdminStepUpRequest,
     request: Request,
@@ -312,7 +314,11 @@ async def logout(request: Request) -> Response:
     return response
 
 
-@router.post("/recovery-codes/rotate", response_model=AdminRecoveryCodesResponse)
+@router.post(
+    "/recovery-codes/rotate",
+    response_model=AdminRecoveryCodesResponse,
+    dependencies=[Depends(require_admin_session)],
+)
 async def rotate_recovery_codes(
     request: Request,
     response: Response,
@@ -362,7 +368,9 @@ def _set_csrf_cookie(response: Response, request: Request, csrf: str) -> None:
     response.headers["X-CSRF-Token"] = csrf
 
 
-@router.post("/password", response_model=AdminSessionResponse)
+@router.post(
+    "/password", response_model=AdminSessionResponse, dependencies=[Depends(require_admin_session)]
+)
 async def change_own_password(
     payload: AdminPasswordChangeRequest,
     request: Request,
@@ -393,7 +401,11 @@ async def change_own_password(
     )
 
 
-@router.post("/mfa/replace", response_model=AdminAuthenticatorSetupResponse)
+@router.post(
+    "/mfa/replace",
+    response_model=AdminAuthenticatorSetupResponse,
+    dependencies=[Depends(require_admin_session)],
+)
 async def start_authenticator_replacement(
     request: Request,
     response: Response,
@@ -415,7 +427,11 @@ async def start_authenticator_replacement(
     )
 
 
-@router.post("/mfa/replace/confirm", response_model=AdminRecoveryCodesResponse)
+@router.post(
+    "/mfa/replace/confirm",
+    response_model=AdminRecoveryCodesResponse,
+    dependencies=[Depends(require_admin_session)],
+)
 async def confirm_authenticator_replacement(
     payload: AdminAuthenticatorConfirmRequest,
     request: Request,
@@ -450,7 +466,11 @@ def _passkey_item(summary: AdminPasskeySummary) -> AdminPasskeyItem:
     )
 
 
-@router.get("/passkeys", response_model=AdminPasskeyListResponse)
+@router.get(
+    "/passkeys",
+    response_model=AdminPasskeyListResponse,
+    dependencies=[Depends(require_admin_session)],
+)
 async def list_passkeys(request: Request) -> AdminPasskeyListResponse:
     try:
         principal = await _service(request).principal(_session_token(request))
@@ -460,7 +480,11 @@ async def list_passkeys(request: Request) -> AdminPasskeyListResponse:
     return AdminPasskeyListResponse(items=[_passkey_item(p) for p in passkeys])
 
 
-@router.post("/passkeys/options", response_model=AdminPasskeyOptionsResponse)
+@router.post(
+    "/passkeys/options",
+    response_model=AdminPasskeyOptionsResponse,
+    dependencies=[Depends(require_admin_session)],
+)
 async def passkey_registration_options(
     request: Request, response: Response
 ) -> AdminPasskeyOptionsResponse:
@@ -475,7 +499,9 @@ async def passkey_registration_options(
     return AdminPasskeyOptionsResponse(options=json.loads(options))
 
 
-@router.post("/passkeys", response_model=AdminPasskeyItem)
+@router.post(
+    "/passkeys", response_model=AdminPasskeyItem, dependencies=[Depends(require_admin_session)]
+)
 async def register_passkey(
     payload: AdminPasskeyRegisterRequest, request: Request, response: Response
 ) -> AdminPasskeyItem:
@@ -495,7 +521,11 @@ async def register_passkey(
     return _passkey_item(summary)
 
 
-@router.post("/passkeys/{passkey_id}/delete", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/passkeys/{passkey_id}/delete",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin_session)],
+)
 async def remove_passkey(passkey_id: UUID, request: Request, response: Response) -> Response:
     try:
         session_token, replacement = await _protect_stepped_up_mutation(request)

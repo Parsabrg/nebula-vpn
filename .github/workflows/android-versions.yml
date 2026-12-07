@@ -49,6 +49,8 @@ jobs:
       # for the emulators' x86_64.
       - name: Build the APK
         working-directory: apps/mobile
+        env:
+          NEBULA_ALLOW_DEBUG_SIGNED_RELEASE: "1"
         run: |
           flutter pub get
           flutter build apk --release --target-platform android-x64

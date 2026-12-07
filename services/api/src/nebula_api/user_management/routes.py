@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
 from nebula_api.accounts.service import AccountRequestService, ActivationNotReissued
+from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers, client_network_prefix
 from nebula_api.auth.redis_state import AuthStateUnavailable
@@ -44,13 +45,12 @@ _MUTATION_ROLES = frozenset({AdminRole.OWNER, AdminRole.OPERATOR})
 
 
 def _service(request: Request) -> UserManagementService:
-    service = getattr(request.app.state, "user_management_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="User management is temporarily unavailable",
-        )
-    return cast(UserManagementService, service)
+    return service_from(
+        request,
+        "user_management_service",
+        UserManagementService,
+        "User management is temporarily unavailable",
+    )
 
 
 def _raise_user_management_error(error: Exception) -> NoReturn:
@@ -190,13 +190,9 @@ async def list_users(
 
 
 def _usage(request: Request) -> UsageService:
-    service = getattr(request.app.state, "usage_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Traffic accounting is temporarily unavailable",
-        )
-    return cast(UsageService, service)
+    return service_from(
+        request, "usage_service", UsageService, "Traffic accounting is temporarily unavailable"
+    )
 
 
 @router.get("/{user_id}", response_model=UserDetailResponse)

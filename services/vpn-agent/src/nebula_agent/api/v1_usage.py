@@ -69,11 +69,14 @@ RELAY_CHECK_SECONDS = 3.0
 _LISTENING = (("tcp", "0A"), ("tcp6", "0A"), ("udp", "07"), ("udp6", "07"))
 
 
-def listening_ports(root: Path = Path("/proc/net")) -> list[int]:
-    """Every local port something listens on, TCP or UDP; /proc needs no privilege."""
+def listening_ports(root: Path = Path("/proc/net"), kind: str = "") -> list[int]:
+    """Every local port something listens on, TCP or UDP (or only `kind`,
+    "tcp" or "udp"); /proc needs no privilege."""
 
     ports: set[int] = set()
     for name, state in _LISTENING:
+        if not name.startswith(kind):
+            continue
         try:
             lines = (root / name).read_text().splitlines()[1:]
         except OSError:

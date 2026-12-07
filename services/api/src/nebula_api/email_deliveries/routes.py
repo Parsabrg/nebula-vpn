@@ -1,9 +1,8 @@
 """Read-only administrator email delivery status routes."""
 
-from typing import cast
+from fastapi import APIRouter, Query, Request, Response
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
-
+from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.email_deliveries.schemas import EmailDeliveryListItem, EmailDeliveryListResponse
@@ -17,13 +16,12 @@ router = APIRouter(prefix="/v1/admin/email-deliveries", tags=["admin-email-deliv
 
 
 def _service(request: Request) -> EmailDeliveryService:
-    service = getattr(request.app.state, "email_delivery_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Email delivery status is temporarily unavailable",
-        )
-    return cast(EmailDeliveryService, service)
+    return service_from(
+        request,
+        "email_delivery_service",
+        EmailDeliveryService,
+        "Email delivery status is temporarily unavailable",
+    )
 
 
 @router.get("/", response_model=EmailDeliveryListResponse)

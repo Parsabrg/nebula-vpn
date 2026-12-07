@@ -1,6 +1,8 @@
 import asyncio
+import base64
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
@@ -1409,3 +1411,176 @@ def test_request_peer_on_a_server_under_maintenance_says_so() -> None:
 
     with pytest.raises(ServerUnderMaintenance):
         asyncio.run(_request_peer(service))
+
+
+# --- active_xray_client: a subscription link's read without the agent ----
+
+
+async def _active_xray_client(service: ProvisioningService) -> Any:
+    return await service.active_xray_client(
+        user_id=USER_ID,
+        device_id=DEVICE_ID,
+        server_code="vps-1",
+        protocol_profile_code="vless-xhttp-tls",
+    )
+
+
+def _ss2022_response(**fields: object) -> ProvisionXrayClientResponse:
+    return _xray_provision_response(**fields).model_copy(  # type: ignore[arg-type]
+        update={
+            "protocol": "shadowsocks",
+            "method": "2022-blake3-aes-128-gcm",
+            "password": "U0VSVkVSS0VZ:dXNlcg==",
+        }
+    )
+
+
+def test_request_xray_client_keeps_the_agents_endpoint_without_the_clients_password() -> None:
+    capability = _capability()
+    session = make_session(_happy_fixtures({ServerProtocolCapability: capability}))
+    agent = FakeAgentClient(provision_xray=_ss2022_response())
+    service = make_service(session, agent_builder=_agent_builder(agent))
+
+    asyncio.run(_request_xray_client(service))
+
+    endpoint = capability.client_endpoint
+    assert endpoint["server_address"] == "vps1.example.com"
+    assert endpoint["password_server_key"] == "U0VSVkVSS0VZ"  # noqa: S105
+    assert "password" not in endpoint
+    assert capability.client_endpoint_at is not None
+
+
+def _active_fixtures(
+    keys: AuthKeyMaterial, client_uuid: UUID
+) -> tuple[dict[type, object | None], MagicMock]:
+    client = _xray_live_client()
+    capability = _capability()
+    capability.client_endpoint = {
+        "server_address": "vps1.example.com",
+        "port": 8445,
+        "sni": "vps1.example.com",
+        "transport": "raw",
+        "transport_security": "none",
+        "protocol": "shadowsocks",
+        "method": "2022-blake3-aes-128-gcm",
+        "password_server_key": "U0VSVkVSS0VZ",
+    }
+    capability.client_endpoint_at = datetime.now(UTC) - timedelta(hours=1)
+    fixtures = _happy_fixtures(
+        {
+            XrayClient: client,
+            DeviceProtocolCredential: _xray_credential_for(client, client_uuid, keys),
+            ServerProtocolCapability: capability,
+        }
+    )
+    return fixtures, client
+
+
+def test_active_xray_client_is_read_without_the_agent() -> None:
+    keys = _key_material()
+    client_uuid = uuid4()
+    fixtures, client = _active_fixtures(keys, client_uuid)
+    # The default builder fails the test if the agent is asked.
+    service = make_service(make_session(fixtures), key_material=keys)
+
+    result = asyncio.run(_active_xray_client(service))
+
+    assert result.client_id == client.id
+    assert result.uuid == client_uuid
+    assert result.port == 8445 and result.protocol == "shadowsocks"
+    # Shadowsocks-2022's user key is the client's UUID, rebuilt per client.
+    user_key = result.password.rpartition(":")[2]
+    assert result.password.startswith("U0VSVkVSS0VZ:")
+    assert UUID(bytes=base64.b64decode(user_key)) == client_uuid
+    assert client.state == ProvisioningState.ACTIVE.value
+
+
+def test_active_xray_client_is_none_when_the_agent_must_be_asked() -> None:
+    keys = _key_material()
+    overrides: list[dict[type, object | None]] = [
+        {ServerProtocolCapability: _capability()},  # nothing stored yet
+        {XrayClient: None},  # none, or none ACTIVE
+        {DeviceProtocolCredential: None},
+    ]
+    for override in overrides:
+        fixtures, _ = _active_fixtures(keys, uuid4())
+        fixtures.update(override)
+        service = make_service(make_session(fixtures), key_material=keys)
+        assert asyncio.run(_active_xray_client(service)) is None
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {Device: _device(state=LifecycleState.REVOKED)},
+        {UserServerAssignment: None},
+        {UserProtocolPermission: None},
+        {VPNServer: _server(state=ServerState.DISABLED.value)},
+    ],
+)
+def test_active_xray_client_keeps_every_access_check(override: dict[type, object]) -> None:
+    keys = _key_material()
+    fixtures, _ = _active_fixtures(keys, uuid4())
+    fixtures.update(override)
+    service = make_service(make_session(fixtures), key_material=keys)
+
+    with pytest.raises(ProvisioningRejected):
+        asyncio.run(_active_xray_client(service))
+
+
+def test_active_xray_client_refuses_a_credential_it_cannot_decrypt() -> None:
+    fixtures, _ = _active_fixtures(_key_material(), uuid4())
+    other_keys = replace(_key_material(), xray_encryption_keys={1: b"z" * 32})
+    service = make_service(make_session(fixtures), key_material=other_keys)
+
+    with pytest.raises(ProvisioningRejected):
+        asyncio.run(_active_xray_client(service))
+
+
+def test_a_stale_endpoint_is_answered_with_and_refreshed_once_afterwards() -> None:
+    keys = _key_material()
+    client_uuid = uuid4()
+    fixtures, _ = _active_fixtures(keys, client_uuid)
+    capability = cast(MagicMock, fixtures[ServerProtocolCapability])
+    capability.client_endpoint_at = datetime.now(UTC) - timedelta(hours=25)
+    agent = FakeAgentClient(provision_xray=_xray_provision_response(applied_generation=2))
+    service = make_service(
+        make_session(fixtures), agent_builder=_agent_builder(agent), key_material=keys
+    )
+
+    async def fetch_twice() -> tuple[Any, Any, int]:
+        first = await _active_xray_client(service)
+        second = await _active_xray_client(service)
+        # Answered before the agent is asked, and queued only once.
+        asked_before = len(agent.provision_xray_calls)
+        await asyncio.gather(*service._refreshes.values())
+        return first, second, asked_before
+
+    first, second, asked_before = asyncio.run(fetch_twice())
+
+    assert first.uuid == second.uuid == client_uuid
+    assert asked_before == 0
+    assert len(agent.provision_xray_calls) == 1
+    assert capability.client_endpoint["port"] == 8445
+    assert capability.client_endpoint_at > datetime.now(UTC) - timedelta(minutes=1)
+
+
+def test_a_failed_refresh_is_left_for_the_next_fetch(caplog: pytest.LogCaptureFixture) -> None:
+    keys = _key_material()
+    fixtures, _ = _active_fixtures(keys, uuid4())
+    cast(MagicMock, fixtures[ServerProtocolCapability]).client_endpoint_at = datetime.now(
+        UTC
+    ) - timedelta(hours=25)
+    agent = FakeAgentClient(provision_xray=AgentUnreachable("timed out"))
+    service = make_service(
+        make_session(fixtures), agent_builder=_agent_builder(agent), key_material=keys
+    )
+
+    async def fetch() -> Any:
+        result = await _active_xray_client(service)
+        await asyncio.gather(*service._refreshes.values())
+        return result
+
+    assert asyncio.run(fetch()) is not None
+    assert "refresh failed" in caplog.text
+    assert service._refreshes == {}

@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 from datetime import UTC, datetime
@@ -17,7 +18,7 @@ from nebula_api.auth.user_service import (
     DeviceLimitReached,
 )
 from nebula_api.devices.schemas import XrayClientResponse
-from nebula_api.provisioning.service import ProvisioningRejected
+from nebula_api.provisioning.service import ProvisioningRejected, RequestXrayClientResult
 from nebula_api.servers.service import AvailableProfileEntry, AvailableServerEntry
 from nebula_api.settings import Settings
 from nebula_api.subscription import share_link
@@ -336,3 +337,94 @@ def test_a_build_counts_once_and_its_protocols_not_again(monkeypatch: pytest.Mon
     subscription._cache.clear()
     builds.allowed = 1
     assert client.get(f"/v1/sub/{_SECRET}").status_code == 429
+
+
+class _TwoServers:
+    async def list_available_servers(
+        self, _user_id: UUID, *, include_maintenance: bool
+    ) -> list[AvailableServerEntry]:
+        def server(code: str) -> AvailableServerEntry:
+            return AvailableServerEntry(
+                code=code,
+                display_name=code,
+                public_host=f"{code}.example.org",
+                profiles=[
+                    AvailableProfileEntry(
+                        code=profile,
+                        display_name=profile,
+                        protocol_id=_ID,
+                        protocol_code="vless",
+                        ad_block=False,
+                    )
+                    for profile in ("vless-reality", "vless-xhttp")
+                ],
+            )
+
+        return [server("germany"), server("netherlands")]
+
+
+class _Provisioning(_Builds):
+    """Active credentials for the profiles in [active]; the rest are applied
+    on the agent, which takes a moment each."""
+
+    def __init__(self, active: set[str]) -> None:
+        super().__init__()
+        self.active = active
+        self.applied: list[str] = []
+        self.applying = 0
+        self.most_at_once = 0
+
+    def _result(self) -> RequestXrayClientResult:
+        return RequestXrayClientResult(
+            client_id=_ID,
+            uuid=_ID,
+            server_address="de.example.org",
+            port=443,
+            sni="de.example.org",
+            transport="raw",
+            transport_security="tls",
+            path=None,
+            service_name=None,
+            obfs_password=None,
+            ad_block=False,
+        )
+
+    async def active_xray_client(self, **kwargs: str) -> RequestXrayClientResult | None:
+        return self._result() if kwargs["protocol_profile_code"] in self.active else None
+
+    async def request_xray_client(self, **kwargs: object) -> RequestXrayClientResult:
+        assert kwargs["rate_limited"] is False
+        self.applied.append(f"{kwargs['server_code']}/{kwargs['protocol_profile_code']}")
+        self.applying += 1
+        self.most_at_once = max(self.most_at_once, self.applying)
+        await asyncio.sleep(0.05)
+        self.applying -= 1
+        return self._result()
+
+    async def dns_profile_for(self, **_: object) -> str:
+        return "default"
+
+
+def _client_with(provisioning: _Provisioning) -> TestClient:
+    client = _client(account=_account())
+    app = client.app
+    app.state.server_discovery_service = _TwoServers()  # type: ignore[attr-defined]
+    app.state.provisioning_service = provisioning  # type: ignore[attr-defined]
+    subscription._cache.clear()
+    return client
+
+
+def test_active_credentials_are_listed_without_asking_any_agent() -> None:
+    provisioning = _Provisioning(active={"vless-reality", "vless-xhttp"})
+    answer = _client_with(provisioning).get(f"/v1/sub/{_SECRET}")
+    assert answer.status_code == 200
+    assert len(base64.b64decode(answer.text).decode().splitlines()) == 4
+    assert provisioning.applied == []
+
+
+def test_missing_credentials_are_applied_on_both_servers_at_once() -> None:
+    provisioning = _Provisioning(active={"vless-reality"})
+    answer = _client_with(provisioning).get(f"/v1/sub/{_SECRET}")
+    assert len(base64.b64decode(answer.text).decode().splitlines()) == 4
+    assert sorted(provisioning.applied) == ["germany/vless-xhttp", "netherlands/vless-xhttp"]
+    assert provisioning.most_at_once == 2

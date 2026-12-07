@@ -1,0 +1,50 @@
+"use server";
+
+import { type ActionResult, toActionResult } from "@/lib/api/action-result";
+import { apiFetch } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/http-error";
+
+export interface ProtocolsChoice {
+  /** The protocols to have on, each with its port; the rest go off. */
+  protocols: Record<string, number>;
+  wg_port: number;
+  hop: string;
+}
+
+const REASONS: Record<string, string> = {
+  server_unreachable:
+    "The server did not answer. Check it is up under Server health, then try again.",
+  agent_too_old:
+    "This server's agent is older than this panel. Update the server (sudo ./install.sh --update), then try again.",
+};
+
+/** Sent to the server, whose installer makes the change in a few minutes. */
+export async function setServerProtocols(
+  serverId: string,
+  choice: ProtocolsChoice,
+): Promise<ActionResult<{ job: string }>> {
+  try {
+    return {
+      ok: true,
+      data: await apiFetch<{ job: string }>(
+        `/v1/admin/vpn-servers/${encodeURIComponent(serverId)}/protocols`,
+        { method: "POST", body: choice },
+      ),
+    };
+  } catch (error) {
+    // The server says what it refused (a port in use, two on one port):
+    // the admin can act on that, not on "Something went wrong".
+    if (
+      error instanceof ApiError &&
+      error.code &&
+      [409, 422, 502, 503].includes(error.status)
+    ) {
+      return {
+        ok: false,
+        code: "conflict",
+        message: REASONS[error.code] ?? error.code,
+      };
+    }
+    return toActionResult(Promise.reject(error));
+  }
+}

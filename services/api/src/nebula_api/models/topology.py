@@ -394,6 +394,12 @@ class ServerProtocolCapability(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     validated_profile_version: Mapped[str | None] = mapped_column(String(32))
     capacity_limit: Mapped[int | None] = mapped_column(Integer)
+    # What the server's agent last told a client of this profile to dial
+    # (address, port, SNI, public keys; no client's own secret), and when.
+    # A subscription link reuses it for credentials that are already active
+    # instead of applying each of them again.
+    client_endpoint: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    client_endpoint_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     def __repr__(self) -> str:
         return (

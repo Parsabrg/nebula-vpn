@@ -28,6 +28,21 @@ val keystoreProperties = Properties().apply {
 }
 val hasReleaseSigning = keystoreProperties.getProperty("storeFile") != null
 
+// A release build without the release key is debug-signed, which any copy of
+// the Android SDK can forge (review S-08). That is only allowed when asked for
+// by name, as CI does for its -tosign builds, so a release machine that lost
+// its key fails here instead of quietly producing a forgeable APK.
+val allowDebugSignedRelease = System.getenv("NEBULA_ALLOW_DEBUG_SIGNED_RELEASE") == "1"
+if (!hasReleaseSigning && !allowDebugSignedRelease &&
+    gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+) {
+    throw GradleException(
+        "No release key found (NEBULA_KEY_PROPERTIES, ~/.nebula-release/key.properties " +
+            "or android/key.properties). Set NEBULA_ALLOW_DEBUG_SIGNED_RELEASE=1 to build " +
+            "a debug-signed release APK that is not for distribution."
+    )
+}
+
 // A release build may carry the address of one deployment; if it does, that
 // address must be https, or the build stops here with the fix in the message
 // rather than shipping an app that sends credentials in the clear.
@@ -117,9 +132,9 @@ android {
             // device's traffic, that is the signature check doing nothing at
             // all -- hence a real key, which only the release machine has.
             //
-            // Falls back to debug signing when that key is absent so a clone
-            // or CI can still build; such a build installs and runs, but is
-            // not distributable.
+            // Falls back to debug signing only when that key is absent and
+            // NEBULA_ALLOW_DEBUG_SIGNED_RELEASE=1 (see above); such a build
+            // installs and runs, but is not distributable.
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
