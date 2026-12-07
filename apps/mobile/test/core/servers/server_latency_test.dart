@@ -12,6 +12,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/servers/server_latency.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
+import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
 import 'package:nebula_mobile/l10n/app_localizations.dart';
 
 AvailableProfile _profile({
@@ -181,7 +182,11 @@ void main() {
       // drops a tail element, and a dropped server is one the picker would
       // show as unmeasured forever.
       final List<AvailableServer> servers = <AvailableServer>[
-        for (int index = 0; index < kLatencyConcurrency * 2 + 1; index++)
+        for (
+          int index = 0;
+          index < AdvancedSettings.defaultTestConcurrency * 2 + 1;
+          index++
+        )
           _server(
             'server-$index',
             profiles: <AvailableProfile>[

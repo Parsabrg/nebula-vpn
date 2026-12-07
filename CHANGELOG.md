@@ -15,6 +15,19 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Android release APKs are obfuscated. A release build with no release key now stops with an
   error instead of quietly signing with the debug key; CI opts in to debug signing for its
   to-be-signed APKs.
+- New server picker: Fastest at the top picks the best server and protocol when you connect,
+  from a quick test of every server and what has worked on this device; it stays on that server
+  until you connect again. Every location shows its country's flag and one name in your language
+  (a server called "iran" and one called "Tehran" both read Iran; relays read "Germany, via Iran"),
+  with signal bars and the round trip. Long lists get a search field; protocols sit under Advanced.
+- Home says Off once, without the amber dot, and shows the place it will connect to in the middle
+  of the screen.
+- Advanced settings: Tests at once sets how many servers or configs a test checks together
+  (1-32, 8 by default), as in v2rayNG.
+- Appearance: a colour wheel beside the accent presets. Any colour can be picked; it is adjusted
+  just enough to keep text readable in light and dark themes. Lime is the new default accent.
+- WARP: Connection details show the exit country and address while connected through WARP, and
+  Leave outside Iran can pick Psiphon's exit country (Automatic by default).
 - Windows and Linux: after sleep the app could show Off over a VPN that was still connected, and
   could not pick it back up. A moment's adapter reading no longer ends a tunnel whose engine still
   runs, a failed check is not read as the tunnel gone, and a tunnel the app does end is stopped,

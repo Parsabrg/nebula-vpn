@@ -9,6 +9,7 @@ import 'package:nebula_mobile/core/diagnostics/server_reach.dart';
 import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/network/api_client.dart';
 import 'package:nebula_mobile/core/network/api_exception.dart';
+import 'package:nebula_mobile/core/servers/server_latency.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/settings/advanced_settings_controller.dart';
 import 'package:nebula_mobile/core/settings/locale_controller.dart';
@@ -889,6 +890,7 @@ void main() {
   group('local proxy mode', _localProxyModeTests);
   group('Cancel while connecting', _cancelTests);
   group('on a hostile network', _hostileNetworkTests);
+  _fastestTests();
 
   group('DevicesController.load', () {
     test('populates servers on success', () async {
@@ -5374,4 +5376,113 @@ Future<void> _untilOff(ProviderContainer container, Duration interval) async {
     }
     await Future<void>.delayed(interval);
   }
+}
+
+void _fastestTests() {
+  group('Fastest', () {
+    AvailableServer server(String code, String name) => AvailableServer(
+      code: code,
+      displayName: name,
+      publicHost: '$code.example.test',
+      profiles: const <AvailableProfile>[
+        AvailableProfile(
+          code: 'vless-xhttp-tls',
+          displayName: 'XHTTP',
+          protocolId: 'p-1',
+          protocolCode: 'vless',
+          adBlock: false,
+        ),
+      ],
+    );
+
+    Future<void> seed(
+      ProviderContainer container,
+      Map<String, int> milliseconds,
+    ) async => container
+        .read(serverLatencyProvider.notifier)
+        .seed(
+          ServerLatencyState(
+            results: <String, ServerLatency>{
+              for (final MapEntry<String, int> e in milliseconds.entries)
+                e.key: ServerLatency.reachable(e.value),
+            },
+            measuredAt: DateTime.now(),
+            network: await networkFingerprint(),
+          ),
+        );
+
+    test(
+      'a server leaving the country beats a nearer one inside Iran',
+      () async {
+        late ProviderContainer container;
+        String? current() =>
+            container.read(devicesControllerProvider).selectedServerCode;
+        final harness = _harness(
+          tunnelCarries: (_, {bool slow = false}) async => true,
+          // Inside Iran data moves but YouTube never answers.
+          tunnelMovesData: (_) async => current() == 'de-1',
+          tunnelMovesBulkData: (_) async => true,
+        );
+        container = harness.container;
+        addTearDown(container.dispose);
+        harness.repository.servers = <AvailableServer>[
+          server('ir-1', 'Tehran'),
+          server('de-1', 'Germany'),
+        ];
+        harness.repository.requestXrayClientResult = _xrayClientResult();
+        final DevicesController notifier = container.read(
+          devicesControllerProvider.notifier,
+        );
+        await notifier.load();
+        notifier.chooseFastest();
+        await seed(container, <String, int>{'ir-1': 20, 'de-1': 180});
+
+        await notifier.connect(_deviceId);
+
+        final DevicesState state = container.read(devicesControllerProvider);
+        expect(state.tunnelEstablished, isTrue);
+        expect(state.selectedServerCode, 'de-1');
+        expect(state.autoServer, isTrue);
+      },
+    );
+
+    test('a reconnect for a changed setting stays on the server in use; '
+        'choosing a server by hand ends Fastest', () async {
+      final InMemorySelectionStore selections = InMemorySelectionStore();
+      final harness = _harness(selections: selections);
+      final ProviderContainer container = harness.container;
+      addTearDown(container.dispose);
+      harness.repository.servers = <AvailableServer>[
+        server('ir-1', 'Tehran'),
+        server('de-1', 'Germany'),
+      ];
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      final DevicesController notifier = container.read(
+        devicesControllerProvider.notifier,
+      );
+      await notifier.load();
+      notifier.chooseFastest();
+      expect(selections.readAutoServer(), isTrue);
+      await seed(container, <String, int>{'de-1': 20, 'ir-1': 180});
+      await notifier.connect(_deviceId);
+      expect(
+        container.read(devicesControllerProvider).selectedServerCode,
+        'de-1',
+      );
+
+      // Now Tehran would rank first; a settings reconnect must not move.
+      await seed(container, <String, int>{'ir-1': 5, 'de-1': 400});
+      await container
+          .read(advancedSettingsControllerProvider.notifier)
+          .setBlockAds(enabled: true);
+      await pumpEventQueue(times: 50);
+      final DevicesState after = container.read(devicesControllerProvider);
+      expect(after.selectedServerCode, 'de-1');
+      expect(after.tunnelEstablished, isTrue);
+
+      notifier.selectServer('ir-1');
+      expect(container.read(devicesControllerProvider).autoServer, isFalse);
+      expect(selections.readAutoServer(), isFalse);
+    });
+  });
 }

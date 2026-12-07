@@ -7,7 +7,7 @@ import '../../theme/look.dart';
 import 'nebula_surface.dart';
 
 /// The Connect screen's status: an eyebrow with a status dot and the
-/// server, the display title, and a sub-line. Bare on Minimal, a container
+/// server (left out when empty), the display title, and a sub-line. Bare on Minimal, a container
 /// on Liquid glass and Soft cards, an accent-tinted card on Expressive.
 class NebulaStatusHero extends StatelessWidget {
   const NebulaStatusHero({
@@ -38,41 +38,44 @@ class NebulaStatusHero extends StatelessWidget {
     final Widget column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: dotColor,
-                shape: BoxShape.circle,
+        // No eyebrow, no dot: a state with nothing to add to its word.
+        if (eyebrow.isNotEmpty) ...<Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                minimal ? upperCaseFor(context, eyebrow) : eyebrow,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: minimal
-                    ? TextStyle(
-                        fontFamily: 'GeistMono',
-                        fontSize: 12,
-                        height: 16 / 12,
-                        letterSpacing: 1.2,
-                        color: p.textMuted,
-                      )
-                    : TextStyle(
-                        fontSize: 14,
-                        height: 20 / 14,
-                        fontWeight: FontWeight.w500,
-                        color: p.textMuted,
-                      ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  minimal ? upperCaseFor(context, eyebrow) : eyebrow,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: minimal
+                      ? TextStyle(
+                          fontFamily: 'GeistMono',
+                          fontSize: 12,
+                          height: 16 / 12,
+                          letterSpacing: 1.2,
+                          color: p.textMuted,
+                        )
+                      : TextStyle(
+                          fontSize: 14,
+                          height: 20 / 14,
+                          fontWeight: FontWeight.w500,
+                          color: p.textMuted,
+                        ),
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
         Semantics(
           header: true,
           liveRegion: true,
@@ -410,12 +413,7 @@ class _NebulaFieldState extends State<NebulaField> {
       NebulaLook.glass => BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: bad
-              ? p.redText
-              : (p.isDark ? const Color(0x24FFFFFF) : const Color(0xE6FFFFFF)),
-          width: bad ? 2 : 1,
-        ),
+        border: Border.all(color: bad ? p.redText : p.film, width: bad ? 2 : 1),
       ),
       NebulaLook.expressive => BoxDecoration(
         color: p.subtle,
@@ -426,9 +424,7 @@ class _NebulaFieldState extends State<NebulaField> {
         color: p.surface,
         borderRadius: BorderRadius.circular(p.radiusSm + 4),
         border: Border.all(
-          color: bad
-              ? p.redText
-              : (p.isDark ? p.hairline : const Color(0xFFDCDDE4)),
+          color: bad ? p.redText : p.fieldEdge,
           width: bad ? 2 : 1,
         ),
       ),

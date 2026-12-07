@@ -14,7 +14,7 @@ void main() {
     int pairs = 0;
     for (final NebulaLook look in NebulaLook.values) {
       for (final Brightness brightness in Brightness.values) {
-        for (final NebulaAccent accent in NebulaAccent.values) {
+        for (final (NebulaAccent accent, Color? custom) in _accents) {
           for (final bool solid in <bool>[false, true]) {
             if (solid && look != NebulaLook.glass) {
               continue;
@@ -23,10 +23,12 @@ void main() {
               look: look,
               brightness: brightness,
               accent: accent,
+              customAccent: custom,
               reduceTransparency: solid,
             );
             final String name =
-                '${look.name}${solid ? '/solid' : ''} ${brightness.name} ${accent.name}';
+                '${look.name}${solid ? '/solid' : ''} ${brightness.name} '
+                '${custom == null ? accent.name : custom.toARGB32().toRadixString(16)}';
             final Map<String, Color> grounds = <String, Color>{
               'canvas': p.canvas,
               'surface': _over(p.surface, p.canvas),
@@ -83,7 +85,7 @@ void main() {
     expect(failures, isEmpty, reason: failures.join('\n'));
   });
 
-  test('the default palettes are Minimal and blue, as resolved', () {
+  test('the default palettes are Minimal and lime, as resolved', () {
     for (final (NebulaPalette fixed, Brightness b)
         in <(NebulaPalette, Brightness)>[
           (NebulaPalette.dark, Brightness.dark),
@@ -103,6 +105,21 @@ void main() {
     }
   });
 }
+
+/// Every preset, then colours from the wheel round the hue circle at full
+/// and half saturation, and the extremes: black, white, a mid grey.
+final List<(NebulaAccent, Color?)> _accents = <(NebulaAccent, Color?)>[
+  for (final NebulaAccent accent in NebulaAccent.values) (accent, null),
+  for (int hue = 0; hue < 360; hue += 30)
+    for (final double saturation in <double>[1, 0.5])
+      (
+        NebulaAccent.lime,
+        HSVColor.fromAHSV(1, hue.toDouble(), saturation, 1).toColor(),
+      ),
+  (NebulaAccent.lime, const Color(0xFF000000)),
+  (NebulaAccent.lime, const Color(0xFFFFFFFF)),
+  (NebulaAccent.lime, const Color(0xFF808080)),
+];
 
 Color _over(Color fg, Color bg) {
   final double a = fg.a;

@@ -83,6 +83,31 @@ const LocalProxy _localProxy = LocalProxy(
 );
 
 void main() {
+  group('tests at once', () {
+    test(
+      'survives a restart, and a stored value out of range is clamped',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final SharedPreferences preferences =
+            await SharedPreferences.getInstance();
+        final SharedPreferencesAdvancedSettingsStore store =
+            SharedPreferencesAdvancedSettingsStore(preferences);
+        expect(store.read().testConcurrency, 8);
+
+        await store.write(
+          AdvancedSettings.defaults.copyWith(testConcurrency: 3),
+        );
+        expect(store.read().testConcurrency, 3);
+
+        await preferences.setInt('nebula.test_concurrency', 500);
+        expect(
+          store.read().testConcurrency,
+          AdvancedSettings.maxTestConcurrency,
+        );
+      },
+    );
+  });
+
   group('local proxy settings', () {
     test('mode and port survive a restart', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});

@@ -6,6 +6,7 @@ import 'package:nebula_mobile/core/servers/server_latency.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/selection_store.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
+import 'package:nebula_mobile/core/widgets/country_flag.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_rows.dart';
 import 'package:nebula_mobile/features/connect/servers_screen.dart';
 import 'package:nebula_mobile/features/devices/devices_controller.dart';
@@ -164,37 +165,55 @@ void main() {
     });
   });
 
-  testWidgets('lists every permitted server with its protocol count', (
+  testWidgets('lists every location by country, with its flag', (
     WidgetTester tester,
   ) async {
     await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
 
-    expect(find.text('2 PERMITTED'), findsOneWidget);
-    expect(find.text('Frankfurt'), findsOneWidget);
-    expect(find.text('3 protocols'), findsOneWidget);
+    // A city or a lower-case name in the panel reads as the country.
+    expect(find.text('Germany'), findsOneWidget);
+    expect(find.text('Finland'), findsOneWidget);
+    expect(find.byType(CountryFlag), findsNWidgets(2));
+    // No count over the list: "5 permitted" sat above six entries.
+    expect(find.textContaining('PERMITTED'), findsNothing);
     // The server's code means nothing to the reader; the name says it.
     expect(find.textContaining('de-fra-1'), findsNothing);
   });
 
-  testWidgets('a server with one protocol is not "1 protocols"', (
+  testWidgets('Fastest sits on top and needs no protocol', (
     WidgetTester tester,
   ) async {
     await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
-    expect(find.text('1 protocol'), findsOneWidget);
+
+    expect(
+      tester.getTopLeft(find.text('Fastest')).dy,
+      lessThan(tester.getTopLeft(find.text('Germany')).dy),
+    );
+    await tester.tap(find.text('Germany'));
+    await tester.pumpAndSettle();
+    expect(find.text('Advanced'), findsOneWidget);
+
+    await tester.tap(find.text('Fastest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use Fastest'), findsOneWidget);
+    expect(find.text('Advanced'), findsNothing);
   });
 
-  testWidgets('choosing a server shows that server\'s protocols', (
+  testWidgets('the protocols are folded under Advanced', (
     WidgetTester tester,
   ) async {
     await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
 
-    await tester.tap(find.text('Frankfurt'));
+    await tester.tap(find.text('Germany'));
     await tester.pumpAndSettle();
+    expect(find.byType(Radio<String>), findsNothing);
+    expect(find.text('Use Germany'), findsOneWidget);
 
-    expect(find.text('PROTOCOL · FRANKFURT'), findsOneWidget);
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    expect(find.text('PROTOCOL · GERMANY'), findsOneWidget);
     // Automatic first, then the server's three.
-    expect(find.byType(Radio<String>), findsNWidgets(2 + 4));
-    expect(find.text('Use Frankfurt'), findsOneWidget);
+    expect(find.byType(Radio<String>), findsNWidgets(4));
   });
 
   testWidgets('switching servers clears a protocol the new one lacks', (
@@ -205,48 +224,78 @@ void main() {
     // server does not serve.
     await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
 
-    await tester.tap(find.text('Frankfurt'));
+    await tester.tap(find.text('Germany'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('vless-xhttp'));
     await tester.pumpAndSettle();
 
     bool chosen(String label) =>
         tester
-            .widget<NebulaRow>(find.widgetWithText(NebulaRow, label))
+            .widget<NebulaRow>(find.widgetWithText(NebulaRow, label).last)
             .selected ??
         false;
     expect(chosen('vless-xhttp'), isTrue);
 
-    await tester.tap(find.text('Helsinki'));
+    await tester.tap(find.text('Finland'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(Radio<String>), findsNWidgets(2 + 2));
+    expect(find.byType(Radio<String>), findsNWidgets(2));
     expect(chosen('wireguard'), isFalse);
     // The app chooses until the person does.
     expect(chosen('Automatic'), isTrue);
   });
 
-  testWidgets('the action names the server it will use', (
+  testWidgets('the action names the location it will use', (
     WidgetTester tester,
   ) async {
     await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
-    await tester.tap(find.text('Helsinki'));
+    await tester.tap(find.text('Finland'));
     await tester.pumpAndSettle();
-    expect(find.text('Use Helsinki'), findsOneWidget);
+    expect(find.text('Use Finland'), findsOneWidget);
+  });
+
+  testWidgets('a long list can be searched', (WidgetTester tester) async {
+    final List<AvailableServer> many = <AvailableServer>[
+      for (final String name in <String>[
+        'Frankfurt',
+        'Helsinki',
+        'Amsterdam',
+        'Paris',
+        'Warsaw',
+        'Stockholm',
+        'Tehran',
+      ])
+        AvailableServer(
+          code: name,
+          displayName: name,
+          publicHost: 'x.example.org',
+          profiles: <AvailableProfile>[_profile('wireguard', 'wireguard')],
+        ),
+    ];
+    await _pump(tester, many);
+
+    await tester.enterText(find.byType(TextField), 'swe');
+    await tester.pumpAndSettle();
+    expect(find.text('Sweden'), findsOneWidget);
+    expect(find.text('France'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'zz');
+    await tester.pumpAndSettle();
+    expect(find.text('No location matches that name'), findsOneWidget);
   });
 
   testWidgets('no latency is shown until something has been measured', (
     WidgetTester tester,
   ) async {
-    // The design puts a figure here, and the list is useful without one.
-    // Filling it in before anybody asked would make a number that was never
-    // measured look measured.
+    // Filling a figure in before anybody asked would make a number that was
+    // never measured look measured.
     await _pump(tester, <AvailableServer>[_frankfurt]);
 
     expect(find.textContaining('ms'), findsNothing);
-    // One for the servers, one for the protocols of the server chosen: a
-    // single server is chosen for the person.
-    expect(find.text('Test'), findsNWidgets(2));
+    // The protocols' own test stays folded under Advanced.
+    expect(find.text('Test'), findsOneWidget);
   });
 
   testWidgets('readings are shown and the fastest is listed first', (
@@ -264,8 +313,8 @@ void main() {
     expect(find.text('210 ms'), findsOneWidget);
     expect(find.text('35 ms'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('Helsinki')).dy,
-      lessThan(tester.getTopLeft(find.text('Frankfurt')).dy),
+      tester.getTopLeft(find.text('Finland')).dy,
+      lessThan(tester.getTopLeft(find.text('Germany')).dy),
     );
     expect(find.text('Test again'), findsOneWidget);
   });
@@ -284,11 +333,11 @@ void main() {
       },
     );
 
-    expect(find.text('Helsinki'), findsOneWidget);
+    expect(find.text('Finland'), findsOneWidget);
     expect(find.text('no answer'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('Frankfurt')).dy,
-      lessThan(tester.getTopLeft(find.text('Helsinki')).dy),
+      tester.getTopLeft(find.text('Germany')).dy,
+      lessThan(tester.getTopLeft(find.text('Finland')).dy),
     );
   });
 

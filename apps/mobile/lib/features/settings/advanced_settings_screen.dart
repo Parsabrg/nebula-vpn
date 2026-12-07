@@ -84,11 +84,26 @@ class AdvancedSettingsScreen extends ConsumerWidget {
             ),
             if (settings.muxEnabled)
               _ConcurrencyRow(
+                title: text.streams,
                 value: settings.muxConcurrency,
+                max: 128,
                 onChanged: controller.setMuxConcurrency,
               ),
           ],
         ),
+        NebulaSectionLabel(text.sectionTesting),
+        NebulaRowGroup(
+          children: <Widget>[
+            _ConcurrencyRow(
+              title: text.testsAtOnce,
+              value: settings.testConcurrency,
+              min: AdvancedSettings.minTestConcurrency,
+              max: AdvancedSettings.maxTestConcurrency,
+              onChanged: controller.setTestConcurrency,
+            ),
+          ],
+        ),
+        note(text.testsAtOnceNote),
         NebulaSectionLabel(text.sectionDomainMatching),
         NebulaSegmented<SniffingMode>(
           semanticsLabel: text.readHostnames,
@@ -241,23 +256,33 @@ class _DnsRow extends StatelessWidget {
 }
 
 class _ConcurrencyRow extends StatelessWidget {
-  const _ConcurrencyRow({required this.value, required this.onChanged});
+  const _ConcurrencyRow({
+    required this.title,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+    this.min = 1,
+  });
 
+  final String title;
   final int value;
+  final int min;
+  final int max;
   final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final NebulaPalette palette = context.palette;
     return NebulaRow(
-      title: AppText.of(context).streams,
+      title: title,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           IconButton(
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             icon: Icon(Icons.remove, color: palette.textMuted),
-            onPressed: value > 1 ? () => onChanged(value - 1) : null,
+            tooltip: AppText.of(context).decrease,
+            onPressed: value > min ? () => onChanged(value - 1) : null,
           ),
           SizedBox(
             width: 32,
@@ -273,7 +298,8 @@ class _ConcurrencyRow extends StatelessWidget {
           IconButton(
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             icon: Icon(Icons.add, color: palette.textMuted),
-            onPressed: value < 128 ? () => onChanged(value + 1) : null,
+            tooltip: AppText.of(context).increase,
+            onPressed: value < max ? () => onChanged(value + 1) : null,
           ),
         ],
       ),

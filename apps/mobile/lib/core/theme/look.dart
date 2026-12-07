@@ -18,7 +18,12 @@ enum NebulaLook {
 /// The accent marks the primary action, the current selection, focus rings
 /// and switches that are on -- nothing else (§1.2). [dark] is the value on a
 /// dark background, [light] on a light one (§2).
+///
+/// Lime is the default: a colour of Nebula's own rather than the blue and
+/// violet most VPN apps share. Any other colour is a custom accent
+/// ([AppearanceChoice.customAccent]).
 enum NebulaAccent {
+  lime(Color(0xFFC5E36B), Color(0xFF4D6600)),
   blue(Color(0xFF8CA4FF), Color(0xFF2A46BE)),
   violet(Color(0xFFB79CFF), Color(0xFF6D3FD1)),
   teal(Color(0xFF4FD1C5), Color(0xFF0F6E66)),
@@ -35,7 +40,7 @@ enum NebulaAccent {
 
   static NebulaAccent parse(String? name) => NebulaAccent.values.firstWhere(
     (NebulaAccent accent) => accent.name == name,
-    orElse: () => NebulaAccent.blue,
+    orElse: () => NebulaAccent.lime,
   );
 }
 
@@ -45,13 +50,19 @@ enum NebulaAccent {
 class AppearanceChoice {
   const AppearanceChoice({
     this.look = NebulaLook.minimal,
-    this.accent = NebulaAccent.blue,
+    this.accent = NebulaAccent.lime,
     this.reduceTransparency = false,
+    this.customAccent,
   });
 
   final NebulaLook look;
   final NebulaAccent accent;
   final bool reduceTransparency;
+
+  /// A colour picked on the wheel; null for the preset [accent]. The palette
+  /// derives from it and moves its lightness until text on it and in it
+  /// reads at WCAG AA (contrast.dart, fitAccent).
+  final Color? customAccent;
 
   static const AppearanceChoice defaults = AppearanceChoice();
 
@@ -59,10 +70,12 @@ class AppearanceChoice {
     NebulaLook? look,
     NebulaAccent? accent,
     bool? reduceTransparency,
+    Color? Function()? customAccent,
   }) => AppearanceChoice(
     look: look ?? this.look,
     accent: accent ?? this.accent,
     reduceTransparency: reduceTransparency ?? this.reduceTransparency,
+    customAccent: customAccent == null ? this.customAccent : customAccent(),
   );
 
   @override
@@ -70,8 +83,10 @@ class AppearanceChoice {
       other is AppearanceChoice &&
       other.look == look &&
       other.accent == accent &&
-      other.reduceTransparency == reduceTransparency;
+      other.reduceTransparency == reduceTransparency &&
+      other.customAccent == customAccent;
 
   @override
-  int get hashCode => Object.hash(look, accent, reduceTransparency);
+  int get hashCode =>
+      Object.hash(look, accent, reduceTransparency, customAccent);
 }

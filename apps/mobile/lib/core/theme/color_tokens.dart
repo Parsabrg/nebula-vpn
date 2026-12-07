@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'contrast.dart';
 import 'look.dart';
 
 /// The app's colours, radii and surfaces for one look, mode and accent, as a
@@ -129,7 +130,7 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
   bool get isDark =>
       ThemeData.estimateBrightnessForColor(canvas) == Brightness.dark;
 
-  /// Minimal, dark, blue: the default.
+  /// Minimal, dark, lime: the default.
   static const NebulaPalette dark = NebulaPalette(
     bg: Color(0xFF0B0B0F),
     surface: Color(0xFF14141A),
@@ -139,8 +140,8 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
     textPrimary: Color(0xFFEDEDF2),
     textMax: Color(0xFFEDEDF2),
     textMuted: Color(0xFF9A9AA6),
-    blue: Color(0xFF8CA4FF),
-    blueText: Color(0xFF8CA4FF),
+    blue: Color(0xFFC5E36B),
+    blueText: Color(0xFFC5E36B),
     onAccent: Color(0xFF0B0B0F),
     amber: Color(0xFFE8B24A),
     amberText: Color(0xFFE8B24A),
@@ -161,7 +162,7 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
     solidPanels: false,
   );
 
-  /// Minimal, light, blue.
+  /// Minimal, light, lime.
   static const NebulaPalette light = NebulaPalette(
     bg: Color(0xFFF7F7F9),
     surface: Color(0xFFFFFFFF),
@@ -171,8 +172,8 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
     textPrimary: Color(0xFF101014),
     textMax: Color(0xFF101014),
     textMuted: Color(0xFF55555F),
-    blue: Color(0xFF2A46BE),
-    blueText: Color(0xFF2A46BE),
+    blue: Color(0xFF4D6600),
+    blueText: Color(0xFF4D6600),
     onAccent: Color(0xFFFFFFFF),
     amber: Color(0xFF8A5A00),
     amberText: Color(0xFF8A5A00),
@@ -198,11 +199,12 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
   factory NebulaPalette.resolve({
     required NebulaLook look,
     required Brightness brightness,
-    NebulaAccent accent = NebulaAccent.blue,
+    NebulaAccent accent = NebulaAccent.lime,
+    Color? customAccent,
     bool reduceTransparency = false,
   }) {
     final bool dark = brightness == Brightness.dark;
-    final Color a = accent.on(brightness);
+    final Color preset = accent.on(brightness);
     final Color onA = dark ? const Color(0xFF0B0B0F) : const Color(0xFFFFFFFF);
     final Color ok = dark ? const Color(0xFF6FD3A0) : const Color(0xFF12703F);
     final Color warn = dark ? const Color(0xFFE8B24A) : const Color(0xFF8A5A00);
@@ -279,10 +281,10 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
                 // at 90% and 50%: at full strength accent, warning, OK and
                 // danger text fell below 4.5:1 where a glow is brightest
                 // (test/core/theme/contrast_test.dart).
-                first: dark ? const Color(0x496E8BFF) : const Color(0x338CA4FF),
-                second: dark
-                    ? const Color(0x2EB06EFF)
-                    : const Color(0x29D2AAFF),
+                // From the accent, so a picked colour tints the glass too;
+                // the second glow a third of the wheel round from it.
+                first: _glow(customAccent ?? accent.dark, dark, 0),
+                second: _glow(customAccent ?? accent.dark, dark, 120),
               );
       case NebulaLook.soft:
         p = dark
@@ -332,6 +334,27 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
         r = const <double>[12, 20, 28, 26];
     }
 
+    // A colour from the wheel, moved to the lightness that reads on every
+    // ground this look draws: canvas, panel, dialog, and a glow at its
+    // brightest. The presets are tuned by hand (contrast_test.dart).
+    final Color a = customAccent == null
+        ? preset
+        : fitAccent(
+            customAccent,
+            <Color>[
+              p.bg,
+              over(p.surface, p.bg),
+              p.dialog,
+              if (backdrop != null) ...<Color>[
+                over(backdrop.first, p.bg),
+                over(p.surface, over(backdrop.first, p.bg)),
+                over(backdrop.second, p.bg),
+                over(p.surface, over(backdrop.second, p.bg)),
+              ],
+            ],
+            onAccent: onA,
+            dark: dark,
+          );
     return NebulaPalette(
       bg: backdrop != null ? Colors.transparent : p.bg,
       surface: p.surface,
@@ -554,4 +577,64 @@ extension NebulaPaletteAccess on BuildContext {
             ? NebulaPalette.dark
             : NebulaPalette.light);
   }
+}
+
+/// A glass glow in [c]'s hue, turned [degrees] round the wheel, at a fixed
+/// lightness and strength: how bright the accent itself is must not decide
+/// whether text over the glow still reads. Dark: a deep tint that lifts the
+/// ground a little; light: a pale one that never darkens it.
+Color _glow(Color c, bool dark, double degrees) {
+  final HSLColor hsl = HSLColor.fromColor(c);
+  return hsl
+      .withHue((hsl.hue + degrees) % 360)
+      .withSaturation(hsl.saturation.clamp(0, 0.8))
+      .withLightness(dark ? 0.4 : 0.86)
+      .toColor()
+      .withValues(alpha: dark ? (degrees == 0 ? 0.24 : 0.16) : 0.3);
+}
+
+/// The neutral films, edges and shadows the components draw with: kept here
+/// with the rest of the palette, so no colour is written in a widget. Light
+/// and dark only; the one tinted value, the light raised shadow, follows the
+/// accent.
+extension NebulaChrome on NebulaPalette {
+  /// A light film over the ground: glass fills and edges.
+  Color get film => isDark ? const Color(0x24FFFFFF) : const Color(0xE6FFFFFF);
+
+  /// The film for a selected item (a tab, the active nav row).
+  Color get filmStrong =>
+      isDark ? const Color(0x29FFFFFF) : const Color(0xF2FFFFFF);
+
+  /// The selected segment of a glass segmented control.
+  Color get filmSelected => isDark ? const Color(0x33FFFFFF) : Colors.white;
+
+  /// A solid panel's edge.
+  Color get panelEdge =>
+      isDark ? const Color(0x1AFFFFFF) : const Color(0xFFDADCE8);
+
+  /// A Soft-cards field's edge in light mode.
+  Color get fieldEdge => isDark ? hairline : const Color(0xFFDCDDE4);
+
+  /// Under a raised segment.
+  Color get thumbShadow => const Color(0x1F000000);
+
+  /// Under a floating panel: black in dark mode, a deep shade of the accent
+  /// in light, as the design's navy shadow was for its blue.
+  Color get raisedShadow => isDark
+      ? const Color(0x47000000)
+      : HSLColor.fromColor(blue)
+            .withSaturation(
+              (HSLColor.fromColor(blue).saturation * 0.6).clamp(0.0, 0.45),
+            )
+            .withLightness(0.3)
+            .toColor()
+            .withValues(alpha: 0.1);
+
+  /// The snackbar: the opposite of the ground.
+  Color get inverseSurface =>
+      isDark ? const Color(0xFFEDEDF2) : const Color(0xFF1F1F26);
+  Color get onInverseSurface => isDark ? const Color(0xFF101014) : Colors.white;
+
+  /// Behind a camera preview, in either theme.
+  Color get cameraBackdrop => const Color(0xFF0A0A0D);
 }
