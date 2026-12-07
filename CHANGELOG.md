@@ -71,6 +71,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- Who may open the admin panel and admin API (`NEBULA_ADMIN_ALLOW`) can be changed under
+  Settings > Panel access, owners only. A list that leaves out the address asking is refused, so
+  the change cannot lock its own admin out; `sudo NEBULA_ADMIN_ALLOW=any ./install.sh --configure`
+  still reopens it on the server.
 - A joined server's DNS upstreams (where its resolver asks, `NEBULA_DNS_UPSTREAMS`) can be
   changed on its Protocols page, owners only. Upstreams go by IP address (`https://1.1.1.1/dns-query`,
   `tcp://1.1.1.1:53`); the server restarts its resolver with them and puts the old ones back if it

@@ -7,7 +7,9 @@ infrastructure/configure/apply-request.py checks it again and runs
 result.json says how that went; the control plane reads it here, acts on the
 profiles turned on and off, and acknowledges it (POST /v1/protocols/ack).
 POST /v1/protocols/state reads it all. A joined server's resolver upstreams
-(POST /v1/protocols/dns) go the same way: root writes them to dns.env.
+(POST /v1/protocols/dns) go the same way: root writes them to dns.env. So
+does the first server's admin allowlist (POST /v1/protocols/admin-allow):
+root writes nginx's snippet and reloads it.
 
 The installer restarts this agent on the way, so the settings below are the
 new ones once a change is done. XHTTP's port is shown, not changed here: the
@@ -60,6 +62,8 @@ _UPSTREAM = re.compile(
     r"([0-9.]+|\[[0-9a-fA-F:.]+\])(?::([0-9]{1,5}))?(/[A-Za-z0-9._~/-]*)?"
 )
 MAX_UPSTREAMS = 8
+MAX_NETWORKS = 32
+_ALLOW_LINE = re.compile(r"# From NEBULA_ADMIN_ALLOW=(\S+) ")
 
 
 class ProtocolState(BaseModel):
@@ -84,6 +88,13 @@ class ProtocolsResponse(BaseModel):
     job: JobState | None
     # The resolver's upstreams; None where it is not this server's own.
     dns_upstreams: list[str] | None = None
+    # Who may open the admin panel ("any", or networks); None where there
+    # is no panel (a joined server).
+    admin_allow: str | None = None
+
+
+class AllowRequest(BaseModel):
+    allow: str = Field(min_length=1, max_length=2000)
 
 
 class DnsRequest(BaseModel):
@@ -217,6 +228,34 @@ def upstreams(dns_env: Path) -> list[str] | None:
     return []
 
 
+def allow_list(value: str) -> str | None:
+    """ "any", or the networks normalised and comma separated; None when it
+    is neither. Root checks it again."""
+
+    if value == "any":
+        return value
+    parts = [p.strip() for p in value.split(",") if p.strip()]
+    if not 1 <= len(parts) <= MAX_NETWORKS:
+        return None
+    try:
+        return ",".join(str(ipaddress.ip_network(p, strict=False)) for p in parts)
+    except ValueError:
+        return None
+
+
+def admin_allow(snippet: Path) -> str | None:
+    """The list in nginx's snippet; None without one."""
+
+    try:
+        first = snippet.read_text(encoding="utf-8").partition("\n")[0]
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return "any"
+    match = _ALLOW_LINE.match(first + " ")
+    return match[1] if match else "any"
+
+
 def read_job(folder: Path, now: float) -> JobState | None:
     request = folder / "request.json"
     if request.is_file():
@@ -257,6 +296,7 @@ def protocols(settings: Annotated[Settings, Depends(_settings)]) -> ProtocolsRes
         hop=settings.xray_hysteria_hop_ports or "",
         job=read_job(_folder(settings), time.time()),
         dns_upstreams=upstreams(Path(str(settings.dns_env_file))),
+        admin_allow=admin_allow(Path(str(settings.admin_allow_file))),
     )
 
 
@@ -328,6 +368,29 @@ def change_dns(payload: DnsRequest, settings: Annotated[Settings, Depends(_setti
             status.HTTP_422_UNPROCESSABLE_CONTENT, detail="an upstream is listed twice"
         )
     return Accepted(job=_submit(_folder(settings), {"dns": list(payload.upstreams)}))
+
+
+@router.post(
+    "/admin-allow",
+    response_model=Accepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(enforce_body_size_limit)],
+)
+def change_admin_allow(
+    payload: AllowRequest, settings: Annotated[Settings, Depends(_settings)]
+) -> Accepted:
+    """Who may open the admin panel and admin API (the control plane checks
+    that the admin asking stays in it)."""
+
+    if admin_allow(Path(str(settings.admin_allow_file))) is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="this server has no admin panel")
+    allow = allow_list(payload.allow)
+    if allow is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"any, or 1 to {MAX_NETWORKS} addresses or ranges separated by commas",
+        )
+    return Accepted(job=_submit(_folder(settings), {"admin_allow": allow}))
 
 
 @router.post("/ack", status_code=status.HTTP_204_NO_CONTENT)

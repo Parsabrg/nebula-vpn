@@ -198,3 +198,45 @@ def test_an_upstream_listed_twice_is_refused(client: TestClient, tmp_path: Path)
     answer = client.post("/v1/protocols/dns", json=twice)
     assert answer.status_code == 422
     assert answer.json()["detail"] == "an upstream is listed twice"
+
+
+def test_the_admin_allowlist_becomes_a_request(
+    client: TestClient, folder: Path, tmp_path: Path
+) -> None:
+    # A joined server: no panel.
+    assert client.post("/v1/protocols/state").json()["admin_allow"] is None
+    some = {"allow": "203.0.113.7"}
+    assert client.post("/v1/protocols/admin-allow", json=some).status_code == 409
+
+    snippet = tmp_path / "allow.conf"
+    snippet.write_text(
+        "# From NEBULA_ADMIN_ALLOW=203.0.113.7,198.51.100.0/24 (install.sh).\n"
+        "allow 203.0.113.7/32;\nallow 198.51.100.0/24;\ndeny all;\n",
+        encoding="utf-8",
+    )
+    client.app.state.settings = client.app.state.settings.model_copy(  # type: ignore[attr-defined]
+        update={"admin_allow_file": PurePosixPath(str(snippet))}
+    )
+    state = client.post("/v1/protocols/state").json()
+    assert state["admin_allow"] == "203.0.113.7,198.51.100.0/24"
+    for bad in ("", "example.com", "1.2.3.4; allow all", ",".join(["10.0.0.1"] * 33)):
+        assert client.post("/v1/protocols/admin-allow", json={"allow": bad}).status_code == 422
+    answer = client.post("/v1/protocols/admin-allow", json={"allow": " 203.0.113.7, 10.1.2.3/16"})
+    assert answer.status_code == 202
+    written = json.loads((folder / "request.json").read_text(encoding="utf-8"))
+    assert written == {"job": answer.json()["job"], "admin_allow": "203.0.113.7/32,10.1.0.0/16"}
+
+
+def test_an_old_snippet_without_its_line_reads_as_any(tmp_path: Path) -> None:
+    snippet = tmp_path / "allow.conf"
+    snippet.write_text("\n", encoding="utf-8")
+    assert v1_protocols.admin_allow(snippet) == "any"
+    assert v1_protocols.allow_list("any") == "any"
+
+
+def test_an_unreadable_snippet_is_still_a_panel(tmp_path: Path) -> None:
+    # A folder where the file should be: there, but not readable as one.
+    (tmp_path / "allow.conf").mkdir()
+    assert v1_protocols.admin_allow(tmp_path / "allow.conf") == "any"
+    assert v1_protocols.allow_list("10.0.0.1, nonsense") is None
+    assert v1_protocols.allow_list(" , ") is None

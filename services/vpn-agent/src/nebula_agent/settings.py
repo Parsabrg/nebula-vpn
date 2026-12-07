@@ -289,6 +289,9 @@ class Settings(BaseSettings):
     # A joined server's resolver settings (install.sh); none on the first
     # server, whose resolver is the control plane's own.
     dns_env_file: PurePosixPath = PurePosixPath("/etc/nebula/dns.env")
+    # Who may open the admin panel (install.sh, NEBULA_ADMIN_ALLOW); only the
+    # first server has it.
+    admin_allow_file: PurePosixPath = PurePosixPath("/etc/nginx/snippets/nebula-admin-allow.conf")
 
     # --- Listener binding ---
     # 0.0.0.0 is the Compose/dev default: inside that container's own network

@@ -206,6 +206,12 @@ class AgentProtocols(BaseModel):
     job: AgentProtocolJob | None
     # A joined server's resolver upstreams; None on the first server.
     dns_upstreams: list[str] | None = None
+    # The first server's admin allowlist; None on a joined server.
+    admin_allow: str | None = None
+
+
+class SetAdminAllowRequest(BaseModel):
+    allow: str
 
 
 class SetDnsUpstreamsRequest(BaseModel):
@@ -407,6 +413,17 @@ class AgentClient:
         """Ask root on the server for these resolver upstreams; the job's id."""
 
         response = await self._post("/v1/protocols/dns", request)
+        if response.status_code >= 400:
+            raise AgentRejected(response.status_code, _extract_detail(response))
+        try:
+            return str(response.json()["job"])
+        except (ValueError, TypeError, KeyError) as error:
+            raise AgentResponseInvalid(str(error)) from error
+
+    async def set_admin_allow(self, request: SetAdminAllowRequest) -> str:
+        """Ask root on the first server for this admin allowlist; the job's id."""
+
+        response = await self._post("/v1/protocols/admin-allow", request)
         if response.status_code >= 400:
             raise AgentRejected(response.status_code, _extract_detail(response))
         try:

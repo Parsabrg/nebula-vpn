@@ -16,7 +16,8 @@
 # Protocols (docs/runbooks/protocols.md): NEBULA_PROTOCOLS, and NEBULA_REALITY_SITE
 # for the site REALITY borrows (default www.speedtest.net).
 # Optional: NEBULA_ADMIN_ALLOW (addresses that may open the admin panel;
-# default any), NEBULA_WG_CLIENT_POOL (WireGuard's range on a new install),
+# default any; the panel's Settings change it later, and "any" here reopens
+# it for an admin locked out), NEBULA_WG_CLIENT_POOL (WireGuard's range on a new install),
 # NEBULA_CLOUDFLARE_DNS_TOKEN (a Cloudflare API token, docs/runbooks/
 # dns-records.md: the control plane then makes its DNS records and CDN route
 # itself; kept in the secrets folder, so later runs keep it),
