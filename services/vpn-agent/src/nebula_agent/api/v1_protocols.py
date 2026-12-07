@@ -205,8 +205,11 @@ def upstreams(dns_env: Path) -> list[str] | None:
 
     try:
         lines = dns_env.read_text(encoding="utf-8").splitlines()
-    except OSError:
+    except FileNotFoundError:
         return None
+    except OSError:
+        # There but unreadable: still this server's own; root can write it.
+        return []
     for line in lines:
         if line.startswith("NEBULA_DNS_UPSTREAMS="):
             words = line.partition("=")[2].split()

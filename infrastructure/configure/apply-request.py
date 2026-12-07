@@ -17,6 +17,7 @@ import ipaddress
 import json
 import os
 import re
+import socket
 import stat
 import subprocess
 import sys
@@ -224,27 +225,59 @@ def set_upstreams(dns_env: Path, upstreams: list[str]) -> None:
     os.replace(temporary, dns_env)
 
 
-def apply_dns(request: dict[str, object]) -> tuple[int, str]:
-    """The upstreams written and the resolver restarted: (exit code, output)."""
+def restart_resolver() -> str:
+    """systemctl's complaint, or "" once it restarted."""
 
-    if not DNS_ENV.is_file():
-        return 1, "error: this server has no resolver of its own\n"
-    old = DNS_ENV.read_text(encoding="utf-8")
-    set_upstreams(DNS_ENV, request["dns"])  # type: ignore[arg-type]
     done = subprocess.run(
         ["/usr/bin/systemctl", "restart", "nebula-dns"],
         capture_output=True, text=True, timeout=60, check=False,
     )  # fmt: skip
-    time.sleep(2)
-    active = subprocess.run(
-        ["/usr/bin/systemctl", "is-active", "--quiet", "nebula-dns"], timeout=30, check=False
+    return "" if done.returncode == 0 else done.stderr or "the restart failed"
+
+
+def resolver_answers(tries: int = 6, wait: float = 2.0) -> bool:
+    """A real query through the resolver: up is not enough, the upstreams
+    must answer (a server in Iran with DNS over HTTPS only starts fine and
+    answers nothing)."""
+
+    query = bytes.fromhex("abcd01000001000000000000076578616d706c6503636f6d0000010001")
+    for _ in range(tries):
+        time.sleep(wait)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+            udp.settimeout(3)
+            try:
+                udp.sendto(query, ("127.0.0.1", 5354))
+                reply = udp.recv(512)
+            except OSError:
+                continue
+        # An answer to this query (same id) that is not an error (rcode 0).
+        if len(reply) > 12 and reply[:2] == query[:2] and reply[3] & 0x0F == 0:
+            return True
+    return False
+
+
+def apply_dns(request: dict[str, object], dns_env: Path = DNS_ENV) -> tuple[int, str]:
+    """The upstreams written and the resolver restarted: (exit code, output).
+    If it does not answer with them, the old ones are put back."""
+
+    if not dns_env.is_file():
+        return 1, "error: this server has no resolver of its own\n"
+    old = dns_env.read_text(encoding="utf-8")
+    try:
+        set_upstreams(dns_env, request["dns"])  # type: ignore[arg-type]
+        complaint = restart_resolver()
+        if not complaint and resolver_answers():
+            return 0, f"upstreams: {' '.join(request['dns'])}\n"  # type: ignore[arg-type]
+    except (OSError, subprocess.SubprocessError) as error:
+        complaint = str(error)
+    dns_env.write_text(old, encoding="utf-8")
+    try:
+        restart_resolver()
+    except (OSError, subprocess.SubprocessError) as error:
+        complaint += f"\n{error}"
+    return 1, (
+        f"{complaint}\nerror: the resolver did not answer with them; the old ones are back\n"
     )
-    if done.returncode == 0 and active.returncode == 0:
-        return 0, f"upstreams: {' '.join(request['dns'])}\n"  # type: ignore[arg-type]
-    # The resolver did not start with them: the old ones back.
-    DNS_ENV.write_text(old, encoding="utf-8")
-    subprocess.run(["/usr/bin/systemctl", "restart", "nebula-dns"], timeout=60, check=False)
-    return 1, done.stderr + "error: the resolver did not start with them; the old ones are back\n"
 
 
 def main() -> int:
