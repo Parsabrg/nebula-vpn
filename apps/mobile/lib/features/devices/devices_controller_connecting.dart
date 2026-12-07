@@ -866,6 +866,8 @@ mixin _Connecting on _DevicesCore {
         activeProfileCode: () => protocolProfileCode,
       );
 
+      await _chooseMasqueSni(result);
+
       // Read at connect time, not watched: the config is built once per
       // connection, and watching would rebuild the controller and drop a live
       // tunnel whenever a setting changed. Held here so the state can record
@@ -1354,5 +1356,33 @@ mixin _Connecting on _DevicesCore {
       }
     }
     return null;
+  }
+
+  /// For a connection through WARP over MASQUE with the server name left
+  /// automatic: the name that gets through now, saved, so this connect, the
+  /// next one and WARP settings all use it. Nothing passing: left as it is.
+  Future<void> _chooseMasqueSni(XrayClientResult result) async {
+    final AdvancedSettings settings = ref.read(
+      advancedSettingsControllerProvider,
+    );
+    final WarpSettings warp = settings.warp;
+    if (!warp.masqueSniAuto ||
+        !warp.protocol.overMasque ||
+        (result.transport != kWarpTransport &&
+            !(warp.throughWarp &&
+                reachesServerThroughWarp(result, settings)))) {
+      return;
+    }
+    final WarpIdentity? identity = await readWarpIdentity(warp);
+    final String gateway = identity == null
+        ? (warp.endpoint ?? defaultWarpGateway)
+        : warpGatewayFor(warp, identity);
+    final String? sni = await firstPassingSni(gateway, warp.masqueSni);
+    _mark('warp: server name ${sni ?? 'none passed'}');
+    if (sni != null && sni != warp.masqueSni && ref.mounted) {
+      await ref
+          .read(advancedSettingsControllerProvider.notifier)
+          .setWarp(warp.copyWith(masqueSni: sni));
+    }
   }
 }

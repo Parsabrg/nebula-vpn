@@ -636,6 +636,16 @@
   "warpEndpointInvalid": "Enter an address and port, like 162.159.192.1:443, or leave it empty to scan.",
   "warpSni": "MASQUE server name",
   "warpSniInvalid": "Enter a domain name, such as www.cloudflare.com.",
+  "warpSniAutoValue": "Automatic ({name})",
+  "@warpSniAutoValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "warpSniAutoOption": "Automatic: the first that gets through, tested at each connect",
+  "warpSniOwnOption": "Type a name",
   "warpIpVersion": "IP version",
   "warpFragment": "Split the handshake",
   "warpEch": "Encrypted Client Hello",
