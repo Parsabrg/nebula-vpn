@@ -242,6 +242,9 @@ jobs:
         if: failure()
         run: |
           sudo journalctl -u nebula-vpn-agent -u nebula-xray --no-pager -n 60 || true
+          sudo systemctl status nebula-configure.path nebula-configure.service --no-pager || true
+          sudo journalctl -u nebula-configure.path -u nebula-configure.service --no-pager -n 40 || true
+          sudo ls -la /var/lib/nebula/configure || true
           sudo docker ps -a || true
           sudo sshd -T >/dev/null || echo "sshd -T exit $?"
 
