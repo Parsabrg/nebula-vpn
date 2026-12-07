@@ -1,9 +1,10 @@
 """User-facing, session-gated server/profile discovery route."""
 
-from typing import Annotated, cast
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response
 
+from nebula_api.app_state import service_from
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.auth.user_authorization import require_user_session
 from nebula_api.auth.user_service import AuthenticatedUser
@@ -20,13 +21,12 @@ router = APIRouter(prefix="/v1/servers", tags=["servers"])
 
 
 def _service(request: Request) -> ServerDiscoveryService:
-    service = getattr(request.app.state, "server_discovery_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Server discovery is temporarily unavailable",
-        )
-    return cast(ServerDiscoveryService, service)
+    return service_from(
+        request,
+        "server_discovery_service",
+        ServerDiscoveryService,
+        "Server discovery is temporarily unavailable",
+    )
 
 
 @router.get("/", response_model=AvailableServerListResponse)

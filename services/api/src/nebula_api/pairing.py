@@ -28,15 +28,15 @@ check it.
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 from urllib.parse import quote, urlencode
 from uuid import UUID
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 
+from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.auth.schemas import AuthModel
@@ -177,13 +177,9 @@ class AdminPairingResponse(AuthModel):
 
 
 def _service(request: Request) -> PairingService:
-    service = getattr(request.app.state, "pairing_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Pairing is temporarily unavailable",
-        )
-    return cast(PairingService, service)
+    return service_from(
+        request, "pairing_service", PairingService, "Pairing is temporarily unavailable"
+    )
 
 
 async def _record(request: Request) -> PairingRecord:
@@ -211,7 +207,11 @@ async def pairing_record(request: Request, response: Response) -> PairingRecordR
     )
 
 
-@router.get("/v1/admin/pairing", response_model=AdminPairingResponse)
+@router.get(
+    "/v1/admin/pairing",
+    response_model=AdminPairingResponse,
+    dependencies=[Depends(require_admin_session)],
+)
 async def admin_pairing(request: Request, response: Response) -> AdminPairingResponse:
     await require_admin_session(request)
     record = await _record(request)

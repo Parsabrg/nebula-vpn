@@ -170,3 +170,22 @@ def test_list_events_names_the_people_and_servers_on_the_page() -> None:
     assert session.executed == 3
     # A deleted account reads as one, not as its random placeholder address.
     assert page.names == {admin_id: "owner@example.com", user_id: "Deleted account"}
+
+
+def test_list_events_breaks_timestamp_ties_by_id() -> None:
+    """Rows recorded in the same instant keep one order, so an offset page
+    neither repeats nor skips one of them."""
+
+    seen: list[Any] = []
+
+    class Recording(ScriptedSession):
+        async def scalars(self, statement: object) -> ScalarRows:
+            seen.append(statement)
+            return await super().scalars(statement)
+
+    session = Recording(scalar_values=[0], scalars_values=[[]])
+    service = AuditLogService(cast(SessionFactory, ScriptedFactory(session)))
+    asyncio.run(service.list_events(filters=AuditLogFilters(), limit=10, offset=10))
+
+    order = [str(clause) for clause in seen[0]._order_by_clauses]
+    assert order == ["audit_logs.recorded_at DESC", "audit_logs.id DESC"]

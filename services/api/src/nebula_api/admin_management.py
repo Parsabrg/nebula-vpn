@@ -10,7 +10,7 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import NoReturn, cast
+from typing import NoReturn
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.admin_service import AdminPrincipal
 from nebula_api.auth.audit import add_audit_event
@@ -320,13 +321,12 @@ class AdminSessionListResponse(BaseModel):
 
 
 def _service(request: Request) -> AdminManagementService:
-    service = getattr(request.app.state, "admin_management_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Admin management is temporarily unavailable",
-        )
-    return cast(AdminManagementService, service)
+    return service_from(
+        request,
+        "admin_management_service",
+        AdminManagementService,
+        "Admin management is temporarily unavailable",
+    )
 
 
 def _raise(error: Exception) -> NoReturn:

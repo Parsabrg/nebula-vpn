@@ -67,7 +67,7 @@ class AuditLogService:
             statement = select(AuditLog).where(*conditions)
             count_statement = select(func.count()).select_from(AuditLog).where(*conditions)
             statement = (
-                statement.order_by(AuditLog.recorded_at.desc())
+                statement.order_by(AuditLog.recorded_at.desc(), AuditLog.id.desc())
                 .limit(bounded_limit)
                 .offset(bounded_offset)
             )

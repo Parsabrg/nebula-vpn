@@ -39,7 +39,9 @@ def install_auth_http_safeguards(application: FastAPI, settings: Settings) -> No
             # The CSRF token this request spent has a staged replacement; a
             # bare 500 dropped it, and every later admin action was refused
             # as "session ended".
-            _LOGGER.exception("unhandled error answering %s %s", request.method, request.url.path)
+            # The route template, never the raw path: /v1/sub/ carries its secret.
+            route = getattr(request.scope.get("route"), "path", "unmatched")
+            _LOGGER.exception("unhandled error answering %s %s", request.method, route)
             response = JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content={"detail": "Internal Server Error"},
