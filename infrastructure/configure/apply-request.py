@@ -34,6 +34,8 @@ BOTH = {"ss2022"}
 RESERVED = {22, 53, 80, 8444, 8446, 9443}
 JOB = re.compile(r"[0-9a-f]{32}")
 HOP = re.compile(r"([0-9]{4,5})-([0-9]{4,5})")
+# NEBULA_TLS_PQ: post-quantum key exchange in nginx.
+TLS_PQ = ("auto", "on", "off")
 
 
 class Refused(ValueError):
@@ -59,8 +61,12 @@ def ssh_ports() -> set[int]:
 def check(raw: object, reserved: set[int]) -> dict[str, object]:
     """The request as the installer gets it, or Refused."""
 
-    if not isinstance(raw, dict) or set(raw) != {"job", "protocols", "wg_port", "hop"}:
+    fields = {"job", "protocols", "wg_port", "hop"}
+    if not isinstance(raw, dict) or set(raw) not in (fields, fields | {"tls_pq"}):
         raise Refused("the request has the wrong fields")
+    tls_pq = raw.get("tls_pq")
+    if tls_pq is not None and tls_pq not in TLS_PQ:
+        raise Refused("the TLS key exchange setting is not auto, on or off")
     job, protocols, hop = raw["job"], raw["protocols"], raw["hop"]
     if not isinstance(job, str) or not JOB.fullmatch(job):
         raise Refused("the job id is malformed")
@@ -97,7 +103,15 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
             raise Refused("the hop range is not low-high within 1024-65535")
         if any(low <= p <= high for p in udp):
             raise Refused("a UDP port is inside the hop range")
-    return {"job": job, "protocols": dict(protocols), "wg_port": wg, "hop": hop}
+    checked: dict[str, object] = {
+        "job": job,
+        "protocols": dict(protocols),
+        "wg_port": wg,
+        "hop": hop,
+    }
+    if tls_pq is not None:
+        checked["tls_pq"] = tls_pq
+    return checked
 
 
 def environment(request: dict[str, object], codes_file: Path) -> dict[str, str]:
@@ -117,6 +131,8 @@ def environment(request: dict[str, object], codes_file: Path) -> dict[str, str]:
     }
     for name, port in protocols.items():
         env[f"NEBULA_XRAY_{name.upper()}_PORT"] = str(port)
+    if "tls_pq" in request:
+        env["NEBULA_TLS_PQ"] = str(request["tls_pq"])
     return env
 
 

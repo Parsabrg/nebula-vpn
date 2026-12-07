@@ -12,7 +12,7 @@ Hysteria2 always answers there too). Refused too: a port a relay on this
 server forwards, and UDP 8450 for another protocol (it leads to Hysteria2).
 """
 
-from typing import cast
+from typing import Literal, cast
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -65,6 +65,11 @@ class ProtocolsView(BaseModel):
     hop: str
     # The change being made, or the one just finished (shown once).
     job: JobItem | None
+    # Post-quantum key exchange in nginx (install.sh's NEBULA_TLS_PQ): the
+    # setting, None on a server whose installer predates it, and whether it
+    # is in use (auto needs OpenSSL 3.5+).
+    tls_pq: Literal["auto", "on", "off"] | None
+    tls_pq_active: bool
 
 
 class ProtocolsChoice(BaseModel):
@@ -73,6 +78,7 @@ class ProtocolsChoice(BaseModel):
     protocols: dict[str, int] = Field(max_length=len(PROFILES))
     wg_port: int = Field(ge=1, le=65_535)
     hop: str = Field(pattern=r"^(|[0-9]{4,5}-[0-9]{4,5})$")
+    tls_pq: Literal["auto", "on", "off"] | None = None
 
 
 class Started(BaseModel):
@@ -149,6 +155,8 @@ async def get_protocols(server_id: UUID, request: Request, response: Response) -
         wg_port=state.wg_port,
         hop=state.hop,
         job=JobItem(state=job.state, reason=job.reason) if job is not None else None,
+        tls_pq=state.tls_pq,
+        tls_pq_active=state.tls_pq_active,
     )
 
 
@@ -199,7 +207,10 @@ async def set_protocols(
         async with agents(server.agent_host, server.agent_port) as agent:
             job = await agent.set_protocols(
                 SetProtocolsRequest(
-                    protocols=choice.protocols, wg_port=choice.wg_port, hop=choice.hop
+                    protocols=choice.protocols,
+                    wg_port=choice.wg_port,
+                    hop=choice.hop,
+                    tls_pq=choice.tls_pq,
                 )
             )
     except AgentRejected as error:

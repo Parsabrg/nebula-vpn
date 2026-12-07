@@ -106,3 +106,16 @@ def test_a_request_that_is_not_a_plain_file_is_refused(tmp_path: Path) -> None:
     with pytest.raises(wrapper.Refused):
         wrapper.read_request(big)
     assert wrapper.read_request(target) == _request()
+
+
+def test_the_tls_key_exchange_setting_is_passed_on_only_when_asked(tmp_path: Path) -> None:
+    asked = wrapper.check(_request(tls_pq="auto"), wrapper.RESERVED)
+    assert wrapper.environment(asked, tmp_path)["NEBULA_TLS_PQ"] == "auto"
+    left = wrapper.check(_request(), wrapper.RESERVED)
+    assert "NEBULA_TLS_PQ" not in wrapper.environment(left, tmp_path)
+
+
+@pytest.mark.parametrize("value", ["yes", "", 1, "auto; reboot"])
+def test_an_unknown_tls_key_exchange_setting_is_refused(value: object) -> None:
+    with pytest.raises(wrapper.Refused, match="TLS key exchange"):
+        wrapper.check(_request(tls_pq=value), wrapper.RESERVED)

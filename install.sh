@@ -156,6 +156,35 @@ remember() {
   sed -i "/^$1=/d" "$STATE"; printf '%s=%q\n' "$1" "$2" >> "$STATE"
 }
 
+# Post-quantum key exchange on every TLS site nginx serves (NEBULA_TLS_PQ):
+# the hybrid X25519MLKEM768 group first, so a recorded session cannot be
+# opened later by a quantum computer, then classical groups for older
+# clients. auto (the default) turns it on where nginx's OpenSSL offers it:
+# 3.5 or later, as Ubuntu 26.04 ships. One http-level file, so it covers
+# every site, hand-made ones included. Set from the admin panel too.
+tls_key_exchange() {
+  local file=/etc/nginx/conf.d/nebula-tls-groups.conf head
+  NEBULA_TLS_PQ=${NEBULA_TLS_PQ:-$(sed -n 's/^NEBULA_TLS_PQ=//p' "$STATE" 2>/dev/null | tail -1 || true)}
+  NEBULA_TLS_PQ=${NEBULA_TLS_PQ:-auto}
+  case "$NEBULA_TLS_PQ" in auto|on|off) ;; *) die "NEBULA_TLS_PQ is auto, on or off, not '$NEBULA_TLS_PQ'" ;; esac
+  remember NEBULA_TLS_PQ "$NEBULA_TLS_PQ"
+  head="# NEBULA_TLS_PQ=$NEBULA_TLS_PQ (install.sh). Changed from the admin panel or install.sh --configure."
+  if [ "$NEBULA_TLS_PQ" != off ]; then
+    printf '%s\nssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;\n' "$head" > $file
+    if nginx -t >/dev/null 2>&1; then ok "TLS groups: X25519MLKEM768 (post-quantum), then X25519, P-256"; return; fi
+  fi
+  # Named explicitly even when off: with OpenSSL 3.5 nginx's own default
+  # already offers the hybrid group.
+  printf '%s\nssl_ecdh_curve X25519:prime256v1;\n' "$head" > $file
+  if [ "$NEBULA_TLS_PQ" = off ]; then ok "TLS groups: X25519, P-256 (post-quantum off)"
+  elif nginx -t >/dev/null 2>&1; then
+    # It was the group nginx refused, not something else in the configuration.
+    [ "$NEBULA_TLS_PQ" = on ] && warn "NEBULA_TLS_PQ=on, but this nginx's OpenSSL cannot offer X25519MLKEM768 (needs 3.5+, Ubuntu 26.04); using X25519 and P-256"
+    [ "$NEBULA_TLS_PQ" = auto ] && echo "  TLS groups: X25519, P-256. Post-quantum needs OpenSSL 3.5+ (Ubuntu 26.04)."
+  fi
+  return 0
+}
+
 # A new backup key, shown once and deleted from the server when the operator
 # has stored it elsewhere: a copy here would open every backup to whoever
 # takes the server. Without a terminal it is kept in $ETC/backup-key.txt, so
@@ -384,8 +413,11 @@ if [ "${1:-}" = --uninstall ]; then
   # nebula-xray: the XHTTP site's name on servers set up before this installer.
   rm -f /etc/nginx/sites-enabled/nebula /etc/nginx/sites-available/nebula /etc/nginx/sites-available/nebula-acme \
     /etc/nginx/sites-enabled/nebula-xray /etc/nginx/sites-available/nebula-xray \
-    /etc/nginx/conf.d/xray-8445.conf /etc/nginx/conf.d/nebula-ratelimit.conf \
+    /etc/nginx/conf.d/xray-8445.conf /etc/nginx/conf.d/nebula-ratelimit.conf /etc/nginx/conf.d/nebula-tls-groups.conf \
     /etc/nginx/snippets/nebula-* /etc/nginx/snippets/cloudflare-real-ip.conf
+  if [ -f /etc/apparmor.d/local/wg ] && grep -q '^# Nebula VPN' /etc/apparmor.d/local/wg; then
+    rm -f /etc/apparmor.d/local/wg; apparmor_parser -r /etc/apparmor.d/wg 2>/dev/null || true
+  fi
   if command -v nginx >/dev/null; then nginx -t >/dev/null 2>&1 && systemctl reload nginx 2>/dev/null || true; fi
   step "Firewall"
   # Rules marked nebula, then the blocks the installer added to before.rules:
@@ -1082,6 +1114,7 @@ sed -e "s/vpn.example.com/$NEBULA_DOMAIN/g" -e "s#live/$NEBULA_DOMAIN/#live/$CER
 # Each TLS site also on 443; nginx chooses between them by the name asked for.
 [ "$XPORT" != 443 ] || sed -i -E 's/^( *)listen (\[::\]:)?(8444|8445) ssl http2;/&\n\1listen \2443 ssl http2;/' \
   /etc/nginx/sites-available/nebula /etc/nginx/conf.d/xray-8445.conf
+tls_key_exchange
 nginx -t >/dev/null 2>&1 || { nginx -t; die "nginx rejected the configuration"; }
 systemctl enable -q nginx; systemctl reload-or-restart nginx
 ok "certificate for ${NAMES[*]}"
@@ -1139,6 +1172,14 @@ if [ ! -f "/etc/wireguard/$WGIF.conf" ]; then
   printf '[Interface]\nAddress = %s\nListenPort = %s\nPostUp = wg set %%i private-key %s\n' \
     "$WG_ADDR" "$WGPORT" $SECRETS/wireguard_server_private_key > "/etc/wireguard/$WGIF.conf"
   umask 022
+fi
+# Ubuntu 26.04 confines wg with AppArmor to /etc/wireguard: without this it
+# cannot read the server key (wg-quick fails with "fopen: Permission
+# denied") or the configs the agent applies.
+if [ -f /etc/apparmor.d/wg ]; then
+  printf '%s\n' "# Nebula VPN (install.sh): the server key and the configs the agent applies." \
+    "$SECRETS/wireguard_server_private_key r," "/var/lib/nebula/wireguard/{,**} r," > /etc/apparmor.d/local/wg
+  apparmor_parser -r /etc/apparmor.d/wg 2>/dev/null || warn "could not reload the AppArmor profile for wg"
 fi
 systemctl enable --now "wg-quick@$WGIF" >/dev/null 2>&1
 # A joined server's resolver for the tunnels, on 127.0.0.1:5354 like the
@@ -1301,7 +1342,10 @@ if [ -n "$JOIN_URL" ]; then opened="9443 from $CONTROL_IP"; else opened="8444"; 
 ok "open: ssh ($SSH_PORT), 80, $opened, 8445, 8447-8449, 8450/udp${HOP:+ (and $HOP/udp to ${HYPORT:-8450})}, $WGPORT/udp"
 
 step "VPN agent"
-if [ ! -x /opt/nebula-vpn-agent/.venv/bin/nebula-agent-serve ]; then
+# Made again when it no longer runs: a release upgrade replaces the system
+# Python and leaves the old one's packages unreachable.
+if ! /opt/nebula-vpn-agent/.venv/bin/python -c 'import nebula_agent' 2>/dev/null; then
+  rm -rf /opt/nebula-vpn-agent/.venv
   python3 -m venv /opt/nebula-vpn-agent/.venv
 fi
 # Dependencies only as pinned and hashed in requirements.lock; the agent
@@ -1738,8 +1782,8 @@ fi
 backupset() { sed -i "/^$1=/d" $ETC/backup.env; printf '%s=%s\n' "$1" "$2" >> $ETC/backup.env; }
 # The uploader, even with backups kept here: a bucket can be chosen later in
 # the admin panel (Settings > Backups), which overrides what is set below.
-command -v aws >/dev/null || apt-get -qq install -y awscli >/dev/null 2>&1 || {
-  python3 -m venv /opt/nebula-awscli && /opt/nebula-awscli/bin/pip install -q awscli \
+aws --version >/dev/null 2>&1 || apt-get -qq install -y awscli >/dev/null 2>&1 || {
+  rm -rf /opt/nebula-awscli; python3 -m venv /opt/nebula-awscli && /opt/nebula-awscli/bin/pip install -q awscli \
     && ln -sf /opt/nebula-awscli/bin/aws /usr/local/bin/aws; } || warn "could not install the AWS CLI; off-site uploads will fail until it is"
 if [ "${NEBULA_BACKUP_OFFSITE:-local}" = b2 ]; then
   backupset NEBULA_BACKUP_B2_BUCKET "$NEBULA_BACKUP_B2_BUCKET"

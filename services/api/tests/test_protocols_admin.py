@@ -401,3 +401,23 @@ def test_the_usage_poll_acts_on_a_finished_change(
     world.away = True
     asyncio.run(poll._finish_protocol_change(cast(object, None), agent, "nl"))  # type: ignore[arg-type]
     assert world.acked == [JOB]
+
+
+def test_the_tls_key_exchange_setting_is_shown_and_passed_on(world: World) -> None:
+    with _admin(world) as client:
+        shown = client.get(f"/v1/admin/vpn-servers/{NL}/protocols", headers=HEADERS).json()
+        # An agent older than the setting reports none.
+        assert (shown["tls_pq"], shown["tls_pq_active"]) == (None, False)
+        response = client.post(
+            f"/v1/admin/vpn-servers/{NL}/protocols",
+            json={**BODY, "tls_pq": "on"},
+            headers=HEADERS,
+        )
+        refused = client.post(
+            f"/v1/admin/vpn-servers/{NL}/protocols",
+            json={**BODY, "tls_pq": "maybe"},
+            headers=HEADERS,
+        )
+    assert response.status_code == 202
+    assert world.sent[0].tls_pq == "on"
+    assert refused.status_code == 422

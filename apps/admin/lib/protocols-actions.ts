@@ -9,6 +9,8 @@ export interface ProtocolsChoice {
   protocols: Record<string, number>;
   wg_port: number;
   hop: string;
+  /** Sent only when changed: post-quantum key exchange in nginx. */
+  tls_pq?: "auto" | "on" | "off";
 }
 
 const REASONS: Record<string, string> = {

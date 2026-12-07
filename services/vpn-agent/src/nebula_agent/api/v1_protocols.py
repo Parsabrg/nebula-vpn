@@ -52,6 +52,10 @@ _RESERVED = frozenset({22, 53, 80, 8444, 8446, 9443})
 # "running" after this was killed (or the server restarted under it).
 _STALE_SECONDS = 1800 + 300
 _JOB = re.compile(r"[0-9a-f]{32}")
+# What install.sh wrote for NEBULA_TLS_PQ (post-quantum key exchange in
+# nginx); readable by anyone, unlike the installer's own state file.
+TLS_GROUPS_FILE = Path("/etc/nginx/conf.d/nebula-tls-groups.conf")
+TlsPq = Literal["auto", "on", "off"]
 
 
 class ProtocolState(BaseModel):
@@ -74,6 +78,10 @@ class ProtocolsResponse(BaseModel):
     wg_port: int
     hop: str
     job: JobState | None
+    # The setting, None on a server set up before it; and whether nginx
+    # offers X25519MLKEM768 now (auto is off where OpenSSL is older than 3.5).
+    tls_pq: TlsPq | None = None
+    tls_pq_active: bool = False
 
 
 class ProtocolsRequest(BaseModel):
@@ -82,6 +90,8 @@ class ProtocolsRequest(BaseModel):
     wg_port: int = Field(ge=1, le=65_535)
     # Hysteria2's port hopping range, "" for none.
     hop: str = Field(pattern=r"^(|[0-9]{4,5}-[0-9]{4,5})$")
+    # None: left as it is.
+    tls_pq: TlsPq | None = None
 
 
 class Accepted(BaseModel):
@@ -166,6 +176,21 @@ def problem(
     return None
 
 
+def tls_key_exchange(path: Path | None = None) -> tuple[TlsPq | None, bool]:
+    """The NEBULA_TLS_PQ setting and whether the hybrid group is in use."""
+
+    try:
+        text = (path or TLS_GROUPS_FILE).read_text(encoding="utf-8")
+    except OSError:
+        return None, False
+    setting = re.search(r"NEBULA_TLS_PQ=(auto|on|off)\b", text)
+    active = any(
+        line.strip().startswith("ssl_ecdh_curve") and "X25519MLKEM768" in line
+        for line in text.splitlines()
+    )
+    return (setting[1] if setting else None), active  # type: ignore[return-value]
+
+
 def read_job(folder: Path, now: float) -> JobState | None:
     request = folder / "request.json"
     if request.is_file():
@@ -196,6 +221,7 @@ def read_job(folder: Path, now: float) -> JobState | None:
 # A POST like the rest of this API (the control plane's client only posts).
 @router.post("/state", response_model=ProtocolsResponse)
 def protocols(settings: Annotated[Settings, Depends(_settings)]) -> ProtocolsResponse:
+    tls_pq, tls_pq_active = tls_key_exchange()
     return ProtocolsResponse(
         protocols=[
             ProtocolState(name=name, enabled=enabled, port=port)
@@ -205,6 +231,8 @@ def protocols(settings: Annotated[Settings, Depends(_settings)]) -> ProtocolsRes
         wg_port=settings.wg_listen_port,
         hop=settings.xray_hysteria_hop_ports or "",
         job=read_job(_folder(settings), time.time()),
+        tls_pq=tls_pq,
+        tls_pq_active=tls_pq_active,
     )
 
 
@@ -230,14 +258,15 @@ def change(
     if reason is not None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=reason)
     job_id = uuid.uuid4().hex
-    body = json.dumps(
-        {
-            "job": job_id,
-            "protocols": dict(payload.protocols),
-            "wg_port": payload.wg_port,
-            "hop": payload.hop,
-        }
-    )
+    request: dict[str, object] = {
+        "job": job_id,
+        "protocols": dict(payload.protocols),
+        "wg_port": payload.wg_port,
+        "hop": payload.hop,
+    }
+    if payload.tls_pq is not None:
+        request["tls_pq"] = payload.tls_pq
+    body = json.dumps(request)
     folder.mkdir(parents=True, exist_ok=True)
     temporary = folder / f".request.{job_id}.tmp"
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
