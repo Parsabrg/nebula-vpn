@@ -72,7 +72,7 @@ StateDirectory=nebula/wireguard nebula/xray nebula/relay
 # surfaces to the user as a plain refusal with no reason attached.
 # The DNS tunnel's config folder only where one is set up ("-": skipped when
 # absent, so the agent still starts on every other server).
-ReadWritePaths=/var/lib/nebula/wireguard /var/lib/nebula/xray /var/lib/nebula/relay /etc/nebula/xray /etc/nebula/hysteria -/etc/nebula/cottendns -/var/lib/nebula/alerts -/var/lib/nebula/configure
+ReadWritePaths=/var/lib/nebula/wireguard /var/lib/nebula/xray /var/lib/nebula/relay /etc/nebula/xray /etc/nebula/hysteria -/etc/nebula/cottendns -/etc/nebula/stormdns -/etc/nebula/soar -/etc/nebula/dnsrouter -/var/lib/nebula/alerts -/var/lib/nebula/configure
 ReadOnlyPaths=/etc/nebula/secrets
 
 ExecStart=/opt/nebula-vpn-agent/.venv/bin/nebula-agent-serve

@@ -333,12 +333,20 @@ export async function getVpnServerHealth(): Promise<VpnServerHealthItem[]> {
   }));
 }
 
-/** Each server's DNS tunnel names, by server id (servers without one are absent). */
-export async function listDnsTunnels(): Promise<Record<string, string[]>> {
+/**
+ * Each server's DNS tunnel names by engine, by server id (servers without
+ * one are absent).
+ */
+export async function listDnsTunnels(): Promise<
+  Record<string, Record<string, string[]>>
+> {
   const body = await apiFetch<{
-    items: { server_id: string; domains: string[] }[];
+    items: { server_id: string; domains: string[]; engine?: string }[];
   }>("/v1/admin/dns-tunnels");
-  return Object.fromEntries(
-    body.items.map((item) => [item.server_id, item.domains]),
-  );
+  const byServer: Record<string, Record<string, string[]>> = {};
+  for (const item of body.items) {
+    (byServer[item.server_id] ??= {})[item.engine ?? "cottendns"] =
+      item.domains;
+  }
+  return byServer;
 }

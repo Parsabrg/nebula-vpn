@@ -1,31 +1,46 @@
 [Unit]
-Description=Nebula VPN DNS tunnel router (dnsproxy, by name)
+Description=Nebula VPN DNS tunnel router (CottenRouter)
 Documentation=https://github.com/Parsabrg/nebula-vpn/blob/main/docs/runbooks/dns-tunnel.md
 After=network-online.target
 Wants=network-online.target
 # Rendered by nebula-agent when this server owns port 53 and has tunnel names.
-ConditionPathExists=/etc/nebula/dnsrouter.env
+ConditionPathExists=/etc/nebula/dnsrouter/config.json
+StartLimitIntervalSec=60
+StartLimitBurst=20
 OnFailure=nebula-alert@%n.service
 
 [Service]
+Type=simple
 # Port 53 of the server's address, UDP and TCP: each tunnel name goes to its
-# engine on loopback (CottenDNS 5310, StormDNS 5311, Soar 5312). Any other
-# name goes to a closed loopback port and fails: never an open resolver.
-# No cache, no query log.
-EnvironmentFile=/etc/nebula/dnsrouter.env
-ExecStart=/usr/local/bin/dnsproxy --listen=${ROUTER_LISTEN} --port=53 --timeout=10s $ROUTER_UPSTREAMS --upstream=127.0.0.1:9
-DynamicUser=yes
-Restart=always
-RestartSec=2
-NoNewPrivileges=yes
+# engine on loopback (CottenDNS 5310, StormDNS 5311, Soar 5312), the packets
+# unchanged. Other names are dropped: never an open resolver. No query log.
+ExecStart=/usr/local/bin/cottenrouter serve -config /etc/nebula/dnsrouter/config.json
+User=nebula-dnsrouter
+Group=nebula-dnsrouter
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 AmbientCapabilities=CAP_NET_BIND_SERVICE
-PrivateTmp=yes
-PrivateDevices=yes
 ProtectSystem=strict
-ProtectHome=yes
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 MemoryMax=256M
+TasksMax=256
 
 [Install]
 WantedBy=multi-user.target

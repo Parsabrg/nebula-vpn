@@ -117,7 +117,9 @@ export default async function ServerHealthPage({
       }),
       getTrafficSummary(),
       // A deployment from before DNS tunnels were set here answers 404.
-      listDnsTunnels().catch(() => ({}) as Record<string, string[]>),
+      listDnsTunnels().catch(
+        () => ({}) as Record<string, Record<string, string[]>>,
+      ),
     ]);
   const outstanding = reconciliation.reduce(
     (sum, entry) =>
@@ -228,7 +230,7 @@ export default async function ServerHealthPage({
                     code={server.code}
                     name={server.displayName}
                     state={server.state}
-                    dnsTunnel={dnsTunnels[server.id] ?? []}
+                    dnsTunnels={dnsTunnels[server.id] ?? {}}
                   />
                   <Link
                     className="button button--small"

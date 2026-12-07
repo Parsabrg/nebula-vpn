@@ -113,6 +113,26 @@ declare -A COTTENDNS_SHA=(
   [amd64]=9581e16d31e1bbaf19323c8b1ac671b4f3b0a5622d70e7a373272b5ba6bdf17a
   [arm64]=40fca520905f3dab9e3eaa60f907e5358dccbc19074b571e26cd536c2dc003e9
 )
+# The DNS tunnel's other engines and the router on port 53 that sends each
+# name to its engine. StormDNS's own release (MIT), hashes from its
+# SHA256SUMS.txt; Soar (Apache-2.0) through Nebula's own build
+# (services/soar-bridge, released by .github/workflows/soar-bridge.yml);
+# CottenRouter's own release (MIT), hashes from its SHA256SUMS.
+STORMDNS_VERSION=2026.05.13.223445-87348df
+declare -A STORMDNS_SHA=(
+  [amd64]=a643b7aec20e0a1022541ef785de9c82b9aefbad15b8753366adc3253dd2113b
+  [arm64]=1d761b2d5315fba571448eb433399a68b3cb0507b50498bfe6e8fa0cd31bd6e5
+)
+SOAR_BRIDGE_VERSION=0.2.6
+declare -A SOAR_BRIDGE_SHA=(
+  [amd64]=300450172c760759a0264c5ee1d59420a4a61f15daf268e9cdc6a85f74b24c17
+  [arm64]=f8dfcf45bfaadd8e2bb367ce6f91e2ecfa80744ccf56b230e93c274e4b292309
+)
+COTTENROUTER_VERSION=1.2.26
+declare -A COTTENROUTER_SHA=(
+  [amd64]=b31eb7b44e04d753df5399aa6ed0db143b75089d75ba94ab03c075c055bd25cc
+  [arm64]=7ed78ddaa428ed089e9e74dd5254fccdf1c0721d1326236a9be9f644c21f2d34
+)
 
 bold=$'\e[1m'; green=$'\e[32m'; yellow=$'\e[33m'; red=$'\e[31m'; reset=$'\e[0m'
 step() { printf '\n%s==> %s%s\n' "$bold" "$*" "$reset"; }
@@ -446,9 +466,9 @@ if [ "${1:-}" = --uninstall ]; then
     done
     ufw reload >/dev/null || warn "ufw did not reload; the old rules are in /etc/ufw/*.before-nebula-uninstall"
   fi
-  for u in nebula-agent nebula-xray nebula-cottendns; do userdel "$u" >/dev/null 2>&1 || true; done
+  for u in nebula-agent nebula-xray nebula-cottendns nebula-stormdns nebula-soar nebula-dnsrouter; do userdel "$u" >/dev/null 2>&1 || true; done
   # userdel leaves a user's group while another user is in it.
-  for g in nebula-agent nebula-xray nebula-cottendns nebula-secrets; do groupdel "$g" >/dev/null 2>&1 || true; done
+  for g in nebula-agent nebula-xray nebula-cottendns nebula-stormdns nebula-soar nebula-dnsrouter nebula-secrets; do groupdel "$g" >/dev/null 2>&1 || true; done
   ok "Nebula removed. To install again: sudo ./install.sh (or --join, or --restore <backup>)"
   [ -z "$control" ] && echo "  The first server still lists this one: set it Out of service in the admin panel (Servers → Manage)."
   exit 0
@@ -1248,17 +1268,63 @@ system_user nebula-cottendns
 install -d -o nebula-agent -g nebula-cottendns -m 2750 /etc/nebula/cottendns
 install -m 0644 "$REPO/infrastructure/systemd/nebula-cottendns.service" /etc/systemd/system/
 systemctl daemon-reload; systemctl enable nebula-cottendns >/dev/null 2>&1
+# StormDNS and Soar beside it, and the router (docs/runbooks/dns-tunnel.md).
+SARCH=$([ $ARCH = amd64 ] && echo AMD64 || echo ARM64)
+if [ "$(cat /usr/local/lib/nebula-stormdns.version 2>/dev/null)" != "$STORMDNS_VERSION" ]; then
+  get $WORK/StormDNS_Server_Linux_$SARCH.tar.gz "https://github.com/NullRoute1970/StormDNS/releases/download/v$STORMDNS_VERSION/StormDNS_Server_Linux_$SARCH.tar.gz"
+  echo "${STORMDNS_SHA[$ARCH]}  $WORK/StormDNS_Server_Linux_$SARCH.tar.gz" | sha256sum -c --quiet || die "StormDNS download failed its checksum"
+  rm -rf $WORK/stormdns-new; mkdir $WORK/stormdns-new; tar -xzf $WORK/StormDNS_Server_Linux_$SARCH.tar.gz -C $WORK/stormdns-new
+  install -m 0755 $WORK/stormdns-new/StormDNS_Server_Linux_${SARCH}_v"$STORMDNS_VERSION" /usr/local/bin/stormdns-server
+  echo "$STORMDNS_VERSION" > /usr/local/lib/nebula-stormdns.version
+fi
+if [ "$(cat /usr/local/lib/nebula-soar.version 2>/dev/null)" != "$SOAR_BRIDGE_VERSION" ]; then
+  get $WORK/nebula-soar-linux-$ARCH "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v$SOAR_BRIDGE_VERSION/nebula-soar-linux-$ARCH"
+  echo "${SOAR_BRIDGE_SHA[$ARCH]}  $WORK/nebula-soar-linux-$ARCH" | sha256sum -c --quiet || die "nebula-soar download failed its checksum"
+  install -m 0755 $WORK/nebula-soar-linux-$ARCH /usr/local/bin/nebula-soar
+  echo "$SOAR_BRIDGE_VERSION" > /usr/local/lib/nebula-soar.version
+fi
+if [ "$(cat /usr/local/lib/nebula-dnsrouter.version 2>/dev/null)" != "$COTTENROUTER_VERSION" ]; then
+  get $WORK/cottenrouter-linux-$ARCH "https://github.com/TaJirax/CottenRouter/releases/download/v$COTTENROUTER_VERSION/cottenrouter-linux-$ARCH"
+  echo "${COTTENROUTER_SHA[$ARCH]}  $WORK/cottenrouter-linux-$ARCH" | sha256sum -c --quiet || die "CottenRouter download failed its checksum"
+  install -m 0755 $WORK/cottenrouter-linux-$ARCH /usr/local/bin/cottenrouter
+  echo "$COTTENROUTER_VERSION" > /usr/local/lib/nebula-dnsrouter.version
+fi
+for engine in stormdns soar dnsrouter; do
+  system_user nebula-$engine
+  install -d -o nebula-agent -g nebula-$engine -m 2750 /etc/nebula/$engine
+  install -m 0644 "$REPO/infrastructure/systemd/nebula-$engine.service" /etc/systemd/system/
+done
+systemctl daemon-reload; systemctl enable nebula-stormdns nebula-soar nebula-dnsrouter >/dev/null 2>&1
 # Port 53's other users: systemd-resolved's stub (127.0.0.53/54; ss writes
 # it 127.0.0.53%lo:53), this server's WireGuard resolver and the tunnel
 # itself do not count.
+# Nebula's own router (by its process, not its name: another CottenRouter is
+# someone else's) does not count either.
+ROUTER_PID=$(systemctl show -p MainPID --value nebula-dnsrouter 2>/dev/null || echo 0)
 DNS_OTHERS=$( { ss -Hlnup 'sport = :53'; ss -Hlntp 'sport = :53'; } 2>/dev/null \
   | grep -vE '127\.0\.0\.5[34](%[^ :]*)?:53|"systemd-resolve"|cottendns' \
+  | grep -v "pid=${ROUTER_PID:-0}," \
   | { if [ -n "${WG_ADDR:-}" ]; then grep -vF "${WG_ADDR%/*}:53"; else cat; fi; } || true)
 OWN_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')
+# The engines always listen on loopback; the router takes port 53 when it is
+# free. Else whatever owns 53 forwards the names (the runbook has the routes).
+COTTENDNS_LISTEN=127.0.0.1:5310
 if [ -z "$DNS_OTHERS" ] && [ -n "$OWN_IP" ]; then
-  COTTENDNS_LISTEN="$OWN_IP:53"; DNS_TUNNEL_PORT=1
+  DNS_ROUTER_LISTEN="$OWN_IP:53"; DNS_TUNNEL_PORT=1
 else
-  COTTENDNS_LISTEN=127.0.0.1:5310; DNS_TUNNEL_PORT=""
+  DNS_ROUTER_LISTEN=""; DNS_TUNNEL_PORT=""
+fi
+# A server from before the router had CottenDNS itself on port 53: move it to
+# loopback now and route its names, so it answers again before the control
+# plane's next push renders the rest.
+if [ -n "$DNS_ROUTER_LISTEN" ] && grep -q '^UDP_PORT = 53$' /etc/nebula/cottendns/server_config.toml 2>/dev/null; then
+  sed -i -e 's/^UDP_HOST = .*/UDP_HOST = "127.0.0.1"/' -e 's/^UDP_PORT = .*/UDP_PORT = 5310/' /etc/nebula/cottendns/server_config.toml
+  systemctl restart nebula-cottendns
+  names=$(sed -n 's/^DOMAIN = //p' /etc/nebula/cottendns/server_config.toml)
+  printf '{"listen_udp": "%s", "listen_tcp": "%s", "admin_listen": "", "unmatched_action": "drop", "allow_remote_backends": false, "routes": [{"name": "cottendns", "domains": %s, "backend": "127.0.0.1:5310", "tcp_backend": "127.0.0.1:5310"}]}\n' \
+    "$DNS_ROUTER_LISTEN" "$DNS_ROUTER_LISTEN" "$names" > /etc/nebula/dnsrouter/config.json
+  chown nebula-agent:nebula-dnsrouter /etc/nebula/dnsrouter/config.json; chmod 0640 /etc/nebula/dnsrouter/config.json
+  systemctl restart nebula-dnsrouter
 fi
 ok "Xray $(/usr/local/bin/xray version | awk 'NR==1{print $2}'), Hysteria2, WireGuard"
 
@@ -1437,6 +1503,7 @@ DNS_NEW=""
 # Where the DNS tunnel listens (decided above). Its names come from the
 # control plane; it forwards only to VLESS Encryption, which it needs.
 agentset NEBULA_COTTENDNS_LISTEN "$COTTENDNS_LISTEN"
+agentset NEBULA_DNS_ROUTER_LISTEN "$DNS_ROUTER_LISTEN"
 # A joined server's WireGuard clients are told its gateway (wireguard_dns);
 # a value already set is kept.
 [ -z "$JOIN_URL" ] || [ -n "$(agentget NEBULA_WG_CLIENT_DNS)" ] \

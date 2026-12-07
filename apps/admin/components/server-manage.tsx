@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { label } from "@/lib/labels";
 import {
+  DNS_TUNNEL_ENGINES,
+  type DnsTunnelEngine,
   renameServer,
   type ServerState,
   setDnsTunnel,
@@ -25,6 +27,16 @@ const STATE_MEANING: Record<ServerState, string> = {
 
 const STATES: readonly ServerState[] = ["active", "maintenance", "disabled"];
 
+/** Each DNS tunnel engine as the dialog names it, and its example name. */
+const ENGINE_LABEL: Record<DnsTunnelEngine, [string, string]> = {
+  cottendns: ["DNS tunnel: CottenDNS", "t1.example.org"],
+  stormdns: ["DNS tunnel: StormDNS", "s1.example.org"],
+  soar: ["DNS tunnel: Soar", "r1.example.org"],
+};
+
+const ENGINE_HINT =
+  "Last-resort routes that still work when only DNS gets through (slow). Each engine needs its own name under your domain; a second name, comma separated, is a backup (Soar uses only the first). Empty turns that engine off. Needs VLESS Encryption on this server.";
+
 /**
  * A server's Manage dialog, as the design has it: the name shown in the
  * app, its state as three described choices, "Give every user this
@@ -36,19 +48,24 @@ export function ServerManage({
   code,
   name,
   state,
-  dnsTunnel = [],
+  dnsTunnels = {},
 }: {
   serverId: string;
   code: string;
   name: string;
   state: string;
-  /** Its DNS tunnel names; none when it has no tunnel. */
-  dnsTunnel?: string[];
+  /** Its DNS tunnel names by engine; an engine without names is off. */
+  dnsTunnels?: Record<string, string[]>;
 }) {
   const router = useRouter();
   const [draftName, setDraftName] = useState(name);
-  const saved = dnsTunnel.join(", ");
-  const [draftTunnel, setDraftTunnel] = useState(saved);
+  const saved = Object.fromEntries(
+    DNS_TUNNEL_ENGINES.map((engine) => [
+      engine,
+      (dnsTunnels[engine] ?? []).join(", "),
+    ]),
+  ) as Record<DnsTunnelEngine, string>;
+  const [draftTunnels, setDraftTunnels] = useState(saved);
   const [draftState, setDraftState] = useState<ServerState>(
     STATES.includes(state as ServerState) ? (state as ServerState) : "active",
   );
@@ -96,24 +113,33 @@ export function ServerManage({
               </label>
             ))}
           </fieldset>
-          <Field
-            id={`server-dns-${serverId}`}
-            label="DNS tunnel"
-            hint="A last-resort route that still works when only DNS gets through (slow). Give it a name under your domain; a second name, comma separated, is a backup. Empty turns it off. Needs VLESS Encryption on this server."
-          >
-            {(control) => (
-              <input
-                {...control}
-                value={draftTunnel}
-                placeholder="t1.example.org"
-                maxLength={600}
-                onChange={(event) => setDraftTunnel(event.target.value)}
-              />
-            )}
-          </Field>
-          {saved && draftTunnel === saved && (
-            <DnsTunnelStatusView serverId={serverId} />
-          )}
+          {DNS_TUNNEL_ENGINES.map((engine, index) => (
+            <div key={engine}>
+              <Field
+                id={`server-dns-${engine}-${serverId}`}
+                label={ENGINE_LABEL[engine][0]}
+                hint={index === 0 ? ENGINE_HINT : undefined}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    value={draftTunnels[engine]}
+                    placeholder={ENGINE_LABEL[engine][1]}
+                    maxLength={600}
+                    onChange={(event) =>
+                      setDraftTunnels((drafts) => ({
+                        ...drafts,
+                        [engine]: event.target.value,
+                      }))
+                    }
+                  />
+                )}
+              </Field>
+              {saved[engine] && draftTunnels[engine] === saved[engine] && (
+                <DnsTunnelStatusView serverId={serverId} engine={engine} />
+              )}
+            </div>
+          ))}
           <ServerForEveryone serverId={serverId} name={name} />
         </div>
       }
@@ -122,12 +148,13 @@ export function ServerManage({
           const renamed = await renameServer(serverId, draftName);
           if (!renamed.ok) return renamed;
         }
-        if (draftTunnel.trim() !== saved) {
-          const names = draftTunnel
+        for (const engine of DNS_TUNNEL_ENGINES) {
+          if (draftTunnels[engine].trim() === saved[engine]) continue;
+          const names = draftTunnels[engine]
             .split(",")
             .map((part) => part.trim())
             .filter(Boolean);
-          const set = await setDnsTunnel(serverId, names);
+          const set = await setDnsTunnel(serverId, names, engine);
           if (!set.ok) return set;
         }
         if (draftState !== state) {

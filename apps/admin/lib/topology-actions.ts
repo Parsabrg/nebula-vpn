@@ -123,15 +123,20 @@ export interface DnsTunnelStatus {
   checks: DnsTunnelCheck[];
 }
 
-/** A server's DNS tunnel names; none turns its tunnel off. */
+/** The DNS tunnel's engines, in the order the panel and the app show them. */
+export const DNS_TUNNEL_ENGINES = ["cottendns", "stormdns", "soar"] as const;
+export type DnsTunnelEngine = (typeof DNS_TUNNEL_ENGINES)[number];
+
+/** A server's names for one DNS tunnel engine; none turns that tunnel off. */
 export async function setDnsTunnel(
   serverId: string,
   domains: string[],
+  engine: DnsTunnelEngine = "cottendns",
 ): Promise<ActionResult<{ domains: string[]; applied: boolean }>> {
   return toActionResult(
     apiFetch<{ domains: string[]; applied: boolean }>(
       `/v1/admin/dns-tunnels/${encodeURIComponent(serverId)}`,
-      { method: "POST", body: { domains } },
+      { method: "POST", body: { domains, engine } },
     ),
   );
 }
@@ -139,13 +144,16 @@ export async function setDnsTunnel(
 /** The records a server's DNS tunnel needs at the DNS provider, and whether they work. */
 export async function checkDnsTunnel(
   serverId: string,
+  engine: DnsTunnelEngine = "cottendns",
 ): Promise<ActionResult<DnsTunnelStatus>> {
   return toActionResult(
     apiFetch<{
       server_ip: string | null;
       records: DnsTunnelRecord[];
       checks: DnsTunnelCheck[];
-    }>(`/v1/admin/dns-tunnels/${encodeURIComponent(serverId)}/check`).then(
+    }>(
+      `/v1/admin/dns-tunnels/${encodeURIComponent(serverId)}/check?engine=${engine}`,
+    ).then(
       (body) => ({
         serverIp: body.server_ip,
         records: body.records,
