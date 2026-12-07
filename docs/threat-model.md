@@ -94,6 +94,24 @@ Primary objectives:
 - Revoke the peer before or concurrently with session revocation, record partial
   failures, and retry until desired and actual state converge.
 
+### Post-quantum key exchange
+
+An adversary who records traffic today may decrypt it once a quantum computer
+breaks Curve25519 or P-256 ("harvest now, decrypt later"). Each tunnel's key
+exchange therefore carries a post-quantum or symmetric secret where the
+protocol allows one:
+
+| Layer | Protection | Notes |
+| --- | --- | --- |
+| WireGuard | A random 32-byte preshared key per peer, mixed into the handshake beside Curve25519 | Made by the API at provisioning, stored encrypted (AES-GCM, the Xray key ring, its own AAD), sent only to the device and its server's agent; reconciliation repairs a missing or different key. Apps older than the field get no key and still connect |
+| VLESS Encryption | ML-KEM-768 + X25519 (`mlkem768x25519plus`) | Already hybrid |
+| nginx TLS (API, panel, XHTTP, gRPC and WebSocket behind nginx) | Hybrid group X25519MLKEM768 first, then X25519 and P-256 | `NEBULA_TLS_PQ` (install.sh and the panel); auto offers it where nginx's OpenSSL is 3.5 or later (Ubuntu 26.04) |
+| Shadowsocks-2022 | Pre-shared key only, no public-key exchange | Not exposed to a quantum attack on the key exchange |
+
+Out of scope: signatures (release signing with Ed25519, the agent node CA).
+A quantum computer that forges them needs to exist at the time of the
+attack; recorded traffic does not help it.
+
 ### Xray profile provisioning
 
 - Generate one credential per device/profile and revoke it independently.

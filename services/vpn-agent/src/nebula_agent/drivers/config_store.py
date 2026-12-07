@@ -20,6 +20,9 @@ def _host_cidr(address: IPAddress) -> str:
     return f"{address}/{prefix}"
 
 
+NO_PRESHARED_KEY = "A" * 43 + "="  # 32 zero bytes: no preshared key
+
+
 @dataclass(frozen=True, slots=True)
 class RenderedPeer:
     public_key: str
@@ -94,8 +97,10 @@ def render_wireguard_config(
         lines.append("[Peer]")
         lines.append(f"PublicKey = {peer.public_key}")
         lines.append(f"AllowedIPs = {_host_cidr(peer.assigned_address)}")
-        if peer.preshared_key is not None:
-            lines.append(f"PresharedKey = {peer.preshared_key}")
+        # Always written: wg syncconf leaves a key the file does not name, so a
+        # peer given one and then provisioned without it (an older app) would
+        # keep it and fail every handshake. The zero key is WireGuard's "none".
+        lines.append(f"PresharedKey = {peer.preshared_key or NO_PRESHARED_KEY}")
         if peer.persistent_keepalive_seconds is not None:
             lines.append(f"PersistentKeepalive = {peer.persistent_keepalive_seconds}")
         # A comment, not a real wg-config directive -- ignored by both
@@ -159,7 +164,7 @@ def parse_wireguard_config(text: str) -> DesiredInterfaceState:
         elif key == "PersistentKeepalive":
             keepalive = int(value)
         elif key == "PresharedKey":
-            preshared_key = value
+            preshared_key = None if value == NO_PRESHARED_KEY else value
     flush()
     return DesiredInterfaceState(peers=tuple(peers))
 

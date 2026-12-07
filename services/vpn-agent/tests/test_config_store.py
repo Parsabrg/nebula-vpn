@@ -198,4 +198,10 @@ def test_a_preshared_key_is_rendered_but_never_in_the_repr() -> None:
         DesiredInterfaceState(peers=(PEER_B,))
     )
     assert "psk-b-marker" not in repr(PEER_B)
-    assert "PresharedKey" not in render_wireguard_config(DesiredInterfaceState(peers=(PEER_A,)))
+
+
+def test_a_peer_without_a_key_is_written_with_the_zero_key() -> None:
+    # wg syncconf keeps a key the file leaves out; the zero key removes it.
+    text = render_wireguard_config(DesiredInterfaceState(peers=(PEER_A,)))
+    assert "PresharedKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" in text
+    assert parse_wireguard_config(text).peers[0].preshared_key is None

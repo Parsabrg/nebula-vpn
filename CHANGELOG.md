@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- WireGuard connections use a preshared key, so traffic recorded today stays
+  sealed even if a quantum computer later breaks the key exchange. The app
+  asks for a new peer once after the update.
 - Windows and Linux: after sleep the app could show Off over a VPN that was still connected, and
   could not pick it back up. A moment's adapter reading no longer ends a tunnel whose engine still
   runs, a failed check is not read as the tunnel gone, and a tunnel the app does end is stopped,
@@ -64,6 +67,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- A server's Protocols page sets post-quantum key exchange for HTTPS (Auto,
+  On, Off) and shows whether it is in use.
 - Each server's protocols can be changed in the admin panel (Server health, Protocols), owners
   only: which are on, their ports, the WireGuard port and Hysteria2's hop range. The server
   applies the change itself with its installer and the page says whether it worked; protocols
@@ -119,6 +124,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- nginx offers the hybrid post-quantum group X25519MLKEM768 where its OpenSSL
+  supports it (`NEBULA_TLS_PQ`, default auto). WireGuard peers carry a
+  preshared key (migration 0035); reconciliation repairs a missing one.
+- Ubuntu 26.04: `install.sh` allows `wg` to read its configs under AppArmor
+  and rebuilds the agent's environment when the system Python changes.
 - Subscription links answer in seconds. A link listed every protocol on every server and applied
   each credential on its server again, one after another; a fetch took minutes and apps gave up.
   Credentials already active are now read back as they are, and only missing ones go to a server,
