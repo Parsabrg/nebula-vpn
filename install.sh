@@ -413,7 +413,8 @@ if [ "${1:-}" = --uninstall ]; then
   # nebula-xray: the XHTTP site's name on servers set up before this installer.
   rm -f /etc/nginx/sites-enabled/nebula /etc/nginx/sites-available/nebula /etc/nginx/sites-available/nebula-acme \
     /etc/nginx/sites-enabled/nebula-xray /etc/nginx/sites-available/nebula-xray \
-    /etc/nginx/conf.d/xray-8445.conf /etc/nginx/conf.d/nebula-ratelimit.conf /etc/nginx/conf.d/nebula-tls-groups.conf \
+    /etc/nginx/conf.d/xray-8445.conf /etc/nginx/conf.d/nebula-ratelimit.conf /etc/nginx/conf.d/nebula-sub-log.conf \
+    /etc/nginx/conf.d/nebula-tls-groups.conf \
     /etc/nginx/snippets/nebula-* /etc/nginx/snippets/cloudflare-real-ip.conf
   if [ -f /etc/apparmor.d/local/wg ] && grep -q '^# Nebula VPN' /etc/apparmor.d/local/wg; then
     rm -f /etc/apparmor.d/local/wg; apparmor_parser -r /etc/apparmor.d/wg 2>/dev/null || true
@@ -473,6 +474,10 @@ if [ "${1:-}" = --restore ]; then
   # Configuration without a database is a restore that stopped: run it again.
   [ -f $ETC/compose.env ] && docker volume inspect ${PROJECT}_postgres-data >/dev/null 2>&1 \
     && die "this server already has an installation; restore onto a fresh one"
+  # A joined VPN server has agent.env and keys but no compose.env: a restore
+  # would overwrite them with the control plane's.
+  [ -f $ETC/agent.env ] && [ ! -f $ETC/compose.env ] \
+    && die "this server is a joined VPN server; restore onto a fresh one"
   step "Unpacking the backup"
   apt-get -qq update && apt-get -qq install -y age >/dev/null
   key=${NEBULA_BACKUP_KEY_FILE:-}

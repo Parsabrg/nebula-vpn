@@ -1,11 +1,7 @@
-"""Reusable admin session/CSRF/role gates for new admin route modules.
+"""Admin session/CSRF/role gates shared by every admin route module.
 
-`auth/admin_routes.py` and `accounts/routes.py` each keep their own private
-copy of this logic (an established convention in this codebase — see the
-duplicated `_service`/`_raise_*_error` helpers in those two modules). This
-module exists for every *new* admin route module added from this phase
-onward, so the same origin/CSRF/step-up contract isn't re-implemented a
-third, fourth, and fifth time; it does not touch either existing module.
+`require_admin_session` is also the router-level dependency on every admin
+router (main.py), so a route that forgets its own call is still closed.
 """
 
 import hmac
@@ -13,6 +9,7 @@ from typing import NoReturn, cast
 
 from fastapi import HTTPException, Request, status
 
+from nebula_api.app_state import service_from
 from nebula_api.auth.admin_service import AdminAuthService, AdminPrincipal
 from nebula_api.auth.http import (
     require_allowed_origin,
@@ -28,13 +25,9 @@ STEP_UP_REQUIRED_DETAIL = "step_up_required"
 
 
 def _admin_auth_service(request: Request) -> AdminAuthService:
-    service = getattr(request.app.state, "admin_auth_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication is temporarily unavailable",
-        )
-    return cast(AdminAuthService, service)
+    return service_from(
+        request, "admin_auth_service", AdminAuthService, "Authentication is temporarily unavailable"
+    )
 
 
 def _settings(request: Request) -> Settings:
@@ -56,14 +49,21 @@ def _raise_admin_auth_error(error: Exception) -> NoReturn:
 async def require_admin_session(request: Request) -> AdminPrincipal:
     """Any authenticated admin, any role. No origin/CSRF check (GET-safe)."""
 
+    # The router-level dependency (main.py) and the handler both ask; the
+    # second is answered from the first, not another Redis and database read.
+    cached = getattr(request.state, "admin_principal", None)
+    if cached is not None:
+        return cast(AdminPrincipal, cached)
     settings = _settings(request)
     session_token = request.cookies.get(settings.admin_cookie_name, "")
     if not session_token:
         _raise_admin_auth_error(AuthenticationRejected())
     try:
-        return await _admin_auth_service(request).principal(session_token)
+        principal = await _admin_auth_service(request).principal(session_token)
     except (AuthenticationRejected, AuthStateUnavailable) as error:
         _raise_admin_auth_error(error)
+    request.state.admin_principal = principal
+    return principal
 
 
 async def authorize_admin_mutation(

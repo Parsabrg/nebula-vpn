@@ -26,6 +26,12 @@ the schema with:
 .venv/bin/alembic check
 ```
 
+With `NEBULA_DATABASE_URL` set, the test suite also needs `POSTGRES_ADMIN_URL`
+(a role that may create databases) and `MIGRATION_DATABASE_URL`: it runs the
+database tests in a throwaway database it creates, migrates and drops
+(`tests/conftest.py`), never in the configured one. Without
+`NEBULA_DATABASE_URL` those tests are skipped.
+
 After migrating, seed the sole initial owner from an interactive terminal:
 
 ```shell
