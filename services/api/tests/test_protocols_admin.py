@@ -24,6 +24,7 @@ from nebula_api.agent_client.client import (
     AgentRejected,
     AgentResponseInvalid,
     AgentUnreachable,
+    SetDnsUpstreamsRequest,
     SetProtocolsRequest,
 )
 from nebula_api.auth.admin_service import AdminAuthService
@@ -40,6 +41,7 @@ class World:
         self.host = "203.0.113.20"
         self.job: AgentProtocolJob | None = None
         self.sent: list[SetProtocolsRequest] = []
+        self.dns: list[SetDnsUpstreamsRequest] = []
         self.acked: list[str] = []
         self.enabled: list[str] = []
         self.disabled: list[str] = []
@@ -71,8 +73,15 @@ class FakeAgent:
                 "wg_port": 51820,
                 "hop": "20000-50000",
                 "job": self.world.job,
+                "dns_upstreams": ["tcp://1.1.1.1:53"],
             }
         )
+
+    async def set_dns_upstreams(self, request: SetDnsUpstreamsRequest) -> str:
+        if self.world.reject is not None:
+            raise self.world.reject
+        self.world.dns.append(request)
+        return JOB
 
     async def set_protocols(self, request: SetProtocolsRequest) -> str:
         if self.world.reject is not None:
@@ -421,3 +430,26 @@ def test_the_tls_key_exchange_setting_is_shown_and_passed_on(world: World) -> No
     assert response.status_code == 202
     assert world.sent[0].tls_pq == "on"
     assert refused.status_code == 422
+
+
+def test_upstreams_go_to_the_agent_and_are_audited(world: World) -> None:
+    url = f"/v1/admin/vpn-servers/{NL}/dns-upstreams"
+    with _admin(world) as client:
+        assert client.get(f"/v1/admin/vpn-servers/{NL}/protocols").json()["dns_upstreams"] == [
+            "tcp://1.1.1.1:53"
+        ]
+    with _admin(world) as client:
+        response = client.post(url, json={"upstreams": ["tcp://9.9.9.9:53"]}, headers=HEADERS)
+    assert response.status_code == 202
+    assert world.dns[0].upstreams == ["tcp://9.9.9.9:53"]
+    assert world.audited == ["dns_upstreams_changed"]
+    with _admin(world) as client:
+        assert client.post(url, json={"upstreams": []}, headers=HEADERS).status_code == 422
+    world.reject = AgentRejected(409, "this server has no resolver of its own")
+    with _admin(world) as client:
+        response = client.post(url, json={"upstreams": ["tcp://9.9.9.9:53"]}, headers=HEADERS)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "this server has no resolver of its own"
+    with _admin(world, step_up=False) as client:
+        response = client.post(url, json={"upstreams": ["tcp://9.9.9.9:53"]}, headers=HEADERS)
+    assert response.status_code in (401, 403)

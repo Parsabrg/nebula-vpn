@@ -10,8 +10,13 @@ installer run), the first server's gRPC port (the CDN route's), and the
 port of a protocol a relay forwards (relays forward to the usual port;
 Hysteria2 always answers there too). Refused too: a port a relay on this
 server forwards, and UDP 8450 for another protocol (it leads to Hysteria2).
+
+A joined server's resolver upstreams (install.sh's NEBULA_DNS_UPSTREAMS) are
+changed here too, the same way; the first server's resolver is the control
+plane's own (infrastructure/adguard).
 """
 
+from collections.abc import Awaitable, Callable
 from typing import Literal, cast
 from uuid import UUID, uuid4
 
@@ -20,10 +25,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from nebula_api.agent_client.client import (
+    AgentClient,
     AgentClientBuilder,
     AgentClientError,
     AgentProtocols,
     AgentRejected,
+    SetDnsUpstreamsRequest,
     SetProtocolsRequest,
 )
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
@@ -65,6 +72,8 @@ class ProtocolsView(BaseModel):
     hop: str
     # The change being made, or the one just finished (shown once).
     job: JobItem | None
+    # A joined server's resolver upstreams; None on the first server.
+    dns_upstreams: list[str] | None
     # Post-quantum key exchange in nginx (install.sh's NEBULA_TLS_PQ): the
     # setting, None on a server whose installer predates it, and whether it
     # is in use (auto needs OpenSSL 3.5+).
@@ -79,6 +88,13 @@ class ProtocolsChoice(BaseModel):
     wg_port: int = Field(ge=1, le=65_535)
     hop: str = Field(pattern=r"^(|[0-9]{4,5}-[0-9]{4,5})$")
     tls_pq: Literal["auto", "on", "off"] | None = None
+
+
+class DnsChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Checked on the server: by address, scheme://address[:port][/path].
+    upstreams: list[str] = Field(min_length=1, max_length=8)
 
 
 class Started(BaseModel):
@@ -155,6 +171,7 @@ async def get_protocols(server_id: UUID, request: Request, response: Response) -
         wg_port=state.wg_port,
         hop=state.hop,
         job=JobItem(state=job.state, reason=job.reason) if job is not None else None,
+        dns_upstreams=state.dns_upstreams,
         tls_pq=state.tls_pq,
         tls_pq_active=state.tls_pq_active,
     )
@@ -203,16 +220,51 @@ async def set_protocols(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"{name}: its port stays {now.get(name)}, {why}",
             )
+
+    async def ask(agent: AgentClient) -> str:
+        return await agent.set_protocols(
+            SetProtocolsRequest(
+                protocols=choice.protocols,
+                wg_port=choice.wg_port,
+                hop=choice.hop,
+                tls_pq=choice.tls_pq,
+            )
+        )
+
+    job = await _ask(agents, server, ask)
+    await _audit(sessions, principal.admin_id, server.id, "protocols_changed")
+    apply_auth_response_headers(response)
+    return Started(job=job)
+
+
+@router.post(
+    "/{server_id}/dns-upstreams", response_model=Started, status_code=status.HTTP_202_ACCEPTED
+)
+async def set_dns_upstreams(
+    server_id: UUID, choice: DnsChoice, request: Request, response: Response
+) -> Started:
+    """Step-up. The agent and root check each upstream; root restarts the
+    resolver with them and puts the old ones back if it does not start."""
+
+    principal = await authorize_admin_mutation(request, allowed_roles=_ROLES, require_step_up=True)
+    sessions, agents = _state(request)
+    server = await _server(sessions, server_id)
+
+    async def ask(agent: AgentClient) -> str:
+        return await agent.set_dns_upstreams(SetDnsUpstreamsRequest(upstreams=choice.upstreams))
+
+    job = await _ask(agents, server, ask)
+    await _audit(sessions, principal.admin_id, server.id, "dns_upstreams_changed")
+    apply_auth_response_headers(response)
+    return Started(job=job)
+
+
+async def _ask(
+    agents: AgentClientBuilder, server: VPNServer, ask: Callable[[AgentClient], Awaitable[str]]
+) -> str:
     try:
         async with agents(server.agent_host, server.agent_port) as agent:
-            job = await agent.set_protocols(
-                SetProtocolsRequest(
-                    protocols=choice.protocols,
-                    wg_port=choice.wg_port,
-                    hop=choice.hop,
-                    tls_pq=choice.tls_pq,
-                )
-            )
+            return await ask(agent)
     except AgentRejected as error:
         raise HTTPException(
             status_code=error.status_code
@@ -224,18 +276,19 @@ async def set_protocols(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="server_unreachable"
         ) from error
+
+
+async def _audit(sessions: SessionFactory, admin_id: UUID, server_id: UUID, reason: str) -> None:
     async with sessions() as session:
         add_audit_event(
             session,
             actor_kind="admin",
-            actor_id=principal.admin_id,
+            actor_id=admin_id,
             target_kind="vpn_server",
-            target_id=server.id,
+            target_id=server_id,
             event_code="setting_changed",
             outcome="succeeded",
             request_id=uuid4(),
-            reason_code="protocols_changed",
+            reason_code=reason,
         )
         await session.commit()
-    apply_auth_response_headers(response)
-    return Started(job=job)

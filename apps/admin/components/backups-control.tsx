@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { BackupSettings } from "@/lib/backups";
 import type { BackupChoice } from "@/lib/backups-actions";
 import { resetBackups, saveBackups } from "@/lib/backups-actions";
+import { CheckRow, Field, useFieldErrors } from "./field";
 import { MutationButton } from "./mutation-button";
 
 function when(iso: string | null): string {
@@ -14,12 +15,6 @@ function when(iso: string | null): string {
 /** Where the nightly backup is copied off this server, or nowhere. */
 export function BackupsControl({ initial }: { initial: BackupSettings }) {
   const router = useRouter();
-  const ids = {
-    bucket: useId(),
-    endpoint: useId(),
-    keyId: useId(),
-    secret: useId(),
-  };
   const [offsite, setOffsite] = useState(initial.offsite ?? false);
   const [bucket, setBucket] = useState(initial.bucket);
   const [endpoint, setEndpoint] = useState(initial.endpoint);
@@ -35,12 +30,18 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
   };
   const keepsSecret =
     initial.secret_saved && initial.key_id === draft.key_id && secret === "";
+  const { shown, leave, revealAll } = useFieldErrors();
+  const errors = {
+    bucket: draft.bucket === "" ? "Enter the bucket's name." : null,
+    endpoint: draft.endpoint.startsWith("https://")
+      ? null
+      : "Enter the endpoint's address, starting with https://.",
+    keyId: draft.key_id === "" ? "Enter the key ID." : null,
+    secret: secret !== "" || keepsSecret ? null : "Enter the key's secret.",
+  };
   const ready =
     !offsite ||
-    (draft.bucket !== "" &&
-      draft.endpoint.startsWith("https://") &&
-      draft.key_id !== "" &&
-      (secret !== "" || keepsSecret) &&
+    (Object.values(errors).every((error) => error === null) &&
       (keepsSecret || initial.key_ready));
   // Nothing saved here, yet backups reach a bucket: the installer's.
   const installerCopies = !initial.saved && initial.last_offsite !== null;
@@ -52,114 +53,105 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
       initial.last_offsite < initial.last_backup);
 
   return (
-    <div className="auth-form">
-      <p className="section-note">
-        A backup is taken every night and kept on this server for 14 days. It is
-        encrypted with your backup key first, so nobody holding a copy can read
-        it.
-      </p>
-      <p>
+    <>
+      <p className="setting-note">
         Last backup: {when(initial.last_backup)}
         <br />
         Last copy off this server: {when(initial.last_offsite)}
       </p>
       {initial.saved ? null : (
-        <p className="section-note">
+        <p className="setting-note">
           {installerCopies
             ? "Backups are copied to the bucket chosen at install. To manage it here, tick the box and enter its details."
             : "Until saved here, the choice made at install applies."}
         </p>
       )}
       {missed ? (
-        <p role="alert">
+        <p className="notice notice--warning" role="alert">
           The last backup was not copied to the bucket. Check the settings
           below; the alert email says what failed.
         </p>
       ) : null}
-      <label className="relay-port">
-        <input
-          type="checkbox"
-          checked={offsite}
-          onChange={(event) => setOffsite(event.target.checked)}
-        />
-        <span>Also copy each backup to a storage bucket</span>
-      </label>
+      <CheckRow checked={offsite} onChange={setOffsite}>
+        Also copy each backup to a storage bucket
+      </CheckRow>
       {offsite ? (
         <>
-          <p className="field__hint">
+          <p className="setting-note">
             Any S3-compatible storage: Backblaze B2 (Buckets &gt; Create a
             Bucket, private; then Application Keys &gt; Add a New Application
             Key for that bucket), AWS S3, Cloudflare R2 and others. Copies older
             than 30 days are deleted from it.
           </p>
-          <div className="field">
-            <label className="field__label" htmlFor={ids.bucket}>
-              Bucket name
-            </label>
-            <input
-              id={ids.bucket}
-              value={bucket}
-              maxLength={63}
-              onChange={(event) => setBucket(event.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor={ids.endpoint}>
-              S3 endpoint
-            </label>
-            <p className="field__hint" id={`${ids.endpoint}-hint`}>
-              Shown on the bucket&apos;s page, e.g.
-              https://s3.eu-central-003.backblazeb2.com
-            </p>
-            <input
-              id={ids.endpoint}
-              type="url"
-              aria-describedby={`${ids.endpoint}-hint`}
-              value={endpoint}
-              maxLength={300}
-              onChange={(event) => setEndpoint(event.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor={ids.keyId}>
-              Key ID
-            </label>
-            <input
-              id={ids.keyId}
-              value={keyId}
-              maxLength={128}
-              autoComplete="off"
-              onChange={(event) => setKeyId(event.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor={ids.secret}>
-              Secret key
-            </label>
-            <p className="field__hint" id={`${ids.secret}-hint`}>
-              {keepsSecret
+          <Field label="Bucket name" error={shown("bucket", errors.bucket)}>
+            {(control) => (
+              <input
+                {...control}
+                value={bucket}
+                maxLength={63}
+                onBlur={leave("bucket")}
+                onChange={(event) => setBucket(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label="S3 endpoint"
+            hint="Shown on the bucket's page, e.g. https://s3.eu-central-003.backblazeb2.com"
+            error={shown("endpoint", errors.endpoint)}
+          >
+            {(control) => (
+              <input
+                {...control}
+                type="url"
+                value={endpoint}
+                maxLength={300}
+                onBlur={leave("endpoint")}
+                onChange={(event) => setEndpoint(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="Key ID" error={shown("keyId", errors.keyId)}>
+            {(control) => (
+              <input
+                {...control}
+                value={keyId}
+                maxLength={128}
+                autoComplete="off"
+                onBlur={leave("keyId")}
+                onChange={(event) => setKeyId(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label="Secret key"
+            hint={
+              keepsSecret
                 ? "Saved (encrypted). Leave empty to keep it."
-                : "Shown once by your provider when the key is made. Stored encrypted; never shown again."}
-            </p>
-            <input
-              id={ids.secret}
-              type="password"
-              aria-describedby={`${ids.secret}-hint`}
-              value={secret}
-              maxLength={256}
-              autoComplete="new-password"
-              onChange={(event) => setSecret(event.target.value)}
-            />
-          </div>
+                : "Shown once by your provider when the key is made. Stored encrypted; never shown again."
+            }
+            error={shown("secret", errors.secret)}
+          >
+            {(control) => (
+              <input
+                {...control}
+                type="password"
+                value={secret}
+                maxLength={256}
+                autoComplete="new-password"
+                onBlur={leave("secret")}
+                onChange={(event) => setSecret(event.target.value)}
+              />
+            )}
+          </Field>
           {!initial.key_ready && !keepsSecret ? (
-            <p role="alert">
+            <p className="notice notice--warning" role="alert">
               This server has no key to encrypt the secret with yet. Run{" "}
               <code>sudo ./install.sh</code> once more on it, then save here.
             </p>
           ) : null}
         </>
       ) : installerCopies ? null : (
-        <p role="alert">
+        <p className="notice notice--warning" role="alert">
           Backups stay on this server only: if it is lost, so are they.
         </p>
       )}
@@ -185,7 +177,11 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
             }}
           />
         ) : (
-          <button type="button" className="button button--primary" disabled>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={revealAll}
+          >
             Save
           </button>
         )}
@@ -207,6 +203,6 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
           />
         ) : null}
       </div>
-    </div>
+    </>
   );
 }

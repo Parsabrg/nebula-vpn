@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ServerProtocols, TlsPq } from "@/lib/protocols";
-import { setServerProtocols } from "@/lib/protocols-actions";
+import {
+  setServerDnsUpstreams,
+  setServerProtocols,
+} from "@/lib/protocols-actions";
 import { MutationButton } from "./mutation-button";
 
 /** Each protocol as an administrator knows it. */
@@ -22,7 +25,7 @@ const JOB: Record<string, string> = {
   pending: "A change is waiting to be made on the server.",
   running:
     "The server is making the change; it takes a few minutes. Refresh to see when it is done.",
-  done: "The last change was made. Apps pick up the new ports the next time they load the server list.",
+  done: "The last change was made. Moved ports reach apps the next time they load the server list.",
 };
 
 interface Row {
@@ -233,6 +236,102 @@ export function ProtocolsControl({
         ) : (
           <button type="button" className="button button--primary" disabled>
             Apply on the server
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** One upstream as dnsproxy takes it, by address (the server checks again). */
+const UPSTREAM =
+  /^((https|h3):\/\/([0-9.]+|\[[0-9a-fA-F:.]+\])(:[0-9]{1,5})?\/[A-Za-z0-9._~/-]*|((tls|quic|tcp|udp):\/\/)?([0-9.]+|\[[0-9a-fA-F:.]+\])(:[0-9]{1,5})?)$/;
+
+/** A joined server's resolver upstreams: install.sh's NEBULA_DNS_UPSTREAMS. */
+export function DnsUpstreamsControl({
+  serverId,
+  initial,
+}: {
+  serverId: string;
+  initial: ServerProtocols;
+}) {
+  const router = useRouter();
+  const [text, setText] = useState((initial.dns_upstreams ?? []).join("\n"));
+  const [sent, setSent] = useState(false);
+  if (initial.dns_upstreams === null) {
+    return (
+      <p className="muted">
+        This server answers its tunnels&apos; DNS with the control plane&apos;s
+        own resolver; its upstreams are not changed here.
+      </p>
+    );
+  }
+  const upstreams = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const bad = upstreams.find((u) => !UPSTREAM.test(u));
+  const busy =
+    initial.job !== null && ["pending", "running"].includes(initial.job.state);
+  const valid =
+    upstreams.length >= 1 &&
+    upstreams.length <= 8 &&
+    bad === undefined &&
+    new Set(upstreams).size === upstreams.length;
+  const id = `dns-${serverId}`;
+  return (
+    <div className="auth-form">
+      {sent ? (
+        <p role="status">Sent. The resolver restarts with them in a moment.</p>
+      ) : null}
+      <div className="field">
+        <label className="field__label" htmlFor={id}>
+          Resolver upstreams
+        </label>
+        <p className="field__hint" id={`${id}-hint`}>
+          One per line, by IP address, asked in parallel: for example
+          https://1.1.1.1/dns-query or tcp://1.1.1.1:53. A server inside Iran
+          needs tcp:// ones (DNS over HTTPS and UDP there are reset or forged).
+          Up to 8.
+        </p>
+        <textarea
+          id={id}
+          aria-describedby={`${id}-hint${bad ? ` ${id}-error` : ""}`}
+          aria-invalid={bad !== undefined}
+          rows={Math.max(3, upstreams.length + 1)}
+          value={text}
+          spellCheck={false}
+          onChange={(event) => setText(event.target.value)}
+        />
+        {bad ? (
+          <p className="field__error" id={`${id}-error`}>
+            Not an upstream by address: {bad}
+          </p>
+        ) : null}
+      </div>
+      <div className="button-row">
+        {valid && !busy ? (
+          <MutationButton
+            triggerLabel="Save upstreams"
+            triggerClassName="button button--primary"
+            confirmTitle={`Change DNS upstreams on ${initial.server_code}`}
+            confirmLabel="Save"
+            confirmBody={
+              <p>
+                The server&apos;s resolver restarts with these upstreams; DNS in
+                its tunnels pauses for a second. If it does not start with them,
+                the old ones are put back.
+              </p>
+            }
+            action={() => setServerDnsUpstreams(serverId, upstreams)}
+            onSuccess={() => {
+              setSent(true);
+              router.refresh();
+            }}
+          />
+        ) : (
+          <button type="button" className="button button--primary" disabled>
+            Save upstreams
           </button>
         )}
       </div>

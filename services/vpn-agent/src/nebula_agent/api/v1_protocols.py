@@ -6,13 +6,15 @@ infrastructure/configure/apply-request.py checks it again and runs
 `install.sh --configure` with it, as an administrator would over SSH. Its
 result.json says how that went; the control plane reads it here, acts on the
 profiles turned on and off, and acknowledges it (POST /v1/protocols/ack).
-POST /v1/protocols/state reads it all.
+POST /v1/protocols/state reads it all. A joined server's resolver upstreams
+(POST /v1/protocols/dns) go the same way: root writes them to dns.env.
 
 The installer restarts this agent on the way, so the settings below are the
 new ones once a change is done. XHTTP's port is shown, not changed here: the
 installer writes nginx's site for it again on every run.
 """
 
+import ipaddress
 import json
 import os
 import re
@@ -52,6 +54,12 @@ _RESERVED = frozenset({22, 53, 80, 8444, 8446, 9443})
 # "running" after this was killed (or the server restarted under it).
 _STALE_SECONDS = 1800 + 300
 _JOB = re.compile(r"[0-9a-f]{32}")
+# A dnsproxy upstream by address; kept in step with the root wrapper's.
+_UPSTREAM = re.compile(
+    r"(?:(https|h3|tls|quic|tcp|udp)://)?"
+    r"([0-9.]+|\[[0-9a-fA-F:.]+\])(?::([0-9]{1,5}))?(/[A-Za-z0-9._~/-]*)?"
+)
+MAX_UPSTREAMS = 8
 # What install.sh wrote for NEBULA_TLS_PQ (post-quantum key exchange in
 # nginx); readable by anyone, unlike the installer's own state file.
 TLS_GROUPS_FILE = Path("/etc/nginx/conf.d/nebula-tls-groups.conf")
@@ -78,10 +86,16 @@ class ProtocolsResponse(BaseModel):
     wg_port: int
     hop: str
     job: JobState | None
+    # The resolver's upstreams; None where it is not this server's own.
+    dns_upstreams: list[str] | None = None
     # The setting, None on a server set up before it; and whether nginx
     # offers X25519MLKEM768 now (auto is off where OpenSSL is older than 3.5).
     tls_pq: TlsPq | None = None
     tls_pq_active: bool = False
+
+
+class DnsRequest(BaseModel):
+    upstreams: list[str] = Field(min_length=1, max_length=MAX_UPSTREAMS)
 
 
 class ProtocolsRequest(BaseModel):
@@ -176,6 +190,43 @@ def problem(
     return None
 
 
+def upstream_problem(upstream: str) -> str | None:
+    """Why this is not a dnsproxy upstream by address, or None."""
+
+    match = _UPSTREAM.fullmatch(upstream)
+    if match is None:
+        return "an upstream is not scheme://address[:port][/path]"
+    scheme, address, port, path = match.groups()
+    try:
+        ipaddress.ip_address(address.strip("[]"))
+    except ValueError:
+        return f"{address} is not an IP address"
+    if address.startswith("[") != (":" in address):
+        return "an IPv6 address goes in brackets"
+    if port is not None and not 1 <= int(port) <= 65_535:
+        return f"{port} is not a port"
+    if (path is not None) != (scheme in ("https", "h3")):
+        return "a path goes with https:// and h3:// only, and they need one"
+    return None
+
+
+def upstreams(dns_env: Path) -> list[str] | None:
+    """The upstreams in dns.env, or None without one."""
+
+    try:
+        lines = dns_env.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        # There but unreadable: still this server's own; root can write it.
+        return []
+    for line in lines:
+        if line.startswith("NEBULA_DNS_UPSTREAMS="):
+            words = line.partition("=")[2].split()
+            return [w for w in words if w != "-u"]
+    return []
+
+
 def tls_key_exchange(path: Path | None = None) -> tuple[TlsPq | None, bool]:
     """The NEBULA_TLS_PQ setting and whether the hybrid group is in use."""
 
@@ -231,9 +282,27 @@ def protocols(settings: Annotated[Settings, Depends(_settings)]) -> ProtocolsRes
         wg_port=settings.wg_listen_port,
         hop=settings.xray_hysteria_hop_ports or "",
         job=read_job(_folder(settings), time.time()),
+        dns_upstreams=upstreams(Path(str(settings.dns_env_file))),
         tls_pq=tls_pq,
         tls_pq_active=tls_pq_active,
     )
+
+
+def _submit(folder: Path, body: dict[str, object]) -> str:
+    """The request for root, under a new job id; 409 while one is open."""
+
+    job = read_job(folder, time.time())
+    if job is not None and job.state in ("pending", "running"):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="a change is still being made")
+    job_id = uuid.uuid4().hex
+    folder.mkdir(parents=True, exist_ok=True)
+    temporary = folder / f".request.{job_id}.tmp"
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps({"job": job_id, **body}))
+    # The path unit fires on the name appearing: whole, never half written.
+    os.replace(temporary, folder / "request.json")
+    return job_id
 
 
 @router.post(
@@ -257,24 +326,38 @@ def change(
     )
     if reason is not None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=reason)
-    job_id = uuid.uuid4().hex
-    request: dict[str, object] = {
-        "job": job_id,
+    body: dict[str, object] = {
         "protocols": dict(payload.protocols),
         "wg_port": payload.wg_port,
         "hop": payload.hop,
     }
     if payload.tls_pq is not None:
-        request["tls_pq"] = payload.tls_pq
-    body = json.dumps(request)
-    folder.mkdir(parents=True, exist_ok=True)
-    temporary = folder / f".request.{job_id}.tmp"
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-        handle.write(body)
-    # The path unit fires on the name appearing: whole, never half written.
-    os.replace(temporary, folder / "request.json")
-    return Accepted(job=job_id)
+        body["tls_pq"] = payload.tls_pq
+    return Accepted(job=_submit(folder, body))
+
+
+@router.post(
+    "/dns",
+    response_model=Accepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(enforce_body_size_limit)],
+)
+def change_dns(payload: DnsRequest, settings: Annotated[Settings, Depends(_settings)]) -> Accepted:
+    """A joined server's resolver upstreams, by address."""
+
+    if upstreams(Path(str(settings.dns_env_file))) is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="this server has no resolver of its own"
+        )
+    for upstream in payload.upstreams:
+        reason = upstream_problem(upstream)
+        if reason is not None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=reason)
+    if len(set(payload.upstreams)) != len(payload.upstreams):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, detail="an upstream is listed twice"
+        )
+    return Accepted(job=_submit(_folder(settings), {"dns": list(payload.upstreams)}))
 
 
 @router.post("/ack", status_code=status.HTTP_204_NO_CONTENT)
@@ -284,4 +367,9 @@ def ack(payload: Ack, settings: Annotated[Settings, Depends(_settings)]) -> None
     folder = _folder(settings)
     job = read_job(folder, time.time())
     if job is not None and job.job == payload.job and job.state in ("done", "failed"):
-        (folder / "result.json").unlink(missing_ok=True)
+        # Kept as the last acknowledged result, for an administrator (and the
+        # installer test) to read; the state above reads only result.json.
+        try:
+            (folder / "result.json").replace(folder / "acked.json")
+        except FileNotFoundError:
+            pass

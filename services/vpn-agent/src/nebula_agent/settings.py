@@ -286,6 +286,9 @@ class Settings(BaseSettings):
     # Protocol changes from the admin panel: requests for root, its results
     # (api/v1_protocols.py, infrastructure/configure/apply-request.py).
     configure_dir: PurePosixPath = PurePosixPath("/var/lib/nebula/configure")
+    # A joined server's resolver settings (install.sh); none on the first
+    # server, whose resolver is the control plane's own.
+    dns_env_file: PurePosixPath = PurePosixPath("/etc/nebula/dns.env")
 
     # --- Listener binding ---
     # 0.0.0.0 is the Compose/dev default: inside that container's own network

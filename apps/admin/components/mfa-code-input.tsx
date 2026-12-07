@@ -20,6 +20,7 @@ export function MfaCodeInput({ id, label, autoFocus }: MfaCodeInputProps) {
         pattern="[0-9]*"
         maxLength={6}
 
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- the page's only task: the sign-in field
         autoFocus={autoFocus}
         required
       />

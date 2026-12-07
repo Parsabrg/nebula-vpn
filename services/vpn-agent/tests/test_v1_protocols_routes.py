@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 from fastapi.testclient import TestClient
+from test_configure_wrapper import wrapper
 
 from nebula_agent.api import v1_protocols
 from nebula_agent.api.v1_protocols import ProtocolsRequest, problem, read_job
@@ -76,6 +77,8 @@ def test_a_change_becomes_a_request_and_its_result_is_acknowledged(
     assert (folder / "result.json").exists()  # another job's ack changes nothing
     assert client.post("/v1/protocols/ack", json={"job": job}).status_code == 204
     assert not (folder / "result.json").exists()
+    assert json.loads((folder / "acked.json").read_text())["job"] == job
+    assert client.post("/v1/protocols/state").json()["job"] is None
 
 
 @pytest.mark.parametrize(
@@ -154,3 +157,73 @@ def test_the_tls_key_exchange_is_read_from_nginx_s_file(
     monkeypatch.setattr(v1_protocols, "TLS_GROUPS_FILE", groups)
     state = client.post("/v1/protocols/state").json()
     assert (state["tls_pq"], state["tls_pq_active"]) == ("auto", False)
+
+
+def test_a_joined_server_s_upstreams_become_a_request(
+    client: TestClient, folder: Path, tmp_path: Path
+) -> None:
+    # No dns.env: the first server, whose resolver is the control plane's.
+    assert client.post("/v1/protocols/state").json()["dns_upstreams"] is None
+    one = {"upstreams": ["tcp://1.1.1.1:53"]}
+    assert client.post("/v1/protocols/dns", json=one).status_code == 409
+
+    dns_env = tmp_path / "dns.env"
+    dns_env.write_text(
+        "NEBULA_DNS_UPSTREAMS=-u https://1.1.1.1/dns-query -u tcp://8.8.8.8:53\nNEBULA_DNS_WG=\n",
+        encoding="utf-8",
+    )
+    client.app.state.settings = _settings(folder).model_copy(  # type: ignore[attr-defined]
+        update={"dns_env_file": PurePosixPath(str(dns_env))}
+    )
+    assert client.post("/v1/protocols/state").json()["dns_upstreams"] == [
+        "https://1.1.1.1/dns-query",
+        "tcp://8.8.8.8:53",
+    ]
+    for bad in (["dns.google"], ["tcp://1.1.1.1:53 --listen=0.0.0.0"], ["https://1.1.1.1"]):
+        assert client.post("/v1/protocols/dns", json={"upstreams": bad}).status_code == 422
+    answer = client.post("/v1/protocols/dns", json={"upstreams": ["tcp://9.9.9.9:53"]})
+    assert answer.status_code == 202
+    written = json.loads((folder / "request.json").read_text(encoding="utf-8"))
+    assert written == {"job": answer.json()["job"], "dns": ["tcp://9.9.9.9:53"]}
+    again = {"upstreams": ["tcp://9.9.9.9:53"]}
+    assert client.post("/v1/protocols/dns", json=again).status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("upstream", "fine"),
+    [
+        ("https://1.1.1.1/dns-query", True),
+        ("h3://[2606:4700::1111]/dns-query", True),
+        ("tls://9.9.9.9", True),
+        ("tcp://1.1.1.1:53", True),
+        ("8.8.8.8", True),
+        ("https://dns.google/dns-query", False),
+        ("tcp://1.1.1.1:53/x", False),
+        ("tcp://2606:4700::1111", False),
+        ("tcp://999.1.1.1", False),
+        ("tcp://1.1.1.1:70000", False),
+        ("sdns://AgcAAAAAAAAABzEuMC4wLjE", False),
+    ],
+)
+def test_upstreams_go_by_address(upstream: str, fine: bool) -> None:
+    assert (v1_protocols.upstream_problem(upstream) is None) is fine
+    assert (wrapper.upstream_problem(upstream) is None) is fine
+
+
+def test_upstreams_read_from_dns_env(tmp_path: Path) -> None:
+    dns_env = tmp_path / "dns.env"
+    dns_env.write_text("NEBULA_DNS_WG=\n", encoding="utf-8")
+    assert v1_protocols.upstreams(dns_env) == []
+    assert v1_protocols.upstreams(tmp_path / "missing") is None
+
+
+def test_an_upstream_listed_twice_is_refused(client: TestClient, tmp_path: Path) -> None:
+    dns_env = tmp_path / "dns.env"
+    dns_env.write_text("NEBULA_DNS_UPSTREAMS=-u tcp://1.1.1.1:53\n", encoding="utf-8")
+    client.app.state.settings = client.app.state.settings.model_copy(  # type: ignore[attr-defined]
+        update={"dns_env_file": PurePosixPath(str(dns_env))}
+    )
+    twice = {"upstreams": ["tcp://1.1.1.1:53", "tcp://1.1.1.1:53"]}
+    answer = client.post("/v1/protocols/dns", json=twice)
+    assert answer.status_code == 422
+    assert answer.json()["detail"] == "an upstream is listed twice"

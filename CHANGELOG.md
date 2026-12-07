@@ -76,11 +76,28 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Admin panel
 - A server's Protocols page sets post-quantum key exchange for HTTPS (Auto,
   On, Off) and shows whether it is in use.
+- A joined server's DNS upstreams (where its resolver asks, `NEBULA_DNS_UPSTREAMS`) can be
+  changed on its Protocols page, owners only. Upstreams go by IP address (`https://1.1.1.1/dns-query`,
+  `tcp://1.1.1.1:53`); the server restarts its resolver with them and puts the old ones back if it
+  does not start.
 - Each server's protocols can be changed in the admin panel (Server health, Protocols), owners
   only: which are on, their ports, the WireGuard port and Hysteria2's hop range. The server
   applies the change itself with its installer and the page says whether it worked; protocols
   turned on or off are offered or withdrawn within a minute, on joined servers too. XHTTP's port, the
   first server's gRPC port and the ports of relayed protocols stay as they are.
+- Settings: every setting is one card with the same intro, one form column and its buttons
+  below; links at the top jump to each section; checkboxes sit beside their labels.
+- Save stays pressable while a form is incomplete and says what is missing beside each field;
+  a disabled button looks neutral in every theme instead of a faded accent.
+- Form fields announce their errors to screen readers and link their hints to the input. The
+  admin lint runs the full accessibility rule set (`eslint-plugin-jsx-a11y`).
+- On a phone, tables (Users, Servers, Security, DNS records and the rest) show each row as
+  labelled lines instead of cutting off columns; DNS records and CDN and web hosts no longer
+  run wider than the screen.
+- Overview's "Needs attention" counts servers of one kind on one line ("56 servers
+  unreachable") with their names behind it.
+- Overview and Security show at once; the server checks fill in when they arrive instead of
+  holding the whole page.
 - The Cloudflare token can be saved and replaced in the admin panel (Server health > DNS
   records), owners only. It is tried at Cloudflare first, which names the domains it can manage,
   then stored encrypted and used instead of the one given to the installer.

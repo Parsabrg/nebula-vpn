@@ -119,3 +119,85 @@ def test_the_tls_key_exchange_setting_is_passed_on_only_when_asked(tmp_path: Pat
 def test_an_unknown_tls_key_exchange_setting_is_refused(value: object) -> None:
     with pytest.raises(wrapper.Refused, match="TLS key exchange"):
         wrapper.check(_request(tls_pq=value), wrapper.RESERVED)
+
+
+def test_upstreams_are_checked_and_written_with_the_rest_kept(tmp_path: Path) -> None:
+    for raw, reason in [
+        ({"job": JOB, "dns": []}, "from 1 to 8 upstreams"),
+        ({"job": JOB, "dns": ["tcp://1.1.1.1:53"] * 2}, "an upstream is listed twice"),
+        ({"job": JOB, "dns": ["tcp://1.1.1.1:53 -u x"]}, r"an upstream is not .*"),
+        ({"job": JOB, "dns": "tcp://1.1.1.1:53"}, "from 1 to 8 upstreams"),
+        ({"job": JOB, "dns": [], "hop": ""}, "the request has the wrong fields"),
+    ]:
+        with pytest.raises(wrapper.Refused, match=f"^{reason}$"):
+            wrapper.check(raw, wrapper.RESERVED)
+    request = wrapper.check({"job": JOB, "dns": ["tcp://1.1.1.1:53"]}, wrapper.RESERVED)
+    assert request == {"job": JOB, "dns": ["tcp://1.1.1.1:53"]}
+    dns_env = tmp_path / "dns.env"
+    dns_env.write_text(
+        "NEBULA_DNS_UPSTREAMS=-u https://1.1.1.1/dns-query\nNEBULA_DNS_WG=--listen=10.77.0.1\n",
+        encoding="utf-8",
+    )
+    wrapper.set_upstreams(dns_env, ["tcp://1.1.1.1:53", "https://8.8.8.8/dns-query"])
+    assert dns_env.read_text(encoding="utf-8") == (
+        "NEBULA_DNS_UPSTREAMS=-u tcp://1.1.1.1:53 -u https://8.8.8.8/dns-query\n"
+        "NEBULA_DNS_WG=--listen=10.77.0.1\n"
+    )
+
+
+def test_upstreams_that_do_not_answer_are_rolled_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dns_env = tmp_path / "dns.env"
+    before = "NEBULA_DNS_UPSTREAMS=-u tcp://1.1.1.1:53\nNEBULA_DNS_WG=\n"
+    dns_env.write_text(before, encoding="utf-8")
+    restarts: list[str] = []
+
+    def restart() -> str:
+        restarts.append("r")
+        return ""
+
+    monkeypatch.setattr(wrapper, "restart_resolver", restart)
+    request = {"job": JOB, "dns": ["https://1.1.1.1/dns-query"]}
+
+    monkeypatch.setattr(wrapper, "resolver_answers", lambda: False)
+    code, output = wrapper.apply_dns(request, dns_env)
+    assert code == 1 and "the old ones are back" in wrapper.last_error(output)
+    assert dns_env.read_text(encoding="utf-8") == before
+    assert restarts == ["r", "r"]
+
+    monkeypatch.setattr(wrapper, "resolver_answers", lambda: True)
+    assert wrapper.apply_dns(request, dns_env)[0] == 0
+    assert dns_env.read_text(encoding="utf-8").startswith(
+        "NEBULA_DNS_UPSTREAMS=-u https://1.1.1.1/dns-query\n"
+    )
+    assert wrapper.apply_dns(request, tmp_path / "none")[0] == 1
+
+
+def test_the_probe_wants_an_answer_without_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    replies: list[bytes] = []
+
+    class Udp:
+        def __enter__(self) -> "Udp":
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def settimeout(self, _: float) -> None:
+            return None
+
+        def sendto(self, _: bytes, __: object) -> None:
+            return None
+
+        def recv(self, _: int) -> bytes:
+            if not replies:
+                raise TimeoutError
+            return replies.pop(0)
+
+    monkeypatch.setattr(wrapper.socket, "socket", lambda *_: Udp())
+    assert not wrapper.resolver_answers(tries=2, wait=0)
+    replies.append(bytes.fromhex("abcd8182") + bytes(20))  # SERVFAIL
+    assert not wrapper.resolver_answers(tries=1, wait=0)
+    replies.append(bytes.fromhex("abcd8180") + bytes(20))
+    assert wrapper.resolver_answers(tries=1, wait=0)

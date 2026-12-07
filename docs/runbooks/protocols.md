@@ -98,3 +98,13 @@ Not changed there, by design:
 - Ports the server itself uses (SSH's, 22, 53, 80, 8444, 8446, 9443), TCP 443
   (nginx), any port something else already listens on, a port a relay on this
   server forwards, and UDP 8450 for Shadowsocks (it always leads to Hysteria2).
+
+A joined server's page also has its **DNS upstreams**: where its resolver
+(`nebula-dns`, infrastructure/adguard/README.md) asks, one per line, by IP
+address (`https://1.1.1.1/dns-query`, `tcp://1.1.1.1:53`, `tls://9.9.9.9`).
+The same request file carries them; root writes `NEBULA_DNS_UPSTREAMS` in
+`/etc/nebula/dns.env` and restarts the resolver, putting the old line back if
+it does not start. The installer keeps that line when run again. A server in
+Iran needs `tcp://` upstreams: DNS over HTTPS and TLS to them is reset there
+and plain UDP answers are forged. The first server's resolver is AdGuard Home
+in the control plane's stack and is not changed there.

@@ -25,6 +25,8 @@ export interface ServerProtocols {
   tls_pq: TlsPq | null;
   /** Whether nginx offers X25519MLKEM768 now (auto needs OpenSSL 3.5+). */
   tls_pq_active: boolean;
+  /** A joined server's resolver upstreams; null on the first server. */
+  dns_upstreams: string[] | null;
 }
 
 export type TlsPq = "auto" | "on" | "off";
