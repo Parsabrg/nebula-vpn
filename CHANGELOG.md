@@ -71,6 +71,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- The admin email (`NEBULA_ADMIN_EMAIL`) can be changed under Settings > Admin email, owners
+  only. Every running server gives it to certbot for certificate notices and keeps it for the
+  next installer run; the page names any server that was busy, unreachable or too old. The
+  address administrators sign in with is not changed by it.
 - Who may open the admin panel and admin API (`NEBULA_ADMIN_ALLOW`) can be changed under
   Settings > Panel access, owners only. A list that leaves out the address asking is refused, so
   the change cannot lock its own admin out; `sudo NEBULA_ADMIN_ALLOW=any ./install.sh --configure`

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { AdminAllowControl } from "@/components/admin-allow-control";
+import { AdminEmailControl } from "@/components/admin-email-control";
 import { DeploymentSettingsForm } from "@/components/deployment-settings";
 import { AlertsControl } from "@/components/alerts-control";
 import { BackupsControl } from "@/components/backups-control";
 import { MailControl } from "@/components/mail-control";
 import { SettingCard } from "@/components/setting-card";
 import { type AdminAllow, getAdminAllow } from "@/lib/admin-allow";
+import { getAdminEmail } from "@/lib/admin-email";
 import { getAlertSettings } from "@/lib/alerts";
 import { getBackupSettings } from "@/lib/backups";
 import { getMailSettings } from "@/lib/mail";
@@ -23,14 +25,16 @@ const SECTIONS = [
   ["alerts", "Alerts"],
   ["backups", "Backups"],
   ["panel-access", "Panel access"],
+  ["admin-email", "Admin email"],
 ] as const;
 
 export default async function SettingsPage() {
-  const [settings, mail, alerts, backups] = await Promise.all([
+  const [settings, mail, alerts, backups, adminEmail] = await Promise.all([
     getDeploymentSettings(),
     getMailSettings(),
     getAlertSettings(),
     getBackupSettings(),
+    getAdminEmail(),
   ]);
   // The first server's agent answers this; Settings opens without it.
   let adminAllow: AdminAllow | null = null;
@@ -92,6 +96,13 @@ export default async function SettingsPage() {
             read now. Check it under Server health.
           </p>
         )}
+      </SettingCard>
+      <SettingCard
+        id="admin-email"
+        title="Admin email"
+        intro="This deployment's contact address."
+      >
+        <AdminEmailControl initial={adminEmail} />
       </SettingCard>
     </>
   );

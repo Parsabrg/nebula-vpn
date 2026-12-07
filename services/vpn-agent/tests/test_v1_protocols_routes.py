@@ -240,3 +240,12 @@ def test_an_unreadable_snippet_is_still_a_panel(tmp_path: Path) -> None:
     assert v1_protocols.admin_allow(tmp_path / "allow.conf") == "any"
     assert v1_protocols.allow_list("10.0.0.1, nonsense") is None
     assert v1_protocols.allow_list(" , ") is None
+
+
+def test_the_admin_email_becomes_a_request(client: TestClient, folder: Path) -> None:
+    for bad in ("x", "a b@example.com", "a@example", "-q@example.com --x", "a@b.c\n"):
+        assert client.post("/v1/protocols/admin-email", json={"email": bad}).status_code == 422
+    answer = client.post("/v1/protocols/admin-email", json={"email": "ops+vpn@example.org"})
+    assert answer.status_code == 202
+    written = json.loads((folder / "request.json").read_text(encoding="utf-8"))
+    assert written == {"job": answer.json()["job"], "admin_email": "ops+vpn@example.org"}
