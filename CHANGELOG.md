@@ -11,6 +11,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - WireGuard connections use a preshared key, so traffic recorded today stays
   sealed even if a quantum computer later breaks the key exchange. The app
   asks for a new peer once after the update.
+- Automatic protocol: after a protocol test, the protocol that moved data fastest is used first
+  (among those not failing now), instead of XHTTP every time; before any test the order is unchanged.
 - Android: screenshots and the recent-apps preview are blocked while the subscription link or a
   connection's configuration is on screen.
 - Errors no screen handled are logged in test builds instead of ending the app, and a screen that

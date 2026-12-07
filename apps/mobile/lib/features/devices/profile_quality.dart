@@ -80,8 +80,25 @@ List<AvailableProfile> rankByQuality(
               ? 70
               : 0),
   };
+  // Once a speed test has measured data moving, the measured speed decides
+  // among the protocols not failing now: the XHTTP bonus and a long history
+  // kept Automatic on XHTTP when Hysteria2 had just tested several times
+  // faster. Before any speed test the score alone decides.
+  final bool speedTested = profiles.any(
+    (AvailableProfile p) => (delays[p.code]?.megabits ?? 0) > 0,
+  );
+  double speed(AvailableProfile p) =>
+      _failingNow(histories[p.code], delays[p.code], now)
+      ? -1
+      : delays[p.code]?.megabits ?? 0;
   final List<int> order = List<int>.generate(profiles.length, (int i) => i)
     ..sort((int a, int b) {
+      if (speedTested) {
+        final int bySpeed = speed(profiles[b]).compareTo(speed(profiles[a]));
+        if (bySpeed != 0) {
+          return bySpeed;
+        }
+      }
       final int byScore = scores[profiles[b].code]!.compareTo(
         scores[profiles[a].code]!,
       );
