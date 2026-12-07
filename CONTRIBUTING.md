@@ -1,7 +1,8 @@
 # Contributing
 
 Bug reports and pull requests are welcome. For a security problem, see
-[SECURITY.md](SECURITY.md) instead.
+[SECURITY.md](SECURITY.md) instead. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## Before a pull request
 
