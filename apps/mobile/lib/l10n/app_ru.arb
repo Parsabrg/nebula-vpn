@@ -614,5 +614,20 @@
   "trayOpen": "Открыть Nebula VPN",
   "@trayOpen": {"description": "Windows/Linux tray menu: shows the app window."},
   "trayQuit": "Выйти из Nebula VPN",
-  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."}
+  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."},
+  "sectionTesting": "Проверка",
+  "testsAtOnce": "Проверок одновременно",
+  "testsAtOnceNote": "Сколько серверов или конфигураций проверяется одновременно. Меньшее число бережнее к медленному соединению.",
+  "decrease": "Уменьшить",
+  "increase": "Увеличить",
+  "accentLime": "Лайм",
+  "accentCustom": "Свой",
+  "accentCustomTitle": "Свой акцентный цвет",
+  "accentWheelLabel": "Цветовой круг",
+  "accentBrightness": "Яркость",
+  "accentHex": "HEX-код",
+  "accentHexInvalid": "Введите шесть шестнадцатеричных цифр, например #4DC9FF.",
+  "accentAsShown": "Отображается как {hex}",
+  "accentAdjusted": "Отображается как {hex}: цвет изменён, чтобы текст оставался читаемым",
+  "accentUse": "Использовать цвет"
 }

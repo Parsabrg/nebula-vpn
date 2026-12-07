@@ -614,5 +614,20 @@
   "trayOpen": "Nebula VPN'i aç",
   "@trayOpen": {"description": "Windows/Linux tray menu: shows the app window."},
   "trayQuit": "Nebula VPN'den çık",
-  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."}
+  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."},
+  "sectionTesting": "Test",
+  "testsAtOnce": "Aynı anda test",
+  "testsAtOnceNote": "Bir testin aynı anda kaç sunucu veya yapılandırmayı denediği. Daha az sayı yavaş bir bağlantıyı daha az yorar.",
+  "decrease": "Azalt",
+  "increase": "Artır",
+  "accentLime": "Limon",
+  "accentCustom": "Özel",
+  "accentCustomTitle": "Özel vurgu rengi",
+  "accentWheelLabel": "Renk çarkı",
+  "accentBrightness": "Parlaklık",
+  "accentHex": "Hex kodu",
+  "accentHexInvalid": "#4DC9FF gibi altı onaltılık basamak kullanın.",
+  "accentAsShown": "{hex} olarak gösterilir",
+  "accentAdjusted": "{hex} olarak gösterilir; metin okunur kalsın diye ayarlandı",
+  "accentUse": "Rengi kullan"
 }

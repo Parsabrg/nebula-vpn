@@ -10,6 +10,7 @@ import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../core/widgets/nebula/nebula_surface.dart';
 import '../../l10n/app_localizations.dart';
+import 'accent_wheel.dart';
 
 /// Settings, Appearance (DESIGN_SPEC §4): look, theme mode, accent, and
 /// Reduce transparency on Liquid glass. Every change applies app-wide at
@@ -31,6 +32,7 @@ class AppearanceScreen extends ConsumerWidget {
       children: <Widget>[
         NebulaSectionLabel(text.lookLabel),
         _LookGrid(
+          choice: choice,
           selected: choice.look,
           onSelected: appearance.setLook,
           names: <NebulaLook, String>{
@@ -53,12 +55,27 @@ class AppearanceScreen extends ConsumerWidget {
               ref.read(themeModeProvider.notifier).setMode(next),
         ),
         NebulaSectionLabel(
-          '${text.accentLabel} · ${accentName(text, choice.accent)}',
+          '${text.accentLabel} · '
+          '${choice.customAccent == null ? accentName(text, choice.accent) : text.accentCustom}',
         ),
         _AccentSwatches(
-          selected: choice.accent,
+          selected: choice.customAccent == null ? choice.accent : null,
           onSelected: appearance.setAccent,
           name: (NebulaAccent a) => accentName(text, a),
+          custom: CustomAccentSwatch(
+            colour: choice.customAccent == null ? null : context.palette.blue,
+            selected: choice.customAccent != null,
+            label: text.accentCustom,
+            onTap: () async {
+              final Color? picked = await showAccentWheel(
+                context,
+                start: choice.customAccent ?? context.palette.blue,
+              );
+              if (picked != null) {
+                await appearance.setCustomAccent(picked);
+              }
+            },
+          ),
         ),
         if (choice.look == NebulaLook.glass) ...<Widget>[
           NebulaSectionLabel(text.lookGlass),
@@ -82,6 +99,7 @@ class AppearanceScreen extends ConsumerWidget {
 }
 
 String accentName(AppText text, NebulaAccent accent) => switch (accent) {
+  NebulaAccent.lime => text.accentLime,
   NebulaAccent.blue => text.accentBlue,
   NebulaAccent.violet => text.accentViolet,
   NebulaAccent.teal => text.accentTeal,
@@ -98,11 +116,13 @@ String lookName(AppText text, NebulaLook look) => switch (look) {
 
 class _LookGrid extends StatelessWidget {
   const _LookGrid({
+    required this.choice,
     required this.selected,
     required this.onSelected,
     required this.names,
   });
 
+  final AppearanceChoice choice;
   final NebulaLook selected;
   final ValueChanged<NebulaLook> onSelected;
   final Map<NebulaLook, String> names;
@@ -120,6 +140,7 @@ class _LookGrid extends StatelessWidget {
                 if (col > 0) const SizedBox(width: 12),
                 Expanded(
                   child: _LookTile(
+                    choice: choice,
                     look: looks[row * 2 + col],
                     name: names[looks[row * 2 + col]]!,
                     selected: looks[row * 2 + col] == selected,
@@ -137,12 +158,14 @@ class _LookGrid extends StatelessWidget {
 
 class _LookTile extends StatelessWidget {
   const _LookTile({
+    required this.choice,
     required this.look,
     required this.name,
     required this.selected,
     required this.onTap,
   });
 
+  final AppearanceChoice choice;
   final NebulaLook look;
   final String name;
   final bool selected;
@@ -155,7 +178,8 @@ class _LookTile extends StatelessWidget {
     final NebulaPalette p = NebulaPalette.resolve(
       look: look,
       brightness: here.isDark ? Brightness.dark : Brightness.light,
-      accent: _accentOf(here),
+      accent: choice.accent,
+      customAccent: choice.customAccent,
     );
     return NebulaPressable(
       onTap: onTap,
@@ -189,8 +213,8 @@ class _LookTile extends StatelessWidget {
                 color: selected
                     ? here.blue
                     : (here.isDark
-                          ? const Color(0x2EFFFFFF)
-                          : const Color(0x29101014)),
+                          ? here.textPrimary.withValues(alpha: 0.18)
+                          : here.textPrimary.withValues(alpha: 0.16)),
                 width: selected ? 2 : 1,
               ),
             ),
@@ -218,12 +242,6 @@ class _LookTile extends StatelessWidget {
       ),
     );
   }
-
-  static NebulaAccent _accentOf(NebulaPalette p) =>
-      NebulaAccent.values.firstWhere(
-        (NebulaAccent a) => a.dark == p.blue || a.light == p.blue,
-        orElse: () => NebulaAccent.blue,
-      );
 }
 
 /// A miniature of a screen in [p]'s look: a title bar, the status hero with
@@ -316,11 +334,14 @@ class _AccentSwatches extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     required this.name,
+    required this.custom,
   });
 
-  final NebulaAccent selected;
+  /// Null while a colour from the wheel is in use.
+  final NebulaAccent? selected;
   final ValueChanged<NebulaAccent> onSelected;
   final String Function(NebulaAccent) name;
+  final Widget custom;
 
   @override
   Widget build(BuildContext context) {
@@ -358,19 +379,14 @@ class _AccentSwatches extends StatelessWidget {
                       border: Border.all(color: p.hairline),
                     ),
                     child: accent == selected
-                        ? Icon(
-                            Icons.check,
-                            size: 20,
-                            color: b == Brightness.dark
-                                ? const Color(0xFF0B0B0F)
-                                : Colors.white,
-                          )
+                        ? Icon(Icons.check, size: 20, color: p.onAccent)
                         : null,
                   ),
                 ),
               ),
             ),
           ),
+        custom,
       ],
     );
   }

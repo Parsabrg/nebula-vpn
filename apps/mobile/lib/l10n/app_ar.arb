@@ -614,5 +614,20 @@
   "trayOpen": "فتح Nebula VPN",
   "@trayOpen": {"description": "Windows/Linux tray menu: shows the app window."},
   "trayQuit": "إنهاء Nebula VPN",
-  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."}
+  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."},
+  "sectionTesting": "الاختبار",
+  "testsAtOnce": "اختبارات في وقت واحد",
+  "testsAtOnceNote": "عدد الخوادم أو الإعدادات التي يفحصها الاختبار في الوقت نفسه. العدد الأقل أخف على الاتصال البطيء.",
+  "decrease": "إنقاص",
+  "increase": "زيادة",
+  "accentLime": "ليموني",
+  "accentCustom": "مخصص",
+  "accentCustomTitle": "لون مميز مخصص",
+  "accentWheelLabel": "دائرة الألوان",
+  "accentBrightness": "السطوع",
+  "accentHex": "رمز Hex",
+  "accentHexInvalid": "استخدم ستة أرقام سداسية عشرية، مثل ‎#4DC9FF.",
+  "accentAsShown": "يظهر بلون {hex}",
+  "accentAdjusted": "يظهر بلون {hex}، بعد تعديله ليبقى النص مقروءًا",
+  "accentUse": "استخدام اللون"
 }

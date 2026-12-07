@@ -9,14 +9,14 @@ import 'package:nebula_mobile/core/theme/type_scale.dart';
 void main() {
   group('palette', () {
     test('dark carries the redesign values exactly', () {
-      // Minimal, dark, blue: nebula-redesign/reference/source/app_tokens.js.
+      // Minimal, dark (app_tokens.js), with the lime accent of Nebula's own.
       const NebulaPalette dark = NebulaPalette.dark;
       expect(dark.bg, const Color(0xFF0B0B0F));
       expect(dark.surface, const Color(0xFF14141A));
       expect(dark.hairline, const Color(0xFF22222B));
       expect(dark.borderStrong, const Color(0xFF6A6A78));
       expect(dark.textMuted, const Color(0xFF9A9AA6));
-      expect(dark.blue, const Color(0xFF8CA4FF));
+      expect(dark.blue, const Color(0xFFC5E36B));
       expect(dark.amberText, const Color(0xFFE8B24A));
       expect(dark.ok, const Color(0xFF6FD3A0));
       expect(dark.red, const Color(0xFFFF8A80));

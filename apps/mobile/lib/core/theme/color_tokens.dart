@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'contrast.dart';
 import 'look.dart';
 
 /// The app's colours, radii and surfaces for one look, mode and accent, as a
@@ -129,7 +130,7 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
   bool get isDark =>
       ThemeData.estimateBrightnessForColor(canvas) == Brightness.dark;
 
-  /// Minimal, dark, blue: the default.
+  /// Minimal, dark, lime: the default.
   static const NebulaPalette dark = NebulaPalette(
     bg: Color(0xFF0B0B0F),
     surface: Color(0xFF14141A),
@@ -139,8 +140,8 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
     textPrimary: Color(0xFFEDEDF2),
     textMax: Color(0xFFEDEDF2),
     textMuted: Color(0xFF9A9AA6),
-    blue: Color(0xFF8CA4FF),
-    blueText: Color(0xFF8CA4FF),
+    blue: Color(0xFFC5E36B),
+    blueText: Color(0xFFC5E36B),
     onAccent: Color(0xFF0B0B0F),
     amber: Color(0xFFE8B24A),
     amberText: Color(0xFFE8B24A),
@@ -161,7 +162,7 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
     solidPanels: false,
   );
 
-  /// Minimal, light, blue.
+  /// Minimal, light, lime.
   static const NebulaPalette light = NebulaPalette(
     bg: Color(0xFFF7F7F9),
     surface: Color(0xFFFFFFFF),
@@ -171,8 +172,8 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
     textPrimary: Color(0xFF101014),
     textMax: Color(0xFF101014),
     textMuted: Color(0xFF55555F),
-    blue: Color(0xFF2A46BE),
-    blueText: Color(0xFF2A46BE),
+    blue: Color(0xFF4D6600),
+    blueText: Color(0xFF4D6600),
     onAccent: Color(0xFFFFFFFF),
     amber: Color(0xFF8A5A00),
     amberText: Color(0xFF8A5A00),
@@ -198,11 +199,12 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
   factory NebulaPalette.resolve({
     required NebulaLook look,
     required Brightness brightness,
-    NebulaAccent accent = NebulaAccent.blue,
+    NebulaAccent accent = NebulaAccent.lime,
+    Color? customAccent,
     bool reduceTransparency = false,
   }) {
     final bool dark = brightness == Brightness.dark;
-    final Color a = accent.on(brightness);
+    final Color preset = accent.on(brightness);
     final Color onA = dark ? const Color(0xFF0B0B0F) : const Color(0xFFFFFFFF);
     final Color ok = dark ? const Color(0xFF6FD3A0) : const Color(0xFF12703F);
     final Color warn = dark ? const Color(0xFFE8B24A) : const Color(0xFF8A5A00);
@@ -279,10 +281,10 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
                 // at 90% and 50%: at full strength accent, warning, OK and
                 // danger text fell below 4.5:1 where a glow is brightest
                 // (test/core/theme/contrast_test.dart).
-                first: dark ? const Color(0x496E8BFF) : const Color(0x338CA4FF),
-                second: dark
-                    ? const Color(0x2EB06EFF)
-                    : const Color(0x29D2AAFF),
+                // From the accent, so a picked colour tints the glass too;
+                // the second glow a third of the wheel round from it.
+                first: _glow(customAccent ?? accent.dark, dark, 0),
+                second: _glow(customAccent ?? accent.dark, dark, 120),
               );
       case NebulaLook.soft:
         p = dark
@@ -332,6 +334,27 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
         r = const <double>[12, 20, 28, 26];
     }
 
+    // A colour from the wheel, moved to the lightness that reads on every
+    // ground this look draws: canvas, panel, dialog, and a glow at its
+    // brightest. The presets are tuned by hand (contrast_test.dart).
+    final Color a = customAccent == null
+        ? preset
+        : fitAccent(
+            customAccent,
+            <Color>[
+              p.bg,
+              over(p.surface, p.bg),
+              p.dialog,
+              if (backdrop != null) ...<Color>[
+                over(backdrop.first, p.bg),
+                over(p.surface, over(backdrop.first, p.bg)),
+                over(backdrop.second, p.bg),
+                over(p.surface, over(backdrop.second, p.bg)),
+              ],
+            ],
+            onAccent: onA,
+            dark: dark,
+          );
     return NebulaPalette(
       bg: backdrop != null ? Colors.transparent : p.bg,
       surface: p.surface,
@@ -554,4 +577,18 @@ extension NebulaPaletteAccess on BuildContext {
             ? NebulaPalette.dark
             : NebulaPalette.light);
   }
+}
+
+/// A glass glow in [c]'s hue, turned [degrees] round the wheel, at a fixed
+/// lightness and strength: how bright the accent itself is must not decide
+/// whether text over the glow still reads. Dark: a deep tint that lifts the
+/// ground a little; light: a pale one that never darkens it.
+Color _glow(Color c, bool dark, double degrees) {
+  final HSLColor hsl = HSLColor.fromColor(c);
+  return hsl
+      .withHue((hsl.hue + degrees) % 360)
+      .withSaturation(hsl.saturation.clamp(0, 0.8))
+      .withLightness(dark ? 0.4 : 0.86)
+      .toColor()
+      .withValues(alpha: dark ? (degrees == 0 ? 0.24 : 0.16) : 0.3);
 }

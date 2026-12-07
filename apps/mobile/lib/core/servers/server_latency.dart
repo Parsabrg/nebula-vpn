@@ -26,16 +26,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/auth_notifier.dart';
 import '../auth/auth_state.dart';
+import '../settings/advanced_settings_controller.dart';
+import '../storage/advanced_settings_store.dart';
 import 'server_repository.dart';
 
 /// Long enough to cross a congested international link, short enough that
 /// measuring a list of dead servers does not look like the app has hung.
 /// A server slower than this is not one anybody would pick anyway.
 const Duration kLatencyTimeout = Duration(seconds: 3);
-
-/// How many servers are measured at once. Opening every socket simultaneously
-/// is what a captive portal or an aggressive middlebox reads as a scan.
-const int kLatencyConcurrency = 4;
 
 enum LatencyStatus {
   /// Answered, and [ServerLatency.milliseconds] is set.
@@ -139,7 +137,9 @@ Future<ServerLatency> measureServer(
 Future<Map<String, ServerLatency>> measureAll(
   List<AvailableServer> servers, {
   Duration timeout = kLatencyTimeout,
-  int concurrency = kLatencyConcurrency,
+  // Advanced settings' "Tests at once". Not every socket at once: that is
+  // what a captive portal or an aggressive middlebox reads as a scan.
+  int concurrency = AdvancedSettings.defaultTestConcurrency,
 }) async {
   final Map<String, ServerLatency> results = <String, ServerLatency>{};
   for (int start = 0; start < servers.length; start += concurrency) {
@@ -181,7 +181,10 @@ class ServerLatencyController extends Notifier<ServerLatencyState> {
       return;
     }
     state = state.copyWith(isMeasuring: true);
-    final Map<String, ServerLatency> results = await measureAll(servers);
+    final Map<String, ServerLatency> results = await measureAll(
+      servers,
+      concurrency: ref.read(advancedSettingsControllerProvider).testConcurrency,
+    );
     state = ServerLatencyState(results: results, measuredAt: DateTime.now());
   }
 

@@ -614,5 +614,20 @@
   "trayOpen": "打开 Nebula VPN",
   "@trayOpen": {"description": "Windows/Linux tray menu: shows the app window."},
   "trayQuit": "退出 Nebula VPN",
-  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."}
+  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."},
+  "sectionTesting": "测试",
+  "testsAtOnce": "同时测试数",
+  "testsAtOnceNote": "一次测试同时检查的服务器或配置数量。数量越少，对慢速网络越友好。",
+  "decrease": "减少",
+  "increase": "增加",
+  "accentLime": "青柠",
+  "accentCustom": "自定义",
+  "accentCustomTitle": "自定义强调色",
+  "accentWheelLabel": "色轮",
+  "accentBrightness": "亮度",
+  "accentHex": "十六进制代码",
+  "accentHexInvalid": "请输入六位十六进制数字，例如 #4DC9FF。",
+  "accentAsShown": "显示为 {hex}",
+  "accentAdjusted": "显示为 {hex}，已调整以保证文字清晰可读",
+  "accentUse": "使用此颜色"
 }

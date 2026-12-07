@@ -618,5 +618,20 @@
   "trayOpen": "باز کردن Nebula VPN",
   "@trayOpen": {"description": "Windows/Linux tray menu: shows the app window."},
   "trayQuit": "خروج از Nebula VPN",
-  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."}
+  "@trayQuit": {"description": "Windows/Linux tray menu: ends the app, which also disconnects the VPN."},
+  "sectionTesting": "آزمایش",
+  "testsAtOnce": "آزمایش‌های هم‌زمان",
+  "testsAtOnceNote": "تعداد سرورها یا پیکربندی‌هایی که یک آزمایش هم‌زمان بررسی می‌کند. عدد کمتر برای اتصال کند ملایم‌تر است.",
+  "decrease": "کاهش",
+  "increase": "افزایش",
+  "accentLime": "لیمویی",
+  "accentCustom": "دلخواه",
+  "accentCustomTitle": "رنگ اصلی دلخواه",
+  "accentWheelLabel": "چرخ رنگ",
+  "accentBrightness": "روشنایی",
+  "accentHex": "کد Hex",
+  "accentHexInvalid": "شش رقم هگز وارد کنید، مثل ‎#4DC9FF.",
+  "accentAsShown": "به‌صورت {hex} نمایش داده می‌شود",
+  "accentAdjusted": "به‌صورت {hex} نمایش داده می‌شود؛ برای خوانا ماندن متن تنظیم شد",
+  "accentUse": "استفاده از رنگ"
 }

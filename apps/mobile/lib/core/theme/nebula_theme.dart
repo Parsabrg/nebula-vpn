@@ -24,6 +24,7 @@ abstract final class NebulaTheme {
           look: choice.look,
           brightness: brightness,
           accent: choice.accent,
+          customAccent: choice.customAccent,
           reduceTransparency: choice.reduceTransparency,
         ),
         brightness,
