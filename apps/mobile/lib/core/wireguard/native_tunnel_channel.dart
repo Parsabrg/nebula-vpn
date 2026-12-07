@@ -50,6 +50,14 @@ class NativeTunnelChannel {
     });
   }
 
+  /// Android only: blocks screenshots and the recent-apps preview while
+  /// [secure]. See SecureScreen.
+  Future<void> setSecure({required bool secure}) {
+    return _channel.invokeMethod<void>('setSecure', <String, bool>{
+      'secure': secure,
+    });
+  }
+
   /// Android only: taps on the tunnel notification's Disconnect button.
   ///
   /// The first listener also receives the tap that launched the app, if one

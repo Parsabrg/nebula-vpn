@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/bytes.dart';
+import '../../core/platform/secure_screen.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
@@ -148,7 +149,7 @@ class ConnectionDetailsBody extends StatelessWidget {
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (BuildContext context) =>
-                      const ConfigurationScreen(),
+                      const SecureScreen(child: ConfigurationScreen()),
                 ),
               ),
             ),
