@@ -15,6 +15,7 @@ wrong here would either strand a working peer as "failed" or silently paper
 over one that was never actually applied.
 """
 
+import asyncio
 import base64
 import logging
 import re
@@ -238,8 +239,9 @@ _ENDPOINT_FIELDS = frozenset(f.name for f in fields(RequestXrayClientResult)) - 
     "ad_block",
     "password",
 }
-# A stored endpoint older than this is not reused: the client is applied
-# again, which also refreshes it after an inbound changed.
+# A stored endpoint older than this is still answered with, and the client
+# is applied again in the background, which refreshes it after an inbound
+# changed. Never inline: a link listing many stale profiles took minutes.
 CLIENT_ENDPOINT_MAX_AGE = timedelta(hours=24)
 
 
@@ -295,6 +297,9 @@ class ProvisioningService:
         self._agent_client_builder = agent_client_builder
         self._keys = key_material
         self._clock = clock
+        # Background re-applies of stale endpoints (active_xray_client),
+        # by (device, server, profile) so one is never queued twice.
+        self._refreshes: dict[tuple[UUID, str, str], asyncio.Task[None]] = {}
 
     async def request_peer(
         self,
@@ -629,7 +634,8 @@ class ProvisioningService:
     ) -> RequestXrayClientResult | None:
         """The device's active client for one profile, read without asking
         the agent; None when request_xray_client is needed instead (no
-        active client, or no recent endpoint from the agent).
+        active client, or no endpoint stored yet). An endpoint older than
+        CLIENT_ENDPOINT_MAX_AGE is answered with and refreshed afterwards.
 
         A subscription link lists every profile on every server, and applying
         each again took minutes. Reconciliation already repairs an agent that
@@ -652,11 +658,7 @@ class ProvisioningService:
             await self._require_assignment(session, user_id, server.id, now)
 
             endpoint, endpoint_at = capability.client_endpoint, capability.client_endpoint_at
-            if (
-                not isinstance(endpoint, dict)
-                or not isinstance(endpoint_at, datetime)
-                or now - endpoint_at > CLIENT_ENDPOINT_MAX_AGE
-            ):
+            if not isinstance(endpoint, dict) or not isinstance(endpoint_at, datetime):
                 return None
             client = await session.scalar(
                 select(XrayClient).where(
@@ -688,9 +690,36 @@ class ProvisioningService:
                 )
             except (XrayCredentialEncryptionError, ValueError):
                 raise ProvisioningRejected() from None
+            if now - endpoint_at > CLIENT_ENDPOINT_MAX_AGE:
+                self._refresh_later(user_id, device_id, server_code, protocol_profile_code)
             return _result_from_endpoint(
                 endpoint, client_id=client.id, client_uuid=client_uuid, ad_block=profile.ad_block
             )
+
+    def _refresh_later(
+        self, user_id: UUID, device_id: UUID, server_code: str, protocol_profile_code: str
+    ) -> None:
+        key = (device_id, server_code, protocol_profile_code)
+        if key in self._refreshes:
+            return
+
+        async def refresh() -> None:
+            try:
+                await self.request_xray_client(
+                    user_id=user_id,
+                    device_id=device_id,
+                    server_code=server_code,
+                    protocol_profile_code=protocol_profile_code,
+                    request_id=uuid4(),
+                    network_prefix="",
+                    rate_limited=False,
+                )
+            except Exception:  # the next fetch tries again
+                _LOGGER.warning("stale xray endpoint refresh failed", exc_info=True)
+
+        task = asyncio.create_task(refresh())
+        self._refreshes[key] = task
+        task.add_done_callback(lambda _: self._refreshes.pop(key, None))
 
     async def request_xray_client(
         self,

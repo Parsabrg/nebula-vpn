@@ -1497,12 +1497,8 @@ def test_active_xray_client_is_read_without_the_agent() -> None:
 
 def test_active_xray_client_is_none_when_the_agent_must_be_asked() -> None:
     keys = _key_material()
-    stale = _capability()
-    stale.client_endpoint = {"server_address": "x"}
-    stale.client_endpoint_at = datetime.now(UTC) - timedelta(hours=25)
     overrides: list[dict[type, object | None]] = [
         {ServerProtocolCapability: _capability()},  # nothing stored yet
-        {ServerProtocolCapability: stale},
         {XrayClient: None},  # none, or none ACTIVE
         {DeviceProtocolCredential: None},
     ]
@@ -1539,3 +1535,52 @@ def test_active_xray_client_refuses_a_credential_it_cannot_decrypt() -> None:
 
     with pytest.raises(ProvisioningRejected):
         asyncio.run(_active_xray_client(service))
+
+
+def test_a_stale_endpoint_is_answered_with_and_refreshed_once_afterwards() -> None:
+    keys = _key_material()
+    client_uuid = uuid4()
+    fixtures, _ = _active_fixtures(keys, client_uuid)
+    capability = cast(MagicMock, fixtures[ServerProtocolCapability])
+    capability.client_endpoint_at = datetime.now(UTC) - timedelta(hours=25)
+    agent = FakeAgentClient(provision_xray=_xray_provision_response(applied_generation=2))
+    service = make_service(
+        make_session(fixtures), agent_builder=_agent_builder(agent), key_material=keys
+    )
+
+    async def fetch_twice() -> tuple[Any, Any, int]:
+        first = await _active_xray_client(service)
+        second = await _active_xray_client(service)
+        # Answered before the agent is asked, and queued only once.
+        asked_before = len(agent.provision_xray_calls)
+        await asyncio.gather(*service._refreshes.values())
+        return first, second, asked_before
+
+    first, second, asked_before = asyncio.run(fetch_twice())
+
+    assert first.uuid == second.uuid == client_uuid
+    assert asked_before == 0
+    assert len(agent.provision_xray_calls) == 1
+    assert capability.client_endpoint["port"] == 8445
+    assert capability.client_endpoint_at > datetime.now(UTC) - timedelta(minutes=1)
+
+
+def test_a_failed_refresh_is_left_for_the_next_fetch(caplog: pytest.LogCaptureFixture) -> None:
+    keys = _key_material()
+    fixtures, _ = _active_fixtures(keys, uuid4())
+    cast(MagicMock, fixtures[ServerProtocolCapability]).client_endpoint_at = datetime.now(
+        UTC
+    ) - timedelta(hours=25)
+    agent = FakeAgentClient(provision_xray=AgentUnreachable("timed out"))
+    service = make_service(
+        make_session(fixtures), agent_builder=_agent_builder(agent), key_material=keys
+    )
+
+    async def fetch() -> Any:
+        result = await _active_xray_client(service)
+        await asyncio.gather(*service._refreshes.values())
+        return result
+
+    assert asyncio.run(fetch()) is not None
+    assert "refresh failed" in caplog.text
+    assert service._refreshes == {}
