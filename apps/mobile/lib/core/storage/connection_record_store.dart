@@ -111,6 +111,7 @@ class ConnectionRecord {
         'clientDns': peer.clientDns,
         'clientAllowedIps': peer.clientAllowedIps,
         'persistentKeepaliveSeconds': peer.persistentKeepaliveSeconds,
+        'presharedKey': peer.presharedKey,
       },
     if (xrayClient case final XrayClientResult client)
       'xrayClient': <String, Object?>{
@@ -203,6 +204,7 @@ class ConnectionRecord {
       clientDns: map['clientDns']! as String,
       clientAllowedIps: map['clientAllowedIps']! as String,
       persistentKeepaliveSeconds: map['persistentKeepaliveSeconds']! as int,
+      presharedKey: map['presharedKey'] as String?,
     );
   }
 

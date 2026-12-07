@@ -8,7 +8,7 @@ driver does, just without any subprocess call at the validate/apply steps.
 
 import os
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from ipaddress import IPv4Address, IPv6Address, ip_address
 from pathlib import Path, PurePosixPath
 
@@ -18,6 +18,9 @@ IPAddress = IPv4Address | IPv6Address
 def _host_cidr(address: IPAddress) -> str:
     prefix = 32 if address.version == 4 else 128
     return f"{address}/{prefix}"
+
+
+NO_PRESHARED_KEY = "A" * 43 + "="  # 32 zero bytes: no preshared key
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +33,10 @@ class RenderedPeer:
     # restarted agent can still answer "what generation is this peer at"
     # from the last-known-good file alone.
     generation: int = 0
+    # WireGuard's optional symmetric key, mixed into the handshake: a recorded
+    # session stays sealed even if Curve25519 later falls to a quantum
+    # computer. Secret, so never part of the repr.
+    preshared_key: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +97,10 @@ def render_wireguard_config(
         lines.append("[Peer]")
         lines.append(f"PublicKey = {peer.public_key}")
         lines.append(f"AllowedIPs = {_host_cidr(peer.assigned_address)}")
+        # Always written: wg syncconf leaves a key the file does not name, so a
+        # peer given one and then provisioned without it (an older app) would
+        # keep it and fail every handshake. The zero key is WireGuard's "none".
+        lines.append(f"PresharedKey = {peer.preshared_key or NO_PRESHARED_KEY}")
         if peer.persistent_keepalive_seconds is not None:
             lines.append(f"PersistentKeepalive = {peer.persistent_keepalive_seconds}")
         # A comment, not a real wg-config directive -- ignored by both
@@ -109,10 +120,11 @@ def parse_wireguard_config(text: str) -> DesiredInterfaceState:
     public_key: str | None = None
     address: IPAddress | None = None
     keepalive: int | None = None
+    preshared_key: str | None = None
     generation = 0
 
     def flush() -> None:
-        nonlocal public_key, address, keepalive, generation
+        nonlocal public_key, address, keepalive, preshared_key, generation
         if public_key is not None and address is not None:
             peers.append(
                 RenderedPeer(
@@ -120,9 +132,11 @@ def parse_wireguard_config(text: str) -> DesiredInterfaceState:
                     assigned_address=address,
                     persistent_keepalive_seconds=keepalive,
                     generation=generation,
+                    preshared_key=preshared_key,
                 )
             )
         public_key = None
+        preshared_key = None
         address = None
         keepalive = None
         generation = 0
@@ -149,6 +163,8 @@ def parse_wireguard_config(text: str) -> DesiredInterfaceState:
             address = ip_address(value.split("/", 1)[0])
         elif key == "PersistentKeepalive":
             keepalive = int(value)
+        elif key == "PresharedKey":
+            preshared_key = None if value == NO_PRESHARED_KEY else value
     flush()
     return DesiredInterfaceState(peers=tuple(peers))
 

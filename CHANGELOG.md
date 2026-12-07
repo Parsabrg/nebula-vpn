@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- WireGuard connections use a preshared key, so traffic recorded today stays
+  sealed even if a quantum computer later breaks the key exchange. The app
+  asks for a new peer once after the update.
 - Android: screenshots and the recent-apps preview are blocked while the subscription link or a
   connection's configuration is on screen.
 - Errors no screen handled are logged in test builds instead of ending the app, and a screen that
@@ -84,6 +87,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- A server's Protocols page sets post-quantum key exchange for HTTPS (Auto,
+  On, Off) and shows whether it is in use.
 - The admin email (`NEBULA_ADMIN_EMAIL`) can be changed under Settings > Admin email, owners
   only. Every running server gives it to certbot for certificate notices and keeps it for the
   next installer run; the page names any server that was busy, unreachable or too old. The
@@ -164,6 +169,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- nginx offers the hybrid post-quantum group X25519MLKEM768 where its OpenSSL
+  supports it (`NEBULA_TLS_PQ`, default auto). WireGuard peers carry a
+  preshared key (migration 0035); reconciliation repairs a missing one.
+- Ubuntu 26.04: `install.sh` allows `wg` to read its configs under AppArmor
+  and rebuilds the agent's environment when the system Python changes.
 - The API writes an access log: one JSON line per request with method, route template, status,
   duration and request id (also sent back as `X-Request-ID`). Paths appear only as their route
   template, so a subscription secret never reaches a log; no bodies, headers or addresses.

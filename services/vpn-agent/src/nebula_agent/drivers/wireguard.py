@@ -7,6 +7,7 @@ driver's own subprocess surface to exactly wg/wg-quick, both fixed absolute
 paths read from Settings, never derived from request data.
 """
 
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -64,13 +65,20 @@ def validate_address_in_client_pool(settings: Settings, peer: RenderedPeer) -> N
         raise ValidationError("assigned_address is outside wg_client_pool")
 
 
-def parse_show_dump(output: str) -> dict[str, str]:
-    """Maps public_key -> allowed_ips from `wg show <interface> dump` output.
+@dataclass(frozen=True, slots=True)
+class LivePeer:
+    allowed_ips: str
+    # None when the peer has none (`wg` prints "(none)"). Secret: no repr.
+    preshared_key: str | None = field(default=None, repr=False)
+
+
+def parse_show_dump(output: str) -> dict[str, LivePeer]:
+    """Maps public_key -> its live peer from `wg show <interface> dump` output.
     The first line (interface identity: private-key/public-key/listen-port/
     fwmark) is skipped; only rows shaped like a peer line (4+ tab-separated
-    fields) are kept."""
+    fields) are kept. The output holds keys: never log it."""
 
-    peers: dict[str, str] = {}
+    peers: dict[str, LivePeer] = {}
     lines = output.strip("\n").split("\n")
     for line in lines[1:]:
         if not line:
@@ -78,8 +86,11 @@ def parse_show_dump(output: str) -> dict[str, str]:
         fields = line.split("\t")
         if len(fields) < 4:
             continue
-        public_key, _preshared_key, _endpoint, allowed_ips = fields[:4]
-        peers[public_key] = allowed_ips
+        public_key, preshared_key, _endpoint, allowed_ips = fields[:4]
+        peers[public_key] = LivePeer(
+            allowed_ips=allowed_ips,
+            preshared_key=None if preshared_key == "(none)" else preshared_key,
+        )
     return peers
 
 
@@ -178,6 +189,7 @@ class NativeWireGuardDriver:
             assigned_address=request.assigned_address,
             persistent_keepalive_seconds=request.persistent_keepalive_seconds,
             generation=request.desired_generation,
+            preshared_key=request.preshared_key,
         )
         validate_address_in_client_pool(self._settings, peer)
         current = self._config_store.read_last_known_good()
@@ -227,6 +239,7 @@ class NativeWireGuardDriver:
             public_key=request.public_key,
             assigned_address=request.assigned_address,
             generation=request.desired_generation,
+            preshared_key=request.preshared_key,
         )
         validate_address_in_client_pool(self._settings, peer)
         current = self._config_store.read_last_known_good()
@@ -291,17 +304,26 @@ class NativeWireGuardDriver:
             )
 
         live_peers = parse_show_dump(result.stdout.decode(errors="replace"))
-        live_allowed_ips = live_peers.get(request.public_key)
+        live = live_peers.get(request.public_key)
         recorded = self._config_store.read_last_known_good().peer(request.public_key)
 
-        if live_allowed_ips is None or recorded is None:
+        if live is None or recorded is None:
             return ReconcileResponse(outcome="drift_detected", observed_generation=None)
 
         address_matches = (
-            live_allowed_ips == expected_allowed_ips(request.assigned_address)
+            live.allowed_ips == expected_allowed_ips(request.assigned_address)
             and recorded.assigned_address == request.assigned_address
         )
         if not address_matches:
             return ReconcileResponse(outcome="ambiguous", observed_generation=recorded.generation)
+
+        # Only checked when the API sends one: a peer it wants present with a
+        # key. A missing or different key is drift the API repairs by
+        # provisioning the peer again, which writes the key it holds.
+        if request.preshared_key is not None and (
+            live.preshared_key != request.preshared_key
+            or recorded.preshared_key != request.preshared_key
+        ):
+            return ReconcileResponse(outcome="drift_detected", observed_generation=None)
 
         return ReconcileResponse(outcome="in_sync", observed_generation=recorded.generation)

@@ -32,6 +32,8 @@ const STATE: ServerProtocols = {
   wg_port: 51820,
   hop: "20000-50000",
   job: null,
+  tls_pq: "auto",
+  tls_pq_active: false,
   dns_upstreams: ["https://1.1.1.1/dns-query"],
 };
 
@@ -101,6 +103,27 @@ describe("ProtocolsControl", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent(
       "The last change was not made: UDP port 30000 is inside the hop range.",
+    );
+  });
+
+  it("sends the post-quantum setting only when it was changed", async () => {
+    setServerProtocols.mockResolvedValue({ ok: true, data: { job: "j" } });
+    const user = userEvent.setup();
+    render(<ProtocolsControl serverId="s1" initial={STATE} />);
+    expect(
+      screen.getByText(/Not in use on this server now/),
+    ).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByLabelText("Post-quantum key exchange (HTTPS)"),
+      "off",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Apply on the server" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(setServerProtocols).toHaveBeenCalledWith(
+      "s1",
+      expect.objectContaining({ tls_pq: "off" }),
     );
   });
 });

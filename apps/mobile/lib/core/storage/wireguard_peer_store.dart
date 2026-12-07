@@ -49,11 +49,17 @@ Map<String, Object?> _encode(String publicKey, WireGuardPeerResult p) =>
       'clientDns': p.clientDns,
       'clientAllowedIps': p.clientAllowedIps,
       'persistentKeepaliveSeconds': p.persistentKeepaliveSeconds,
+      'presharedKey': p.presharedKey,
     };
 
 WireGuardPeerResult? _decode(Map<String, dynamic> map, String publicKey) {
   if (map['publicKey'] != publicKey) {
     // Issued for a key this device no longer holds.
+    return null;
+  }
+  if (!map.containsKey('presharedKey')) {
+    // Saved by a build without preshared keys: asked for again, which is
+    // how this device gets one.
     return null;
   }
   return WireGuardPeerResult(
@@ -65,6 +71,7 @@ WireGuardPeerResult? _decode(Map<String, dynamic> map, String publicKey) {
     clientDns: map['clientDns'] as String,
     clientAllowedIps: map['clientAllowedIps'] as String,
     persistentKeepaliveSeconds: map['persistentKeepaliveSeconds'] as int,
+    presharedKey: map['presharedKey'] as String?,
   );
 }
 

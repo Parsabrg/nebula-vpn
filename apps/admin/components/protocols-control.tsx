@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { ServerProtocols } from "@/lib/protocols";
+import type { ServerProtocols, TlsPq } from "@/lib/protocols";
 import {
   setServerDnsUpstreams,
   setServerProtocols,
@@ -58,6 +58,7 @@ export function ProtocolsControl({
   );
   const [wg, setWg] = useState(String(initial.wg_port));
   const [hop, setHop] = useState(initial.hop);
+  const [tlsPq, setTlsPq] = useState<TlsPq>(initial.tls_pq ?? "auto");
   const [sent, setSent] = useState(false);
   const busy =
     initial.job !== null && ["pending", "running"].includes(initial.job.state);
@@ -81,6 +82,7 @@ export function ProtocolsControl({
     ),
     wg_port: Number(wg),
     hop,
+    ...(tlsPq !== (initial.tls_pq ?? "auto") ? { tls_pq: tlsPq } : {}),
   });
 
   return (
@@ -178,6 +180,31 @@ export function ProtocolsControl({
           placeholder="20000-50000"
           onChange={(event) => setHop(event.target.value)}
         />
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor={`tls-pq-${serverId}`}>
+          Post-quantum key exchange (HTTPS)
+        </label>
+        <p className="field__hint" id={`tls-pq-${serverId}-hint`}>
+          For the panel, the API and the tunnels nginx carries (XHTTP, gRPC,
+          WebSocket): the hybrid X25519MLKEM768 group, so traffic recorded today
+          cannot be decrypted later by a quantum computer. Older clients still
+          connect. Auto turns it on where the server&apos;s OpenSSL offers it
+          (3.5 or later, as Ubuntu 26.04 ships).{" "}
+          {initial.tls_pq_active
+            ? "In use on this server now."
+            : "Not in use on this server now."}
+        </p>
+        <select
+          id={`tls-pq-${serverId}`}
+          aria-describedby={`tls-pq-${serverId}-hint`}
+          value={tlsPq}
+          onChange={(event) => setTlsPq(event.target.value as TlsPq)}
+        >
+          <option value="auto">Auto (recommended)</option>
+          <option value="on">On</option>
+          <option value="off">Off</option>
+        </select>
       </div>
       <div className="button-row">
         {valid && !busy ? (

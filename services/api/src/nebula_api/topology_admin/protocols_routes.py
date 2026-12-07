@@ -17,7 +17,7 @@ plane's own (infrastructure/adguard).
 """
 
 from collections.abc import Awaitable, Callable
-from typing import cast
+from typing import Literal, cast
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -74,6 +74,11 @@ class ProtocolsView(BaseModel):
     job: JobItem | None
     # A joined server's resolver upstreams; None on the first server.
     dns_upstreams: list[str] | None
+    # Post-quantum key exchange in nginx (install.sh's NEBULA_TLS_PQ): the
+    # setting, None on a server whose installer predates it, and whether it
+    # is in use (auto needs OpenSSL 3.5+).
+    tls_pq: Literal["auto", "on", "off"] | None
+    tls_pq_active: bool
 
 
 class ProtocolsChoice(BaseModel):
@@ -82,6 +87,7 @@ class ProtocolsChoice(BaseModel):
     protocols: dict[str, int] = Field(max_length=len(PROFILES))
     wg_port: int = Field(ge=1, le=65_535)
     hop: str = Field(pattern=r"^(|[0-9]{4,5}-[0-9]{4,5})$")
+    tls_pq: Literal["auto", "on", "off"] | None = None
 
 
 class DnsChoice(BaseModel):
@@ -166,6 +172,8 @@ async def get_protocols(server_id: UUID, request: Request, response: Response) -
         hop=state.hop,
         job=JobItem(state=job.state, reason=job.reason) if job is not None else None,
         dns_upstreams=state.dns_upstreams,
+        tls_pq=state.tls_pq,
+        tls_pq_active=state.tls_pq_active,
     )
 
 
@@ -215,7 +223,12 @@ async def set_protocols(
 
     async def ask(agent: AgentClient) -> str:
         return await agent.set_protocols(
-            SetProtocolsRequest(protocols=choice.protocols, wg_port=choice.wg_port, hop=choice.hop)
+            SetProtocolsRequest(
+                protocols=choice.protocols,
+                wg_port=choice.wg_port,
+                hop=choice.hop,
+                tls_pq=choice.tls_pq,
+            )
         )
 
     job = await _ask(agents, server, ask)

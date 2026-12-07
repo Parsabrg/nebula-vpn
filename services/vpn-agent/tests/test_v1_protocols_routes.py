@@ -130,6 +130,35 @@ def test_a_run_that_never_finished_reads_as_failed(folder: Path) -> None:
     assert read_job(folder, 0) is None
 
 
+def test_the_tls_key_exchange_setting_goes_into_the_request(
+    client: TestClient, folder: Path
+) -> None:
+    body = {"protocols": {"grpc": 8447}, "wg_port": 51820, "hop": "", "tls_pq": "off"}
+    assert client.post("/v1/protocols", json=body).status_code == 202
+    written = json.loads((folder / "request.json").read_text(encoding="utf-8"))
+    assert written["tls_pq"] == "off"
+
+
+def test_the_tls_key_exchange_is_read_from_nginx_s_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
+    groups = tmp_path / "nebula-tls-groups.conf"
+    assert v1_protocols.tls_key_exchange(groups) == (None, False)
+    groups.write_text(
+        "# NEBULA_TLS_PQ=auto (install.sh).\nssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;\n",
+        encoding="utf-8",
+    )
+    assert v1_protocols.tls_key_exchange(groups) == ("auto", True)
+    groups.write_text(
+        "# NEBULA_TLS_PQ=auto (install.sh).\nssl_ecdh_curve X25519:prime256v1;\n", encoding="utf-8"
+    )
+    assert v1_protocols.tls_key_exchange(groups) == ("auto", False)
+
+    monkeypatch.setattr(v1_protocols, "TLS_GROUPS_FILE", groups)
+    state = client.post("/v1/protocols/state").json()
+    assert (state["tls_pq"], state["tls_pq_active"]) == ("auto", False)
+
+
 def test_a_joined_server_s_upstreams_become_a_request(
     client: TestClient, folder: Path, tmp_path: Path
 ) -> None:

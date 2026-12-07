@@ -14,7 +14,7 @@ import os
 import ssl
 from collections.abc import Callable
 from types import TracebackType
-from typing import Self
+from typing import Literal, Self
 
 import httpx
 from pydantic import BaseModel
@@ -79,6 +79,11 @@ class AgentRejected(AgentClientError):
 
 class AgentResponseInvalid(AgentClientError):
     """The agent returned 2xx but the body failed local model validation."""
+
+
+# Fields newer than some agents, which reject what they do not know: left
+# out unless set, so a request that does not use them reads as it always did.
+_SENT_ONLY_WHEN_SET = ("preshared_key", "tls_pq")
 
 
 def _agent_base_url(agent_host: str, agent_port: int) -> str:
@@ -208,6 +213,10 @@ class AgentProtocols(BaseModel):
     dns_upstreams: list[str] | None = None
     # The first server's admin allowlist; None on a joined server.
     admin_allow: str | None = None
+    # NEBULA_TLS_PQ and whether nginx offers X25519MLKEM768; absent from
+    # agents older than the setting.
+    tls_pq: Literal["auto", "on", "off"] | None = None
+    tls_pq_active: bool = False
 
 
 class SetAdminEmailRequest(BaseModel):
@@ -227,6 +236,8 @@ class SetProtocolsRequest(BaseModel):
     protocols: dict[str, int]
     wg_port: int
     hop: str
+    # None: left as it is.
+    tls_pq: Literal["auto", "on", "off"] | None = None
 
 
 class _ProtocolsAck(BaseModel):
@@ -304,6 +315,9 @@ class AgentClient:
         if self._client is None:
             raise AgentClientError("AgentClient must be used as an async context manager")
         payload = request.model_dump(mode="json")
+        for name in _SENT_ONLY_WHEN_SET:
+            if name in payload and payload[name] is None:
+                del payload[name]
         try:
             return await self._client.post(path, json=payload)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as error:

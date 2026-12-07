@@ -57,7 +57,7 @@ def test_provisioning_tables_have_no_raw_secret_or_configuration_columns() -> No
         assert not model.__mapper__.relationships
 
 
-def test_encrypted_credential_tuple_is_complete_and_wireguard_forbids_it() -> None:
+def test_encrypted_credential_tuple_is_complete_and_wireguard_may_hold_a_preshared_key() -> None:
     columns = DeviceProtocolCredential.__table__.c
     assert columns.ciphertext.nullable
     assert columns.nonce.nullable
@@ -66,7 +66,8 @@ def test_encrypted_credential_tuple_is_complete_and_wireguard_forbids_it() -> No
     checks = _check_sql(DeviceProtocolCredential)
     assert "ciphertext IS NULL AND nonce IS NULL AND key_version IS NULL" in checks
     assert "ciphertext IS NOT NULL AND nonce IS NOT NULL AND key_version IS NOT NULL" in checks
-    assert "kind <> 'wireguard_public'" in checks
+    # A WireGuard credential may carry its encrypted preshared key (0035).
+    assert "kind <> 'wireguard_public'" not in checks
     assert "active" in checks and "xray_bearer" in checks
 
 

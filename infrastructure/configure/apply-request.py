@@ -60,6 +60,8 @@ EMAIL = re.compile(
     r"[A-Za-z0-9_][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
 )
 LETSENCRYPT_ACCOUNTS = Path("/etc/letsencrypt/accounts")
+# NEBULA_TLS_PQ: post-quantum key exchange in nginx.
+TLS_PQ = ("auto", "on", "off")
 
 
 class Refused(ValueError):
@@ -134,8 +136,10 @@ def allow_list(value: object) -> str:
 def check(raw: object, reserved: set[int]) -> dict[str, object]:
     """The request as the installer gets it, or Refused."""
 
+    fields = {"job", "protocols", "wg_port", "hop"}
     if not isinstance(raw, dict) or set(raw) not in (
-        {"job", "protocols", "wg_port", "hop"},
+        fields,
+        fields | {"tls_pq"},
         {"job", "dns"},
         {"job", "admin_allow"},
         {"job", "admin_email"},
@@ -153,6 +157,9 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
         if not isinstance(email, str) or len(email) > 254 or not EMAIL.fullmatch(email):
             raise Refused("the email address is malformed")
         return {"job": job, "admin_email": email}
+    tls_pq = raw.get("tls_pq")
+    if tls_pq is not None and tls_pq not in TLS_PQ:
+        raise Refused("the TLS key exchange setting is not auto, on or off")
     protocols, hop = raw["protocols"], raw["hop"]
     if not isinstance(protocols, dict) or not set(protocols) <= set(PROTOCOLS):
         raise Refused("an unknown protocol")
@@ -187,7 +194,15 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
             raise Refused("the hop range is not low-high within 1024-65535")
         if any(low <= p <= high for p in udp):
             raise Refused("a UDP port is inside the hop range")
-    return {"job": job, "protocols": dict(protocols), "wg_port": wg, "hop": hop}
+    checked: dict[str, object] = {
+        "job": job,
+        "protocols": dict(protocols),
+        "wg_port": wg,
+        "hop": hop,
+    }
+    if tls_pq is not None:
+        checked["tls_pq"] = tls_pq
+    return checked
 
 
 def environment(request: dict[str, object], codes_file: Path) -> dict[str, str]:
@@ -207,6 +222,8 @@ def environment(request: dict[str, object], codes_file: Path) -> dict[str, str]:
     }
     for name, port in protocols.items():
         env[f"NEBULA_XRAY_{name.upper()}_PORT"] = str(port)
+    if "tls_pq" in request:
+        env["NEBULA_TLS_PQ"] = str(request["tls_pq"])
     return env
 
 

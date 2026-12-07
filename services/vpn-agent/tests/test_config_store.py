@@ -18,7 +18,11 @@ PEER_A = RenderedPeer(
     assigned_address=ip_address("10.77.0.2"),
     persistent_keepalive_seconds=25,
 )
-PEER_B = RenderedPeer(public_key="peer-b-key", assigned_address=ip_address("10.77.0.3"))
+PEER_B = RenderedPeer(
+    public_key="peer-b-key",
+    assigned_address=ip_address("10.77.0.3"),
+    preshared_key="psk-b-marker",
+)
 
 
 def test_with_peer_adds_a_new_peer() -> None:
@@ -187,3 +191,17 @@ def test_an_empty_peer_set_still_carries_the_interface_identity() -> None:
     )
     assert "ListenPort = 51821" in text
     assert "[Peer]" not in text
+
+
+def test_a_preshared_key_is_rendered_but_never_in_the_repr() -> None:
+    assert "PresharedKey = psk-b-marker" in render_wireguard_config(
+        DesiredInterfaceState(peers=(PEER_B,))
+    )
+    assert "psk-b-marker" not in repr(PEER_B)
+
+
+def test_a_peer_without_a_key_is_written_with_the_zero_key() -> None:
+    # wg syncconf keeps a key the file leaves out; the zero key removes it.
+    text = render_wireguard_config(DesiredInterfaceState(peers=(PEER_A,)))
+    assert "PresharedKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" in text
+    assert parse_wireguard_config(text).peers[0].preshared_key is None

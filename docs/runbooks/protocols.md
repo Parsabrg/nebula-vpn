@@ -37,6 +37,44 @@ offers a protocol that is new there within a minute. A protocol turned off on
 a server is not withdrawn on the server's word yet: `--configure` prints the
 command for the control plane.
 
+### Post-quantum key exchange (TLS)
+
+`NEBULA_TLS_PQ` (`auto`, the default, `on` or `off`) sets the key exchange
+of every TLS site nginx serves, hand-made sites included, through one
+http-level file, `/etc/nginx/conf.d/nebula-tls-groups.conf`:
+
+- `auto`/`on`: `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;` when
+  `nginx -t` accepts it (OpenSSL 3.5 or later, as Ubuntu 26.04 ships).
+  Otherwise X25519 and P-256; `on` then warns.
+- `off`: X25519 and P-256, named explicitly, since OpenSSL 3.5's default
+  already includes the hybrid group.
+
+Older clients fall back to X25519. Check it from a machine with OpenSSL 3.5:
+
+```bash
+openssl s_client -connect vpn.example.org:443 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i 'group'
+```
+
+It is also a setting on the panel's **Protocols** page.
+
+### WireGuard preshared keys
+
+Each WireGuard peer gets a random preshared key when an app that supports it
+asks for a peer; the agent writes it into the server's config, and the
+reconciliation run puts back one that is missing or different. Roll out in
+this order: agents, then the API, then the apps. The API leaves the field out
+for an agent that is not sent a key, so an older agent keeps working until an
+updated app connects.
+
+### Ubuntu 26.04
+
+- AppArmor confines `wg` to `/etc/wireguard`: `install.sh` adds
+  `/etc/apparmor.d/local/wg` so it can read the server key and the agent's
+  configs. Without it `wg-quick@wg0` fails with `fopen: Permission denied`.
+- The release upgrade replaces Python 3.12 with 3.14: run
+  `install.sh --configure` afterwards, which builds the agent's environment
+  again.
+
 ### From the admin panel
 
 Server health, a server's **Protocols** (owners, with step-up): each protocol

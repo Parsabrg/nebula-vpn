@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID, uuid4
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy import Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,12 +27,14 @@ from nebula_api.agent_client.models import (
     RevokeDeviceRequest,
     RevokeDeviceResponse,
 )
+from nebula_api.auth.key_material import AuthKeyMaterial
 from nebula_api.db.engine import SessionFactory
 from nebula_api.models.operations import AgentOperation, ReconciliationRecord
 from nebula_api.models.provisioning import DeviceProtocolCredential, WireGuardPeer
 from nebula_api.models.topology import VPNServer
 from nebula_api.models.types import OperationState, ProvisioningState, ServerState
 from nebula_api.provisioning.reconciliation import ReconciliationSummary, run_reconciliation
+from nebula_api.provisioning.wireguard_psk import generate_preshared_key, store_preshared_key
 from nebula_api.settings import Settings
 
 SERVER_ID = uuid4()
@@ -200,7 +203,11 @@ def _peer(*, state: str, applied_generation: int = 1) -> MagicMock:
 def _credential(*, state: str) -> MagicMock:
     credential = MagicMock(spec=DeviceProtocolCredential)
     credential.id = CREDENTIAL_ID
+    credential.device_id = uuid4()
     credential.state = state
+    credential.ciphertext = None
+    credential.nonce = None
+    credential.key_version = None
     return credential
 
 
@@ -231,9 +238,18 @@ def _provision_response(*, state: str = "active") -> ProvisionDeviceResponse:
     )
 
 
+def _keys() -> AuthKeyMaterial:
+    private = Ed25519PrivateKey.generate()
+    return AuthKeyMaterial(
+        private, {"v1": private.public_key()}, {1: b"p" * 32}, {1: b"m" * 32}, {1: b"x" * 32}
+    )
+
+
 def _run(session: MagicMock, agent: FakeAgentClient) -> ReconciliationSummary:
     return asyncio.run(
-        run_reconciliation(make_session_factory(session), _agent_builder(agent), Settings())
+        run_reconciliation(
+            make_session_factory(session), _agent_builder(agent), Settings(), _keys()
+        )
     )
 
 
@@ -741,10 +757,82 @@ def test_a_target_narrows_the_pass_to_that_peer() -> None:
 
     asyncio.run(
         run_reconciliation(
-            make_session_factory(session), _agent_builder(agent), Settings(), target_id=PEER_ID
+            make_session_factory(session),
+            _agent_builder(agent),
+            Settings(),
+            _keys(),
+            target_id=PEER_ID,
         )
     )
 
     statements = [str(call.args[0]) for call in session.scalars.call_args_list]
     batch = next(s for s in statements if "ORDER BY wireguard_peers.updated_at" in s)
     assert "wireguard_peers.id = " in batch
+
+
+# --- preshared keys ------------------------------------------------------------
+
+
+def _psk_session(state: str, credential: MagicMock) -> tuple[MagicMock, MagicMock]:
+    peer = _peer(state=state)
+    session = make_session(
+        {WireGuardPeer: [peer], VPNServer: [_server()]},
+        {WireGuardPeer: peer, DeviceProtocolCredential: credential, AgentOperation: None},
+    )
+    return session, peer
+
+
+def _with_key(credential: MagicMock, key_ring: dict[int, bytes] | None = None) -> str:
+    psk = generate_preshared_key()
+    store_preshared_key(credential, psk, key_version=1, key_ring=key_ring or {1: b"x" * 32})
+    return psk.value
+
+
+def test_a_peer_with_a_key_is_checked_and_repaired_with_it() -> None:
+    # A missing or different key on the server is drift: the repair writes
+    # the key the API holds.
+    credential = _credential(state=ProvisioningState.ACTIVE.value)
+    psk = _with_key(credential)
+    session, _ = _psk_session(ProvisioningState.ACTIVE.value, credential)
+    agent = FakeAgentClient(
+        reconcile=_reconcile_response(outcome="drift_detected"),
+        provision=_provision_response(state="active"),
+    )
+
+    summary = _run(session, agent)
+
+    assert summary.repaired == 1
+    assert agent.reconcile_calls[0].preshared_key == psk
+    assert agent.provision_calls[0].preshared_key == psk
+
+
+def test_a_peer_being_removed_is_not_checked_for_its_key() -> None:
+    # Reported as drift, a key mismatch would read as "already gone".
+    credential = _credential(state=ProvisioningState.REVOKING.value)
+    _with_key(credential)
+    session, _ = _psk_session(ProvisioningState.REVOKING.value, credential)
+    agent = FakeAgentClient(reconcile=_reconcile_response(outcome="drift_detected"))
+
+    _run(session, agent)
+
+    assert agent.reconcile_calls[0].preshared_key is None
+
+
+def test_a_key_that_does_not_decrypt_is_not_checked() -> None:
+    credential = _credential(state=ProvisioningState.ACTIVE.value)
+    _with_key(credential, {1: b"z" * 32})
+    session, _ = _psk_session(ProvisioningState.ACTIVE.value, credential)
+    agent = FakeAgentClient(reconcile=_reconcile_response(outcome="in_sync"))
+
+    _run(session, agent)
+
+    assert agent.reconcile_calls[0].preshared_key is None
+
+
+def test_a_peer_without_a_credential_row_is_checked_without_a_key() -> None:
+    session, _ = _psk_session(ProvisioningState.ACTIVE.value, None)  # type: ignore[arg-type]
+    agent = FakeAgentClient(reconcile=_reconcile_response(outcome="in_sync"))
+
+    _run(session, agent)
+
+    assert agent.reconcile_calls[0].preshared_key is None

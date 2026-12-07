@@ -69,6 +69,10 @@ _EMAIL = re.compile(
     r"[A-Za-z0-9_][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
 )
 _ALLOW_LINE = re.compile(r"# From NEBULA_ADMIN_ALLOW=(\S+) ")
+# What install.sh wrote for NEBULA_TLS_PQ (post-quantum key exchange in
+# nginx); readable by anyone, unlike the installer's own state file.
+TLS_GROUPS_FILE = Path("/etc/nginx/conf.d/nebula-tls-groups.conf")
+TlsPq = Literal["auto", "on", "off"]
 
 
 class ProtocolState(BaseModel):
@@ -96,6 +100,10 @@ class ProtocolsResponse(BaseModel):
     # Who may open the admin panel ("any", or networks); None where there
     # is no panel (a joined server).
     admin_allow: str | None = None
+    # The setting, None on a server set up before it; and whether nginx
+    # offers X25519MLKEM768 now (auto is off where OpenSSL is older than 3.5).
+    tls_pq: TlsPq | None = None
+    tls_pq_active: bool = False
 
 
 class EmailRequest(BaseModel):
@@ -116,6 +124,8 @@ class ProtocolsRequest(BaseModel):
     wg_port: int = Field(ge=1, le=65_535)
     # Hysteria2's port hopping range, "" for none.
     hop: str = Field(pattern=r"^(|[0-9]{4,5}-[0-9]{4,5})$")
+    # None: left as it is.
+    tls_pq: TlsPq | None = None
 
 
 class Accepted(BaseModel):
@@ -265,6 +275,21 @@ def admin_allow(snippet: Path) -> str | None:
     return match[1] if match else "any"
 
 
+def tls_key_exchange(path: Path | None = None) -> tuple[TlsPq | None, bool]:
+    """The NEBULA_TLS_PQ setting and whether the hybrid group is in use."""
+
+    try:
+        text = (path or TLS_GROUPS_FILE).read_text(encoding="utf-8")
+    except OSError:
+        return None, False
+    setting = re.search(r"NEBULA_TLS_PQ=(auto|on|off)\b", text)
+    active = any(
+        line.strip().startswith("ssl_ecdh_curve") and "X25519MLKEM768" in line
+        for line in text.splitlines()
+    )
+    return (setting[1] if setting else None), active  # type: ignore[return-value]
+
+
 def read_job(folder: Path, now: float) -> JobState | None:
     request = folder / "request.json"
     if request.is_file():
@@ -295,6 +320,7 @@ def read_job(folder: Path, now: float) -> JobState | None:
 # A POST like the rest of this API (the control plane's client only posts).
 @router.post("/state", response_model=ProtocolsResponse)
 def protocols(settings: Annotated[Settings, Depends(_settings)]) -> ProtocolsResponse:
+    tls_pq, tls_pq_active = tls_key_exchange()
     return ProtocolsResponse(
         protocols=[
             ProtocolState(name=name, enabled=enabled, port=port)
@@ -306,6 +332,8 @@ def protocols(settings: Annotated[Settings, Depends(_settings)]) -> ProtocolsRes
         job=read_job(_folder(settings), time.time()),
         dns_upstreams=upstreams(Path(str(settings.dns_env_file))),
         admin_allow=admin_allow(Path(str(settings.admin_allow_file))),
+        tls_pq=tls_pq,
+        tls_pq_active=tls_pq_active,
     )
 
 
@@ -352,6 +380,8 @@ def change(
         "wg_port": payload.wg_port,
         "hop": payload.hop,
     }
+    if payload.tls_pq is not None:
+        body["tls_pq"] = payload.tls_pq
     return Accepted(job=_submit(folder, body))
 
 
