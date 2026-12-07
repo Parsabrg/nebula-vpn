@@ -114,6 +114,13 @@ class LeakTest {
     );
   }
 
+  /// Where traffic leaves, unmasked: for a WARP or Psiphon exit the
+  /// address is Cloudflare's or Psiphon's, not this device's.
+  Future<({String? country, String? address})> exit() async {
+    final Map<String, String> trace = parseTrace(await _fetch(_ipv4Trace));
+    return (country: trace['loc'], address: trace['ip']);
+  }
+
   Future<DnsVerdict> _dnsVerdict() async {
     bool answered = false;
     for (final String name in leakProbeNames) {

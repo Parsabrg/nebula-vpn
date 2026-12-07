@@ -33,12 +33,10 @@ class _QrPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFFFFFFFF),
-    );
+    // Black on white in every theme and accent: what every scanner reads.
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
     final double cell = size.width / (modules.length + 8);
-    final Paint dark = Paint()..color = const Color(0xFF000000);
+    final Paint dark = Paint()..color = Colors.black;
     for (int y = 0; y < modules.length; y++) {
       for (int x = 0; x < modules[y].length; x++) {
         if (modules[y][x]) {

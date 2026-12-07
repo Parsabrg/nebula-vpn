@@ -34,6 +34,7 @@ class AdvancedSettings {
     this.cleanIp,
     this.cleanIpHost,
     this.warp = WarpSettings.defaults,
+    this.testConcurrency = defaultTestConcurrency,
   });
 
   /// Resolvers the tunnel declares. Empty means "whatever the profile
@@ -128,6 +129,16 @@ class AdvancedSettings {
   /// screen's reset like [routingMode].
   final WarpSettings warp;
 
+  /// How many servers or configs a test measures at once, as v2rayNG's
+  /// setting: more finishes a long list sooner, fewer keeps a slow line
+  /// from timing out working configs. Each config test starts an engine on
+  /// the device and downloads 128 KB.
+  final int testConcurrency;
+
+  static const int defaultTestConcurrency = 8;
+  static const int minTestConcurrency = 1;
+  static const int maxTestConcurrency = 32;
+
   /// Not 10808 or 10809: those are v2rayNG's, and two proxies cannot share
   /// a port.
   static const int defaultLocalProxyPort = 10820;
@@ -157,6 +168,7 @@ class AdvancedSettings {
     String? Function()? cleanIp,
     String? Function()? cleanIpHost,
     WarpSettings? warp,
+    int? testConcurrency,
   }) {
     return AdvancedSettings(
       dnsServers: dnsServers ?? this.dnsServers,
@@ -174,6 +186,7 @@ class AdvancedSettings {
       cleanIp: cleanIp == null ? this.cleanIp : cleanIp(),
       cleanIpHost: cleanIpHost == null ? this.cleanIpHost : cleanIpHost(),
       warp: warp ?? this.warp,
+      testConcurrency: testConcurrency ?? this.testConcurrency,
     );
   }
 
@@ -181,6 +194,7 @@ class AdvancedSettings {
       dnsServers.isEmpty &&
       muxEnabled == defaults.muxEnabled &&
       muxConcurrency == defaults.muxConcurrency &&
+      testConcurrency == defaults.testConcurrency &&
       sniffing == defaults.sniffing &&
       logLevel == defaults.logLevel &&
       fragment == defaults.fragment;
@@ -191,6 +205,7 @@ class AdvancedSettings {
         _sameList(other.dnsServers, dnsServers) &&
         other.muxEnabled == muxEnabled &&
         other.muxConcurrency == muxConcurrency &&
+        other.testConcurrency == testConcurrency &&
         other.sniffing == sniffing &&
         other.logLevel == logLevel &&
         other.fragment == fragment &&
@@ -222,6 +237,7 @@ class AdvancedSettings {
     cleanIp,
     cleanIpHost,
     warp,
+    testConcurrency,
   );
 
   static bool _sameList(List<String> a, List<String> b) {
@@ -408,6 +424,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
   static const String _cleanIpKey = 'nebula.clean_ip';
   static const String _cleanIpHostKey = 'nebula.clean_ip_host';
   static const String _warpKey = 'nebula.warp';
+  static const String _testConcurrencyKey = 'nebula.test_concurrency';
 
   final SharedPreferences _preferences;
 
@@ -459,6 +476,13 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
       cleanIp: _readCleanIp(_preferences.getString(_cleanIpKey)),
       cleanIpHost: _preferences.getString(_cleanIpHostKey),
       warp: WarpSettings.fromJsonString(_preferences.getString(_warpKey)),
+      testConcurrency:
+          (_preferences.getInt(_testConcurrencyKey) ??
+                  AdvancedSettings.defaultTestConcurrency)
+              .clamp(
+                AdvancedSettings.minTestConcurrency,
+                AdvancedSettings.maxTestConcurrency,
+              ),
       fragment: FragmentSettings(
         enabled:
             _preferences.getBool(_fragmentKey) ?? fallback.fragment.enabled,
@@ -561,6 +585,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
       await _preferences.setString(_cleanIpKey, cleanIp);
     }
     await _preferences.setString(_warpKey, jsonEncode(settings.warp.toJson()));
+    await _preferences.setInt(_testConcurrencyKey, settings.testConcurrency);
     await _preferences.setBool(_fragmentKey, settings.fragment.enabled);
     await _preferences.setString(
       _fragmentPacketsKey,

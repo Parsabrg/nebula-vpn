@@ -7,10 +7,13 @@ import '../../core/format/bytes.dart';
 import '../../core/free/free_mode.dart';
 import '../../core/network/dns_tunnel_engine.dart';
 import '../../core/network/dns_tunnel_resolvers.dart';
+import '../../core/servers/server_place.dart';
+import '../../core/servers/server_repository.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
+import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_nav.dart';
@@ -69,22 +72,19 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final TunnelTraffic? traffic = ref.watch(tunnelTrafficProvider).value;
     final bool free = ref.watch(freeModeProvider);
 
-    final Widget block = ConnectStateBlock(
-      view: view,
-      state: state,
-      traffic: traffic,
-      freeMode: free,
-    );
-    final Widget messages = ConnectMessages(
-      state: state,
-      view: view,
-      serverUnreachable: ref.watch(authNotifierProvider) is AuthUnreachable,
-    );
-    final Widget bottom = Column(
+    // The state and where it connects to, as one group in the middle of
+    // the screen: the place is part of the status, and the middle was empty.
+    final Widget block = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        messages,
+        ConnectStateBlock(
+          view: view,
+          state: state,
+          traffic: traffic,
+          freeMode: free,
+        ),
         if (_hasServerRow(view)) ...<Widget>[
+          const SizedBox(height: 28),
           ConnectServerRow(view: view, state: state),
           Center(
             child: NebulaLinkButton(
@@ -98,6 +98,17 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             ),
           ),
         ],
+      ],
+    );
+    final Widget messages = ConnectMessages(
+      state: state,
+      view: view,
+      serverUnreachable: ref.watch(authNotifierProvider) is AuthUnreachable,
+    );
+    final Widget bottom = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        messages,
         const SizedBox(height: 12),
         _Action(view: view, state: state),
         const SizedBox(height: 16),
@@ -130,7 +141,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   const _Header(),
-                  Expanded(child: SingleChildScrollView(child: block)),
+                  // The hero in the middle of the free space, not under the
+                  // header with the screen's middle left empty.
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SingleChildScrollView(child: block),
+                    ),
+                  ),
                   bottom,
                 ],
               );
@@ -227,8 +245,7 @@ class ConnectStateBlock extends StatelessWidget {
       );
     }
 
-    final String? server =
-        state.selectedServer?.displayName ?? state.connectedServerCode;
+    final String? server = placeTitle(context, state);
     final String? error = view == ConnectView.protected
         ? null
         : state.actionErrorMessage;
@@ -274,12 +291,9 @@ class ConnectStateBlock extends StatelessWidget {
         view.word(text)!,
         p.amberText,
       ),
-      ConnectView.off => (
-        p.amber,
-        server ?? text.statusDisconnected,
-        view.word(text)!,
-        null,
-      ),
+      // One word while off: nothing is wrong, so no dot, and the place is
+      // the row right under it -- not "Disconnected" twice.
+      ConnectView.off => (p.dotOff, '', view.word(text)!, null),
       ConnectView.unreachable => (
         p.red,
         text.statusNoConnection,
@@ -295,7 +309,7 @@ class ConnectStateBlock extends StatelessWidget {
       ConnectView.loading => throw StateError('handled above'),
     };
 
-    final String subline =
+    final String? subline =
         error ??
         switch (view) {
           ConnectView.protected when state.stall == TunnelStall.noNetwork =>
@@ -316,13 +330,13 @@ class ConnectStateBlock extends StatelessWidget {
           ConnectView.connecting => text.statusHandshake,
           ConnectView.notProtected =>
             freeMode ? text.statusNoTunnel : text.statusPeerOnly,
-          ConnectView.off => text.statusDisconnected,
+          ConnectView.off => null,
           // The reason, not a guess at it: "check your network" over a
           // working network sends people looking in the wrong place.
           ConnectView.unreachable =>
             state.loadErrorMessage ?? text.checkYourNetwork,
           ConnectView.noServers => text.noServersPermitted,
-          ConnectView.loading => '',
+          ConnectView.loading => null,
         };
 
     return Column(
@@ -417,14 +431,21 @@ class ConnectServerRow extends StatelessWidget {
         ? text.protocolAutomatic
         : state.profileLabel(profile);
     final bool tappable = view != ConnectView.connecting;
+    // Fastest before it has connected anywhere: the choice, not a server.
+    final bool fastest = state.autoServer && !live;
+    final String? place = placeTitle(context, state);
+    final String? iso = state.selectedServer == null
+        ? null
+        : placeOf(state.selectedServer!).country;
     return NebulaRowGroup(
       children: <Widget>[
         NebulaRow(
-          icon: Icons.public,
-          title:
-              state.selectedServer?.displayName ??
-              state.connectedServerCode ??
-              text.choose,
+          leading: fastest
+              ? Icon(Icons.bolt, size: 24, color: p.blueText)
+              : place == null
+              ? Icon(Icons.public, size: 24, color: p.textMuted)
+              : CountryFlag(iso: iso),
+          title: fastest ? text.serversFastest : place ?? text.chooseLocation,
           // "Try another server" is what the error says when none of a
           // server's protocols got through: the row says where to do it.
           titleColor: view == ConnectView.notProtected ? p.amberText : null,
@@ -432,10 +453,15 @@ class ConnectServerRow extends StatelessWidget {
           // working connection, the settings that change how it behaves --
           // only those that apply to it, so a setting this protocol skips
           // is simply not there.
-          subtitle: <String>[
-            protocol,
-            if (live && state.stall == null) ...traitLabels(text, state.traits),
-          ].join(' · '),
+          subtitle: fastest
+              ? text.serversFastestNote
+              : place == null
+              ? null
+              : <String>[
+                  protocol,
+                  if (live && state.stall == null)
+                    ...traitLabels(text, state.traits),
+                ].join(' · '),
           trailing: tappable
               ? NebulaRowTrailing.valueChevron(context, text.change)
               : null,
@@ -594,3 +620,17 @@ List<String> traitLabels(AppText text, ConnectionTraits traits) => <String>[
   if (traits.on.contains(ConnectionTrait.mux)) text.traitMux,
   if (traits.on.contains(ConnectionTrait.adBlock)) text.traitAdBlock,
 ];
+
+/// The selected server's place as the picker names it ("Germany, via
+/// Iran"), or null with none selected.
+String? placeTitle(BuildContext context, DevicesState state) {
+  final AvailableServer? server = state.selectedServer;
+  if (server == null) {
+    return state.connectedServerCode;
+  }
+  return serverLabels(
+    state.servers,
+    AppText.of(context),
+    Localizations.localeOf(context).languageCode,
+  )[server.code]?.title;
+}

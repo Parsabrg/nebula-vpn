@@ -21,21 +21,20 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../auth/auth_notifier.dart';
 import '../auth/auth_state.dart';
+import '../settings/advanced_settings_controller.dart';
+import '../storage/advanced_settings_store.dart';
 import 'server_repository.dart';
 
 /// Long enough to cross a congested international link, short enough that
 /// measuring a list of dead servers does not look like the app has hung.
 /// A server slower than this is not one anybody would pick anyway.
 const Duration kLatencyTimeout = Duration(seconds: 3);
-
-/// How many servers are measured at once. Opening every socket simultaneously
-/// is what a captive portal or an aggressive middlebox reads as a scan.
-const int kLatencyConcurrency = 4;
 
 enum LatencyStatus {
   /// Answered, and [ServerLatency.milliseconds] is set.
@@ -139,7 +138,9 @@ Future<ServerLatency> measureServer(
 Future<Map<String, ServerLatency>> measureAll(
   List<AvailableServer> servers, {
   Duration timeout = kLatencyTimeout,
-  int concurrency = kLatencyConcurrency,
+  // Advanced settings' "Tests at once". Not every socket at once: that is
+  // what a captive portal or an aggressive middlebox reads as a scan.
+  int concurrency = AdvancedSettings.defaultTestConcurrency,
 }) async {
   final Map<String, ServerLatency> results = <String, ServerLatency>{};
   for (int start = 0; start < servers.length; start += concurrency) {
@@ -181,8 +182,26 @@ class ServerLatencyController extends Notifier<ServerLatencyState> {
       return;
     }
     state = state.copyWith(isMeasuring: true);
-    final Map<String, ServerLatency> results = await measureAll(servers);
-    state = ServerLatencyState(results: results, measuredAt: DateTime.now());
+    final String network = await networkFingerprint();
+    final Map<String, ServerLatency> results = await measureAll(
+      servers,
+      concurrency: ref.read(advancedSettingsControllerProvider).testConcurrency,
+    );
+    state = ServerLatencyState(
+      results: results,
+      measuredAt: DateTime.now(),
+      network: network,
+    );
+  }
+
+  /// Readings given rather than measured: tests have no sockets to probe.
+  @visibleForTesting
+  void seed(ServerLatencyState readings) => state = readings;
+
+  /// Keeps the figures on screen but no longer trusts them for ranking:
+  /// every server Fastest picked from them failed.
+  void expire() {
+    state = ServerLatencyState(results: state.results);
   }
 
   /// Dropped at sign-out. These readings belong to one account's server
@@ -202,11 +221,25 @@ class ServerLatencyState {
     this.results = const <String, ServerLatency>{},
     this.isMeasuring = false,
     this.measuredAt,
+    this.network,
   });
 
   final Map<String, ServerLatency> results;
   final bool isMeasuring;
   final DateTime? measuredAt;
+
+  /// [networkFingerprint] when measured.
+  final String? network;
+
+  /// Whether these figures still describe [network] now: taken on it, and
+  /// within [ttl].
+  bool freshFor(String network, DateTime now, Duration ttl) {
+    final DateTime? at = measuredAt;
+    return at != null &&
+        this.network == network &&
+        now.difference(at) < ttl &&
+        results.isNotEmpty;
+  }
 
   bool get hasResults => results.isNotEmpty;
 
@@ -221,6 +254,7 @@ class ServerLatencyState {
       results: results ?? this.results,
       isMeasuring: isMeasuring ?? this.isMeasuring,
       measuredAt: measuredAt ?? this.measuredAt,
+      network: network,
     );
   }
 }
@@ -250,4 +284,20 @@ List<AvailableServer> sortByLatency(
     return a.displayName.compareTo(b.displayName);
   });
   return ordered;
+}
+
+/// Which network this device is on, as far as latency cares: its
+/// interfaces and their addresses. Wi-Fi to mobile data, or one Wi-Fi to
+/// another, changes it, and figures taken on the last network stop counting.
+Future<String> networkFingerprint() async {
+  try {
+    final List<NetworkInterface> interfaces = await NetworkInterface.list();
+    final List<String> parts = <String>[
+      for (final NetworkInterface i in interfaces)
+        for (final InternetAddress a in i.addresses) '${i.name}=${a.address}',
+    ]..sort();
+    return parts.join(',');
+  } catch (_) {
+    return '';
+  }
 }

@@ -5,6 +5,8 @@ import 'package:nebula_mobile/core/format/bytes.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/theme/color_tokens.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
+import 'package:nebula_mobile/core/widgets/country_flag.dart';
+import 'package:nebula_mobile/core/widgets/nebula/nebula_data.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
 import 'package:nebula_mobile/features/connect/connect_screen.dart';
 import 'package:nebula_mobile/features/connect/connect_view.dart';
@@ -147,10 +149,21 @@ void main() {
   ) async {
     await _pump(tester, ConnectView.off, _state());
     expect(find.text('Off'), findsOneWidget);
-    expect(find.text('Disconnected'), findsOneWidget);
-    // One row: the server, its protocol, and "Change" to pick either.
-    expect(find.text('Frankfurt'), findsOneWidget);
+    // One status line: not "Disconnected" under "Off".
+    expect(find.text('Disconnected'), findsNothing);
+    // One row: the place, its protocol, and "Change" to pick either.
+    expect(find.text('Germany'), findsOneWidget);
     expect(find.text('Change'), findsOneWidget);
+  });
+
+  testWidgets('off draws no warning: the dot is the neutral one', (
+    WidgetTester tester,
+  ) async {
+    await _pump(tester, ConnectView.off, _state());
+    expect(
+      tester.widget<NebulaStatusHero>(find.byType(NebulaStatusHero)).dotColor,
+      NebulaPalette.dark.dotOff,
+    );
   });
 
   testWidgets('protected uses textMax, the brightest token', (
@@ -189,7 +202,7 @@ void main() {
     ) async {
       await _pump(tester, ConnectView.notProtected, _state(connected: true));
       // Amber like the protocol row: a value that opens the server list.
-      expect(_colorOf(tester, 'Frankfurt'), NebulaPalette.dark.amberText);
+      expect(_colorOf(tester, 'Germany'), NebulaPalette.dark.amberText);
     });
 
     testWidgets('free mode does not speak of peers or registration', (
@@ -515,5 +528,29 @@ void _trafficTests() {
     );
     expect(find.text('7:04'), findsOneWidget);
     expect(find.text('0 B'), findsNWidgets(2));
+  });
+
+  testWidgets('details: through WARP, the exit country and address', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: localisedApp(
+          Scaffold(
+            body: ListView(
+              children: <Widget>[
+                ConnectionDetailsBody(
+                  state: _state(connected: true, tunnel: true),
+                  exit: (country: 'PL', address: '203.0.113.7'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Exit'), findsOneWidget);
+    expect(find.text('Poland · 203.0.113.7'), findsOneWidget);
+    expect(find.byType(CountryFlag), findsOneWidget);
   });
 }

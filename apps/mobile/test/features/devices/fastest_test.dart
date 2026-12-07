@@ -1,0 +1,143 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nebula_mobile/core/servers/server_latency.dart';
+import 'package:nebula_mobile/core/servers/server_repository.dart';
+import 'package:nebula_mobile/core/storage/protocol_history_store.dart';
+import 'package:nebula_mobile/features/devices/devices_state.dart';
+import 'package:nebula_mobile/features/devices/fastest.dart';
+
+const AvailableProfile _xhttp = AvailableProfile(
+  code: 'vless-xhttp',
+  displayName: 'XHTTP',
+  protocolId: '1',
+  protocolCode: 'vless',
+  adBlock: false,
+);
+const AvailableProfile _ss = AvailableProfile(
+  code: 'ss',
+  displayName: 'SS',
+  protocolId: '2',
+  protocolCode: 'shadowsocks',
+  adBlock: false,
+);
+
+AvailableServer _server(
+  String code, {
+  bool maintenance = false,
+  List<AvailableProfile> profiles = const <AvailableProfile>[_xhttp],
+}) => AvailableServer(
+  code: code,
+  displayName: code,
+  publicHost: 'example.invalid',
+  profiles: profiles,
+  maintenance: maintenance,
+);
+
+List<String> _rank(
+  List<AvailableServer> servers, {
+  Map<String, ServerLatency> latency = const <String, ServerLatency>{},
+  Map<String, Map<String, ProtocolHistory>> history =
+      const <String, Map<String, ProtocolHistory>>{},
+  Map<String, Map<String, ProtocolDelay>> delays =
+      const <String, Map<String, ProtocolDelay>>{},
+}) => rankServers(
+  servers: servers,
+  latency: latency,
+  history: (String s) => history[s] ?? const <String, ProtocolHistory>{},
+  delays: (String s) => delays[s] ?? const <String, ProtocolDelay>{},
+  now: DateTime.utc(2026, 12, 7, 12),
+).map((AvailableServer s) => s.code).toList();
+
+void main() {
+  test('leaves out maintenance, own links and manual-only servers', () {
+    expect(
+      _rank(<AvailableServer>[
+        _server('de'),
+        _server('nl', maintenance: true),
+        _server('free-abc'),
+        _server('ss-only', profiles: const <AvailableProfile>[_ss]),
+      ]),
+      <String>['de'],
+    );
+  });
+
+  test('faster round trip first; no answer last; unmeasured between', () {
+    expect(
+      _rank(
+        <AvailableServer>[
+          _server('a'),
+          _server('b'),
+          _server('c'),
+          _server('d'),
+        ],
+        latency: const <String, ServerLatency>{
+          'a': ServerLatency.unreachable(),
+          'b': ServerLatency.reachable(600),
+          'd': ServerLatency.reachable(80),
+        },
+      ),
+      <String>['d', 'b', 'c', 'a'],
+    );
+  });
+
+  test('a recent failure outweighs a slightly quicker path', () {
+    final DateTime failed = DateTime.utc(2026, 12, 7, 11, 50);
+    expect(
+      _rank(
+        <AvailableServer>[_server('quick'), _server('works')],
+        latency: const <String, ServerLatency>{
+          'quick': ServerLatency.reachable(60),
+          'works': ServerLatency.reachable(150),
+        },
+        history: <String, Map<String, ProtocolHistory>>{
+          'quick': <String, ProtocolHistory>{
+            'vless-xhttp': ProtocolHistory(failures: 2, lastFailureAt: failed),
+          },
+        },
+      ),
+      <String>['works', 'quick'],
+    );
+  });
+
+  test('a measured download that moved nothing counts against a server', () {
+    expect(
+      _rank(
+        <AvailableServer>[_server('dead'), _server('fine')],
+        delays: const <String, Map<String, ProtocolDelay>>{
+          'dead': <String, ProtocolDelay>{
+            'vless-xhttp': ProtocolDelay.measured(90, megabits: 0),
+          },
+          'fine': <String, ProtocolDelay>{
+            'vless-xhttp': ProtocolDelay.measured(300, megabits: 12),
+          },
+        },
+      ),
+      <String>['fine', 'dead'],
+    );
+  });
+
+  test('latency figures are fresh only on the same network and in time', () {
+    final DateTime at = DateTime(2026, 12, 7, 12);
+    final ServerLatencyState state = ServerLatencyState(
+      results: const <String, ServerLatency>{'a': ServerLatency.reachable(5)},
+      measuredAt: at,
+      network: 'wlan0=10.0.0.2',
+    );
+    expect(
+      state.freshFor(
+        'wlan0=10.0.0.2',
+        at.add(const Duration(minutes: 5)),
+        fastestRankingTtl,
+      ),
+      isTrue,
+    );
+    expect(state.freshFor('rmnet0=10.1.2.3', at, fastestRankingTtl), isFalse);
+    expect(
+      state.freshFor(
+        'wlan0=10.0.0.2',
+        at.add(const Duration(minutes: 11)),
+        fastestRankingTtl,
+      ),
+      isFalse,
+    );
+  });
+}

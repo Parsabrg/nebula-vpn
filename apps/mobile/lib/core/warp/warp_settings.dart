@@ -254,6 +254,7 @@ class WarpSettings {
     this.quickReconnect = true,
     this.throughWarp = false,
     this.leaveOutsideIran = false,
+    this.psiphonRegion,
     this.identity = 0,
     this.engine = WarpEngine.aether,
   });
@@ -292,6 +293,10 @@ class WarpSettings {
   /// through instead.
   final bool leaveOutsideIran;
 
+  /// The country Psiphon leaves from when [leaveOutsideIran]; null lets
+  /// Psiphon pick, which is the default and the most likely to connect.
+  final String? psiphonRegion;
+
   /// Which WARP keys are used: raised by "Get new WARP keys", so the next
   /// connection registers new ones under new file names.
   final int identity;
@@ -315,6 +320,7 @@ class WarpSettings {
     bool? quickReconnect,
     bool? throughWarp,
     bool? leaveOutsideIran,
+    String? Function()? psiphonRegion,
     int? identity,
     WarpEngine? engine,
   }) => WarpSettings(
@@ -331,6 +337,7 @@ class WarpSettings {
     quickReconnect: quickReconnect ?? this.quickReconnect,
     throughWarp: throughWarp ?? this.throughWarp,
     leaveOutsideIran: leaveOutsideIran ?? this.leaveOutsideIran,
+    psiphonRegion: psiphonRegion == null ? this.psiphonRegion : psiphonRegion(),
     identity: identity ?? this.identity,
     engine: engine ?? this.engine,
   );
@@ -349,6 +356,7 @@ class WarpSettings {
     'quickReconnect': quickReconnect,
     'throughWarp': throughWarp,
     'leaveOutsideIran': leaveOutsideIran,
+    'psiphonRegion': psiphonRegion,
     'identity': identity,
     'engine': engine.name,
   };
@@ -373,6 +381,7 @@ class WarpSettings {
     final Object? sni = decoded['masqueSni'];
     final Object? endpoint = decoded['endpoint'];
     final Object? identity = decoded['identity'];
+    final Object? region = decoded['psiphonRegion'];
     return WarpSettings(
       protocol: pick(
         WarpProtocol.values,
@@ -411,6 +420,9 @@ class WarpSettings {
       quickReconnect: decoded['quickReconnect'] != false,
       throughWarp: decoded['throughWarp'] == true,
       leaveOutsideIran: decoded['leaveOutsideIran'] == true,
+      psiphonRegion: region is String && psiphonRegions.contains(region)
+          ? region
+          : null,
       identity: identity is int && identity >= 0 ? identity : 0,
       engine: pick(WarpEngine.values, decoded['engine'], defaults.engine),
     );
@@ -424,6 +436,15 @@ class WarpSettings {
   @override
   int get hashCode => jsonEncode(toJson()).hashCode;
 }
+
+/// Countries Psiphon can leave from (its AvailableEgressRegions), as ISO
+/// codes. Psiphon offers what its servers cover today; one asked for that
+/// has none right now does not connect, so Automatic stays the default.
+const List<String> psiphonRegions = <String>[
+  'AT', 'BE', 'BG', 'CA', 'CH', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', //
+  'GB', 'HU', 'IE', 'IN', 'IT', 'JP', 'LV', 'NL', 'NO', 'PL', 'RO', 'RS', //
+  'SE', 'SG', 'US',
+];
 
 /// A domain name Aether takes for `--masque-sni` (it refuses an address).
 bool isValidMasqueSni(String value) {
@@ -523,6 +544,10 @@ List<String> aetherArguments(
       '--psiphon',
       '--psiphon-bind',
       '127.0.0.1:${psiphonPortFor(port)}',
+      if (settings.psiphonRegion != null) ...<String>[
+        '--psiphon-region',
+        settings.psiphonRegion!,
+      ],
     ],
     '--log-level',
     'info',

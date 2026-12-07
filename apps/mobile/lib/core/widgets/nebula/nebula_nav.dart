@@ -209,9 +209,7 @@ class _Tab extends StatelessWidget {
         body = DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,
-            color: on
-                ? (p.isDark ? const Color(0x29FFFFFF) : const Color(0xF2FFFFFF))
-                : Colors.transparent,
+            color: on ? p.filmStrong : Colors.transparent,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -342,8 +340,7 @@ class _SideItem extends StatelessWidget {
         ? null
         : switch (p.look) {
             NebulaLook.minimal => p.subtle,
-            NebulaLook.glass =>
-              p.isDark ? const Color(0x24FFFFFF) : const Color(0xF2FFFFFF),
+            NebulaLook.glass => p.isDark ? p.film : p.filmStrong,
             NebulaLook.soft => p.surface,
             NebulaLook.expressive => nebulaMix(
               p.blue,

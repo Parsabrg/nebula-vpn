@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/servers/server_place.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/warp/warp_settings.dart';
@@ -120,6 +121,17 @@ class WarpSettingsScreen extends ConsumerWidget {
       (WarpIpVersion.both, text.warpIpBoth),
     ];
 
+    final String language = Localizations.localeOf(context).languageCode;
+    final List<(String?, String)> regions = <(String?, String)>[
+      (null, text.warpAutomatic),
+      ...(<(String?, String)>[
+        for (final String code in psiphonRegions)
+          (code, countryName(code, language) ?? code),
+      ]..sort(
+        ((String?, String) a, (String?, String) b) => a.$2.compareTo(b.$2),
+      )),
+    ];
+
     final WarpSettings defaults = WarpSettings.defaults.copyWith(
       identity: warp.identity,
     );
@@ -147,9 +159,21 @@ class WarpSettingsScreen extends ConsumerWidget {
               warp.leaveOutsideIran,
               (bool on) => save(warp.copyWith(leaveOutsideIran: on)),
             ),
+            if (warp.leaveOutsideIran)
+              pick(
+                text.warpExitCountry,
+                label(regions, warp.psiphonRegion),
+                () => choose(
+                  text.warpExitCountry,
+                  regions,
+                  warp.psiphonRegion,
+                  (String? v) => save(warp.copyWith(psiphonRegion: () => v)),
+                ),
+              ),
           ],
         ),
         explain(text.warpOutsideIranExplain),
+        if (warp.leaveOutsideIran) explain(text.warpExitCountryNote),
         NebulaSectionLabel(text.warpSectionServers),
         NebulaRowGroup(
           children: <Widget>[

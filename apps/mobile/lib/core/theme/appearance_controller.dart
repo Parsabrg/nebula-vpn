@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show Color;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../storage/storage_providers.dart';
@@ -18,8 +19,13 @@ class AppearanceController extends Notifier<AppearanceChoice> {
 
   Future<void> setLook(NebulaLook look) => _save(state.copyWith(look: look));
 
+  /// A preset swatch, which replaces any colour picked on the wheel.
   Future<void> setAccent(NebulaAccent accent) =>
-      _save(state.copyWith(accent: accent));
+      _save(state.copyWith(accent: accent, customAccent: () => null));
+
+  /// Any colour, from the wheel.
+  Future<void> setCustomAccent(Color color) =>
+      _save(state.copyWith(customAccent: () => color.withValues(alpha: 1)));
 
   Future<void> setReduceTransparency({required bool enabled}) async {
     final SharedPreferences preferences = ref.read(sharedPreferencesProvider);

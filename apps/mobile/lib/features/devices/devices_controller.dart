@@ -20,6 +20,7 @@ import '../../core/network/dns_tunnel_sync.dart';
 import '../../core/network/error_copy.dart';
 import '../../core/network/network_guard.dart';
 import '../../core/routing/tunnel_routes.dart';
+import '../../core/servers/server_latency.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/settings/locale_controller.dart';
@@ -47,6 +48,7 @@ import '../../core/xray/xray_config.dart';
 import '../../core/xray/xray_tunnel_controller.dart';
 import '../../l10n/app_localizations.dart';
 import 'devices_state.dart';
+import 'fastest.dart';
 import 'profile_order.dart';
 import 'profile_quality.dart';
 
@@ -265,6 +267,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
 
   Future<void>? _routingReconnect;
 
+  /// Set by a reconnect of the running connection (a setting changed, the
+  /// network came back): the next connect stays on the server already in
+  /// use, even with Fastest chosen. Fastest picks when the person connects,
+  /// never behind their back.
+  bool _keepServer = false;
+
   /// Reconnects the running connection so a routing setting changed in
   /// Settings applies now rather than from the next connection, which
   /// looked like the switch doing nothing.
@@ -283,6 +291,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     }
     await disconnect(deviceId);
     if (ref.mounted) {
+      _keepServer = !toSelection;
       await connect(deviceId);
     }
   }
@@ -615,7 +624,16 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         loadStatus: DevicesLoadStatus.loaded,
         servers: servers,
       );
+      state = state.copyWith(autoServer: _selections.readAutoServer());
       _restoreSelection(servers);
+      if (state.autoServer && state.selectedServerCode == null) {
+        final AvailableServer? first = servers
+            .where(fastestCandidate)
+            .firstOrNull;
+        if (first != null) {
+          _showPicked(first.code);
+        }
+      }
       // With no server there is usually one relay, and nothing to weigh:
       // the first is chosen rather than leaving "Choose" on the screen. The
       // same for an account with a single server: a new user saw "Choose"
@@ -726,8 +744,49 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     );
   }
 
-  void selectServer(String serverCode) {
+  /// The servers screen's Fastest row: from the next connect, the app
+  /// ranks the servers and picks. While connected, connects again now, as
+  /// [choose] does for a server.
+  void chooseFastest() {
+    if (state.autoServer && state.selectedProfileCode == automaticProfileCode) {
+      return;
+    }
+    final String? current = state.selectedServerCode;
+    final String? first =
+        current != null &&
+            state.servers.any(
+              (AvailableServer s) => s.code == current && fastestCandidate(s),
+            )
+        ? current
+        : state.servers.where(fastestCandidate).firstOrNull?.code;
+    if (first == null) {
+      return;
+    }
+    _showPicked(first);
+    state = state.copyWith(autoServer: true, actionErrorMessage: () => null);
+    unawaited(_selections.writeAutoServer(true));
+    _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
+      (_) => _reconnectForRouting(toSelection: true),
+    );
+  }
+
+  /// Fastest's pick, shown and remembered as the selection without ending
+  /// Fastest.
+  void _showPicked(String serverCode) {
     state = state.copyWith(
+      selectedServerCode: () => serverCode,
+      selectedProfileCode: () => automaticProfileCode,
+    );
+    unawaited(_selections.writeServerCode(serverCode));
+    unawaited(_selections.writeProfileCode(automaticProfileCode));
+  }
+
+  void selectServer(String serverCode) {
+    if (state.autoServer) {
+      unawaited(_selections.writeAutoServer(false));
+    }
+    state = state.copyWith(
+      autoServer: false,
       selectedServerCode: () => serverCode,
       // Changing servers invalidates any profile chosen for the old one;
       // the app chooses until the person does.

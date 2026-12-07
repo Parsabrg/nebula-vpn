@@ -38,6 +38,16 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
     return _write(state.copyWith(muxConcurrency: concurrency.clamp(1, 128)));
   }
 
+  /// Tests at once, kept inside the range the Advanced screen offers.
+  Future<void> setTestConcurrency(int value) => _write(
+    state.copyWith(
+      testConcurrency: value.clamp(
+        AdvancedSettings.minTestConcurrency,
+        AdvancedSettings.maxTestConcurrency,
+      ),
+    ),
+  );
+
   Future<void> setSniffing(SniffingMode mode) {
     return _write(state.copyWith(sniffing: mode));
   }

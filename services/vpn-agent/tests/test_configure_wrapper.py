@@ -201,3 +201,42 @@ def test_the_probe_wants_an_answer_without_an_error(monkeypatch: pytest.MonkeyPa
     assert not wrapper.resolver_answers(tries=1, wait=0)
     replies.append(bytes.fromhex("abcd8180") + bytes(20))
     assert wrapper.resolver_answers(tries=1, wait=0)
+
+
+def test_the_admin_allowlist_is_checked_written_and_rolled_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for bad in (["1.2.3.4"], "1.2.3.4;", "", ",".join(["10.0.0.1"] * 33)):
+        with pytest.raises(wrapper.Refused):
+            wrapper.check({"job": JOB, "admin_allow": bad}, wrapper.RESERVED)
+    request = wrapper.check({"job": JOB, "admin_allow": "203.0.113.7, ::1"}, wrapper.RESERVED)
+    assert request == {"job": JOB, "admin_allow": "203.0.113.7/32,::1/128"}
+
+    snippet, conf = tmp_path / "allow.conf", tmp_path / "install.conf"
+    snippet.write_text("# From NEBULA_ADMIN_ALLOW=any (install.sh).\n", encoding="utf-8")
+    conf.write_text("NEBULA_DOMAIN=example.com\nNEBULA_ADMIN_ALLOW=any\n", encoding="utf-8")
+    calls: list[tuple[str, ...]] = []
+    answers = {"nginx": ""}
+
+    def run(*args: str) -> str:
+        calls.append(args)
+        return answers["nginx"] if args[0].endswith("nginx") else ""
+
+    monkeypatch.setattr(wrapper, "run", run)
+    assert wrapper.apply_allow(request, snippet, conf)[0] == 0
+    assert snippet.read_text(encoding="utf-8") == (
+        "# From NEBULA_ADMIN_ALLOW=203.0.113.7/32,::1/128 (admin panel).\n"
+        "allow 203.0.113.7/32;\nallow ::1/128;\ndeny all;\n"
+    )
+    assert conf.read_text(encoding="utf-8") == (
+        "NEBULA_DOMAIN=example.com\nNEBULA_ADMIN_ALLOW=203.0.113.7/32,::1/128\n"
+    )
+
+    # nginx refuses it: both files as they were.
+    before = snippet.read_text(encoding="utf-8"), conf.read_text(encoding="utf-8")
+    answers["nginx"] = "nginx: [emerg] something"
+    code, output = wrapper.apply_allow({"job": JOB, "admin_allow": "any"}, snippet, conf)
+    assert code == 1 and "the old one is back" in wrapper.last_error(output)
+    assert (snippet.read_text(encoding="utf-8"), conf.read_text(encoding="utf-8")) == before
+    assert wrapper.apply_allow(request, tmp_path / "none", conf)[0] == 1
+    assert wrapper.allow_snippet("any") == "# From NEBULA_ADMIN_ALLOW=any (admin panel).\n"

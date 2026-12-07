@@ -80,13 +80,13 @@ mixin _SpeedTests on _DevicesCore {
     final Map<AvailableProfile, XrayClientResult> answered =
         <AvailableProfile, XrayClientResult>{};
     // A few at a time: a subscription's group can hold a hundred links, and
-    // each test starts an engine of its own on the phone. Eight, not more:
-    // each test downloads 128 KB, and sixteen at once on a slow line timed
-    // out tests of working protocols.
+    // each test starts an engine of its own on the phone. Advanced settings'
+    // "Tests at once", eight unless changed: each test downloads 128 KB, and
+    // sixteen at once on a slow line timed out tests of working protocols.
     int running = 0;
     final List<Completer<void>> waiting = <Completer<void>>[];
     Future<void> slot() async {
-      while (running >= 8) {
+      while (running >= settings.testConcurrency) {
         final Completer<void> turn = Completer<void>();
         waiting.add(turn);
         await turn.future;

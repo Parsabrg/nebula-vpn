@@ -280,14 +280,12 @@ class NebulaSegmented<T> extends StatelessWidget {
           decoration = BoxDecoration(
             borderRadius: radius,
             color: on
-                ? (glass
-                      ? (p.isDark ? const Color(0x33FFFFFF) : Colors.white)
-                      : p.surface)
+                ? (glass ? p.filmSelected : p.surface)
                 : Colors.transparent,
             boxShadow: on && !glass
-                ? const <BoxShadow>[
+                ? <BoxShadow>[
                     BoxShadow(
-                      color: Color(0x1F000000),
+                      color: p.thumbShadow,
                       blurRadius: 3,
                       offset: Offset(0, 1),
                     ),
