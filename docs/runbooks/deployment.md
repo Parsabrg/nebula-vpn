@@ -509,8 +509,9 @@ itself:
 1. **The backup key**: the `AGE-SECRET-KEY-1...` line whose public half is
    `NEBULA_BACKUP_AGE_RECIPIENT` in `backup.env`. Check a key before relying
    on it: `age-keygen -y <key file>` must print that public half.
-2. **Access to the off-site bucket**: the bucket's own console login, or a
-   read-only application key for it. The key the server uploads with lives
+2. **Access to the off-site bucket**: the bucket's own console login (the
+   download works from the browser, before the new server has any tools),
+   or a read-only application key for it. The key the server uploads with lives
    in `/etc/nebula/secrets` and in the encrypted backup, so with the server
    gone it is out of reach until the backup is open.
 
@@ -535,16 +536,27 @@ collect-usage` prints `0 unreachable`, and an app signs in and connects.
 
 A restore drill proves the key and the bucket still open a backup.
 
-**Isolate the restored copy first.** It holds production's identity and
-starts acting on it at once: its `usage` and reconcile timers call every
-server's agent (port 9443) as the control plane, it pushes relays, its
-worker sends mail, its Cloudflare token can change DNS, and its backup timer
-uploads to the same bucket and deletes copies past their retention. On a
-drill server, before the restore, block outbound connections to port 9443
-and to the production servers' addresses, and afterwards stop
-`nebula-backup.timer`, the reconcile and prune timers and the `worker` and
-`usage` containers. Check with the panel's host name set to the drill
-server's address in `/etc/hosts` (or `curl --resolve`), not through DNS.
+**Not safe on a second server yet.** A restored copy holds production's
+identity and acts on it at once:
+
+- `install.sh` itself runs `nebula-api dns-records --apply` with the restored
+  Cloudflare token, which points the production names at the drill server's
+  address. Blocking outbound traffic does not stop it reliably: the token's
+  API shares Cloudflare's addresses with the image and package downloads the
+  install needs.
+- Its `usage` and reconcile timers call every server's agent (port 9443) as
+  the control plane, and push relays.
+- Its worker sends mail; its backup timer uploads to the same bucket and
+  deletes copies past their retention.
+
+Until `--restore` has a drill mode that skips these, run a full drill only
+when production may be repointed anyway (a real move), or after removing the
+Cloudflare token in the panel and putting it back afterwards. Even then block
+outbound port 9443 and the production servers' addresses before the restore,
+and stop `nebula-backup.timer`, the reconcile and prune timers and the
+`worker` and `usage` containers right after it. Check the drill server with
+the panel's name pointed at it in `/etc/hosts` (or `curl --resolve`), not
+through DNS. This recipe has not been run end to end.
 
 The drill server needs room for the images and the database (several
 GB; check `df -h /`), and must be wiped first (`--uninstall`): a joined server's agent
@@ -555,9 +567,9 @@ and keys are refused.
 | Step | Result |
 | --- | --- |
 | Newest nightly backup (00:01 UTC) | 26.8 MB, made in 12 s, uploaded off-site |
-| Download from the bucket | 1.9 s; identical to the server's local copy |
+| Download from the bucket | 1.9 s, measured from the production host; identical to its local copy |
 | Format | `age-encryption.org/v1`, one X25519 recipient |
-| Decrypt and restore | not run: the key is held offline, not on this PC or any server |
+| Decrypt and restore | not run: the key is held offline by the operator |
 | Test server | left as it was: nothing restored, no data copied to it |
 
 Not measured: the time from decrypt to a working panel and API. The last
@@ -577,8 +589,8 @@ Gaps found:
   up (above, "What to bring").
 - `--restore` accepted a joined VPN server and would have overwritten its
   agent settings and keys; it now refuses one.
-- Nothing kept a restored copy from acting on production (above,
-  "Isolate the restored copy first").
+- Nothing keeps a restored copy from acting on production, including
+  repointing its DNS names (above): `--restore` needs a drill mode.
 
 ## The CI runner that shares this host
 

@@ -35,7 +35,7 @@ The reference tool, with the best grouping, release tracking and SDKs
 (`sentry-sdk` for FastAPI, `sentry_flutter` for the apps).
 
 - Resources: the official minimum is 4 cores, 16 GB RAM and 20 GB disk
-  (Kafka, ClickHouse, Snuba, Relay, Symbolicator and more, about 40
+  (Kafka, ClickHouse, Snuba, Relay, Symbolicator and more, a few dozen
   containers). Four times this host's memory: it needs its own server.
 - Privacy: the SDKs send IP addresses, breadcrumbs (including HTTP URLs, which
   here contain secrets), local variables and request data unless each is
@@ -48,13 +48,13 @@ The reference tool, with the best grouping, release tracking and SDKs
 ### B. GlitchTip, self-hosted
 
 An open-source server that accepts the Sentry SDKs' protocol: Django,
-PostgreSQL, Redis and a worker, four containers.
+PostgreSQL, Redis and a worker, a handful of containers.
 
 - Resources: about 512 MB minimum, 1-2 GB recommended (third-party
   deployment guides; GlitchTip's own figures were not checked). It could
   share the existing PostgreSQL and Redis, or run on a joined server.
 - Privacy: the same SDKs, so the same defaults and the same scrubbing work as
-  A, without Sentry's server-side scrubber as a second net.
+  A; how much server-side scrubbing it adds was not checked.
 - Less: no performance tracing worth the name, simpler grouping, fewer
   integrations. For a small deployment that is enough.
 - Upkeep: a Compose service, a database to back up, an admin login to secure.
@@ -92,7 +92,7 @@ health check mails what `server_problems.py` collects, to the address in
 | Fits the current host | No (16 GB) | Yes, tightly | Yes |
 | Third-party SDK in the apps | Yes | Yes | No |
 | Secrets kept out by | Scrubbing | Scrubbing | Allowlist |
-| New things to run and back up | ~40 containers | 4 containers | None |
+| New things to run and back up | Dozens of containers | A few containers | None |
 | Grouping, UI, symbolication | Best | Good | Basic |
 | Reaches users in Iran | Needs a route of its own | Needs a route of its own | Existing routes |
 
