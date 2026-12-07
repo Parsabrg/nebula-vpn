@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nebula_mobile/core/format/bytes.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/theme/color_tokens.dart';
+import 'package:nebula_mobile/core/widgets/country_flag.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_data.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
@@ -527,5 +528,29 @@ void _trafficTests() {
     );
     expect(find.text('7:04'), findsOneWidget);
     expect(find.text('0 B'), findsNWidgets(2));
+  });
+
+  testWidgets('details: through WARP, the exit country and address', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: localisedApp(
+          Scaffold(
+            body: ListView(
+              children: <Widget>[
+                ConnectionDetailsBody(
+                  state: _state(connected: true, tunnel: true),
+                  exit: (country: 'PL', address: '203.0.113.7'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Exit'), findsOneWidget);
+    expect(find.text('Poland · 203.0.113.7'), findsOneWidget);
+    expect(find.byType(CountryFlag), findsOneWidget);
   });
 }

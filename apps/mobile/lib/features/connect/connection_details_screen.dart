@@ -4,18 +4,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/bytes.dart';
 import '../../core/platform/secure_screen.dart';
+import '../../core/servers/server_place.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
+import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../core/xray/local_proxy.dart';
+import '../../core/xray/xray_config.dart';
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../devices/devices_state.dart';
+import '../settings/diagnostics_screen.dart';
 import 'configuration_screen.dart';
 import 'connect_screen.dart';
 import 'tunnel_traffic_provider.dart';
+
+/// Where a WARP connection leaves the internet, measured through it: the
+/// country and the address sites see.
+final FutureProvider<({String? country, String? address})> warpExitProvider =
+    FutureProvider.autoDispose<({String? country, String? address})>(
+      (Ref ref) => ref.watch(leakTestProvider).exit(),
+    );
 
 /// Connection details (DESIGN_SPEC §4, new): what used to fill the Connect
 /// screen -- address, session, resolvers, configuration -- one tap away.
@@ -25,6 +36,9 @@ class ConnectionDetailsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final DevicesState state = ref.watch(devicesControllerProvider);
+    final bool warp =
+        state.tunnelEstablished &&
+        state.xrayClient?.transport == kWarpTransport;
     return NebulaPage(
       title: AppText.of(context).connectionDetails,
       children: <Widget>[
@@ -32,6 +46,7 @@ class ConnectionDetailsScreen extends ConsumerWidget {
           state: state,
           traffic: ref.watch(tunnelTrafficProvider).value,
           dnsResolvers: activeDnsResolvers(ref, state),
+          exit: warp ? ref.watch(warpExitProvider).value : null,
         ),
       ],
     );
@@ -45,6 +60,7 @@ class ConnectionDetailsBody extends StatelessWidget {
     super.key,
     this.traffic,
     this.dnsResolvers,
+    this.exit,
   });
 
   final DevicesState state;
@@ -52,6 +68,10 @@ class ConnectionDetailsBody extends StatelessWidget {
 
   /// Over the DNS tunnel: the resolvers it uses now. Null otherwise.
   final List<String>? dnsResolvers;
+
+  /// Through WARP (and Psiphon): the exit as measured. Null otherwise, and
+  /// until measured.
+  final ({String? country, String? address})? exit;
 
   @override
   Widget build(BuildContext context) {
@@ -110,12 +130,38 @@ class ConnectionDetailsBody extends StatelessWidget {
               title: text.rowServer,
               trailing: NebulaRowTrailing.value(
                 context,
-                state.selectedServer?.displayName ??
-                    state.connectedServerCode ??
-                    '—',
+                placeTitle(context, state) ?? '—',
                 mono: false,
               ),
             ),
+            if (exit?.address != null)
+              NebulaRow(
+                title: text.warpExitNow,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (exit!.country != null) ...<Widget>[
+                      CountryFlag(iso: exit!.country, width: 21),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      child: NebulaRowTrailing.value(
+                        context,
+                        <String>[
+                          if (exit!.country != null)
+                            countryName(
+                                  exit!.country!,
+                                  Localizations.localeOf(context).languageCode,
+                                ) ??
+                                exit!.country!,
+                          exit!.address!,
+                        ].join(' · '),
+                        mono: false,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             NebulaRow(
               title: text.rowProtocol,
               trailing: NebulaRowTrailing.value(context, protocol, mono: false),

@@ -642,5 +642,8 @@
   "serversNoMatch": "مکانی با این نام پیدا نشد",
   "serversAdvanced": "پیشرفته",
   "useFastest": "استفاده از سریع‌ترین",
-  "chooseLocation": "یک مکان انتخاب کنید"
+  "chooseLocation": "یک مکان انتخاب کنید",
+  "warpExitCountry": "کشور خروجی",
+  "warpExitCountryNote": "حالت خودکار بیشتر از همه وصل می‌شود. کشوری که Psiphon فعلاً در آن سروری ندارد وصل نمی‌شود.",
+  "warpExitNow": "خروجی"
 }

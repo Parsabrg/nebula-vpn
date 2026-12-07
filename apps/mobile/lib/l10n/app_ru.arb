@@ -638,5 +638,8 @@
   "serversNoMatch": "Нет локаций с таким названием",
   "serversAdvanced": "Дополнительно",
   "useFastest": "Использовать самый быстрый",
-  "chooseLocation": "Выберите локацию"
+  "chooseLocation": "Выберите локацию",
+  "warpExitCountry": "Страна выхода",
+  "warpExitCountryNote": "Автоматический выбор подключается чаще всего. Страна, где у Psiphon сейчас нет сервера, не подключится.",
+  "warpExitNow": "Выход"
 }

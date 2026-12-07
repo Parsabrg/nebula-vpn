@@ -638,5 +638,8 @@
   "serversNoMatch": "Bu adla eşleşen konum yok",
   "serversAdvanced": "Gelişmiş",
   "useFastest": "En hızlıyı kullan",
-  "chooseLocation": "Bir konum seçin"
+  "chooseLocation": "Bir konum seçin",
+  "warpExitCountry": "Çıkış ülkesi",
+  "warpExitCountryNote": "Otomatik en sık bağlanır. Psiphon'un şu an sunucusu olmayan bir ülke bağlanmaz.",
+  "warpExitNow": "Çıkış"
 }

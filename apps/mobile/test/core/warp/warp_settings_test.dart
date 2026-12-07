@@ -320,4 +320,40 @@ void main() {
       );
     });
   });
+
+  group('Psiphon exit country', () {
+    test('Automatic passes no region; a chosen one is passed on', () {
+      const WarpSettings auto = WarpSettings(leaveOutsideIran: true);
+      expect(
+        aetherArguments(auto, 20444, psiphon: true),
+        isNot(contains('--psiphon-region')),
+      );
+      final List<String> args = aetherArguments(
+        auto.copyWith(psiphonRegion: () => 'DE'),
+        20444,
+        psiphon: true,
+      );
+      expect(args.sublist(args.indexOf('--psiphon-region')), contains('DE'));
+      // Not without Psiphon.
+      expect(
+        aetherArguments(auto.copyWith(psiphonRegion: () => 'DE'), 20444),
+        isNot(contains('--psiphon-region')),
+      );
+    });
+
+    test('kept across a restart; an unknown code falls back to Automatic', () {
+      final WarpSettings de = const WarpSettings(leaveOutsideIran: true)
+          .copyWith(psiphonRegion: () => 'DE');
+      expect(
+        WarpSettings.fromJsonString(jsonEncode(de.toJson())).psiphonRegion,
+        'DE',
+      );
+      expect(
+        WarpSettings.fromJsonString(
+          jsonEncode(<String, Object?>{...de.toJson(), 'psiphonRegion': 'XX'}),
+        ).psiphonRegion,
+        isNull,
+      );
+    });
+  });
 }

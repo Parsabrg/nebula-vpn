@@ -802,5 +802,11 @@
   "useFastest": "Use Fastest",
   "@useFastest": {"description": "Servers screen: the button that confirms Fastest."},
   "chooseLocation": "Choose a location",
-  "@chooseLocation": {"description": "Home screen: no server location has been chosen yet; the row opens the server list."}
+  "@chooseLocation": {"description": "Home screen: no server location has been chosen yet; the row opens the server list."},
+  "warpExitCountry": "Exit country",
+  "@warpExitCountry": {"description": "WARP settings: the country Psiphon leaves from when 'Leave outside Iran' is on."},
+  "warpExitCountryNote": "Automatic connects most often. A country Psiphon has no server in at the moment does not connect.",
+  "@warpExitCountryNote": {"description": "WARP settings: under Exit country."},
+  "warpExitNow": "Exit",
+  "@warpExitNow": {"description": "Connection details while connected through WARP: where traffic leaves the internet, e.g. 'Poland · 203.0.113.7'. The address is Cloudflare's or Psiphon's, not the user's."}
 }

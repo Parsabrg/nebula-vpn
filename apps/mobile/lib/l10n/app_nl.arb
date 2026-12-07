@@ -638,5 +638,8 @@
   "serversNoMatch": "Geen locatie past bij die naam",
   "serversAdvanced": "Geavanceerd",
   "useFastest": "Snelste gebruiken",
-  "chooseLocation": "Kies een locatie"
+  "chooseLocation": "Kies een locatie",
+  "warpExitCountry": "Uitgangsland",
+  "warpExitCountryNote": "Automatisch maakt het vaakst verbinding. Een land waar Psiphon nu geen server heeft, maakt geen verbinding.",
+  "warpExitNow": "Uitgang"
 }

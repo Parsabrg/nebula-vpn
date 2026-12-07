@@ -638,5 +638,8 @@
   "serversNoMatch": "Ninguna ubicación coincide con ese nombre",
   "serversAdvanced": "Avanzado",
   "useFastest": "Usar el más rápido",
-  "chooseLocation": "Elige una ubicación"
+  "chooseLocation": "Elige una ubicación",
+  "warpExitCountry": "País de salida",
+  "warpExitCountryNote": "Automático conecta con más frecuencia. Un país donde Psiphon no tenga servidor en este momento no conecta.",
+  "warpExitNow": "Salida"
 }

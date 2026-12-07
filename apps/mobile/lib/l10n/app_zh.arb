@@ -638,5 +638,8 @@
   "serversNoMatch": "没有与该名称匹配的位置",
   "serversAdvanced": "高级",
   "useFastest": "使用最快",
-  "chooseLocation": "选择位置"
+  "chooseLocation": "选择位置",
+  "warpExitCountry": "出口国家",
+  "warpExitCountryNote": "自动最容易连接成功。Psiphon 目前没有服务器的国家无法连接。",
+  "warpExitNow": "出口"
 }

@@ -638,5 +638,8 @@
   "serversNoMatch": "لا يوجد موقع بهذا الاسم",
   "serversAdvanced": "متقدم",
   "useFastest": "استخدام الأسرع",
-  "chooseLocation": "اختر موقعًا"
+  "chooseLocation": "اختر موقعًا",
+  "warpExitCountry": "بلد الخروج",
+  "warpExitCountryNote": "الوضع التلقائي يتصل في أغلب الأحيان. البلد الذي ليس لدى Psiphon خادم فيه حاليًا لا يتصل.",
+  "warpExitNow": "الخروج"
 }
