@@ -11,6 +11,7 @@ import {
 } from "@/lib/topology-actions";
 import { DnsTunnelStatusView } from "./dns-tunnel-status";
 import { ServerForEveryone } from "./everyone-access-button";
+import { Field } from "./field";
 import { MutationButton } from "./mutation-button";
 
 /** What each state does, said where the choice is made. */
@@ -60,20 +61,20 @@ export function ServerManage({
       confirmLabel="Save"
       confirmBody={
         <div className="server-manage">
-          <div className="field">
-            <label htmlFor={`server-name-${serverId}`} className="field__label">
-              Name shown in the app
-            </label>
-            <input
-              id={`server-name-${serverId}`}
-              value={draftName}
-              maxLength={96}
-              onChange={(event) => setDraftName(event.target.value)}
-            />
-            <p className="field__help">
-              The server code ({code}) stays the same.
-            </p>
-          </div>
+          <Field
+            id={`server-name-${serverId}`}
+            label="Name shown in the app"
+            hint={`The server code (${code}) stays the same.`}
+          >
+            {(control) => (
+              <input
+                {...control}
+                value={draftName}
+                maxLength={96}
+                onChange={(event) => setDraftName(event.target.value)}
+              />
+            )}
+          </Field>
           <fieldset className="choice-list">
             <legend className="visually-hidden">State</legend>
             {STATES.map((option) => (
@@ -95,27 +96,24 @@ export function ServerManage({
               </label>
             ))}
           </fieldset>
-          <div className="field">
-            <label htmlFor={`server-dns-${serverId}`} className="field__label">
-              DNS tunnel
-            </label>
-            <input
-              id={`server-dns-${serverId}`}
-              value={draftTunnel}
-              placeholder="t1.example.org"
-              maxLength={600}
-              onChange={(event) => setDraftTunnel(event.target.value)}
-            />
-            <p className="field__help">
-              A last-resort route that still works when only DNS gets through
-              (slow). Give it a name under your domain; a second name, comma
-              separated, is a backup. Empty turns it off. Needs VLESS Encryption
-              on this server.
-            </p>
-            {saved && draftTunnel === saved && (
-              <DnsTunnelStatusView serverId={serverId} />
+          <Field
+            id={`server-dns-${serverId}`}
+            label="DNS tunnel"
+            hint="A last-resort route that still works when only DNS gets through (slow). Give it a name under your domain; a second name, comma separated, is a backup. Empty turns it off. Needs VLESS Encryption on this server."
+          >
+            {(control) => (
+              <input
+                {...control}
+                value={draftTunnel}
+                placeholder="t1.example.org"
+                maxLength={600}
+                onChange={(event) => setDraftTunnel(event.target.value)}
+              />
             )}
-          </div>
+          </Field>
+          {saved && draftTunnel === saved && (
+            <DnsTunnelStatusView serverId={serverId} />
+          )}
           <ServerForEveryone serverId={serverId} name={name} />
         </div>
       }

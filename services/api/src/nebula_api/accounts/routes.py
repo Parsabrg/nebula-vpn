@@ -20,6 +20,7 @@ from nebula_api.accounts.service import (
     AccountRequestService,
     AccountRequestSummary,
 )
+from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import (
     authorize_admin_mutation,
     require_admin_session,
@@ -44,23 +45,18 @@ _REVIEW_ROLES = frozenset({AdminRole.OWNER, AdminRole.OPERATOR})
 
 
 def _service(request: Request) -> AccountRequestService:
-    service = getattr(request.app.state, "account_request_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Account requests are temporarily unavailable",
-        )
-    return cast(AccountRequestService, service)
+    return service_from(
+        request,
+        "account_request_service",
+        AccountRequestService,
+        "Account requests are temporarily unavailable",
+    )
 
 
 def _admin_auth_service(request: Request) -> AdminAuthService:
-    service = getattr(request.app.state, "admin_auth_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication is temporarily unavailable",
-        )
-    return cast(AdminAuthService, service)
+    return service_from(
+        request, "admin_auth_service", AdminAuthService, "Authentication is temporarily unavailable"
+    )
 
 
 def _settings(request: Request) -> Settings:

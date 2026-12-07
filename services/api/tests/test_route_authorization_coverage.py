@@ -1,8 +1,10 @@
 """Every route either authorizes or is on the public list, by construction.
 
-Authorization here is a call at the top of each handler, not a router-level
-dependency, so a new route is unprotected by omission -- nothing fails, no
-test breaks, and the endpoint is simply open. The existing authorization
+Admin routers carry a router-level session dependency (main.py), checked
+behaviourally by the last test here. Everything else -- user routes, and the
+role, CSRF and step-up checks inside admin routes -- is a call at the top of
+each handler, so a new route there is unprotected by omission: nothing fails,
+no test breaks, and the endpoint is simply open. The existing authorization
 tests exercise the helpers in isolation and cannot see that: they prove the
 lock works, not that it was fitted to every door.
 
@@ -12,18 +14,21 @@ explicitly below. Adding a route without either fails here, which is the
 point -- the reviewer has to make the choice deliberately rather than by
 forgetting.
 
-Source inspection rather than unauthenticated calls: FastAPI validates path
-and body parameters before the handler runs, so an unprotected route with a
+Source inspection for the first test rather than unauthenticated calls:
+outside the admin routers FastAPI validates path and body parameters before
+the handler runs, so an unprotected route with a
 required body answers 422 instead of 200, and a behavioural check would read
 that as protected.
 """
 
 import ast
 import inspect
+import re
 import textwrap
 from collections.abc import Callable, Iterable, Iterator
 
 from fastapi.routing import APIRoute, _IncludedRouter
+from fastapi.testclient import TestClient
 from starlette.routing import BaseRoute
 
 from nebula_api.main import create_app
@@ -204,3 +209,36 @@ def test_the_public_list_has_no_stale_entries() -> None:
     )
 
     assert not stale, "PUBLIC_ROUTES names routes that no longer exist:\n  " + "\n  ".join(stale)
+
+
+# Admin routes whose credential is a login in progress rather than a session:
+# the challenge or partial session in the request is checked by the handler.
+_ADMIN_PRE_SESSION = {
+    ("/v1/admin/auth/mfa/enrollment/confirm", "POST"),
+    ("/v1/admin/auth/mfa/passkey/verify", "POST"),
+}
+
+
+def test_every_admin_route_answers_401_without_a_session() -> None:
+    """Behavioural, unlike the source check above: the router-level
+    dependency (main.py) runs before body validation, so an admin route
+    answers 401 to a caller with no session even when its handler forgot
+    to check -- and a route outside those routers answers 422 here."""
+
+    application = create_app(Settings(env="test"))
+    client = TestClient(application)
+    headers = {"origin": "http://localhost:3000", "content-type": "application/json"}
+    answers: dict[str, int] = {}
+    for path, method, _ in _routes():
+        if not path.startswith("/v1/admin") or (path, method) in PUBLIC_ROUTES:
+            continue
+        if (path, method) in _ADMIN_PRE_SESSION:
+            continue
+        url = re.sub(r"\{[^}]+\}", "00000000-0000-4000-8000-000000000000", path)
+        answers[f"{method} {path}"] = client.request(method, url, headers=headers).status_code
+
+    assert len(answers) > 80, "the walk found too few admin routes to mean anything"
+    open_routes = sorted(f"{route} -> {code}" for route, code in answers.items() if code != 401)
+    assert not open_routes, "Admin routes not refused without a session:\n  " + "\n  ".join(
+        open_routes
+    )

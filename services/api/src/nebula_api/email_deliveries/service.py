@@ -57,7 +57,7 @@ class EmailDeliveryService:
             statement = select(EmailDelivery).where(*conditions)
             count_statement = select(func.count()).select_from(EmailDelivery).where(*conditions)
             statement = (
-                statement.order_by(EmailDelivery.available_at.desc())
+                statement.order_by(EmailDelivery.available_at.desc(), EmailDelivery.id.desc())
                 .limit(bounded_limit)
                 .offset(bounded_offset)
             )

@@ -61,6 +61,24 @@ describe("DeploymentSettingsForm", () => {
     expect(await screen.findByText("5")).toBeInTheDocument();
   });
 
+  it("refuses a device limit out of range without asking the server", async () => {
+    const user = userEvent.setup();
+    render(<DeploymentSettingsForm initial={initial} />);
+
+    await user.click(screen.getByRole("button", { name: "Change" }));
+    const field = screen.getByLabelText("Devices allowed at once");
+    await user.clear(field);
+    await user.type(field, "0");
+    await user.tab();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(saveDeploymentSettings).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText("Enter a whole number from 1 to 100.").length,
+    ).toBeGreaterThan(0);
+  });
+
   it("turns the DNS tunnel for new servers off", async () => {
     saveDeploymentSettings.mockResolvedValueOnce({
       ok: true,

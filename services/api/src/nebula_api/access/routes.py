@@ -1,7 +1,7 @@
 """Admin-facing protocol-permission and server-assignment listing and
 step-up-gated grant/revoke mutation routes."""
 
-from typing import NoReturn, cast
+from typing import NoReturn
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
@@ -26,6 +26,7 @@ from nebula_api.access.service import (
     PermissionListEntry,
     PermissionSummary,
 )
+from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers, client_network_prefix
 from nebula_api.auth.redis_state import AuthStateUnavailable
@@ -38,13 +39,9 @@ _MUTATION_ROLES = frozenset({AdminRole.OWNER, AdminRole.OPERATOR})
 
 
 def _service(request: Request) -> AccessService:
-    service = getattr(request.app.state, "access_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Access management is temporarily unavailable",
-        )
-    return cast(AccessService, service)
+    return service_from(
+        request, "access_service", AccessService, "Access management is temporarily unavailable"
+    )
 
 
 def _raise_access_error(error: Exception) -> NoReturn:

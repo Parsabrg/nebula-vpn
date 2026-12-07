@@ -1,5 +1,9 @@
 "use client";
 
+/* eslint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role --
+   the roles are set on purpose: the phone layout changes the table parts'
+   display, which drops their implicit roles in some screen readers. */
+
 import type { ReactNode } from "react";
 
 interface DataTableRow {
@@ -17,8 +21,9 @@ interface DataTableProps {
 }
 
 /**
- * A table; on a narrow screen it scrolls sideways, as the design keeps it,
- * rather than turning into cards.
+ * A table; under 600 px each row becomes a block of lines, each labelled with
+ * its column's header (data-label). The roles are set out because CSS
+ * display changes drop table semantics in some screen readers.
  */
 export function DataTable({
   caption,
@@ -32,12 +37,13 @@ export function DataTable({
   }
 
   return (
-    <table className="data-table" aria-label={caption}>
-      <thead>
-        <tr>
+    <table className="data-table" aria-label={caption} role="table">
+      <thead role="rowgroup">
+        <tr role="row">
           {headers.map((header, index) => (
             <th
               scope="col"
+              role="columnheader"
               key={header}
               className={numeric.includes(index) ? "num" : undefined}
             >
@@ -46,12 +52,14 @@ export function DataTable({
           ))}
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {rows.map((row) => (
-          <tr key={row.key}>
+          <tr key={row.key} role="row">
             {row.cells.map((cell, index) => (
               <td
                 key={headers[index]}
+                role="cell"
+                data-label={headers[index]}
                 className={numeric.includes(index) ? "num" : undefined}
               >
                 {cell}

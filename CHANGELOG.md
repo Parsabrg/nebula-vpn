@@ -8,6 +8,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Android: screenshots and the recent-apps preview are blocked while the subscription link or a
+  connection's configuration is on screen.
+- Errors no screen handled are logged in test builds instead of ending the app, and a screen that
+  fails to draw shows an icon in releases instead of a red error page.
+- Android release APKs are obfuscated. A release build with no release key now stops with an
+  error instead of quietly signing with the debug key; CI opts in to debug signing for its
+  to-be-signed APKs.
 - Windows and Linux: after sleep the app could show Off over a VPN that was still connected, and
   could not pick it back up. A moment's adapter reading no longer ends a tunnel whose engine still
   runs, a failed check is not read as the tunnel gone, and a tunnel the app does end is stopped,
@@ -73,6 +80,19 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   applies the change itself with its installer and the page says whether it worked; protocols
   turned on or off are offered or withdrawn within a minute, on joined servers too. XHTTP's port, the
   first server's gRPC port and the ports of relayed protocols stay as they are.
+- Settings: every setting is one card with the same intro, one form column and its buttons
+  below; links at the top jump to each section; checkboxes sit beside their labels.
+- Save stays pressable while a form is incomplete and says what is missing beside each field;
+  a disabled button looks neutral in every theme instead of a faded accent.
+- Form fields announce their errors to screen readers and link their hints to the input. The
+  admin lint runs the full accessibility rule set (`eslint-plugin-jsx-a11y`).
+- On a phone, tables (Users, Servers, Security, DNS records and the rest) show each row as
+  labelled lines instead of cutting off columns; DNS records and CDN and web hosts no longer
+  run wider than the screen.
+- Overview's "Needs attention" counts servers of one kind on one line ("56 servers
+  unreachable") with their names behind it.
+- Overview and Security show at once; the server checks fill in when they arrive instead of
+  holding the whole page.
 - The Cloudflare token can be saved and replaced in the admin panel (Server health > DNS
   records), owners only. It is tried at Cloudflare first, which names the domains it can manage,
   then stored encrypted and used instead of the one given to the installer.
@@ -123,6 +143,17 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- The API writes an access log: one JSON line per request with method, route template, status,
+  duration and request id (also sent back as `X-Request-ID`). Paths appear only as their route
+  template, so a subscription secret never reaches a log; no bodies, headers or addresses.
+  `NEBULA_LOG_LEVEL` now applies (it was read and ignored); health probes log at DEBUG. An
+  unhandled error's log line no longer carries the raw path.
+- Every admin route needs a signed-in admin at the router, before its own role and step-up
+  checks, so a new route that forgets its check is still closed; a test calls each one without
+  a session and expects 401.
+- Audit log and email delivery pages keep one order for rows with the same time, so paging
+  neither repeats nor skips one.
+- The API's database tests run in a throwaway database instead of the configured one.
 - Subscription links answer in seconds. A link listed every protocol on every server and applied
   each credential on its server again, one after another; a fetch took minutes and apps gave up.
   Credentials already active are now read back as they are, and only missing ones go to a server,

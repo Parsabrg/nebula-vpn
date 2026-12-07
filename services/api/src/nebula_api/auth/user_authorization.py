@@ -7,10 +7,11 @@ onward (starting with `devices/`), so the same bearer-token contract isn't
 re-implemented a second time; `/me` itself is refactored to use it too.
 """
 
-from typing import NoReturn, cast
+from typing import NoReturn
 
 from fastapi import HTTPException, Request, status
 
+from nebula_api.app_state import service_from
 from nebula_api.auth.redis_state import AuthStateUnavailable
 from nebula_api.auth.user_service import (
     AuthenticatedUser,
@@ -22,13 +23,9 @@ _GENERIC_AUTH_DETAIL = "Authentication was not accepted"
 
 
 def _service(request: Request) -> UserAuthService:
-    service = getattr(request.app.state, "user_auth_service", None)
-    if service is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication is temporarily unavailable",
-        )
-    return cast(UserAuthService, service)
+    return service_from(
+        request, "user_auth_service", UserAuthService, "Authentication is temporarily unavailable"
+    )
 
 
 def _raise_user_auth_error(error: Exception) -> NoReturn:

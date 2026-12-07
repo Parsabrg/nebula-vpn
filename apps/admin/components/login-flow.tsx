@@ -207,6 +207,7 @@ export function LoginFlow({ expired = false }: { expired?: boolean }) {
               autoComplete="username"
               required
 
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the page's only task: the sign-in field
               autoFocus
             />
           </div>
