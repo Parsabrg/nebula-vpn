@@ -47,14 +47,30 @@ describe("BackupsControl", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/so are they/);
 
     await user.click(screen.getByRole("checkbox"));
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    // Save says what is missing instead of opening the confirm dialog.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Bucket name")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByText("Enter the bucket's name.")).toHaveAttribute(
+      "role",
+      "alert",
+    );
     await user.type(screen.getByLabelText("Bucket name"), "nebula-backups");
     await user.type(
       screen.getByLabelText("S3 endpoint"),
       "https://s3.eu-central-003.backblazeb2.com",
     );
     await user.type(screen.getByLabelText("Key ID"), "003abc");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByLabelText("Bucket name")).not.toHaveAttribute(
+      "aria-invalid",
+    );
+    expect(screen.getByLabelText("Secret key")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
     await user.type(screen.getByLabelText("Secret key"), "app-key");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(
@@ -79,15 +95,17 @@ describe("BackupsControl", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     // A new key ID needs its own secret.
     await user.type(screen.getByLabelText("Key ID"), "9");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.tab();
+    expect(screen.getByText("Enter the key's secret.")).toBeInTheDocument();
 
     rerender(
       <BackupsControl
         initial={{ ...saved, last_backup: "2026-12-03T00:05:00Z" }}
       />,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /not copied to the bucket/,
+    expect(screen.getByText(/not copied to the bucket/)).toHaveAttribute(
+      "role",
+      "alert",
     );
   });
 

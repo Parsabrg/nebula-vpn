@@ -102,7 +102,7 @@ export function DnsRecordsView() {
         </ul>
       )}
       {items && items.length > 0 && (
-        <table className="compact-table">
+        <table className="compact-table stack-table">
           <thead>
             <tr>
               <th>State</th>
@@ -117,15 +117,19 @@ export function DnsRecordsView() {
           <tbody>
             {[...toFix, ...items.filter((item) => item.ok)].map((r) => (
               <tr key={`${r.name}-${r.type}`}>
-                <td className={r.ok ? "is-ok" : "is-bad"}>
+                <td data-label="State" className={r.ok ? "is-ok" : "is-bad"}>
                   {r.ok ? "✓ OK" : "✗ Fix"}
                 </td>
-                <td className="mono">{r.name}</td>
-                <td>{r.type}</td>
-                <td className="mono">{r.value}</td>
-                <td>{r.proxied ? "Proxied" : "DNS only"}</td>
-                <td>{PURPOSE[r.purpose]}</td>
-                <td>{r.detail}</td>
+                <td data-label="Name" className="mono">
+                  {r.name}
+                </td>
+                <td data-label="Type">{r.type}</td>
+                <td data-label="Points at" className="mono">
+                  {r.value}
+                </td>
+                <td data-label="Proxy">{r.proxied ? "Proxied" : "DNS only"}</td>
+                <td data-label="For">{PURPOSE[r.purpose]}</td>
+                <td data-label="Now">{r.detail}</td>
               </tr>
             ))}
           </tbody>

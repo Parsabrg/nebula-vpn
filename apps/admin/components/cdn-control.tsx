@@ -125,14 +125,14 @@ export function CdnControl({
         />
       </div>
       {serverCodes.length > 1 ? (
-        <fieldset className="field">
+        <fieldset className="field" aria-describedby={`${echId}-servers-hint`}>
           <legend className="field__label">Servers behind these names</legend>
-          <p className="field__hint">
+          <p className="field__hint" id={`${echId}-servers-hint`}>
             The servers the names reach. None ticked: every server, which is
             only right when they all answer behind the same names.
           </p>
           {serverCodes.map((code) => (
-            <label key={code} className="relay-port">
+            <label key={code} className="check-row">
               <input
                 type="checkbox"
                 checked={servers.includes(code)}
