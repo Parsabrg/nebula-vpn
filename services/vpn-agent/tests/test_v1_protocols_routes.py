@@ -232,3 +232,11 @@ def test_an_old_snippet_without_its_line_reads_as_any(tmp_path: Path) -> None:
     snippet.write_text("\n", encoding="utf-8")
     assert v1_protocols.admin_allow(snippet) == "any"
     assert v1_protocols.allow_list("any") == "any"
+
+
+def test_an_unreadable_snippet_is_still_a_panel(tmp_path: Path) -> None:
+    # A folder where the file should be: there, but not readable as one.
+    (tmp_path / "allow.conf").mkdir()
+    assert v1_protocols.admin_allow(tmp_path / "allow.conf") == "any"
+    assert v1_protocols.allow_list("10.0.0.1, nonsense") is None
+    assert v1_protocols.allow_list(" , ") is None
