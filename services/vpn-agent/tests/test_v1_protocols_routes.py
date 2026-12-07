@@ -77,6 +77,8 @@ def test_a_change_becomes_a_request_and_its_result_is_acknowledged(
     assert (folder / "result.json").exists()  # another job's ack changes nothing
     assert client.post("/v1/protocols/ack", json={"job": job}).status_code == 204
     assert not (folder / "result.json").exists()
+    assert json.loads((folder / "acked.json").read_text())["job"] == job
+    assert client.post("/v1/protocols/state").json()["job"] is None
 
 
 @pytest.mark.parametrize(
