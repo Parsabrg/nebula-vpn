@@ -8,6 +8,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Android: screenshots and the recent-apps preview are blocked while the subscription link or a
+  connection's configuration is on screen.
+- Errors no screen handled are logged in test builds instead of ending the app, and a screen that
+  fails to draw shows an icon in releases instead of a red error page.
+- Android release APKs are obfuscated. A release build with no release key now stops with an
+  error instead of quietly signing with the debug key; CI opts in to debug signing for its
+  to-be-signed APKs.
 - Windows and Linux: after sleep the app could show Off over a VPN that was still connected, and
   could not pick it back up. A moment's adapter reading no longer ends a tunnel whose engine still
   runs, a failed check is not read as the tunnel gone, and a tunnel the app does end is stopped,

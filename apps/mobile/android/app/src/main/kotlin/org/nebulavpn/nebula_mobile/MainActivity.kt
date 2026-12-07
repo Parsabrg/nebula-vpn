@@ -16,6 +16,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.view.WindowManager
 import android.provider.Settings
 import com.wireguard.android.backend.Backend
 import com.wireguard.android.backend.GoBackend
@@ -88,6 +89,16 @@ class MainActivity : FlutterActivity() {
                     "hasNetwork" -> result.success(VpnState.hasNetwork(this))
                     "copySensitive" -> {
                         copySensitive(call.argument<String>("text") ?: "")
+                        result.success(null)
+                    }
+                    "setSecure" -> {
+                        // Keeps links and keys out of screenshots and the
+                        // recent-apps preview while such a screen is open.
+                        if (call.argument<Boolean>("secure") == true) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
                         result.success(null)
                     }
                     "takeDisconnectRequest" -> {

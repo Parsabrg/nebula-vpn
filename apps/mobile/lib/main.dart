@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io'
     show Platform, Process, ProcessException, ProcessStartMode, SecurityContext;
 
+import 'package:flutter/foundation.dart' show PlatformDispatcher, kReleaseMode;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/auth/auth_notifier.dart';
+import 'core/diagnostics/debug_log.dart';
 import 'core/free/free_mode.dart';
 import 'core/licenses/bundled_licenses.dart';
 import 'core/network/public_roots.dart';
@@ -26,11 +28,30 @@ import 'src/nebula_app.dart';
 
 DesktopTrayManager? _trayManager;
 
+/// Errors nothing else caught: written to the test-build log (type and stack
+/// only: messages can hold links with secrets) instead of ending the app, and
+/// a broken widget shows a quiet icon in releases, not a red screen.
+void _catchUnhandledErrors() {
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    debugLog('error: ${details.exception.runtimeType}\n${details.stack}');
+  };
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    debugLog('error: ${error.runtimeType}\n$stack');
+    return true;
+  };
+  if (kReleaseMode) {
+    ErrorWidget.builder = (FlutterErrorDetails details) =>
+        const Center(child: Icon(Icons.error_outline));
+  }
+}
+
 /// Set by Exit, so the close it asks for is not turned into a hide.
 bool _exiting = false;
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
+  _catchUnhandledErrors();
   registerBundledLicenses();
   addPublicRoots(SecurityContext.defaultContext);
 
