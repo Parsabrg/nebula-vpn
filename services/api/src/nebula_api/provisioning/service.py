@@ -15,11 +15,12 @@ wrong here would either strand a working peer as "failed" or silently paper
 over one that was never actually applied.
 """
 
+import base64
 import logging
 import re
 import secrets
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from ipaddress import ip_address, ip_network
@@ -227,6 +228,45 @@ class RequestXrayClientResult:
     password: str | None = None
     # VLESS Encryption only: the client's `encryption` string.
     encryption: str | None = None
+
+
+# What a client of a profile dials, as the agent last said: every field of
+# RequestXrayClientResult it sends, less the client's own password.
+_ENDPOINT_FIELDS = frozenset(f.name for f in fields(RequestXrayClientResult)) - {
+    "client_id",
+    "uuid",
+    "ad_block",
+    "password",
+}
+# A stored endpoint older than this is not reused: the client is applied
+# again, which also refreshes it after an inbound changed.
+CLIENT_ENDPOINT_MAX_AGE = timedelta(hours=24)
+
+
+def _stored_endpoint(response: ProvisionXrayClientResponse) -> dict[str, object]:
+    endpoint: dict[str, object] = response.model_dump(mode="json", include=set(_ENDPOINT_FIELDS))
+    if response.password:
+        # Shadowsocks-2022's "server key:user key"; the user key is the
+        # client's UUID, so only the server's part is kept.
+        endpoint["password_server_key"] = response.password.rpartition(":")[0]
+    return endpoint
+
+
+def _result_from_endpoint(
+    endpoint: dict[str, object], *, client_id: UUID, client_uuid: UUID, ad_block: bool
+) -> RequestXrayClientResult:
+    values = {name: endpoint.get(name) for name in _ENDPOINT_FIELDS}
+    server_key = endpoint.get("password_server_key")
+    password = (
+        f"{server_key}:{base64.b64encode(client_uuid.bytes).decode()}" if server_key else None
+    )
+    return RequestXrayClientResult(
+        client_id=client_id,
+        uuid=client_uuid,
+        ad_block=ad_block,
+        password=password,
+        **values,  # type: ignore[arg-type]
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -579,6 +619,79 @@ class ProvisioningService:
             request_id=request_id,
         )
 
+    async def active_xray_client(
+        self,
+        *,
+        user_id: UUID,
+        device_id: UUID,
+        server_code: str,
+        protocol_profile_code: str,
+    ) -> RequestXrayClientResult | None:
+        """The device's active client for one profile, read without asking
+        the agent; None when request_xray_client is needed instead (no
+        active client, or no recent endpoint from the agent).
+
+        A subscription link lists every profile on every server, and applying
+        each again took minutes. Reconciliation already repairs an agent that
+        lost a client, so a link does not need to re-apply it. The same checks
+        as request_xray_client run, so an expired or blocked account still
+        gets nothing.
+        """
+
+        now = self._now()
+        async with self._session_factory() as session:
+            device = await session.scalar(
+                select(Device).where(Device.id == device_id, Device.user_id == user_id)
+            )
+            if device is None or device.state is not LifecycleState.ACTIVE:
+                raise ProvisioningRejected()
+            await self._require_traffic_allowance(session, user_id)
+            profile = await self._require_xray_profile(session, protocol_profile_code)
+            server, capability = await self._require_active_server(session, server_code, profile.id)
+            await self._require_permission(session, user_id, profile, now)
+            await self._require_assignment(session, user_id, server.id, now)
+
+            endpoint, endpoint_at = capability.client_endpoint, capability.client_endpoint_at
+            if (
+                not isinstance(endpoint, dict)
+                or not isinstance(endpoint_at, datetime)
+                or now - endpoint_at > CLIENT_ENDPOINT_MAX_AGE
+            ):
+                return None
+            client = await session.scalar(
+                select(XrayClient).where(
+                    XrayClient.device_id == device.id,
+                    XrayClient.protocol_profile_id == profile.id,
+                    XrayClient.vpn_server_id == server.id,
+                    XrayClient.state == ProvisioningState.ACTIVE.value,
+                )
+            )
+            if client is None:
+                return None
+            credential = await session.scalar(
+                select(DeviceProtocolCredential).where(
+                    DeviceProtocolCredential.id == client.credential_id
+                )
+            )
+            if credential is None:
+                return None
+            try:
+                client_uuid = decrypt_xray_credential(
+                    EncryptedXrayCredential(
+                        key_version=int(credential.key_version or 0),
+                        nonce=credential.nonce or b"",
+                        ciphertext=credential.ciphertext or b"",
+                    ),
+                    device_id=device.id,
+                    credential_id=credential.id,
+                    key_ring=self._keys.xray_encryption_keys,
+                )
+            except (XrayCredentialEncryptionError, ValueError):
+                raise ProvisioningRejected() from None
+            return _result_from_endpoint(
+                endpoint, client_id=client.id, client_uuid=client_uuid, ad_block=profile.ad_block
+            )
+
     async def request_xray_client(
         self,
         *,
@@ -753,6 +866,7 @@ class ProvisioningService:
             # its own code unchanged.
             agent_profile_code = profile.agent_profile_code or profile.code
             ad_block = profile.ad_block
+            capability_id = capability.id
 
         try:
             async with self._agent_client_builder(agent_host, agent_port) as agent:
@@ -804,6 +918,7 @@ class ProvisioningService:
             client_uuid=client_uuid,
             response=response,
             ad_block=ad_block,
+            capability_id=capability_id,
         )
 
     async def revoke_xray_client(
@@ -1442,12 +1557,21 @@ class ProvisioningService:
         client_uuid: UUID,
         response: ProvisionXrayClientResponse,
         ad_block: bool,
+        capability_id: UUID,
     ) -> RequestXrayClientResult:
         now = self._now()
         async with self._session_factory() as session:
             client, credential, operation = await self._lock_xray_triple(
                 session, client_id, credential_id, operation_id
             )
+            capability = await session.scalar(
+                select(ServerProtocolCapability).where(ServerProtocolCapability.id == capability_id)
+            )
+            if capability is not None:
+                # Kept for active_xray_client: the same for every client of
+                # this profile, so any device's apply refreshes it.
+                capability.client_endpoint = _stored_endpoint(response)
+                capability.client_endpoint_at = now
             client.state = ProvisioningState.ACTIVE.value
             client.applied_generation = response.applied_generation
             client.applied_at = now

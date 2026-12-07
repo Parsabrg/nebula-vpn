@@ -10,6 +10,7 @@ UserAuthService.new_subscription): its credentials are its own, it counts
 against the device limit, and revoking it under Devices ends the link.
 """
 
+import asyncio
 import base64
 import json
 import time
@@ -37,7 +38,7 @@ from nebula_api.provisioning.service import (
     ProvisioningService,
 )
 from nebula_api.relays import relay_list, relays_up, with_relays
-from nebula_api.servers.service import ServerDiscoveryService
+from nebula_api.servers.service import AvailableServerEntry, ServerDiscoveryService
 from nebula_api.topology_seed import WIREGUARD_PROTOCOL_CODE
 
 router = APIRouter(tags=["subscription"])
@@ -211,9 +212,12 @@ async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list
     await _service(request, "provisioning_service", ProvisioningService).require_subscription_build(
         device_id
     )
-    links: list[str] = []
-    complete = True
-    for server in servers:
+
+    async def server_links(server: AvailableServerEntry) -> tuple[list[str], bool]:
+        # One profile after another: a server's agent applies one at a time
+        # anyway. Only a credential not yet active reaches the agent at all.
+        links: list[str] = []
+        complete = True
         for profile in server.profiles:
             if (
                 profile.protocol_code == WIREGUARD_PROTOCOL_CODE
@@ -228,6 +232,7 @@ async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list
                     server_code=server.code,
                     protocol_profile_code=profile.code,
                     rate_limited=False,
+                    reuse_active=True,
                 )
             except (ProvisioningError, AuthStateUnavailable, HTTPException):
                 # One profile that cannot be had leaves the others listed.
@@ -236,7 +241,11 @@ async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list
             link = share_link(credential, f"{server.display_name} | {profile.display_name}")
             if link is not None:
                 links.append(link)
-    return links, complete
+        return links, complete
+
+    # Servers side by side, so one slow agent does not hold up the others.
+    built = await asyncio.gather(*(server_links(server) for server in servers))
+    return [link for links, _ in built for link in links], all(ok for _, ok in built)
 
 
 def share_link(c: XrayClientResponse, name: str) -> str | None:
