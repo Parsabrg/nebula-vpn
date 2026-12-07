@@ -166,6 +166,12 @@ jobs:
         run: |
           set -eu
           dir=/var/lib/nebula/configure
+          # The usage poller acts on a finished change and acknowledges it,
+          # which removes result.json; paused, it cannot take this test's
+          # results before the checks below read them.
+          usage=$(sudo docker ps -q --filter name=usage)
+          [ -z "$usage" ] || sudo docker pause $usage
+          trap '[ -z "$usage" ] || sudo docker unpause $usage' EXIT
           hop=$(sudo sed -n 's/^NEBULA_XRAY_HYSTERIA_HOP_PORTS=//p' /etc/nebula/agent.env | tail -1)
           wait_result() {
             for _ in $(seq 1 180); do
