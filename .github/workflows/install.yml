@@ -167,15 +167,15 @@ jobs:
           set -eu
           dir=/var/lib/nebula/configure
           # The usage poller acts on a finished change and acknowledges it,
-          # which removes result.json: looked for every second, so a result
-          # is read before the next poll takes it. (Pausing the poller breaks
-          # install.sh --configure, which restarts the stack.)
+          # which moves result.json to acked.json: either may hold the result.
           hop=$(sudo sed -n 's/^NEBULA_XRAY_HYSTERIA_HOP_PORTS=//p' /etc/nebula/agent.env | tail -1)
           wait_result() {
             for _ in $(seq 1 900); do
-              if sudo grep -qE "\"job\": \"$1\".*\"state\": \"(done|failed)\"" $dir/result.json 2>/dev/null; then
-                sudo cat $dir/result.json; echo; return 0
-              fi
+              for f in result.json acked.json; do
+                if sudo grep -qE "\"job\": \"$1\".*\"state\": \"(done|failed)\"" $dir/$f 2>/dev/null; then
+                  sudo cp -p $dir/$f /tmp/configure-result.json; sudo cat /tmp/configure-result.json; echo; return 0
+                fi
+              done
               sleep 1
             done
             sudo tail -40 /var/log/nebula-configure.log; return 1
@@ -183,7 +183,7 @@ jobs:
           ask() { printf '%s' "$2" | sudo -u nebula-agent tee $dir/.r.tmp >/dev/null; sudo -u nebula-agent mv $dir/.r.tmp $dir/request.json; wait_result "$1"; }
           # Refused by root: SSH's port.
           ask "$(printf 'a%.0s' {1..32})" '{"job": "'"$(printf 'a%.0s' {1..32})"'", "protocols": {"grpc": 22}, "wg_port": 51820, "hop": ""}'
-          sudo grep -q '"state": "failed", "reason": "port 22 is kept for the server itself"' $dir/result.json
+          sudo grep -q '"state": "failed", "reason": "port 22 is kept for the server itself"' /tmp/configure-result.json
           job=$(printf 'b%.0s' {1..32})
           # What is on now, as it is, and VMess.
           request=$(sudo python3 - "$job" "$hop" <<'PY'
@@ -198,12 +198,12 @@ jobs:
           PY
           )
           ask "$job" "$request"
-          sudo grep -q '"state": "done"' $dir/result.json
-          sudo grep -q '"enabled": \["vmess-raw", "vmess-ws"\]' $dir/result.json
+          sudo grep -q '"state": "done"' /tmp/configure-result.json
+          sudo grep -q '"enabled": \["vmess-raw", "vmess-ws"\]' /tmp/configure-result.json
           sudo grep -q '^NEBULA_XRAY_VMESS_ENABLED=true' /etc/nebula/agent.env
           for _ in $(seq 1 20); do ss -ltn | grep -q ':8454 ' && break; sleep 3; done
           ss -ltn | grep -q ':8454 '
-          [ "$(sudo stat -c %a $dir/result.json)" = 640 ]
+          [ "$(sudo stat -c %a /tmp/configure-result.json)" = 640 ]
       - name: Admin allowlist closes the panel and admin API, not the app's API
         run: |
           set -eu

@@ -255,4 +255,9 @@ def ack(payload: Ack, settings: Annotated[Settings, Depends(_settings)]) -> None
     folder = _folder(settings)
     job = read_job(folder, time.time())
     if job is not None and job.job == payload.job and job.state in ("done", "failed"):
-        (folder / "result.json").unlink(missing_ok=True)
+        # Kept as the last acknowledged result, for an administrator (and the
+        # installer test) to read; the state above reads only result.json.
+        try:
+            (folder / "result.json").replace(folder / "acked.json")
+        except FileNotFoundError:
+            pass
