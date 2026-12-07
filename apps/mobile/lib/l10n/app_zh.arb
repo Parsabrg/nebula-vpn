@@ -633,10 +633,10 @@
   "serverVia": "{exit}，经由{hop}",
   "serversFastest": "最快",
   "serversFastestNote": "连接时测试各服务器并使用最佳的一个",
-  "serversFastestPicked": "上次选择：{server}",
   "serversLocations": "位置",
   "serversSearch": "搜索位置",
   "serversNoMatch": "没有与该名称匹配的位置",
   "serversAdvanced": "高级",
-  "useFastest": "使用最快"
+  "useFastest": "使用最快",
+  "chooseLocation": "选择位置"
 }

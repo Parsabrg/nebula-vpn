@@ -633,10 +633,10 @@
   "serverVia": "{exit}, через {hop}",
   "serversFastest": "Самый быстрый",
   "serversFastestNote": "Проверяет серверы при подключении и выбирает лучший",
-  "serversFastestPicked": "Последний выбор: {server}",
   "serversLocations": "Локации",
   "serversSearch": "Поиск локаций",
   "serversNoMatch": "Нет локаций с таким названием",
   "serversAdvanced": "Дополнительно",
-  "useFastest": "Использовать самый быстрый"
+  "useFastest": "Использовать самый быстрый",
+  "chooseLocation": "Выберите локацию"
 }

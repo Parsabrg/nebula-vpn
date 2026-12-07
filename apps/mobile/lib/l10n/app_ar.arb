@@ -633,10 +633,10 @@
   "serverVia": "{exit}، عبر {hop}",
   "serversFastest": "الأسرع",
   "serversFastestNote": "يختبر الخوادم عند الاتصال ويستخدم أفضلها",
-  "serversFastestPicked": "آخر اختيار: {server}",
   "serversLocations": "المواقع",
   "serversSearch": "البحث في المواقع",
   "serversNoMatch": "لا يوجد موقع بهذا الاسم",
   "serversAdvanced": "متقدم",
-  "useFastest": "استخدام الأسرع"
+  "useFastest": "استخدام الأسرع",
+  "chooseLocation": "اختر موقعًا"
 }

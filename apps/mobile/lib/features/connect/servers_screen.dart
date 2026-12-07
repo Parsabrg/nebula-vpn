@@ -185,13 +185,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
       children: <Widget>[
         if (fastestOffered) ...<Widget>[
           const SizedBox(height: 8),
-          _FastestCard(
-            selected: fastest,
-            picked: state.autoServer && state.selectedServerCode != null
-                ? labels[state.selectedServerCode]?.title
-                : null,
-            onTap: _pickFastest,
-          ),
+          _FastestCard(selected: fastest, onTap: _pickFastest),
         ],
         if (state.servers.length >= _searchFrom) ...<Widget>[
           const SizedBox(height: 16),
@@ -372,16 +366,9 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
 
 /// The large choice on top: let the app pick the server and protocol.
 class _FastestCard extends StatelessWidget {
-  const _FastestCard({
-    required this.selected,
-    required this.picked,
-    required this.onTap,
-  });
+  const _FastestCard({required this.selected, required this.onTap});
 
   final bool selected;
-
-  /// The server Fastest picked last, once it has.
-  final String? picked;
   final VoidCallback onTap;
 
   @override
@@ -436,9 +423,7 @@ class _FastestCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    picked == null
-                        ? text.serversFastestNote
-                        : text.serversFastestPicked(picked!),
+                    text.serversFastestNote,
                     style: TextStyle(
                       fontSize: 13,
                       height: 18 / 13,

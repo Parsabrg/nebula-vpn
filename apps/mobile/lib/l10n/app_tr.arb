@@ -633,10 +633,10 @@
   "serverVia": "{exit}, {hop} üzerinden",
   "serversFastest": "En hızlı",
   "serversFastestNote": "Bağlanırken sunucuları dener ve en iyisini kullanır",
-  "serversFastestPicked": "Son seçilen: {server}",
   "serversLocations": "Konumlar",
   "serversSearch": "Konum ara",
   "serversNoMatch": "Bu adla eşleşen konum yok",
   "serversAdvanced": "Gelişmiş",
-  "useFastest": "En hızlıyı kullan"
+  "useFastest": "En hızlıyı kullan",
+  "chooseLocation": "Bir konum seçin"
 }

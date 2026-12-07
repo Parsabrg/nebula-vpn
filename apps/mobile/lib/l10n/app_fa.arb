@@ -637,10 +637,10 @@
   "serverVia": "{exit}، از طریق {hop}",
   "serversFastest": "سریع‌ترین",
   "serversFastestNote": "هنگام اتصال سرورها را می‌آزماید و بهترین را به کار می‌برد",
-  "serversFastestPicked": "آخرین انتخاب: {server}",
   "serversLocations": "مکان‌ها",
   "serversSearch": "جست‌وجوی مکان‌ها",
   "serversNoMatch": "مکانی با این نام پیدا نشد",
   "serversAdvanced": "پیشرفته",
-  "useFastest": "استفاده از سریع‌ترین"
+  "useFastest": "استفاده از سریع‌ترین",
+  "chooseLocation": "یک مکان انتخاب کنید"
 }

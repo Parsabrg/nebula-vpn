@@ -791,8 +791,6 @@
   "@serversFastest": {"description": "Servers screen: the choice at the top that lets the app pick the best server and protocol at each connect."},
   "serversFastestNote": "Tests the servers when you connect and uses the best one",
   "@serversFastestNote": {"description": "Servers screen: under Fastest, before it has picked a server."},
-  "serversFastestPicked": "Last picked: {server}",
-  "@serversFastestPicked": {"description": "Servers screen: under Fastest, the server it picked last; {server} is its name, e.g. 'Germany'.", "placeholders": {"server": {"type": "String"}}},
   "serversLocations": "Locations",
   "@serversLocations": {"description": "Servers screen: heading over the list of server locations."},
   "serversSearch": "Search locations",
@@ -802,5 +800,7 @@
   "serversAdvanced": "Advanced",
   "@serversAdvanced": {"description": "Servers screen: the folded section with the protocol list for the selected server."},
   "useFastest": "Use Fastest",
-  "@useFastest": {"description": "Servers screen: the button that confirms Fastest."}
+  "@useFastest": {"description": "Servers screen: the button that confirms Fastest."},
+  "chooseLocation": "Choose a location",
+  "@chooseLocation": {"description": "Home screen: no server location has been chosen yet; the row opens the server list."}
 }
