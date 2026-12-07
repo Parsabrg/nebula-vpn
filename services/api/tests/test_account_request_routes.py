@@ -265,17 +265,22 @@ def test_admin_list_says_what_an_existing_account_already_has() -> None:
 def test_admin_approve_requires_origin_and_csrf_match() -> None:
     account_request_id = uuid4()
     with make_client() as client:
-        missing_origin = client.post(
+        # No session at all is refused at the router, before the origin check.
+        no_session = client.post(
             f"/v1/admin/account-requests/{account_request_id}/approve", json={}
         )
         client.cookies.set(Settings(env="test").admin_cookie_name, "v1.session-canary")
         client.cookies.set(Settings(env="test").admin_csrf_cookie_name, "v1.csrf-canary")
+        missing_origin = client.post(
+            f"/v1/admin/account-requests/{account_request_id}/approve", json={}
+        )
         mismatched = client.post(
             f"/v1/admin/account-requests/{account_request_id}/approve",
             headers={"Origin": ORIGIN, "X-CSRF-Token": "wrong-token"},
             json={},
         )
 
+    assert no_session.status_code == 401
     assert missing_origin.status_code == 403
     assert mismatched.status_code == 401
 

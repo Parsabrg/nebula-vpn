@@ -1,0 +1,258 @@
+"""This server's protocols and ports, and changing them from the admin panel.
+
+The agent runs unprivileged and cannot open ports or edit /etc, so a change
+is a request file for root: nebula-configure.path sees it, and
+infrastructure/configure/apply-request.py checks it again and runs
+`install.sh --configure` with it, as an administrator would over SSH. Its
+result.json says how that went; the control plane reads it here, acts on the
+profiles turned on and off, and acknowledges it (POST /v1/protocols/ack).
+POST /v1/protocols/state reads it all.
+
+The installer restarts this agent on the way, so the settings below are the
+new ones once a change is done. XHTTP's port is shown, not changed here: the
+installer writes nginx's site for it again on every run.
+"""
+
+import json
+import os
+import re
+import time
+import uuid
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+
+from nebula_agent.api._dispatch import enforce_body_size_limit
+from nebula_agent.api.v1_usage import listening_ports
+from nebula_agent.settings import Settings
+
+router = APIRouter(prefix="/v1/protocols", tags=["protocols"])
+
+Name = Literal["grpc", "ws", "tcp", "hysteria", "ss2022", "vlessenc", "vmess", "reality"]
+NAMES: tuple[Name, ...] = (
+    "grpc",
+    "ws",
+    "tcp",
+    "hysteria",
+    "ss2022",
+    "vlessenc",
+    "vmess",
+    "reality",
+)
+# VMess and REALITY take their port and the next one.
+_WIDTH = {"vmess": 2, "reality": 2}
+_UDP_ONLY = {"hysteria"}
+_BOTH = {"ss2022"}
+# Never a protocol's port: moving a protocol off one later removes its
+# firewall rule. The root wrapper adds SSH's own ports.
+_RESERVED = frozenset({22, 53, 80, 8444, 8446, 9443})
+# nebula-configure.service's TimeoutStartSec, and a margin: a run still
+# "running" after this was killed (or the server restarted under it).
+_STALE_SECONDS = 1800 + 300
+_JOB = re.compile(r"[0-9a-f]{32}")
+
+
+class ProtocolState(BaseModel):
+    name: Name
+    enabled: bool
+    port: int
+
+
+class JobState(BaseModel):
+    job: str | None
+    state: Literal["pending", "running", "done", "failed"]
+    reason: str | None = None
+    enabled: list[str] = []
+    disabled: list[str] = []
+
+
+class ProtocolsResponse(BaseModel):
+    protocols: list[ProtocolState]
+    xhttp_port: int
+    wg_port: int
+    hop: str
+    job: JobState | None
+
+
+class ProtocolsRequest(BaseModel):
+    # The protocols to have on, each with its port; the rest go off.
+    protocols: dict[Name, int]
+    wg_port: int = Field(ge=1, le=65_535)
+    # Hysteria2's port hopping range, "" for none.
+    hop: str = Field(pattern=r"^(|[0-9]{4,5}-[0-9]{4,5})$")
+
+
+class Accepted(BaseModel):
+    job: str
+
+
+class Ack(BaseModel):
+    job: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
+def _settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def _folder(settings: Settings) -> Path:
+    return Path(str(settings.configure_dir))
+
+
+def current(settings: Settings) -> dict[str, tuple[bool, int]]:
+    return {
+        name: (
+            bool(getattr(settings, f"xray_{name}_enabled")),
+            int(getattr(settings, f"xray_{name}_port")),
+        )
+        for name in NAMES
+    }
+
+
+def own_ports(settings: Settings) -> tuple[set[int], set[int]]:
+    """TCP and UDP ports this server's protocols listen on now."""
+
+    tcp, udp = {settings.xray_public_port}, {settings.wg_listen_port}
+    for name, (enabled, port) in current(settings).items():
+        if not enabled:
+            continue
+        ports = {port + i for i in range(_WIDTH.get(name, 1))}
+        if name not in _UDP_ONLY:
+            tcp |= ports
+        if name in _UDP_ONLY or name in _BOTH:
+            udp |= ports
+    return tcp, udp
+
+
+def problem(
+    payload: ProtocolsRequest,
+    settings: Settings,
+    busy_tcp: set[int],
+    busy_udp: set[int],
+) -> str | None:
+    """Why the change cannot be made, or None."""
+
+    tcp: list[int] = [settings.xray_public_port]
+    udp: list[int] = [payload.wg_port]
+    for name, port in payload.protocols.items():
+        if not 1 <= port <= 65_535 - _WIDTH.get(name, 1) + 1:
+            return f"{name}: {port} is not a port it can use"
+        ports = [port + i for i in range(_WIDTH.get(name, 1))]
+        if name not in _UDP_ONLY:
+            tcp.extend(ports)
+        if name in _UDP_ONLY or name in _BOTH:
+            udp.extend(ports)
+    if len(tcp) != len(set(tcp)) or len(udp) != len(set(udp)):
+        return "two protocols on one port"
+    taken = (set(tcp) | set(udp)) & _RESERVED
+    if taken:
+        return f"port {min(taken)} is kept for the server itself"
+    if 443 in tcp[1:]:
+        return "TCP 443 is nginx's"
+    if payload.hop:
+        low, high = (int(p) for p in payload.hop.split("-"))
+        if not 1024 <= low < high <= 65_535:
+            return "the hop range is not low-high within 1024-65535"
+        inside = [p for p in udp if low <= p <= high]
+        if inside:
+            return f"UDP port {inside[0]} is inside the hop range"
+    own_tcp, own_udp = own_ports(settings)
+    for port in sorted(set(tcp) & busy_tcp - own_tcp):
+        return f"TCP port {port} is in use on this server"
+    for port in sorted(set(udp) & busy_udp - own_udp):
+        return f"UDP port {port} is in use on this server"
+    return None
+
+
+def read_job(folder: Path, now: float) -> JobState | None:
+    request = folder / "request.json"
+    if request.is_file():
+        try:
+            job = json.loads(request.read_text(encoding="utf-8")).get("job")
+        except (OSError, ValueError, AttributeError):
+            job = None
+        return JobState(job=job if isinstance(job, str) else None, state="pending")
+    try:
+        raw = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+        state = JobState(
+            job=raw.get("job"),
+            state=raw["state"],
+            reason=raw.get("reason"),
+            enabled=raw.get("enabled", []),
+            disabled=raw.get("disabled", []),
+        )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    started = raw.get("started_at")
+    if state.state == "running" and (
+        not isinstance(started, int) or now - started > _STALE_SECONDS
+    ):
+        return state.model_copy(update={"state": "failed", "reason": "the change did not finish"})
+    return state
+
+
+# A POST like the rest of this API (the control plane's client only posts).
+@router.post("/state", response_model=ProtocolsResponse)
+def protocols(settings: Annotated[Settings, Depends(_settings)]) -> ProtocolsResponse:
+    return ProtocolsResponse(
+        protocols=[
+            ProtocolState(name=name, enabled=enabled, port=port)
+            for name, (enabled, port) in current(settings).items()
+        ],
+        xhttp_port=settings.xray_public_port,
+        wg_port=settings.wg_listen_port,
+        hop=settings.xray_hysteria_hop_ports or "",
+        job=read_job(_folder(settings), time.time()),
+    )
+
+
+@router.post(
+    "",
+    response_model=Accepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(enforce_body_size_limit)],
+)
+def change(
+    payload: ProtocolsRequest, settings: Annotated[Settings, Depends(_settings)]
+) -> Accepted:
+    folder = _folder(settings)
+    job = read_job(folder, time.time())
+    if job is not None and job.state in ("pending", "running"):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="a change is still being made")
+    reason = problem(
+        payload,
+        settings,
+        set(listening_ports(kind="tcp")),
+        set(listening_ports(kind="udp")),
+    )
+    if reason is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=reason)
+    job_id = uuid.uuid4().hex
+    body = json.dumps(
+        {
+            "job": job_id,
+            "protocols": dict(payload.protocols),
+            "wg_port": payload.wg_port,
+            "hop": payload.hop,
+        }
+    )
+    folder.mkdir(parents=True, exist_ok=True)
+    temporary = folder / f".request.{job_id}.tmp"
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(body)
+    # The path unit fires on the name appearing: whole, never half written.
+    os.replace(temporary, folder / "request.json")
+    return Accepted(job=job_id)
+
+
+@router.post("/ack", status_code=status.HTTP_204_NO_CONTENT)
+def ack(payload: Ack, settings: Annotated[Settings, Depends(_settings)]) -> None:
+    """The control plane has acted on a finished change: forget it."""
+
+    folder = _folder(settings)
+    job = read_job(folder, time.time())
+    if job is not None and job.job == payload.job and job.state in ("done", "failed"):
+        (folder / "result.json").unlink(missing_ok=True)

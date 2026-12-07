@@ -10,16 +10,18 @@ UserAuthService.new_subscription): its credentials are its own, it counts
 against the device limit, and revoking it under Devices ends the link.
 """
 
+import asyncio
 import base64
 import json
 import time
-from typing import Annotated, cast
+from typing import Annotated
 from urllib.parse import quote, urlencode, urlsplit
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from nebula_api.account.service import AccountService
+from nebula_api.app_state import service_from
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.auth.redis_state import AuthStateUnavailable
 from nebula_api.auth.user_authorization import require_user_session
@@ -29,15 +31,15 @@ from nebula_api.auth.user_service import (
     DeviceLimitReached,
     UserAuthService,
 )
-from nebula_api.devices.routes import xray_client_for
 from nebula_api.devices.schemas import XrayClientResponse
+from nebula_api.provisioning.client_credentials import xray_client_for
 from nebula_api.provisioning.service import (
     ProvisioningError,
     ProvisioningRateLimited,
     ProvisioningService,
 )
 from nebula_api.relays import relay_list, relays_up, with_relays
-from nebula_api.servers.service import ServerDiscoveryService
+from nebula_api.servers.service import AvailableServerEntry, ServerDiscoveryService
 from nebula_api.topology_seed import WIREGUARD_PROTOCOL_CODE
 
 router = APIRouter(tags=["subscription"])
@@ -52,13 +54,6 @@ _cache: dict[UUID, tuple[float, str]] = {}
 _CACHE_MAX = 5_000
 
 
-def _service[T](request: Request, name: str, kind: type[T]) -> T:
-    service = getattr(request.app.state, name, None)
-    if service is None:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
-    return cast(T, service)
-
-
 @router.post("/v1/account/subscription")
 async def new_subscription(
     request: Request,
@@ -68,7 +63,7 @@ async def new_subscription(
     """A new link; the account's previous one stops working."""
 
     try:
-        secret = await _service(request, "user_auth_service", UserAuthService).new_subscription(
+        secret = await service_from(request, "user_auth_service", UserAuthService).new_subscription(
             user_id=principal.user_id, request_id=uuid4()
         )
     except DeviceLimitReached as error:
@@ -144,11 +139,13 @@ async def _link_base(request: Request) -> str | None:
 
 @router.get("/v1/sub/{secret}")
 async def subscription(secret: str, request: Request) -> Response:
-    owner = await _service(request, "user_auth_service", UserAuthService).subscription_owner(secret)
+    owner = await service_from(request, "user_auth_service", UserAuthService).subscription_owner(
+        secret
+    )
     if owner is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     user_id, device_id = owner
-    account = await _service(request, "account_service", AccountService).get_account(user_id)
+    account = await service_from(request, "account_service", AccountService).get_account(user_id)
     if account is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
 
@@ -199,7 +196,7 @@ async def subscription(secret: str, request: Request) -> Response:
 async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list[str], bool]:
     """The share links, and whether every profile was had."""
 
-    servers = await _service(
+    servers = await service_from(
         request, "server_discovery_service", ServerDiscoveryService
     ).list_available_servers(user_id, include_maintenance=False)
     relays = await relay_list(request)
@@ -208,12 +205,15 @@ async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list
             servers, relays, await relays_up(request, relays), include_maintenance=False
         )
     # Counted once for the whole build; its protocols are not counted again.
-    await _service(request, "provisioning_service", ProvisioningService).require_subscription_build(
-        device_id
-    )
-    links: list[str] = []
-    complete = True
-    for server in servers:
+    await service_from(
+        request, "provisioning_service", ProvisioningService
+    ).require_subscription_build(device_id)
+
+    async def server_links(server: AvailableServerEntry) -> tuple[list[str], bool]:
+        # One profile after another: a server's agent applies one at a time
+        # anyway. Only a credential not yet active reaches the agent at all.
+        links: list[str] = []
+        complete = True
         for profile in server.profiles:
             if (
                 profile.protocol_code == WIREGUARD_PROTOCOL_CODE
@@ -228,6 +228,7 @@ async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list
                     server_code=server.code,
                     protocol_profile_code=profile.code,
                     rate_limited=False,
+                    reuse_active=True,
                 )
             except (ProvisioningError, AuthStateUnavailable, HTTPException):
                 # One profile that cannot be had leaves the others listed.
@@ -236,7 +237,11 @@ async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list
             link = share_link(credential, f"{server.display_name} | {profile.display_name}")
             if link is not None:
                 links.append(link)
-    return links, complete
+        return links, complete
+
+    # Servers side by side, so one slow agent does not hold up the others.
+    built = await asyncio.gather(*(server_links(server) for server in servers))
+    return [link for links, _ in built for link in links], all(ok for _, ok in built)
 
 
 def share_link(c: XrayClientResponse, name: str) -> str | None:

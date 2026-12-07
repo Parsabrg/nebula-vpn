@@ -283,6 +283,9 @@ class Settings(BaseSettings):
     # The health check's findings and the panel's alert settings, shared with
     # the control plane through this agent (api/v1_security.py).
     alerts_dir: PurePosixPath = PurePosixPath("/var/lib/nebula/alerts")
+    # Protocol changes from the admin panel: requests for root, its results
+    # (api/v1_protocols.py, infrastructure/configure/apply-request.py).
+    configure_dir: PurePosixPath = PurePosixPath("/var/lib/nebula/configure")
 
     # --- Listener binding ---
     # 0.0.0.0 is the Compose/dev default: inside that container's own network

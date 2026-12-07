@@ -23,6 +23,7 @@ from nebula_api.agent_client.client import AgentClient, AgentClientError
 from nebula_api.db.engine import SessionFactory
 from nebula_api.models.topology import ProtocolProfile, ServerProtocolCapability, VPNServer
 from nebula_api.models.types import RUNNING_SERVER_STATES, CapabilityState, ServerState
+from nebula_api.protocol_changes import finish
 from nebula_api.usage.counters import Clock, read_counters
 from nebula_api.usage.service import UsageSample, UsageService
 
@@ -88,6 +89,7 @@ async def run_usage_poll(
         try:
             async with client:
                 reading = await read_counters(client, clock=clock)
+                await _finish_protocol_change(session_factory, client, server.code)
         except (AgentClientError, OSError) as error:
             # An unreachable server means its counters keep running and the
             # next successful poll still carries the total, so this is a
@@ -126,6 +128,19 @@ async def run_usage_poll(
         resolver_checked=resolver_checked,
         busy=busy,
     )
+
+
+async def _finish_protocol_change(
+    session_factory: SessionFactory, client: AgentClient, server_code: str
+) -> None:
+    """A protocol change made from the admin panel and finished on the
+    server: offered and withdrawn here within a minute, page open or not."""
+
+    try:
+        await finish(session_factory, client, server_code)
+    except (AgentClientError, OSError, ValueError) as error:
+        # Tried again at the next poll; the counters were read all the same.
+        _LOGGER.warning("protocol change on %s not acted on: %s", server_code, str(error)[:200])
 
 
 async def offer_served_profiles(

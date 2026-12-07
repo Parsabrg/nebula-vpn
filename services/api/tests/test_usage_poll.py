@@ -79,6 +79,9 @@ class FakeAgentClient:
     async def __aexit__(self, *_args: object) -> None:
         return None
 
+    async def protocols(self) -> None:
+        return None  # as an agent from before protocols were set in the panel
+
     async def collect_usage(self, request: CollectUsageRequest) -> CollectUsageResponse:
         self.calls.append(request)
         if isinstance(self.result, Exception):

@@ -1,0 +1,17 @@
+# Applies one protocol change asked for in the admin panel: checks the
+# request the agent left, then runs `install.sh --configure` with it, as an
+# administrator would over SSH. Unconfined like nebula-update.service: the
+# installer edits /etc, the firewall and systemd units. The request carries
+# only names from a fixed list and numbers; nothing in it reaches a shell.
+
+[Unit]
+Description=Apply protocol changes from the admin panel
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/
+ExecStart=/usr/bin/python3 -I /opt/nebula/infrastructure/configure/apply-request.py
+# The installer's slowest step on a joined server is a package update.
+TimeoutStartSec=1800

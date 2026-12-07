@@ -158,21 +158,53 @@ fi
 # the CDN may not answer. Its own TLS site (:8445, install.sh) passes
 # /v1/sub/ on to the control plane, outward the way the report goes.
 SITE=/etc/nginx/conf.d/xray-8445.conf
+# http-level half of the proxy: its masked log format. Named to load before
+# xray-8445.conf, whose location uses it.
+LOGCONF=/etc/nginx/conf.d/nebula-sub-log.conf
 if [ -f "$SITE" ] && command -v nginx > /dev/null; then
   cp -a "$SITE" "$SITE.relay-bak"
+  had_log=""; [ -f "$LOGCONF" ] && { had_log=1; cp -a "$LOGCONF" "$LOGCONF.relay-bak"; }
+  rm -f "$LOGCONF"
   awk '/# nebula-sub-proxy start/ { skip = 1 } !skip { print } /# nebula-sub-proxy end/ { skip = 0 }' \
     "$SITE" > "$SITE.new" && cat "$SITE.new" > "$SITE" && rm -f "$SITE.new"
   if [ -n "$PORTS" ] && [ -n "$REPORT_URL" ]; then
     base=${REPORT_URL%%/v1/*}
     host=${base#https://}; host=${host%%:*}
+    # One line per fetch, so a slow or failing link can be traced: never the
+    # caller's address, and the link's secret replaced (it opens an account's
+    # whole subscription). The tunnel paths stay unlogged (access_log off).
+    cat > "$LOGCONF" <<'CONF'
+# Written by relay-apply.sh: the relay's subscription proxy log, secret masked.
+map $request_uri $nebula_sub_uri {
+    ~^/v1/sub/[^/?]+ "/v1/sub/<redacted>";
+    default          -;
+}
+log_format nebula_sub '$time_iso8601 "$request_method $nebula_sub_uri" $status $body_bytes_sent '
+                      'rt=$request_time up=$upstream_addr ust=$upstream_status urt=$upstream_response_time';
+CONF
+    # IPv4 only: a relay without an IPv6 route would try the name's AAAA
+    # addresses first, fail and log each time. A variable proxy_pass resolves
+    # through `resolver`, which can leave IPv6 out; the system's nameservers.
+    ns=$(awk '$1 == "nameserver" { a = $2; if (a ~ /:/) a = "[" a "]"; printf "%s ", a }' /etc/resolv.conf 2>/dev/null || true)
     proxy="    # nebula-sub-proxy start\n"
     proxy+="    location /v1/sub/ {\n"
-    proxy+="        proxy_pass $base;\n"
+    if [ -n "$ns" ]; then
+      proxy+="        resolver ${ns}valid=300s ipv6=off;\n"
+      proxy+="        resolver_timeout 5s;\n"
+      proxy+="        set \$nebula_sub_upstream $base;\n"
+      proxy+="        proxy_pass \$nebula_sub_upstream;\n"
+    else
+      proxy+="        proxy_pass $base;\n"
+    fi
     proxy+="        proxy_ssl_server_name on;\n"
+    proxy+="        proxy_ssl_name $host;\n"
     proxy+="        proxy_set_header Host $host;\n"
     proxy+="        proxy_set_header X-Forwarded-For \$remote_addr;\n"
     proxy+="        proxy_read_timeout 60s;\n"
     proxy+="        limit_req zone=nebula_api burst=20 nodelay;\n"
+    proxy+="        access_log /var/log/nginx/nebula-sub.log nebula_sub;\n"
+    # nginx's error lines quote the request line, secret included.
+    proxy+="        error_log /var/log/nginx/error.log crit;\n"
     proxy+="    }\n"
     proxy+="    # nebula-sub-proxy end\n"
     awk -v block="$proxy" '/^ *location \/v1\/ \{/ && !done { printf "%s", block; done = 1 } { print }' \
@@ -180,9 +212,10 @@ if [ -f "$SITE" ] && command -v nginx > /dev/null; then
   fi
   if nginx -t > /dev/null 2>&1; then
     systemctl reload nginx
-    rm -f "$SITE.relay-bak"
+    rm -f "$SITE.relay-bak" "$LOGCONF.relay-bak"
   else
     mv "$SITE.relay-bak" "$SITE"
+    rm -f "$LOGCONF"; [ -z "$had_log" ] || mv "$LOGCONF.relay-bak" "$LOGCONF"
     echo "relay: nginx refused the subscription proxy; left as it was" >&2
   fi
 fi
