@@ -59,6 +59,7 @@ def test_agent_exposes_only_the_allowlisted_operation_surface() -> None:
         # Protocols and ports, changed by root's nebula-configure (api/v1_protocols.py).
         "/v1/protocols",
         "/v1/protocols/ack",
+        "/v1/protocols/dns",
         "/v1/protocols/state",
     }
 

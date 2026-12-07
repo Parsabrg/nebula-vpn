@@ -18,6 +18,8 @@ export interface ServerProtocols {
   hop: string;
   /** The change being made, or the one just finished (shown once). */
   job: { state: string; reason: string | null } | null;
+  /** A joined server's resolver upstreams; null on the first server. */
+  dns_upstreams: string[] | null;
 }
 
 export async function getServerProtocols(

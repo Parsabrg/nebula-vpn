@@ -64,6 +64,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- A joined server's DNS upstreams (where its resolver asks, `NEBULA_DNS_UPSTREAMS`) can be
+  changed on its Protocols page, owners only. Upstreams go by IP address (`https://1.1.1.1/dns-query`,
+  `tcp://1.1.1.1:53`); the server restarts its resolver with them and puts the old ones back if it
+  does not start.
 - Each server's protocols can be changed in the admin panel (Server health, Protocols), owners
   only: which are on, their ports, the WireGuard port and Hysteria2's hop range. The server
   applies the change itself with its installer and the page says whether it worked; protocols

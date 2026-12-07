@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
-import { ProtocolsControl } from "@/components/protocols-control";
+import {
+  DnsUpstreamsControl,
+  ProtocolsControl,
+} from "@/components/protocols-control";
 import { ApiError } from "@/lib/api/http-error";
 import { getServerProtocols, type ServerProtocols } from "@/lib/protocols";
 
@@ -39,9 +42,9 @@ export default async function ProtocolsPage({
           Protocols{state ? ` on ${state.server_code}` : ""}
         </h1>
         <p>
-          Which protocols this server offers and on which ports, as the
-          installer asks them. Owners only; the server applies a change itself
-          in a few minutes.{" "}
+          Which protocols this server offers and on which ports, and where its
+          resolver asks, as the installer asks them. Owners only; the server
+          applies a change itself in a few minutes.{" "}
           <Link href="/server-health">Back to Server health</Link>
         </p>
       </section>
@@ -50,7 +53,14 @@ export default async function ProtocolsPage({
           <h2 id="protocols-list-title">Protocols and ports</h2>
           <ProtocolsControl serverId={server} initial={state} />
         </section>
-      ) : (
+      ) : null}
+      {state && server ? (
+        <section className="status-card" aria-labelledby="dns-upstreams-title">
+          <h2 id="dns-upstreams-title">DNS upstreams</h2>
+          <DnsUpstreamsControl serverId={server} initial={state} />
+        </section>
+      ) : null}
+      {state && server ? null : (
         <EmptyState title="Protocols are not available" status="not-connected">
           <p>{problem}</p>
         </EmptyState>

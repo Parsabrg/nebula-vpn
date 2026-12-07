@@ -106,3 +106,27 @@ def test_a_request_that_is_not_a_plain_file_is_refused(tmp_path: Path) -> None:
     with pytest.raises(wrapper.Refused):
         wrapper.read_request(big)
     assert wrapper.read_request(target) == _request()
+
+
+def test_upstreams_are_checked_and_written_with_the_rest_kept(tmp_path: Path) -> None:
+    for raw, reason in [
+        ({"job": JOB, "dns": []}, "from 1 to 8 upstreams"),
+        ({"job": JOB, "dns": ["tcp://1.1.1.1:53"] * 2}, "an upstream is listed twice"),
+        ({"job": JOB, "dns": ["tcp://1.1.1.1:53 -u x"]}, r"an upstream is not .*"),
+        ({"job": JOB, "dns": "tcp://1.1.1.1:53"}, "from 1 to 8 upstreams"),
+        ({"job": JOB, "dns": [], "hop": ""}, "the request has the wrong fields"),
+    ]:
+        with pytest.raises(wrapper.Refused, match=f"^{reason}$"):
+            wrapper.check(raw, wrapper.RESERVED)
+    request = wrapper.check({"job": JOB, "dns": ["tcp://1.1.1.1:53"]}, wrapper.RESERVED)
+    assert request == {"job": JOB, "dns": ["tcp://1.1.1.1:53"]}
+    dns_env = tmp_path / "dns.env"
+    dns_env.write_text(
+        "NEBULA_DNS_UPSTREAMS=-u https://1.1.1.1/dns-query\nNEBULA_DNS_WG=--listen=10.77.0.1\n",
+        encoding="utf-8",
+    )
+    wrapper.set_upstreams(dns_env, ["tcp://1.1.1.1:53", "https://8.8.8.8/dns-query"])
+    assert dns_env.read_text(encoding="utf-8") == (
+        "NEBULA_DNS_UPSTREAMS=-u tcp://1.1.1.1:53 -u https://8.8.8.8/dns-query\n"
+        "NEBULA_DNS_WG=--listen=10.77.0.1\n"
+    )

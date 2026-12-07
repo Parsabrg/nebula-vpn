@@ -1,11 +1,18 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ProtocolsControl } from "@/components/protocols-control";
+import {
+  DnsUpstreamsControl,
+  ProtocolsControl,
+} from "@/components/protocols-control";
 import type { ServerProtocols } from "@/lib/protocols";
 
 const setServerProtocols = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/protocols-actions", () => ({ setServerProtocols }));
+const setServerDnsUpstreams = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/protocols-actions", () => ({
+  setServerProtocols,
+  setServerDnsUpstreams,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/components/step-up-modal", () => ({ StepUpModal: () => null }));
 
@@ -25,6 +32,7 @@ const STATE: ServerProtocols = {
   wg_port: 51820,
   hop: "20000-50000",
   job: null,
+  dns_upstreams: ["https://1.1.1.1/dns-query"],
 };
 
 describe("ProtocolsControl", () => {
@@ -94,5 +102,44 @@ describe("ProtocolsControl", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "The last change was not made: UDP port 30000 is inside the hop range.",
     );
+  });
+});
+
+describe("DnsUpstreamsControl", () => {
+  it("sends one upstream per line, by address", async () => {
+    setServerDnsUpstreams.mockResolvedValueOnce({
+      ok: true,
+      data: { job: "j" },
+    });
+    const user = userEvent.setup();
+    render(<DnsUpstreamsControl serverId="s1" initial={STATE} />);
+    const box = screen.getByLabelText("Resolver upstreams");
+    await user.type(box, "{Enter}dns.google");
+    expect(
+      screen.getByText(/Not an upstream by address: dns.google/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Save upstreams" }),
+    ).toBeDisabled();
+    await user.clear(box);
+    // "[[" types a "[" (user-event's own syntax uses brackets).
+    await user.type(box, "tcp://1.1.1.1:53{Enter}{Enter}[[2606:4700::1111]");
+    await user.click(screen.getByRole("button", { name: "Save upstreams" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(setServerDnsUpstreams).toHaveBeenCalledWith("s1", [
+      "tcp://1.1.1.1:53",
+      "[2606:4700::1111]",
+    ]);
+  });
+
+  it("says the first server's resolver is not changed here", () => {
+    render(
+      <DnsUpstreamsControl
+        serverId="s1"
+        initial={{ ...STATE, dns_upstreams: null }}
+      />,
+    );
+    expect(screen.getByText(/control plane's/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Resolver upstreams")).toBeNull();
   });
 });
