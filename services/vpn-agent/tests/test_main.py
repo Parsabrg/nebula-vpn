@@ -56,6 +56,10 @@ def test_agent_exposes_only_the_allowlisted_operation_surface() -> None:
         "/v1/units/failed",
         # The health check's findings, and the panel's traffic limit (api/v1_security.py).
         "/v1/security",
+        # Protocols and ports, changed by root's nebula-configure (api/v1_protocols.py).
+        "/v1/protocols",
+        "/v1/protocols/ack",
+        "/v1/protocols/state",
     }
 
 

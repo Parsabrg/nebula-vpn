@@ -34,6 +34,8 @@ sudo NEBULA_XRAY_HYSTERIA_HOP_PORTS= ./install.sh
 ## Limits
 
 - IPv4 only.
-- The redirect is written for the Hysteria2 port at the start of each run. If
-  the port is moved with `--configure`, run `sudo ./install.sh` once more.
+- The redirect follows a Hysteria2 port moved in the same run (the admin
+  panel's Protocols, or `NEBULA_XRAY_HYSTERIA_PORT` with `--configure`). A
+  port moved by answering `--configure`'s question takes effect for the
+  redirect on the next `sudo ./install.sh`.
 - A Cloudflare route is TCP; hopping applies only to the direct UDP route.

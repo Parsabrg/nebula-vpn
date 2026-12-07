@@ -1,0 +1,98 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ProtocolsControl } from "@/components/protocols-control";
+import type { ServerProtocols } from "@/lib/protocols";
+
+const setServerProtocols = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/protocols-actions", () => ({ setServerProtocols }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/components/step-up-modal", () => ({ StepUpModal: () => null }));
+
+const STATE: ServerProtocols = {
+  server_code: "nl",
+  protocols: [
+    {
+      name: "grpc",
+      enabled: true,
+      port: 8447,
+      port_fixed: "the CDN route uses it",
+    },
+    { name: "vmess", enabled: false, port: 8454, port_fixed: null },
+    { name: "hysteria", enabled: true, port: 443, port_fixed: null },
+  ],
+  xhttp_port: 443,
+  wg_port: 51820,
+  hop: "20000-50000",
+  job: null,
+};
+
+describe("ProtocolsControl", () => {
+  beforeEach(() => setServerProtocols.mockReset());
+
+  it("sends the protocols that are on, with their ports", async () => {
+    setServerProtocols.mockResolvedValueOnce({ ok: true, data: { job: "j" } });
+    const user = userEvent.setup();
+    render(<ProtocolsControl serverId="s1" initial={STATE} />);
+    expect(screen.getByLabelText("VLESS gRPC (TLS) port")).toBeDisabled();
+    expect(
+      screen.getByText(/Fixed: the CDN route uses it/),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByLabelText(
+        "VMess raw + WebSocket (also uses the next port) on",
+      ),
+    );
+    const hop = screen.getByLabelText("Hysteria2 port hopping");
+    await user.clear(hop);
+    await user.click(
+      screen.getByRole("button", { name: "Apply on the server" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(setServerProtocols).toHaveBeenCalledWith("s1", {
+      protocols: { grpc: 8447, vmess: 8454, hysteria: 443 },
+      wg_port: 51820,
+      hop: "",
+    });
+    expect(await screen.findByText(/Sent\./)).toBeInTheDocument();
+  });
+
+  it("will not send a port that is not one", async () => {
+    const user = userEvent.setup();
+    render(<ProtocolsControl serverId="s1" initial={STATE} />);
+    const wg = screen.getByLabelText("WireGuard port (UDP, always on)");
+    await user.clear(wg);
+    await user.type(wg, "70000");
+    expect(
+      screen.getByRole("button", { name: "Apply on the server" }),
+    ).toBeDisabled();
+  });
+
+  it("shows a change being made, and why one failed", () => {
+    const { rerender } = render(
+      <ProtocolsControl
+        serverId="s1"
+        initial={{ ...STATE, job: { state: "running", reason: null } }}
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/making the change/);
+    expect(
+      screen.getByRole("button", { name: "Apply on the server" }),
+    ).toBeDisabled();
+    rerender(
+      <ProtocolsControl
+        serverId="s1"
+        initial={{
+          ...STATE,
+          job: {
+            state: "failed",
+            reason: "UDP port 30000 is inside the hop range",
+          },
+        }}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The last change was not made: UDP port 30000 is inside the hop range.",
+    );
+  });
+});

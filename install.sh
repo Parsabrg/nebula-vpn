@@ -1097,6 +1097,10 @@ install -d -o nebula-agent -g nebula-agent -m 0700 /var/lib/nebula/wireguard
 # findings here for the control plane; the agent leaves the panel's traffic
 # limit. Setgid: new files keep the agent's group.
 install -d -o root -g nebula-agent -m 2770 /var/lib/nebula/alerts
+# Protocol changes asked for in the admin panel: the agent leaves the
+# request, nebula-configure (root) runs this installer with it and leaves the
+# result (infrastructure/configure/apply-request.py).
+install -d -o root -g nebula-agent -m 2770 /var/lib/nebula/configure
 install -d -o nebula-agent -g nebula-agent -m 0750 /etc/nebula/xray
 install -d -o nebula-agent -g root -m 2750 /etc/nebula/hysteria
 # A rerun brings an older Xray up to the pinned one, never down: a server
@@ -1268,6 +1272,9 @@ else
   HOP=20000-50000 HYPORT=443; [ "$XPORT" = 443 ] || HYPORT=8450
 fi
 HOP=${NEBULA_XRAY_HYSTERIA_HOP_PORTS-$HOP}
+# A port given for this run (the admin panel's protocols): the redirect below
+# goes to it, not to the one it replaces.
+HYPORT=${NEBULA_XRAY_HYSTERIA_PORT:-$HYPORT}
 [[ -z $HOP || $HOP =~ ^[0-9]{4,5}-[0-9]{4,5}$ ]] \
   || die "NEBULA_XRAY_HYSTERIA_HOP_PORTS is a range such as 20000-50000, or empty for none"
 # ponytail: IPv4 only. Written again each run, so a moved port follows.
@@ -1472,7 +1479,9 @@ if [ -n "$CONFIGURE" ]; then
     || die "--configure asks questions; run it in a terminal, or name the protocols in NEBULA_PROTOCOLS"
   step "Protocols and ports"
   echo "Enter keeps what is set now. XHTTP (through nginx) and WireGuard are always on."
-  # With NEBULA_PROTOCOLS: on exactly those, every port and site kept.
+  # With NEBULA_PROTOCOLS: on exactly those, every port and site kept, unless
+  # a port is given too (NEBULA_XRAY_GRPC_PORT and the like, as in agent.env;
+  # the admin panel gives them all).
   yes_no() {
     local a
     if [ -n "${NEBULA_PROTOCOLS:-}" ]; then [[ " $NEBULA_PROTOCOLS " == *" $3 "* ]]; return; fi
@@ -1489,7 +1498,7 @@ if [ -n "$CONFIGURE" ]; then
     oldport=$(agentget "$portkey"); oldport=${oldport:-$default}
     short=${key#NEBULA_XRAY_}; short=${short%_ENABLED}; short=${short,,}
     if yes_no "$name" "$([ "$was" = true ] && echo Y || echo n)" "$short"; then
-      ask_port newport "$oldport"
+      ask_port newport "${!portkey:-$oldport}"
       agentset "$key" true; agentset "$portkey" "$newport"
       case $key in
         NEBULA_XRAY_SS2022_ENABLED) [ -n "$(agentget NEBULA_XRAY_SS2022_SERVER_KEY)" ] \
@@ -1533,7 +1542,7 @@ if [ -n "$CONFIGURE" ]; then
     fi
   done
   oldxhttp=$(agentget NEBULA_XRAY_PUBLIC_PORT); oldxhttp=${oldxhttp:-8445}
-  echo "XHTTP"; ask_port xhttp "$oldxhttp"
+  echo "XHTTP"; ask_port xhttp "${NEBULA_XRAY_PUBLIC_PORT:-$oldxhttp}"
   if [ "$xhttp" != "$oldxhttp" ]; then
     agentset NEBULA_XRAY_PUBLIC_PORT "$xhttp"
     sed -i "s/listen \(\[::\]:\)\?$oldxhttp ssl/listen \1$xhttp ssl/" /etc/nginx/conf.d/xray-8445.conf
@@ -1542,7 +1551,7 @@ if [ -n "$CONFIGURE" ]; then
     OPEN_PORTS+=("$xhttp/tcp")
   fi
   oldwg=$(agentget NEBULA_WG_LISTEN_PORT); oldwg=${oldwg:-51820}
-  echo "WireGuard"; ask_port wgport "$oldwg"
+  echo "WireGuard"; ask_port wgport "${NEBULA_WG_LISTEN_PORT:-$oldwg}"
   if [ "$wgport" != "$oldwg" ]; then
     agentset NEBULA_WG_LISTEN_PORT "$wgport"
     sed -i "s/^ListenPort = .*/ListenPort = $wgport/" "/etc/wireguard/$WGIF.conf"
@@ -1557,7 +1566,11 @@ sed -i "s#^NEBULA_WG_PUBLIC_ENDPOINT=.*#NEBULA_WG_PUBLIC_ENDPOINT=$PUBLIC_IP:$WG
 chown root:nebula-agent $ETC/agent.env; chmod 0640 $ETC/agent.env
 cp "$REPO/services/vpn-agent/deploy/nebula-vpn-agent.service" "$REPO"/infrastructure/systemd/nebula-{xray,hysteria}.service \
   "$REPO/infrastructure/systemd/nebula-alert@.service" /etc/systemd/system/
+for unit in nebula-configure.service nebula-configure.path; do
+  sed "s#/opt/nebula#$REPO#g" "$REPO/infrastructure/systemd/$unit" > /etc/systemd/system/$unit
+done
 systemctl daemon-reload
+systemctl enable --now nebula-configure.path >/dev/null 2>&1
 if [ ! -f $SECRETS/agent_tls_key ]; then
   if [ -n "$JOIN_URL" ]; then
     [ -n "$JOIN_TOKEN" ] || die "this server is not enrolled yet; run it with --join <API address> --token <token>"
@@ -1631,6 +1644,11 @@ elif [ -n "$CONFIGURE" ]; then
     warn "on the control plane (in its API container), turn the removed protocols off:"
     for code in "${DISABLE_CODES[@]}"; do echo "    nebula-api disable-server-capability --server-code ${NEBULA_SERVER_CODE:-<this server>} --protocol-profile-code $code"; done
   fi
+fi
+# A run from the admin panel (infrastructure/configure/apply-request.py): the
+# profiles turned on and off, so the control plane offers exactly those.
+if [ -n "$CONFIGURE" ] && [ -n "${NEBULA_CODES_FILE:-}" ]; then
+  printf 'enable %s\ndisable %s\n' "${ENABLE_CODES[*]}" "${DISABLE_CODES[*]}" > "$NEBULA_CODES_FILE"
 fi
 
 # DNS tunnel names given here go to the control plane, which keeps them (the

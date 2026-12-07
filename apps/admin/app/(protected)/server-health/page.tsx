@@ -222,14 +222,21 @@ export default async function ServerHealthPage({
                   {server.maximumDevices}
                 </span>,
                 <ServerCheckedText key="checked" serverId={server.id} />,
-                <ServerManage
-                  key="manage"
-                  serverId={server.id}
-                  code={server.code}
-                  name={server.displayName}
-                  state={server.state}
-                  dnsTunnel={dnsTunnels[server.id] ?? []}
-                />,
+                <span key="manage" className="button-row">
+                  <ServerManage
+                    serverId={server.id}
+                    code={server.code}
+                    name={server.displayName}
+                    state={server.state}
+                    dnsTunnel={dnsTunnels[server.id] ?? []}
+                  />
+                  <Link
+                    className="button button--small"
+                    href={`/server-health/protocols?server=${encodeURIComponent(server.id)}`}
+                  >
+                    Protocols
+                  </Link>
+                </span>,
               ],
             }))}
           />

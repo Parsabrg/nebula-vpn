@@ -1,0 +1,12 @@
+# Starts nebula-configure.service when the agent leaves a protocol change
+# asked for in the admin panel (infrastructure/configure/apply-request.py).
+
+[Unit]
+Description=Wait for protocol changes from the admin panel
+
+[Path]
+PathExists=/var/lib/nebula/configure/request.json
+Unit=nebula-configure.service
+
+[Install]
+WantedBy=paths.target

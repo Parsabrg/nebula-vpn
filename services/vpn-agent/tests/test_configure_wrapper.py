@@ -1,0 +1,108 @@
+"""infrastructure/configure/apply-request.py: what root lets through to the
+installer, checked again whatever the agent said."""
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[3] / "infrastructure" / "configure" / "apply-request.py"
+JOB = "a" * 32
+
+
+def _wrapper() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("apply_request", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+wrapper = _wrapper()
+
+
+def _request(**changes: object) -> dict[str, object]:
+    return {"job": JOB, "protocols": {"grpc": 8447}, "wg_port": 51820, "hop": "", **changes}
+
+
+@pytest.mark.parametrize(
+    ("raw", "reason"),
+    [
+        ([], "the request has the wrong fields"),
+        ({**_request(), "extra": 1}, "the request has the wrong fields"),
+        (_request(job="A" * 32), "the job id is malformed"),
+        (_request(job="a" * 32 + "\n"), "the job id is malformed"),
+        (_request(protocols={"wireguard": 1}), "an unknown protocol"),
+        (_request(protocols={"grpc": True}), "a port is not a number from 1 to 65535"),
+        (_request(protocols={"grpc": "8447"}), "a port is not a number from 1 to 65535"),
+        (_request(wg_port=0), "a port is not a number from 1 to 65535"),
+        (_request(protocols={"reality": 65535}), "reality needs the port after 65535 too"),
+        (_request(protocols={"grpc": 8447, "ws": 8447}), "two protocols on one port"),
+        (_request(protocols={"vmess": 8454, "tcp": 8455}), "two protocols on one port"),
+        (_request(protocols={"grpc": 22}), "port 22 is kept for the server itself"),
+        (_request(protocols={"grpc": 2222}), "port 2222 is kept for the server itself"),
+        (_request(protocols={"tcp": 443}), "TCP 443 is nginx's"),
+        (_request(hop="20000-50000\n"), "the hop range is malformed"),
+        (_request(hop="5000-4000"), "the hop range is not low-high within 1024-65535"),
+        (_request(wg_port=30000, hop="20000-50000"), "a UDP port is inside the hop range"),
+        (_request(hop=None), "the hop range is malformed"),
+    ],
+)
+def test_refused(raw: object, reason: str) -> None:
+    with pytest.raises(wrapper.Refused, match=f"^{reason}$"):
+        wrapper.check(raw, wrapper.RESERVED | {2222})
+
+
+def test_the_installer_gets_only_what_was_asked(tmp_path: Path) -> None:
+    request = wrapper.check(
+        _request(protocols={"hysteria": 443, "vmess": 8454}, hop="20000-50000"), wrapper.RESERVED
+    )
+    env = wrapper.environment(request, tmp_path / "codes")
+    assert env["NEBULA_PROTOCOLS"] == "hysteria vmess"
+    assert env["NEBULA_XRAY_HYSTERIA_PORT"] == "443"
+    assert env["NEBULA_XRAY_VMESS_PORT"] == "8454"
+    assert env["NEBULA_XRAY_HYSTERIA_HOP_PORTS"] == "20000-50000"
+    # Built here, nothing inherited: only what the run needs.
+    assert set(env) == {
+        "PATH",
+        "LANG",
+        "HOME",
+        "NEBULA_ASSUME_YES",
+        "NEBULA_PROTOCOLS",
+        "NEBULA_WG_LISTEN_PORT",
+        "NEBULA_XRAY_HYSTERIA_HOP_PORTS",
+        "NEBULA_CODES_FILE",
+        "NEBULA_XRAY_HYSTERIA_PORT",
+        "NEBULA_XRAY_VMESS_PORT",
+    }
+    # None on, and no range: still said, never left to a question.
+    none = wrapper.environment(wrapper.check(_request(protocols={}), wrapper.RESERVED), tmp_path)
+    assert none["NEBULA_PROTOCOLS"] == "none" and none["NEBULA_XRAY_HYSTERIA_HOP_PORTS"] == ""
+
+
+def test_only_the_installer_s_error_line_is_passed_on() -> None:
+    log = "==> Protocols\nsecret stuff\nerror: '99999' is not a port\x1b[0m\n"
+    assert wrapper.last_error(log) == "'99999' is not a port[0m"
+    assert "configure.log" in wrapper.last_error("nothing useful")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="O_NOFOLLOW and FIFOs are POSIX")
+def test_a_request_that_is_not_a_plain_file_is_refused(tmp_path: Path) -> None:
+    fifo = tmp_path / "fifo.json"
+    os.mkfifo(fifo)  # type: ignore[attr-defined,unused-ignore]
+    with pytest.raises(wrapper.Refused):
+        wrapper.read_request(fifo)
+    target = tmp_path / "target.json"
+    target.write_text(json.dumps(_request()), encoding="utf-8")
+    link = tmp_path / "link.json"
+    link.symlink_to(target)
+    with pytest.raises(OSError):
+        wrapper.read_request(link)
+    big = tmp_path / "big.json"
+    big.write_text(" " * 5000, encoding="utf-8")
+    with pytest.raises(wrapper.Refused):
+        wrapper.read_request(big)
+    assert wrapper.read_request(target) == _request()
