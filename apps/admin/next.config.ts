@@ -17,6 +17,16 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  // Pages stream (Suspense): nginx in front buffers responses by default,
+  // which would hold the first part back until the slowest part is done.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "X-Accel-Buffering", value: "no" }],
+      },
+    ];
+  },
   ...(adminOriginHost
     ? { experimental: { serverActions: { allowedOrigins: [adminOriginHost] } } }
     : {}),

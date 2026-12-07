@@ -23,7 +23,12 @@ describe("AlertsControl", () => {
       screen.getByText(/settings chosen at install apply/),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/Traffic alert/)).toHaveValue("300");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByLabelText("Send alerts to")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(/one email address/);
 
     await user.type(screen.getByLabelText("Send alerts to"), "ops@example.org");
     await user.clear(screen.getByLabelText(/Traffic alert/));

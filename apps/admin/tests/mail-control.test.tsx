@@ -44,7 +44,15 @@ describe("MailControl", () => {
     await user.type(screen.getByLabelText("Send emails from"), "a@example.org");
     await user.type(screen.getByLabelText("SMTP host"), "smtp.example.org");
     await user.type(screen.getByLabelText("Username"), "a@example.org");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Password")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+      /app password.*Enter the password\./,
+    );
     await user.type(screen.getByLabelText("Password"), "app-pass");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await user.click(screen.getAllByRole("button", { name: "Save" }).at(-1)!);

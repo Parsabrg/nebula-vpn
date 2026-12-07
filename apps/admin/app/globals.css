@@ -37,6 +37,9 @@
 }
 
 :root {
+  --qr-paper: #ffffff;
+  /* The tick on an accent swatch: every swatch is light enough for it. */
+  --swatch-ink: #0b0b0f;
   --mono:
     "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family:
@@ -71,7 +74,7 @@
   --danger-text: #ff8a80;
   --on-danger: #1a0505;
   --ok: #6fd3a0;
-  --card-border: 1px solid #25252e;
+  --card-border: 1px solid var(--border);
   --card-shadow: none;
   --card-blur: none;
   --card-radius: 12px;
@@ -98,7 +101,7 @@
   --danger-text: #b42318;
   --on-danger: #ffffff;
   --ok: #12703f;
-  --card-border: 1px solid #e1e1e7;
+  --card-border: 1px solid var(--border);
   --card-shadow: none;
   --card-blur: none;
   --card-radius: 12px;
@@ -141,6 +144,7 @@
   --card-radius: 18px;
   --button-radius: 12px;
   --nav-radius: 12px;
+  --drawer: #101018;
 }
 
 :root[data-look="glass"][data-theme="light"] {
@@ -178,6 +182,7 @@
   --card-radius: 18px;
   --button-radius: 12px;
   --nav-radius: 12px;
+  --drawer: #f4f5fa;
 }
 
 :root[data-look="soft"][data-theme="dark"] {
@@ -308,7 +313,7 @@
     --danger-text: #b42318;
     --on-danger: #ffffff;
     --ok: #12703f;
-    --card-border: 1px solid #e1e1e7;
+    --card-border: 1px solid var(--border);
     --card-shadow: none;
     --card-blur: none;
     --card-radius: 12px;
@@ -758,9 +763,15 @@ h2 {
   background: var(--surface-raised);
 }
 
-.button:disabled {
+/* Disabled looks the same for every variant: neutral, never a faded accent
+   that could pass for an enabled button. */
+.button:disabled,
+.button--primary:disabled,
+.button--danger:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  color: var(--muted);
+  border-color: var(--border);
+  background: var(--surface-raised);
 }
 
 .button--primary {
@@ -820,14 +831,17 @@ h2 {
 }
 
 .field__hint {
+  margin: 0;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .field__error {
   margin: 0;
-  color: var(--danger);
-  font-size: 0.85rem;
+  color: var(--danger-text);
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .field input,
@@ -1708,12 +1722,8 @@ textarea:focus-visible,
   }
 
   /* Glass is see-through; a drawer over the page must not be. */
-  :root[data-look="glass"][data-theme="dark"] .admin-nav {
-    background: #101018;
-  }
-
-  :root[data-look="glass"][data-theme="light"] .admin-nav {
-    background: #f4f5fa;
+  :root[data-look="glass"] .admin-nav {
+    background: var(--drawer);
   }
 
   .admin-shell[data-nav-open] .admin-nav {
@@ -2155,10 +2165,6 @@ h2 {
   line-height: 20px;
 }
 
-.attention .data-table td:last-child {
-  text-align: right;
-}
-
 .muted {
   color: var(--muted);
 }
@@ -2541,7 +2547,8 @@ h2 {
   flex: none;
   padding: 10px;
   border-radius: 10px;
-  background: #ffffff;
+  /* A QR code reads only dark on light, whatever the theme. */
+  background: var(--qr-paper);
 }
 
 .pair-share__link {
@@ -2694,7 +2701,7 @@ h2 {
   width: 34px;
   height: 34px;
   border-radius: 17px;
-  color: #0b0b0f;
+  color: var(--swatch-ink);
 }
 
 .swatch__dot .icon {
@@ -2814,12 +2821,6 @@ h2 {
   .filter-bar {
     padding: 16px;
   }
-
-  /* Cells keep to one line; the table scrolls instead. */
-  .data-table th,
-  .data-table td {
-    white-space: nowrap;
-  }
 }
 
 /* A server's DNS tunnel in its Manage dialog. */
@@ -2849,4 +2850,225 @@ h2 {
 }
 .dns-tunnel-status .check-list .is-bad {
   color: var(--danger-text);
+}
+
+/* Settings: every setting is one card, with the same intro, one form column
+   and its buttons in a row below. */
+.section-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.section-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.section-links a:hover {
+  border-color: var(--border-strong);
+}
+
+@media (max-width: 599px) {
+  .section-links a {
+    min-height: 44px;
+  }
+}
+
+/* Clear of the sticky header when reached from a section link. */
+.setting-card {
+  scroll-margin-top: 80px;
+}
+
+.setting-card > .status-card__desc {
+  margin-bottom: 16px;
+}
+
+.setting-card__body {
+  max-width: 34rem;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.setting-card__body > .button-row {
+  margin: 16px 0 0;
+}
+
+.setting-card__body > .button-row:first-child {
+  margin-top: 0;
+}
+
+.setting-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.setting-card__body .notice {
+  margin: 0 0 16px;
+}
+
+.setting-card__subhead {
+  margin: 28px 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* A checkbox and its label on one line, the box first. */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.check-row input[type="checkbox"],
+.field .check-row input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.field .check-row {
+  min-height: 32px;
+  margin: 0;
+}
+
+/* Code samples scroll inside their card instead of widening the page. */
+.status-card pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Needs attention: one line per kind of problem, the list behind it. */
+.attention-list {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: min(var(--card-radius), 14px);
+  list-style: none;
+}
+
+.attention-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 14px;
+}
+
+.attention-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.attention-list__what {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.attention-list summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.attention-list details ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 13px;
+  list-style: none;
+}
+
+.attention-list__where {
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* While a slow card is on its way. */
+.loading-card {
+  color: var(--muted);
+}
+
+/* A phone: each table row becomes a block of labelled lines. */
+@media (max-width: 599px) {
+  :is(.data-table, .stack-table),
+  :is(.data-table, .stack-table) :is(tbody, tr, td) {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  :is(.data-table, .stack-table) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  :is(.data-table, .stack-table) tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  :is(.data-table, .stack-table) tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .data-table td,
+  .data-table td.num,
+  .data-table td.data-table__actions,
+  .stack-table td {
+    display: grid;
+    grid-template-columns: minmax(6rem, 35%) 1fr;
+    justify-items: start;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.data-table, .stack-table) td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  :is(.data-table, .stack-table) td[data-label=""] {
+    grid-template-columns: 1fr;
+  }
+
+  :is(.data-table, .stack-table) td[data-label=""]::before {
+    content: none;
+  }
 }
