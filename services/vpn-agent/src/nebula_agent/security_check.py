@@ -27,8 +27,21 @@ class Finding:
     detail: str
 
 
+_LIMIT_KEYS = ("limitFallbackUpload", "limitFallbackDownload")
+
+
+def _blocks(limit: object) -> bool:
+    """A fallback limit that lets a stranger through nothing: 1 B/s from byte 0."""
+
+    if not isinstance(limit, dict):
+        return False
+    after, rate = limit.get("afterBytes", 0), limit.get("bytesPerSec", 0)
+    burst = limit.get("burstBytesPerSec", 0)
+    return after == 0 and rate == 1 and burst in (0, 1)
+
+
 def open_reality_fallbacks(config: dict[str, object], source: str) -> list[Finding]:
-    """REALITY inbounds that hand a key-less connection to dest unlimited."""
+    """REALITY inbounds that let a key-less connection reach dest."""
 
     found: list[Finding] = []
     inbounds = config.get("inbounds")
@@ -37,14 +50,15 @@ def open_reality_fallbacks(config: dict[str, object], source: str) -> list[Findi
         reality = stream.get("realitySettings") if isinstance(stream, dict) else None
         if not isinstance(reality, dict):
             continue
-        if "limitFallbackUpload" in reality and "limitFallbackDownload" in reality:
+        if all(_blocks(reality.get(key)) for key in _LIMIT_KEYS):
             continue
         found.append(
             Finding(
                 f"REALITY port {inbound.get('port')} is an open proxy ({source})",
                 f"Inbound {inbound.get('tag')} hands every connection without a user's key "
-                f"to {reality.get('dest') or reality.get('target')} with no limit: anyone can "
-                "use this server's traffic. Add limitFallbackUpload and limitFallbackDownload.",
+                f"to {reality.get('dest') or reality.get('target')}: anyone can use this server's "
+                "traffic. Set limitFallbackUpload and limitFallbackDownload to "
+                "afterBytes 0, bytesPerSec 1.",
             )
         )
     return found

@@ -7,17 +7,25 @@ from pathlib import Path
 from nebula_agent import security_check as sc
 
 
-def test_reality_without_fallback_limits_is_reported(tmp_path: Path) -> None:
+def test_reality_fallback_must_be_blocked_not_throttled(tmp_path: Path) -> None:
     reality: dict[str, object] = {"dest": "www.example.com:443"}
     config = {
         "inbounds": [{"tag": "r", "port": 8456, "streamSettings": {"realitySettings": reality}}]
     }
     xray = tmp_path / "config.json"
-    xray.write_text(json.dumps(config))
-    assert len(sc.check_open_doors((xray,), ())) == 1
-    reality["limitFallbackUpload"] = reality["limitFallbackDownload"] = {"afterBytes": 1}
-    xray.write_text(json.dumps(config))
-    assert sc.check_open_doors((xray,), ()) == []
+
+    def found(limit: object) -> int:
+        if limit is not None:
+            reality["limitFallbackUpload"] = reality["limitFallbackDownload"] = limit
+        xray.write_text(json.dumps(config))
+        return len(sc.check_open_doors((xray,), ()))
+
+    assert found(None) == 1
+    # The old throttle: 32 KB through, then 1 B/s.
+    assert found({"afterBytes": 32768, "bytesPerSec": 1, "burstBytesPerSec": 1}) == 1
+    # bytesPerSec 0 turns the limit off.
+    assert found({"afterBytes": 0, "bytesPerSec": 0}) == 1
+    assert found({"afterBytes": 0, "bytesPerSec": 1, "burstBytesPerSec": 1}) == 0
 
 
 def test_proxy_masquerade_is_reported(tmp_path: Path) -> None:
