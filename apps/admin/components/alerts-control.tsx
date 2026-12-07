@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AlertSettings } from "@/lib/alerts";
 import { saveAlerts } from "@/lib/alerts-actions";
-import { CheckRow, Field } from "./field";
+import { CheckRow, Field, useFieldErrors } from "./field";
 import { MutationButton } from "./mutation-button";
 
 const EMAIL = /^[^@\s,;<>]+@[^@\s,;<>.]+(?:\.[^@\s,;<>.]+)+$/;
@@ -21,8 +21,7 @@ export function AlertsControl({ initial }: { initial: AlertSettings }) {
   const [traffic, setTraffic] = useState(
     String(initial.traffic_gb_per_day ?? 300),
   );
-  // Errors show once a field is left or Save is pressed, not while typing.
-  const [checking, setChecking] = useState(false);
+  const { shown, leave, revealAll } = useFieldErrors();
 
   const gb = Number(traffic);
   const trafficError =
@@ -46,14 +45,14 @@ export function AlertsControl({ initial }: { initial: AlertSettings }) {
         Email me when something is wrong
       </CheckRow>
       {mailed ? (
-        <Field label="Send alerts to" error={checking ? emailError : null}>
+        <Field label="Send alerts to" error={shown("email", emailError)}>
           {(control) => (
             <input
               {...control}
               type="email"
               value={email}
               maxLength={320}
-              onBlur={() => setChecking(true)}
+              onBlur={leave("email")}
               onChange={(event) => setEmail(event.target.value)}
             />
           )}
@@ -67,14 +66,14 @@ export function AlertsControl({ initial }: { initial: AlertSettings }) {
       <Field
         label="Traffic alert (GB a day per server)"
         hint="A server moving more than this in a day, in and out, is reported: that is how strangers using a server show up. 0 turns it off. Applies to every server within 40 minutes."
-        error={checking ? trafficError : null}
+        error={shown("traffic", trafficError)}
       >
         {(control) => (
           <input
             {...control}
             inputMode="numeric"
             value={traffic}
-            onBlur={() => setChecking(true)}
+            onBlur={leave("traffic")}
             onChange={(event) => setTraffic(event.target.value)}
           />
         )}
@@ -109,7 +108,7 @@ export function AlertsControl({ initial }: { initial: AlertSettings }) {
           <button
             type="button"
             className="button button--primary"
-            onClick={() => setChecking(true)}
+            onClick={revealAll}
           >
             Save
           </button>

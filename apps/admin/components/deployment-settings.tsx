@@ -5,7 +5,7 @@ import {
   type DeploymentSettings,
   saveDeploymentSettings,
 } from "@/lib/settings-actions";
-import { Field } from "./field";
+import { Field, useFieldErrors } from "./field";
 import { MutationButton } from "./mutation-button";
 import { SettingCard } from "./setting-card";
 
@@ -25,10 +25,10 @@ export function DeploymentSettingsForm({
   );
   const limit = Number(draftLimit);
   const limitError =
-    draftLimit !== "" &&
-    !(Number.isInteger(limit) && limit >= 1 && limit <= 100)
-      ? "Enter a whole number from 1 to 100."
-      : null;
+    Number.isInteger(limit) && limit >= 1 && limit <= 100
+      ? null
+      : "Enter a whole number from 1 to 100.";
+  const { shown, leave } = useFieldErrors();
   const open = settings.accountRequestsEnabled;
   const tunnel = settings.newServerDnsTunnel;
 
@@ -92,7 +92,7 @@ export function DeploymentSettingsForm({
                 id="default-device-limit"
                 label="Devices allowed at once"
                 hint="From 1 to 100."
-                error={limitError}
+                error={shown("limit", limitError)}
               >
                 {(control) => (
                   <input
@@ -102,16 +102,23 @@ export function DeploymentSettingsForm({
                     max="100"
                     step="1"
                     value={draftLimit}
+                    onBlur={leave("limit")}
                     onChange={(event) => setDraftLimit(event.target.value)}
                   />
                 )}
               </Field>
             }
             action={() =>
-              saveDeploymentSettings({
-                ...settings,
-                defaultDeviceLimit: Number(draftLimit),
-              })
+              limitError === null
+                ? saveDeploymentSettings({
+                    ...settings,
+                    defaultDeviceLimit: limit,
+                  })
+                : Promise.resolve({
+                    ok: false as const,
+                    code: "unknown" as const,
+                    message: limitError,
+                  })
             }
             onSuccess={(saved) => {
               setSettings(saved);

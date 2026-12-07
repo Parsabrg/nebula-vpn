@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { BackupSettings } from "@/lib/backups";
 import type { BackupChoice } from "@/lib/backups-actions";
 import { resetBackups, saveBackups } from "@/lib/backups-actions";
-import { CheckRow, Field } from "./field";
+import { CheckRow, Field, useFieldErrors } from "./field";
 import { MutationButton } from "./mutation-button";
 
 function when(iso: string | null): string {
@@ -30,8 +30,7 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
   };
   const keepsSecret =
     initial.secret_saved && initial.key_id === draft.key_id && secret === "";
-  // Errors show once a field is left or Save is pressed, not while typing.
-  const [checking, setChecking] = useState(false);
+  const { shown, leave, revealAll } = useFieldErrors();
   const errors = {
     bucket: draft.bucket === "" ? "Enter the bucket's name." : null,
     endpoint: draft.endpoint.startsWith("https://")
@@ -40,7 +39,6 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
     keyId: draft.key_id === "" ? "Enter the key ID." : null,
     secret: secret !== "" || keepsSecret ? null : "Enter the key's secret.",
   };
-  const shown = (error: string | null) => (checking ? error : null);
   const ready =
     !offsite ||
     (Object.values(errors).every((error) => error === null) &&
@@ -85,13 +83,13 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
             Key for that bucket), AWS S3, Cloudflare R2 and others. Copies older
             than 30 days are deleted from it.
           </p>
-          <Field label="Bucket name" error={shown(errors.bucket)}>
+          <Field label="Bucket name" error={shown("bucket", errors.bucket)}>
             {(control) => (
               <input
                 {...control}
                 value={bucket}
                 maxLength={63}
-                onBlur={() => setChecking(true)}
+                onBlur={leave("bucket")}
                 onChange={(event) => setBucket(event.target.value)}
               />
             )}
@@ -99,7 +97,7 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
           <Field
             label="S3 endpoint"
             hint="Shown on the bucket's page, e.g. https://s3.eu-central-003.backblazeb2.com"
-            error={shown(errors.endpoint)}
+            error={shown("endpoint", errors.endpoint)}
           >
             {(control) => (
               <input
@@ -107,19 +105,19 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
                 type="url"
                 value={endpoint}
                 maxLength={300}
-                onBlur={() => setChecking(true)}
+                onBlur={leave("endpoint")}
                 onChange={(event) => setEndpoint(event.target.value)}
               />
             )}
           </Field>
-          <Field label="Key ID" error={shown(errors.keyId)}>
+          <Field label="Key ID" error={shown("keyId", errors.keyId)}>
             {(control) => (
               <input
                 {...control}
                 value={keyId}
                 maxLength={128}
                 autoComplete="off"
-                onBlur={() => setChecking(true)}
+                onBlur={leave("keyId")}
                 onChange={(event) => setKeyId(event.target.value)}
               />
             )}
@@ -131,7 +129,7 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
                 ? "Saved (encrypted). Leave empty to keep it."
                 : "Shown once by your provider when the key is made. Stored encrypted; never shown again."
             }
-            error={shown(errors.secret)}
+            error={shown("secret", errors.secret)}
           >
             {(control) => (
               <input
@@ -140,7 +138,7 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
                 value={secret}
                 maxLength={256}
                 autoComplete="new-password"
-                onBlur={() => setChecking(true)}
+                onBlur={leave("secret")}
                 onChange={(event) => setSecret(event.target.value)}
               />
             )}
@@ -182,7 +180,7 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
           <button
             type="button"
             className="button button--primary"
-            onClick={() => setChecking(true)}
+            onClick={revealAll}
           >
             Save
           </button>

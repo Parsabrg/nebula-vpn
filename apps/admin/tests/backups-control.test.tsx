@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BackupsControl } from "@/components/backups-control";
@@ -95,8 +95,15 @@ describe("BackupsControl", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     // A new key ID needs its own secret.
     await user.type(screen.getByLabelText("Key ID"), "9");
+    // Leaving Key ID shows nothing for the field not reached yet.
     await user.tab();
+    expect(screen.queryByText("Enter the key's secret.")).toBeNull();
+    // Save shows it, and moves focus to it.
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText("Enter the key's secret.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Secret key")).toHaveFocus(),
+    );
 
     rerender(
       <BackupsControl

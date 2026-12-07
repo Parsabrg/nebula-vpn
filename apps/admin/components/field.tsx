@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, useState, type MouseEvent, type ReactNode } from "react";
 
 /** What a Field hands its control, to spread on the input or select. */
 export interface FieldControlProps {
@@ -77,4 +77,29 @@ export function CheckRow({
       <span>{children}</span>
     </label>
   );
+}
+
+/**
+ * When a form's errors show: a field's own once it is left, all of them
+ * once Save is pressed (focus then moves to the first field in error), so
+ * a screen reader hears one error at a time rather than every one at once.
+ */
+export function useFieldErrors() {
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [all, setAll] = useState(false);
+  return {
+    shown: (name: string, error: string | null) =>
+      all || left.has(name) ? error : null,
+    leave: (name: string) => () =>
+      setLeft((before) =>
+        before.has(name) ? before : new Set(before).add(name),
+      ),
+    revealAll: (event: MouseEvent<HTMLElement>) => {
+      const card = event.currentTarget.closest("section") ?? document.body;
+      setAll(true);
+      requestAnimationFrame(() =>
+        card.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
+    },
+  };
 }

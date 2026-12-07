@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import type { MailSettings } from "@/lib/mail";
 import type { MailChoice } from "@/lib/mail-actions";
 import { resetMail, saveMail, sendTestMail } from "@/lib/mail-actions";
-import { Field } from "./field";
+import { Field, useFieldErrors } from "./field";
 import { MutationButton } from "./mutation-button";
 
 const PORTS = { starttls: 587, tls: 465, none: 25 } as const;
@@ -54,8 +54,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
   const keepsSecret =
     initial.secret_saved && initial.provider === provider && secret === "";
   const needsSecret = provider === "resend" || draft.smtp_username !== "";
-  // Errors show once a field is left or Save is pressed, not while typing.
-  const [checking, setChecking] = useState(false);
+  const { shown, leave, revealAll } = useFieldErrors();
   const errors = {
     from: draft.email_from.includes("@")
       ? null
@@ -76,11 +75,9 @@ export function MailControl({ initial }: { initial: MailSettings }) {
     provider === "smtp" && draft.smtp_username && security === "none"
       ? "A username and password need STARTTLS or TLS."
       : null;
-  const shown = (error: string | null) => (checking ? error : null);
   const ready =
     Object.values(errors).every((error) => error === null) &&
     securityError === null;
-  const leave = () => setChecking(true);
   const outcome = testOutcome(initial.last_test);
 
   return (
@@ -108,7 +105,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
       </Field>
       <Field
         label="Send emails from"
-        error={shown(errors.from)}
+        error={shown("from", errors.from)}
         hint={
           provider === "resend"
             ? "Must be on a domain verified in your Resend account, e.g. Nebula <no-reply@example.org>."
@@ -122,7 +119,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
             maxLength={320}
             spellCheck={false}
             autoCapitalize="off"
-            onBlur={leave}
+            onBlur={leave("from")}
             onChange={(event) => setFrom(event.target.value)}
           />
         )}
@@ -132,7 +129,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
           <Field
             label="SMTP host"
             hint="e.g. smtp.gmail.com"
-            error={shown(errors.host)}
+            error={shown("host", errors.host)}
           >
             {(control) => (
               <input
@@ -141,7 +138,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
                 maxLength={253}
                 spellCheck={false}
                 autoCapitalize="off"
-                onBlur={leave}
+                onBlur={leave("host")}
                 onChange={(event) => setHost(event.target.value)}
               />
             )}
@@ -198,7 +195,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
       ) : null}
       {needsSecret ? (
         <Field
-          error={shown(errors.secret)}
+          error={shown("secret", errors.secret)}
           label={provider === "resend" ? "API key" : "Password"}
           hint={
             keepsSecret ||
@@ -216,7 +213,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
               value={secret}
               maxLength={1024}
               autoComplete="new-password"
-              onBlur={leave}
+              onBlur={leave("secret")}
               onChange={(event) => setSecret(event.target.value)}
             />
           )}
@@ -251,7 +248,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
           <button
             type="button"
             className="button button--primary"
-            onClick={leave}
+            onClick={revealAll}
           >
             Save
           </button>
