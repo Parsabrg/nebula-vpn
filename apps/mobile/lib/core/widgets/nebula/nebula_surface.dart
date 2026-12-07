@@ -77,22 +77,15 @@ class NebulaPanel extends StatelessWidget {
           child: inner,
         );
       case NebulaLook.glass:
-        final bool dark = p.isDark;
         final BoxDecoration decoration = BoxDecoration(
           color: color ?? p.surface,
           borderRadius: corners,
-          border: Border.all(
-            color: p.solidPanels
-                ? (dark ? const Color(0x1AFFFFFF) : const Color(0xFFDADCE8))
-                : (dark ? const Color(0x24FFFFFF) : const Color(0xE6FFFFFF)),
-          ),
+          border: Border.all(color: p.solidPanels ? p.panelEdge : p.film),
           boxShadow: p.solidPanels
               ? null
               : <BoxShadow>[
                   BoxShadow(
-                    color: dark
-                        ? const Color(0x47000000)
-                        : const Color(0x1A28326E),
+                    color: p.raisedShadow,
                     blurRadius: 24,
                     offset: const Offset(0, 8),
                   ),

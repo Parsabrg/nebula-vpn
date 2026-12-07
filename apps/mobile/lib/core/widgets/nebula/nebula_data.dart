@@ -413,12 +413,7 @@ class _NebulaFieldState extends State<NebulaField> {
       NebulaLook.glass => BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: bad
-              ? p.redText
-              : (p.isDark ? const Color(0x24FFFFFF) : const Color(0xE6FFFFFF)),
-          width: bad ? 2 : 1,
-        ),
+        border: Border.all(color: bad ? p.redText : p.film, width: bad ? 2 : 1),
       ),
       NebulaLook.expressive => BoxDecoration(
         color: p.subtle,
@@ -429,9 +424,7 @@ class _NebulaFieldState extends State<NebulaField> {
         color: p.surface,
         borderRadius: BorderRadius.circular(p.radiusSm + 4),
         border: Border.all(
-          color: bad
-              ? p.redText
-              : (p.isDark ? p.hairline : const Color(0xFFDCDDE4)),
+          color: bad ? p.redText : p.fieldEdge,
           width: bad ? 2 : 1,
         ),
       ),

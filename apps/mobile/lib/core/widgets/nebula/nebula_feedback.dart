@@ -188,7 +188,6 @@ Future<T?> showNebulaChoice<T>(
 /// tab bar, gone after about 3 s; read out as a status.
 void showNebulaSnackbar(BuildContext context, String message) {
   final NebulaPalette p = context.palette;
-  final bool dark = p.isDark;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -196,9 +195,7 @@ void showNebulaSnackbar(BuildContext context, String message) {
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        backgroundColor: dark
-            ? const Color(0xFFEDEDF2)
-            : const Color(0xFF1F1F26),
+        backgroundColor: p.inverseSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(
             p.radiusMd < 14 ? p.radiusMd : 14,
@@ -213,7 +210,7 @@ void showNebulaSnackbar(BuildContext context, String message) {
               style: TextStyle(
                 fontSize: 14,
                 height: 20 / 14,
-                color: dark ? const Color(0xFF101014) : Colors.white,
+                color: p.onInverseSurface,
               ),
             ),
           ),

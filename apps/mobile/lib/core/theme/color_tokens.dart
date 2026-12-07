@@ -592,3 +592,49 @@ Color _glow(Color c, bool dark, double degrees) {
       .toColor()
       .withValues(alpha: dark ? (degrees == 0 ? 0.24 : 0.16) : 0.3);
 }
+
+/// The neutral films, edges and shadows the components draw with: kept here
+/// with the rest of the palette, so no colour is written in a widget. Light
+/// and dark only; the one tinted value, the light raised shadow, follows the
+/// accent.
+extension NebulaChrome on NebulaPalette {
+  /// A light film over the ground: glass fills and edges.
+  Color get film => isDark ? const Color(0x24FFFFFF) : const Color(0xE6FFFFFF);
+
+  /// The film for a selected item (a tab, the active nav row).
+  Color get filmStrong =>
+      isDark ? const Color(0x29FFFFFF) : const Color(0xF2FFFFFF);
+
+  /// The selected segment of a glass segmented control.
+  Color get filmSelected => isDark ? const Color(0x33FFFFFF) : Colors.white;
+
+  /// A solid panel's edge.
+  Color get panelEdge =>
+      isDark ? const Color(0x1AFFFFFF) : const Color(0xFFDADCE8);
+
+  /// A Soft-cards field's edge in light mode.
+  Color get fieldEdge => isDark ? hairline : const Color(0xFFDCDDE4);
+
+  /// Under a raised segment.
+  Color get thumbShadow => const Color(0x1F000000);
+
+  /// Under a floating panel: black in dark mode, a deep shade of the accent
+  /// in light, as the design's navy shadow was for its blue.
+  Color get raisedShadow => isDark
+      ? const Color(0x47000000)
+      : HSLColor.fromColor(blue)
+            .withSaturation(
+              (HSLColor.fromColor(blue).saturation * 0.6).clamp(0.0, 0.45),
+            )
+            .withLightness(0.3)
+            .toColor()
+            .withValues(alpha: 0.1);
+
+  /// The snackbar: the opposite of the ground.
+  Color get inverseSurface =>
+      isDark ? const Color(0xFFEDEDF2) : const Color(0xFF1F1F26);
+  Color get onInverseSurface => isDark ? const Color(0xFF101014) : Colors.white;
+
+  /// Behind a camera preview, in either theme.
+  Color get cameraBackdrop => const Color(0xFF0A0A0D);
+}

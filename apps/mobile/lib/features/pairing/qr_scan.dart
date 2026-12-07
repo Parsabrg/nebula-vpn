@@ -188,7 +188,7 @@ class _QrScanPageState extends State<_QrScanPage> {
           margin: const EdgeInsets.only(top: 16),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: const Color(0xFF0A0A0D),
+            color: p.cameraBackdrop,
             borderRadius: BorderRadius.circular(p.radiusLg),
           ),
           child: _failed
