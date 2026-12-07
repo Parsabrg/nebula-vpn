@@ -60,6 +60,7 @@ def test_agent_exposes_only_the_allowlisted_operation_surface() -> None:
         "/v1/protocols",
         "/v1/protocols/ack",
         "/v1/protocols/admin-allow",
+        "/v1/protocols/admin-email",
         "/v1/protocols/dns",
         "/v1/protocols/state",
     }

@@ -219,6 +219,10 @@ class AgentProtocols(BaseModel):
     tls_pq_active: bool = False
 
 
+class SetAdminEmailRequest(BaseModel):
+    email: str
+
+
 class SetAdminAllowRequest(BaseModel):
     allow: str
 
@@ -438,6 +442,17 @@ class AgentClient:
         """Ask root on the first server for this admin allowlist; the job's id."""
 
         response = await self._post("/v1/protocols/admin-allow", request)
+        if response.status_code >= 400:
+            raise AgentRejected(response.status_code, _extract_detail(response))
+        try:
+            return str(response.json()["job"])
+        except (ValueError, TypeError, KeyError) as error:
+            raise AgentResponseInvalid(str(error)) from error
+
+    async def set_admin_email(self, request: SetAdminEmailRequest) -> str:
+        """Ask root on the server to give certbot this address; the job's id."""
+
+        response = await self._post("/v1/protocols/admin-email", request)
         if response.status_code >= 400:
             raise AgentRejected(response.status_code, _extract_detail(response))
         try:

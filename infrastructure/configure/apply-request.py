@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Applies one change asked for in the admin panel (root): protocols, the
-resolver's upstreams, or who may open the panel (NEBULA_ADMIN_ALLOW).
+resolver's upstreams, who may open the panel (NEBULA_ADMIN_ALLOW), or the
+admin email (NEBULA_ADMIN_EMAIL: certbot's contact and the installer's
+answer).
 
 The agent (services/vpn-agent, api/v1_protocols.py) leaves request.json in
 /var/lib/nebula/configure; nebula-configure.path starts this. It checks the
@@ -53,6 +55,11 @@ MAX_UPSTREAMS = 8
 ALLOW_SNIPPET = Path("/etc/nginx/snippets/nebula-admin-allow.conf")
 INSTALL_CONF = Path("/etc/nebula/install.conf")
 MAX_NETWORKS = 32
+# An address certbot and the installer both take as it is: no quoting needed.
+EMAIL = re.compile(
+    r"[A-Za-z0-9_][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
+)
+LETSENCRYPT_ACCOUNTS = Path("/etc/letsencrypt/accounts")
 # NEBULA_TLS_PQ: post-quantum key exchange in nginx.
 TLS_PQ = ("auto", "on", "off")
 
@@ -135,6 +142,7 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
         fields | {"tls_pq"},
         {"job", "dns"},
         {"job", "admin_allow"},
+        {"job", "admin_email"},
     ):
         raise Refused("the request has the wrong fields")
     job = raw["job"]
@@ -144,6 +152,11 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
         return check_dns(raw)
     if "admin_allow" in raw:
         return {"job": job, "admin_allow": allow_list(raw["admin_allow"])}
+    if "admin_email" in raw:
+        email = raw["admin_email"]
+        if not isinstance(email, str) or len(email) > 254 or not EMAIL.fullmatch(email):
+            raise Refused("the email address is malformed")
+        return {"job": job, "admin_email": email}
     tls_pq = raw.get("tls_pq")
     if tls_pq is not None and tls_pq not in TLS_PQ:
         raise Refused("the TLS key exchange setting is not auto, on or off")
@@ -354,17 +367,7 @@ def apply_allow(
         snippet.write_text(allow_snippet(allow), encoding="utf-8")
         complaint = run("/usr/sbin/nginx", "-t") or run("/usr/bin/systemctl", "reload", "nginx")
         if not complaint:
-            # The installer's saved answer (%q of these characters is
-            # themselves), so a rerun keeps it.
-            kept = [
-                line
-                for line in (old_conf or "").splitlines()
-                if not line.startswith("NEBULA_ADMIN_ALLOW=")
-            ]
-            install_conf.write_text(
-                "\n".join([*kept, f"NEBULA_ADMIN_ALLOW={allow}"]) + "\n", encoding="utf-8"
-            )
-            os.chmod(install_conf, 0o600)
+            save_answer(install_conf, "NEBULA_ADMIN_ALLOW", allow)
             return 0, f"admin allow: {allow}\n"
     except (OSError, subprocess.SubprocessError) as error:
         complaint = str(error)
@@ -376,6 +379,38 @@ def apply_allow(
     except (OSError, subprocess.SubprocessError) as error:
         complaint += f"\n{error}"
     return 1, f"{complaint}\nerror: nginx did not take the list; the old one is back\n"
+
+
+def save_answer(install_conf: Path, name: str, value: str) -> None:
+    """The installer's saved answer, so a rerun keeps it (%q of these
+    characters is themselves)."""
+
+    old = install_conf.read_text(encoding="utf-8") if install_conf.is_file() else ""
+    kept = [line for line in old.splitlines() if not line.startswith(f"{name}=")]
+    install_conf.write_text("\n".join([*kept, f"{name}={value}"]) + "\n", encoding="utf-8")
+    os.chmod(install_conf, 0o600)
+
+
+def apply_email(
+    request: dict[str, object],
+    install_conf: Path = INSTALL_CONF,
+    accounts: Path = LETSENCRYPT_ACCOUNTS,
+) -> tuple[int, str]:
+    """certbot's account told the new address, and the installer's answer."""
+
+    email = str(request["admin_email"])
+    try:
+        if accounts.is_dir() and any(accounts.iterdir()):
+            complaint = run(
+                "/usr/bin/certbot", "update_account", f"--email={email}",
+                "--no-eff-email", "--non-interactive", "-q",
+            )  # fmt: skip
+            if complaint:
+                return 1, f"{complaint}\nerror: certbot did not take the address\n"
+        save_answer(install_conf, "NEBULA_ADMIN_EMAIL", email)
+    except (OSError, subprocess.SubprocessError) as error:
+        return 1, f"{error}\nerror: the address was not saved\n"
+    return 0, f"admin email: {email}\n"
 
 
 def main() -> int:
@@ -412,8 +447,14 @@ def main() -> int:
         os.chmod(LOG, 0o600)
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} job {job}\n")
         log.flush()
-        if "dns" in request or "admin_allow" in request:
-            returncode, output = apply_dns(request) if "dns" in request else apply_allow(request)
+        if {"dns", "admin_allow", "admin_email"} & set(request):
+            returncode, output = (
+                apply_dns(request)
+                if "dns" in request
+                else apply_allow(request)
+                if "admin_allow" in request
+                else apply_email(request)
+            )
             log.write(output)
             body: dict[str, object] = {
                 "job": job, "started_at": started, "finished_at": int(time.time()),

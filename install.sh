@@ -13,6 +13,7 @@
 #   NEBULA_DOMAIN, NEBULA_ADMIN_EMAIL, NEBULA_EMAIL_MODE (smtp|resend|skip),
 #   NEBULA_SMTP_HOST, NEBULA_SMTP_PORT, NEBULA_SMTP_USERNAME, NEBULA_SMTP_PASSWORD,
 #   NEBULA_RESEND_API_KEY, NEBULA_EMAIL_FROM, NEBULA_INSTALL_PROXY, NEBULA_ASSUME_YES=1
+# (the admin panel's Settings change NEBULA_ADMIN_EMAIL later, on every server)
 # Protocols (docs/runbooks/protocols.md): NEBULA_PROTOCOLS, and NEBULA_REALITY_SITE
 # for the site REALITY borrows (default www.speedtest.net).
 # Optional: NEBULA_ADMIN_ALLOW (addresses that may open the admin panel;

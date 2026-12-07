@@ -240,3 +240,42 @@ def test_the_admin_allowlist_is_checked_written_and_rolled_back(
     assert (snippet.read_text(encoding="utf-8"), conf.read_text(encoding="utf-8")) == before
     assert wrapper.apply_allow(request, tmp_path / "none", conf)[0] == 1
     assert wrapper.allow_snippet("any") == "# From NEBULA_ADMIN_ALLOW=any (admin panel).\n"
+
+
+def test_the_admin_email_goes_to_certbot_and_the_saved_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for bad in (
+        ["a@example.com"],
+        "a@example",
+        "a@example.com -q",
+        "-q@example.com",
+        "x" * 250 + "@example.com",
+    ):
+        with pytest.raises(wrapper.Refused, match=r"^the email address is malformed$"):
+            wrapper.check({"job": JOB, "admin_email": bad}, wrapper.RESERVED)
+    request = wrapper.check({"job": JOB, "admin_email": "ops@example.org"}, wrapper.RESERVED)
+    conf, accounts = tmp_path / "install.conf", tmp_path / "accounts"
+    conf.write_text(
+        "NEBULA_ADMIN_EMAIL=old@example.org\nNEBULA_DOMAIN=example.org\n", encoding="utf-8"
+    )
+    calls: list[tuple[str, ...]] = []
+    answer = {"certbot": ""}
+
+    def run(*args: str) -> str:
+        calls.append(args)
+        return answer["certbot"]
+
+    monkeypatch.setattr(wrapper, "run", run)
+    # No certbot account here (a server without its own certificate).
+    assert wrapper.apply_email(request, conf, accounts)[0] == 0 and calls == []
+    assert conf.read_text(encoding="utf-8") == (
+        "NEBULA_DOMAIN=example.org\nNEBULA_ADMIN_EMAIL=ops@example.org\n"
+    )
+    (accounts / "acme-v02.api.letsencrypt.org").mkdir(parents=True)
+    assert wrapper.apply_email(request, conf, accounts)[0] == 0
+    assert calls[0][:3] == ("/usr/bin/certbot", "update_account", "--email=ops@example.org")
+    answer["certbot"] = "An unexpected error"
+    code, output = wrapper.apply_email({"job": JOB, "admin_email": "x@example.org"}, conf, accounts)
+    assert code == 1 and wrapper.last_error(output) == "certbot did not take the address"
+    assert "ops@example.org" in conf.read_text(encoding="utf-8")
