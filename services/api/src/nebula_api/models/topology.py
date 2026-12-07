@@ -524,8 +524,13 @@ class DnsTunnel(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     __tablename__ = "dns_tunnels"
     __table_args__ = (
-        CheckConstraint("key ~ '^[0-9a-f]{32}$'", name="key_format"),
-        UniqueConstraint("vpn_server_id", name="uq_dns_tunnels_vpn_server_id"),
+        CheckConstraint(
+            "(engine IN ('cottendns', 'stormdns') AND key ~ '^[0-9a-f]{32}$') OR "
+            "(engine = 'soar' AND key ~ '^[A-Za-z0-9+/]{43}=$')",
+            name="key_format",
+        ),
+        CheckConstraint("engine IN ('cottendns', 'stormdns', 'soar')", name="engine_known"),
+        UniqueConstraint("vpn_server_id", "engine", name="uq_dns_tunnels_vpn_server_id_engine"),
     )
 
     vpn_server_id: Mapped[UUID] = mapped_column(
@@ -535,7 +540,10 @@ class DnsTunnel(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     # Tried in turn by the app: a second name on another domain is a backup.
     domains: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
-    key: Mapped[str] = mapped_column(String(32), nullable=False)
+    # CottenDNS and StormDNS: 32 hex digits, shared with apps. Soar: the
+    # server's Ed25519 seed (base64); apps get only its public key.
+    key: Mapped[str] = mapped_column(String(44), nullable=False)
+    engine: Mapped[str] = mapped_column(String(16), nullable=False, server_default="cottendns")
 
 
 class DeploymentChoice(UUIDPrimaryKeyMixin, TimestampMixin, Base):

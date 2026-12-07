@@ -1,7 +1,7 @@
 """DNS tunnels in the admin panel: each server's names, the DNS records they
 need at the DNS provider, and whether those work (dns_tunnels.py)."""
 
-from typing import cast
+from typing import Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -11,7 +11,15 @@ from nebula_api.agent_client.client import AgentClientBuilder
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.db.engine import SessionFactory
-from nebula_api.dns_tunnels import check, clean_names, list_tunnels, push, records, set_tunnel
+from nebula_api.dns_tunnels import (
+    ENGINES,
+    check,
+    clean_names,
+    list_tunnels,
+    push,
+    records,
+    set_tunnel,
+)
 from nebula_api.models.types import AdminRole
 
 router = APIRouter(prefix="/v1/admin/dns-tunnels", tags=["admin-dns-tunnels"])
@@ -22,6 +30,7 @@ class TunnelItem(BaseModel):
     server_id: UUID
     server_code: str
     domains: list[str]
+    engine: str = "cottendns"
 
 
 class TunnelListResponse(BaseModel):
@@ -31,6 +40,7 @@ class TunnelListResponse(BaseModel):
 class SetTunnelRequest(BaseModel):
     # None or empty: no tunnel on this server.
     domains: list[str] = Field(default_factory=list, max_length=8)
+    engine: Literal["cottendns", "stormdns", "soar"] = "cottendns"
 
 
 class SetTunnelResponse(TunnelItem):
@@ -71,7 +81,9 @@ async def list_dns_tunnels(request: Request, response: Response) -> TunnelListRe
     apply_auth_response_headers(response)
     return TunnelListResponse(
         items=[
-            TunnelItem(server_id=e.server_id, server_code=e.server_code, domains=e.domains)
+            TunnelItem(
+                server_id=e.server_id, server_code=e.server_code, domains=e.domains, engine=e.engine
+            )
             for e in entries
         ]
     )
@@ -93,13 +105,21 @@ async def set_dns_tunnel(
         request, allowed_roles=_MUTATION_ROLES, require_step_up=True
     )
     sessions = _sessions(request)
+    # A name serves one engine on one server.
     taken = {
-        name for e in await list_tunnels(sessions) if e.server_id != server_id for name in e.domains
+        name
+        for e in await list_tunnels(sessions)
+        if (e.server_id, e.engine) != (server_id, payload.engine)
+        for name in e.domains
     }
     if taken & set(domains):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="name_on_another_server")
     entry = await set_tunnel(
-        sessions, server_id=server_id, domains=domains, admin_id=principal.admin_id
+        sessions,
+        server_id=server_id,
+        domains=domains,
+        admin_id=principal.admin_id,
+        engine=payload.engine,
     )
     if entry is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Server not found")
@@ -110,17 +130,27 @@ async def set_dns_tunnel(
         server_id=entry.server_id,
         server_code=entry.server_code,
         domains=entry.domains,
+        engine=entry.engine,
         applied=applied,
     )
 
 
 @router.get("/{server_id}/check", response_model=CheckResponse)
-async def check_dns_tunnel(server_id: UUID, request: Request, response: Response) -> CheckResponse:
+async def check_dns_tunnel(
+    server_id: UUID, request: Request, response: Response, engine: str = "cottendns"
+) -> CheckResponse:
     """The records the DNS provider needs, and whether the first name works."""
 
     await require_admin_session(request)
+    if engine not in ENGINES:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="engine")
     entry = next(
-        (e for e in await list_tunnels(_sessions(request)) if e.server_id == server_id), None
+        (
+            e
+            for e in await list_tunnels(_sessions(request))
+            if e.server_id == server_id and e.engine == engine
+        ),
+        None,
     )
     if entry is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No DNS tunnel")

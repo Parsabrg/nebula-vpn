@@ -66,6 +66,40 @@ def test_signed_in_apps_get_every_tunnel_and_the_first_for_older_apps() -> None:
     assert response.headers["cache-control"] == "no-store"
 
 
+def test_other_engines_reach_only_apps_that_know_them() -> None:
+    """Apps from before StormDNS and Soar run every `tunnels` entry through
+    CottenDNS: the other engines are only in `engines`. Soar's private key
+    never leaves the control plane; apps get its public key."""
+
+    import base64
+
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    seed = bytes(range(32))
+    private = base64.b64encode(seed).decode()
+    public = base64.b64encode(
+        Ed25519PrivateKey.from_private_bytes(seed)
+        .public_key()
+        .public_bytes(Encoding.Raw, PublicFormat.Raw)
+    ).decode()
+    tunnels = [
+        TunnelEntry(NL, "nl", "203.0.113.20", ["s1.example.org"], KEY, "stormdns"),
+        TunnelEntry(NL, "nl", "203.0.113.20", ["r1.example.org"], private, "soar"),
+    ]
+    with _app_client(tunnels) as client:
+        response = client.get("/v1/dns-tunnel/", headers=AUTH_HEADERS)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["tunnels"] == [] and body["domains"] is None
+    assert [(e["engine"], e["key"], e["encryption_method"]) for e in body["engines"]] == [
+        ("stormdns", KEY, 5),
+        ("soar", public, 0),
+    ]
+    assert private not in response.text
+
+
 def test_signed_out_is_refused_and_none_is_404() -> None:
     with _app_client(TUNNELS) as client:
         assert client.get("/v1/dns-tunnel/").status_code == 401
@@ -243,24 +277,32 @@ def test_a_new_server_gets_the_default_only_when_it_has_none(
     async def listed(_sessions: object) -> list[TunnelEntry]:
         return existing
 
-    async def set_tunnel(_sessions: object, *, server_id: UUID, domains: list[str]) -> TunnelEntry:
+    async def set_tunnel(
+        _sessions: object, *, server_id: UUID, domains: list[str], engine: str
+    ) -> TunnelEntry:
         made.append(domains)
-        return TunnelEntry(server_id, "nl", "nl.example.org", domains, "k")
+        return TunnelEntry(server_id, "nl", "nl.example.org", domains, "k", engine)
 
     monkeypatch.setattr("nebula_api.deployment_settings.read", read)
     monkeypatch.setattr(tunnels, "list_tunnels", listed)
     monkeypatch.setattr(tunnels, "set_tunnel", set_tunnel)
 
-    def give() -> TunnelEntry | None:
+    def give() -> list[TunnelEntry]:
         return asyncio.run(tunnels.give_default(sessions, settings, server_id))  # type: ignore[arg-type]
 
     given = give()
-    assert given is not None and given.domains == ["t1.example.org"]
+    # One tunnel per engine.
+    assert [(e.engine, e.domains) for e in given] == [
+        ("cottendns", ["t1.example.org"]),
+        ("stormdns", ["s1.example.org"]),
+        ("soar", ["r1.example.org"]),
+    ]
     on["value"] = False
-    assert give() is None  # turned off for new servers
+    assert give() == []  # turned off for new servers
     on["value"] = True
     existing.append(TunnelEntry(server_id, "nl", "nl.example.org", ["mine.example.org"], "k"))
-    assert give() is None  # it has one already
+    assert give() == []  # it has one already
     existing[:] = [TunnelEntry(other_id, "de", "de.example.org", ["t1.example.org"], "k")]
-    assert give() is not None  # the next free name
-    assert made == [["t1.example.org"], ["t2.example.org"]]
+    made.clear()
+    assert give()  # the next free names
+    assert made == [["t2.example.org"], ["s1.example.org"], ["r1.example.org"]]

@@ -5,7 +5,6 @@ import asyncio
 import contextlib
 import getpass
 import os
-import re
 import secrets
 import signal
 import sys
@@ -56,7 +55,14 @@ from nebula_api.dns_profiles import ResolverHealth
 from nebula_api.dns_records import check as check_dns_records
 from nebula_api.dns_records import needed as needed_dns_records
 from nebula_api.dns_records import servers as dns_record_servers
-from nebula_api.dns_tunnels import clean_names, give_default, list_tunnels, set_tunnel
+from nebula_api.dns_tunnels import (
+    ENGINES,
+    clean_names,
+    give_default,
+    key_is_valid,
+    list_tunnels,
+    set_tunnel,
+)
 from nebula_api.dns_tunnels import push as push_dns_tunnel
 from nebula_api.dns_tunnels import push_all as push_all_dns_tunnels
 from nebula_api.enrollment.service import EnrollmentService, certificate_hostnames
@@ -323,6 +329,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     dns_tunnel.add_argument("--server-code", required=True)
     dns_tunnel.add_argument(
+        "--engine", choices=sorted(ENGINES), default="cottendns", help="which DNS tunnel"
+    )
+    dns_tunnel.add_argument(
         "--domains", default="", help="comma-separated names delegated to the server"
     )
     dns_tunnel.add_argument(
@@ -334,8 +343,8 @@ def build_parser() -> argparse.ArgumentParser:
     dns_tunnel.add_argument(
         "--default",
         action="store_true",
-        help="the tunnel a new server gets (the first free tN), only if it has none and the "
-        "deployment gives new servers one (install.sh, on the first server)",
+        help="the tunnels a new server gets (the first free tN, sN, rN), only if it has none "
+        "and the deployment gives new servers one (install.sh, on the first server)",
     )
     commands.add_parser(
         "push-dns-tunnels",
@@ -992,7 +1001,12 @@ def _enrollment_service(settings: Settings, engine: AsyncEngine) -> EnrollmentSe
 
 
 async def run_set_dns_tunnel(
-    *, server_code: str, domains: str, key_file: Path | None, default: bool = False
+    *,
+    server_code: str,
+    domains: str,
+    key_file: Path | None,
+    default: bool = False,
+    engine: str = "cottendns",
 ) -> int:
     try:
         names = clean_names(domains.split(","))
@@ -1004,8 +1018,8 @@ async def run_set_dns_tunnel(
     except (ValueError, OSError) as error:
         print(f"set-dns-tunnel: {error}", file=sys.stderr)
         return 2
-    if key is not None and not re.fullmatch(r"[0-9a-f]{32}", key):
-        print("set-dns-tunnel: the key file does not hold a 32-character hex key", file=sys.stderr)
+    if key is not None and not key_is_valid(engine, key):
+        print(f"set-dns-tunnel: the key file does not hold a {engine} key", file=sys.stderr)
         return 2
     settings = Settings()
     engine = _build_engine(settings)
@@ -1020,12 +1034,12 @@ async def run_set_dns_tunnel(
             return 1
         if default:
             given = await give_default(sessions, settings, server_id)
-            if given is None:
+            if not given:
                 print(f"{server_code}: unchanged (it has a tunnel, or new servers get none)")
                 return 0
-            names = given.domains
+            names = [name for entry in given for name in entry.domains]
         else:
-            await set_tunnel(sessions, server_id=server_id, domains=names, key=key)
+            await set_tunnel(sessions, server_id=server_id, domains=names, key=key, engine=engine)
         applied = await push_dns_tunnel(
             sessions, _agents_keeping_counters(settings, engine), server_id
         )
@@ -1799,6 +1813,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     domains=arguments.domains,
                     key_file=arguments.key_file,
                     default=arguments.default,
+                    engine=arguments.engine,
                 )
             )
         if arguments.command == "push-relays":

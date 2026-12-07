@@ -311,10 +311,12 @@ class AgentClient:
             await self._client.aclose()
         self._client = None
 
-    async def _post(self, path: str, request: BaseModel) -> httpx.Response:
+    async def _post(
+        self, path: str, request: BaseModel, exclude: set[str] | None = None
+    ) -> httpx.Response:
         if self._client is None:
             raise AgentClientError("AgentClient must be used as an async context manager")
-        payload = request.model_dump(mode="json")
+        payload = request.model_dump(mode="json", exclude=exclude)
         for name in _SENT_ONLY_WHEN_SET:
             if name in payload and payload[name] is None:
                 del payload[name]
@@ -475,7 +477,10 @@ class AgentClient:
     async def set_dns_tunnel(self, request: SetDnsTunnelRequest) -> None:
         """The DNS tunnel the agent's server should serve (desired state)."""
 
-        response = await self._post("/v1/dns-tunnel", request)
+        # Agents from before StormDNS and Soar refuse a field they do not know.
+        response = await self._post(
+            "/v1/dns-tunnel", request, exclude=None if request.engines else {"engines"}
+        )
         if response.status_code >= 400:
             raise AgentRejected(response.status_code, _extract_detail(response))
 

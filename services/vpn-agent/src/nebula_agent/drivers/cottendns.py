@@ -79,10 +79,10 @@ def _remove(path: Path) -> bool:
     return True
 
 
-async def _systemctl(verb: str) -> None:
-    result = await run_fixed_argv([_SYSTEMCTL_BINARY, verb, _UNIT], timeout_seconds=30)
+async def _systemctl(verb: str, unit: str = _UNIT) -> None:
+    result = await run_fixed_argv([_SYSTEMCTL_BINARY, verb, unit], timeout_seconds=30)
     if result.returncode != 0:
-        _LOGGER.warning("%s %s failed: %s", verb, _UNIT, result.stderr.decode(errors="replace"))
+        _LOGGER.warning("%s %s failed: %s", verb, unit, result.stderr.decode(errors="replace"))
 
 
 async def apply_cottendns(settings: Settings, domains: list[str], key: str) -> bool:

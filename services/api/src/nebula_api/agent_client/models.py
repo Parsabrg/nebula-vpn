@@ -392,13 +392,26 @@ class RelayPortSpec(BaseModel):
     target: str | None = None
 
 
+class EngineTunnel(BaseModel):
+    """A StormDNS or Soar tunnel on the agent's server."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    engine: Literal["stormdns", "soar"]
+    domains: list[str]
+    key: str
+
+
 class SetDnsTunnelRequest(BaseModel):
-    """The DNS tunnel the agent's server should serve; no names means none."""
+    """The DNS tunnels the agent's server should serve: CottenDNS at the top
+    level (no names means none), the other engines in `engines`. `engines` is
+    left out when empty, so agents from before it keep taking the request."""
 
     model_config = ConfigDict(extra="forbid")
 
     domains: list[str] = Field(default_factory=list)
     key: str = ""
+    engines: list[EngineTunnel] = Field(default_factory=list)
 
 
 class SetRelayRequest(BaseModel):

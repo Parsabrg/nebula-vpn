@@ -133,19 +133,20 @@ async def _give_dns_tunnel(
     if sessions is None:
         return
     try:
-        tunnel = await dns_tunnels.give_default(sessions, settings, server_id)
+        tunnels = await dns_tunnels.give_default(sessions, settings, server_id)
         secret = await current_token(settings, sessions)
-        if tunnel is None or secret is None or not dns_records.public_ip(address):
+        if not tunnels or secret is None or not dns_records.public_ip(address):
             return
         records = [
             record
+            for tunnel in tunnels
             for name in tunnel.domains
             for record in dns_records.tunnel_records(name, address, tunnel.server_code)
         ]
         for result in await dns_provider.apply(secret, records):
             _LOGGER.info(
                 "dns tunnel record for %s: %s %s (%s)",
-                tunnel.server_code,
+                tunnels[0].server_code,
                 result.record.type,
                 result.record.name,
                 result.detail,

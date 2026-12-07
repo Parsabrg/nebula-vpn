@@ -1,0 +1,50 @@
+[Unit]
+Description=Nebula VPN DNS tunnel server (Soar)
+Documentation=https://github.com/Parsabrg/nebula-vpn/blob/main/docs/runbooks/dns-tunnel.md
+After=network-online.target
+Wants=network-online.target
+# Rendered by nebula-agent once the control plane gives this server tunnel
+# names; until then (or after they are removed) there is nothing to run.
+ConditionPathExists=/etc/nebula/soar/server.env
+StartLimitIntervalSec=60
+StartLimitBurst=20
+OnFailure=nebula-alert@%n.service
+
+[Service]
+Type=simple
+# On loopback (127.0.0.1:5312), behind nebula-dnsrouter or whatever else owns
+# port 53 (agent.env NEBULA_SOAR_LISTEN). nebula-soar (services/soar-bridge)
+# dials only SOAR_TARGET, whatever a client asks for.
+EnvironmentFile=/etc/nebula/soar/server.env
+ExecStart=/usr/local/bin/nebula-soar server -zone ${SOAR_ZONE} -key-file /etc/nebula/soar/key -listen ${SOAR_LISTEN} -target ${SOAR_TARGET}
+User=nebula-soar
+Group=nebula-soar
+# The key sits beside the config, in this unit's group (written by the agent).
+StateDirectory=nebula-soar
+WorkingDirectory=/var/lib/nebula-soar
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+TasksMax=512
+
+[Install]
+WantedBy=multi-user.target

@@ -1,4 +1,7 @@
-"""DNS tunnels, one per server at most (docs/runbooks/dns-tunnel.md).
+"""DNS tunnels, one per engine per server at most (docs/runbooks/dns-tunnel.md).
+
+Three engines, each with its own names and key: CottenDNS, StormDNS and Soar.
+Each forwards only to its server's VLESS Encryption inbound.
 
 An administrator gives a server the names delegated to it (panel or
 `nebula-api set-dns-tunnel`); the control plane keeps them with the tunnel's
@@ -12,6 +15,7 @@ others; `check` here also asks whether the tunnel answers on port 53.
 """
 
 import asyncio
+import base64
 import logging
 import re
 import secrets
@@ -22,6 +26,8 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 import httpx
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import delete, select
 
 from nebula_api import deployment_settings
@@ -32,7 +38,7 @@ from nebula_api.agent_client.client import (
     AgentResponseInvalid,
     AgentUnreachable,
 )
-from nebula_api.agent_client.models import SetDnsTunnelRequest
+from nebula_api.agent_client.models import EngineTunnel, SetDnsTunnelRequest
 from nebula_api.auth.audit import add_audit_event
 from nebula_api.db.engine import SessionFactory
 from nebula_api.dns_records import delegated_to, doh, tunnel_records, url_host
@@ -44,6 +50,9 @@ _LOGGER = logging.getLogger(__name__)
 NAME = re.compile(r"^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$")
 MAX_NAMES = 4
 
+# Each engine and the letter its default names start with (t1, s1, r1...).
+ENGINES = {"cottendns": "t", "stormdns": "s", "soar": "r"}
+
 
 @dataclass(frozen=True)
 class TunnelEntry:
@@ -52,6 +61,33 @@ class TunnelEntry:
     public_host: str
     domains: list[str]
     key: str
+    engine: str = "cottendns"
+
+
+def new_key(engine: str) -> str:
+    """CottenDNS and StormDNS: AES-256-GCM's 32 characters. Soar: an Ed25519
+    seed, base64, which never leaves the control plane and the server."""
+
+    if engine == "soar":
+        return base64.b64encode(secrets.token_bytes(32)).decode()
+    return secrets.token_hex(16)
+
+
+def client_key(entry: TunnelEntry) -> str:
+    """What an app gets: the shared key, or for Soar the public key only."""
+
+    if entry.engine != "soar":
+        return entry.key
+    private = Ed25519PrivateKey.from_private_bytes(base64.b64decode(entry.key))
+    return base64.b64encode(
+        private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    ).decode()
+
+
+def key_is_valid(engine: str, key: str) -> bool:
+    if engine == "soar":
+        return re.fullmatch(r"[A-Za-z0-9+/]{43}=", key) is not None
+    return re.fullmatch(r"[0-9a-f]{32}", key) is not None
 
 
 def clean_names(raw: list[str]) -> list[str]:
@@ -74,11 +110,16 @@ async def list_tunnels(session_factory: SessionFactory) -> list[TunnelEntry]:
         rows = await session.execute(
             select(DnsTunnel, VPNServer)
             .join(VPNServer, VPNServer.id == DnsTunnel.vpn_server_id)
-            .order_by(VPNServer.code)
+            .order_by(VPNServer.code, DnsTunnel.engine)
         )
         return [
             TunnelEntry(
-                server.id, server.code, server.public_host, list(tunnel.domains), tunnel.key
+                server.id,
+                server.code,
+                server.public_host,
+                list(tunnel.domains),
+                tunnel.key,
+                tunnel.engine,
             )
             for tunnel, server in rows.tuples()
         ]
@@ -91,24 +132,38 @@ async def set_tunnel(
     domains: list[str],
     key: str | None = None,
     admin_id: UUID | None = None,
+    engine: str = "cottendns",
 ) -> TunnelEntry | None:
-    """Give the server these names (none: no tunnel). A new tunnel gets a new
-    key unless one is given (moving an existing tunnel here keeps its key, so
-    apps that hold it keep working). None when there is no such server."""
+    """Give the server these names for this engine (none: no such tunnel). A
+    new tunnel gets a new key unless one is given (moving an existing tunnel
+    here keeps its key, so apps that hold it keep working). None when there is
+    no such server."""
+
+    if engine not in ENGINES:
+        raise ValueError(f"unknown DNS tunnel engine: {engine}")
 
     async with session_factory() as session:
         server = await session.get(VPNServer, server_id)
         if server is None:
             return None
         tunnel = await session.scalar(
-            select(DnsTunnel).where(DnsTunnel.vpn_server_id == server_id).with_for_update()
+            select(DnsTunnel)
+            .where(DnsTunnel.vpn_server_id == server_id, DnsTunnel.engine == engine)
+            .with_for_update()
         )
         if not domains:
-            await session.execute(delete(DnsTunnel).where(DnsTunnel.vpn_server_id == server_id))
+            await session.execute(
+                delete(DnsTunnel).where(
+                    DnsTunnel.vpn_server_id == server_id, DnsTunnel.engine == engine
+                )
+            )
             reason = "dns_tunnel_removed"
         elif tunnel is None:
             tunnel = DnsTunnel(
-                vpn_server_id=server_id, domains=domains, key=key or secrets.token_hex(16)
+                vpn_server_id=server_id,
+                domains=domains,
+                key=key or new_key(engine),
+                engine=engine,
             )
             session.add(tunnel)
             reason = "dns_tunnel_set"
@@ -137,12 +192,14 @@ async def set_tunnel(
             server.public_host,
             list(domains),
             tunnel.key if domains and tunnel else "",
+            engine,
         )
 
 
-def default_name(settings: Settings, taken: Collection[str]) -> str | None:
+def default_name(settings: Settings, taken: Collection[str], letter: str = "t") -> str | None:
     """The first free tN beside the API's name (api.example.org: t1.example.org,
-    then t2...), or None when the API's name gives no zone to put it in. Short
+    then t2...; sN for StormDNS, rN for Soar), or None when the API's name gives
+    no zone to put it in. Short
     on purpose: the client fits its data in what the name leaves of a query,
     and a longer name (t-netherlands...) left it no room to send."""
 
@@ -151,36 +208,44 @@ def default_name(settings: Settings, taken: Collection[str]) -> str | None:
         return None
     zone = host.split(".", 1)[1]
     number = 1
-    while f"t{number}.{zone}" in taken:
+    while f"{letter}{number}.{zone}" in taken:
         number += 1
     try:
-        return clean_names([f"t{number}.{zone}"])[0]
+        return clean_names([f"{letter}{number}.{zone}"])[0]
     except ValueError:
         return None
 
 
 async def give_default(
     session_factory: SessionFactory, settings: Settings, server_id: UUID
-) -> TunnelEntry | None:
-    """A new server's own DNS tunnel, so it offers every protocol from the
-    start: when the deployment gives one (panel Settings, or
+) -> list[TunnelEntry]:
+    """A new server's own DNS tunnels, one per engine, so it offers every
+    protocol from the start: when the deployment gives them (panel Settings, or
     NEBULA_NEW_SERVER_DNS_TUNNEL) and the server has none. Only where a server
     first appears (enrollment, the first install): a tunnel an administrator
     removed later stays removed."""
 
     async with session_factory() as session:
         if not (await deployment_settings.read(session, settings)).new_server_dns_tunnel:
-            return None
+            return []
         server = await session.get(VPNServer, server_id)
         if server is None:
-            return None
+            return []
     tunnels = await list_tunnels(session_factory)
     if any(e.server_id == server_id for e in tunnels):
-        return None
-    name = default_name(settings, {d for e in tunnels for d in e.domains})
-    if name is None:
-        return None
-    return await set_tunnel(session_factory, server_id=server_id, domains=[name])
+        return []
+    taken = {d for e in tunnels for d in e.domains}
+    given: list[TunnelEntry] = []
+    for engine, letter in ENGINES.items():
+        name = default_name(settings, taken, letter)
+        if name is None:
+            return given
+        entry = await set_tunnel(
+            session_factory, server_id=server_id, domains=[name], engine=engine
+        )
+        if entry is not None:
+            given.append(entry)
+    return given
 
 
 async def push(
@@ -190,12 +255,20 @@ async def push(
 
     async with session_factory() as session:
         server = await session.get(VPNServer, server_id)
-        tunnel = await session.scalar(select(DnsTunnel).where(DnsTunnel.vpn_server_id == server_id))
+        rows = await session.scalars(select(DnsTunnel).where(DnsTunnel.vpn_server_id == server_id))
+        by_engine = {tunnel.engine: tunnel for tunnel in rows}
         if server is None:
             return False
         host, port = server.agent_host, server.agent_port
+    cotten = by_engine.get("cottendns")
     request = SetDnsTunnelRequest(
-        domains=list(tunnel.domains) if tunnel else [], key=tunnel.key if tunnel else ""
+        domains=list(cotten.domains) if cotten else [],
+        key=cotten.key if cotten else "",
+        engines=[
+            EngineTunnel(engine=engine, domains=list(tunnel.domains), key=tunnel.key)
+            for engine, tunnel in sorted(by_engine.items())
+            if engine != "cottendns"
+        ],
     )
     try:
         async with builder(host, port) as agent:
