@@ -271,18 +271,22 @@ Future<bool> knockTls(String gateway, String sni, Duration timeout) async {
 }
 
 /// The MASQUE server name to use: [current] (the last that worked) first,
-/// then [masqueSniCandidates], all tried at once; the first in that order
-/// whose handshake completes, or null if none does.
+/// then [masqueSniCandidates], leaving out [skip] (names that carried
+/// nothing on this connect), all tried at once; the first in that order
+/// whose handshake completes, or null if none does. A handshake that
+/// completes is not proof: some names are cut only after it, which the
+/// connect finds out from the traffic and then skips that name.
 Future<String?> firstPassingSni(
   String gateway,
   String current, {
+  Set<String> skip = const <String>{},
   Duration timeout = const Duration(seconds: 3),
   SniKnock knock = knockTls,
 }) async {
   final List<String> names = <String>[
     current,
     ...masqueSniCandidates.where((String n) => n != current),
-  ];
+  ].where((String n) => !skip.contains(n)).toList();
   final List<bool> passed = await Future.wait(<Future<bool>>[
     for (final String name in names) knock(gateway, name, timeout),
   ]);

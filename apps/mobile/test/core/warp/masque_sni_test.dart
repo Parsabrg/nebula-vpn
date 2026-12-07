@@ -31,6 +31,22 @@ void main() {
     );
   });
 
+  test('names that carried nothing on this connect are skipped', () async {
+    expect(
+      await firstPassingSni(
+        '1.2.3.4:443',
+        'www.cloudflare.com',
+        skip: <String>{'www.cloudflare.com', 'chatgpt.com'},
+        knock: passing(<String>{
+          'www.cloudflare.com',
+          'chatgpt.com',
+          'claude.ai',
+        }),
+      ),
+      'claude.ai',
+    );
+  });
+
   test('nothing passing changes nothing', () async {
     expect(
       await firstPassingSni(
