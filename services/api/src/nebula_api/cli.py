@@ -1022,9 +1022,9 @@ async def run_set_dns_tunnel(
         print(f"set-dns-tunnel: the key file does not hold a {engine} key", file=sys.stderr)
         return 2
     settings = Settings()
-    engine = _build_engine(settings)
+    db = _build_engine(settings)
     try:
-        sessions = create_session_factory(engine)
+        sessions = create_session_factory(db)
         async with sessions() as session:
             server_id = await session.scalar(
                 select(VPNServer.id).where(VPNServer.code == server_code)
@@ -1040,11 +1040,9 @@ async def run_set_dns_tunnel(
             names = [name for entry in given for name in entry.domains]
         else:
             await set_tunnel(sessions, server_id=server_id, domains=names, key=key, engine=engine)
-        applied = await push_dns_tunnel(
-            sessions, _agents_keeping_counters(settings, engine), server_id
-        )
+        applied = await push_dns_tunnel(sessions, _agents_keeping_counters(settings, db), server_id)
     finally:
-        await engine.dispose()
+        await db.dispose()
     what = ", ".join(names) or "no DNS tunnel"
     print(f"{server_code}: {what}" + ("" if applied else " (its agent is told at the next sweep)"))
     return 0

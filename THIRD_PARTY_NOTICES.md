@@ -23,6 +23,8 @@ aggregate and each keeps its own terms.
 | AndroidLibXrayLite (`libv2ray.aar`, `libgojni.so`) | Android | LGPL-3.0 | 2dust/AndroidLibXrayLite; Xray-core underneath. |
 | Hysteria | all (`hysteria`, `libhysteria.so`) | MIT | apernet/hysteria |
 | CottenDNS client (DNS tunnel, plan 10) | Android (`libcottendns_client.so`), with its Iran resolver list | MIT, bundling quic-go (MIT), QPACK (MIT) and SOAR (Apache-2.0); all four notices in `cottendns.txt` | WhiteDNS/CottenDNS |
+| StormDNS client (DNS tunnel engine) | Android (`libstormdns_client.so`) | MIT, bundling BurntSushi/toml (MIT), klauspost/compress, pierrec/lz4 and golang.org/x (BSD-3-Clause); all notices in `stormdns.txt` | NullRoute1970/StormDNS, release archives pinned by digest in `vendor_plugin.py` |
+| Soar (DNS tunnel engine) | Android (`libnebula_soar.so`) | Apache-2.0, with golang.org/x/crypto (BSD-3-Clause); notices in `soar.txt` | getlantern/soar v0.2.6 as a library inside Nebula's own bridge (`services/soar-bridge`, GPL-3.0), built by the `soar-bridge` workflow and pinned by digest |
 | Aether (Cloudflare WARP client) | Android (`libaether.so`), Windows (`aether.exe`), Linux (`aether`, the static musl build) | AGPL-3.0, its bundled crates' notices in `aether-third-party.txt` | patterniha/Aether v2.4.0, the release binary pinned by digest in `vendor_plugin.py` and the desktop vendor scripts; run as a separate program. AGPL-3.0 and GPL-3.0 may be combined (GPL-3.0 section 13); its source is the tagged release. |
 | Psiphon tunnel core ("Leave outside Iran") | Android (`libpsiphon.so`), Windows (`psiphon-tunnel-core.exe`), Linux (`psiphon-tunnel-core`) | GPL-3.0, its Go modules' notices in `psiphon-third-party.txt` | Psiphon-Labs/psiphon-tunnel-core, as built and shipped inside the Aether v2.4.0 release archives (same digests); started by Aether as a separate program |
 | TLS fingerprint presets (`warp_settings.dart`) | all | GPL-3.0 | Ported from patterniha/PattNG's `AetherFingerprint`. |
@@ -65,6 +67,9 @@ proprietary component.
 | Admin panel fonts (served from `apps/admin/public/fonts`) | Geist, Geist Mono, Material Icons Outlined | Geist: SIL OFL 1.1 (`OFL.txt` beside them); Material Icons: Apache-2.0 (Google) |
 | AdGuard Home (self-hosted resolver image) | 1 | GPL-3.0 |
 | CottenDNS server (DNS tunnel, plan 10; github.com/WhiteDNS/CottenDNS, released binary) | 1, bundling quic-go, QPACK and SOAR | CottenDNS: MIT (Amin Mahmoudi, NullRoute1970, tajirax; MasterDnsVPN -> StormDNS -> CottenDNS); quic-go: MIT; QPACK: MIT; SOAR: Apache-2.0. The licence files ship with the binary in `/usr/local/share/doc/nebula-cottendns/` |
+| StormDNS server (DNS tunnel engine; github.com/NullRoute1970/StormDNS, released binary) | 1 | MIT; bundles BurntSushi/toml (MIT), klauspost/compress, pierrec/lz4 and golang.org/x (BSD-3-Clause). Downloaded from upstream's release by `install.sh`, pinned by digest |
+| Soar bridge (`services/soar-bridge`, Nebula's own code) | 1 | GPL-3.0 (Nebula), using getlantern/soar (Apache-2.0) and golang.org/x/crypto (BSD-3-Clause); `LICENSE-soar` ships in the release beside the binaries |
+| CottenRouter (DNS router on port 53; github.com/TaJirax/CottenRouter, released binary) | 1 | MIT. Downloaded from upstream's release by `install.sh`, pinned by digest |
 
 LGPL-3.0 and CC-BY-4.0 are compatible with GPL-3.0; CC-BY-4.0 needs the
 attribution kept, which `caniuse-lite` carries in its own package.

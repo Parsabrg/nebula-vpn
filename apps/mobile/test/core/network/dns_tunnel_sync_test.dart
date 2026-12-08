@@ -106,6 +106,43 @@ void main() {
     expect(saved.single.key, old.single.key);
   });
 
+  test('every engine from `engines`; CottenDNS by default', () {
+    final List<DnsTunnelDetails> tunnels = DnsTunnelDetails.listFromJson(
+      <String, dynamic>{
+        'tunnels': <Object>[],
+        'engines': <Object>[
+          <String, dynamic>{
+            'domains': <String>['t.example.test'],
+            'key': '0123456789abcdef0123456789abcdef',
+            'encryption_method': 5,
+            'server_code': 'study-lab-1',
+          },
+          <String, dynamic>{
+            'domains': <String>['r.example.test'],
+            'key': 'cHVibGljLWtleS1mb3ItdGVzdGluZy0wMDAwMDAwMDA=',
+            'encryption_method': 0,
+            'server_code': 'study-lab-1',
+            'engine': 'soar',
+          },
+        ],
+      },
+    );
+    expect(tunnels.map((DnsTunnelDetails t) => t.engine), <String>[
+      'cottendns',
+      'soar',
+    ]);
+    expect(dnsTunnelFor(tunnels, 'study-lab-1')!.engine, 'cottendns');
+    expect(
+      dnsTunnelFor(tunnels, 'study-lab-1', 'soar')!.domains.single,
+      'r.example.test',
+    );
+    expect(dnsTunnelFor(tunnels, null, 'stormdns'), isNull);
+    final List<DnsTunnelDetails> saved = DnsTunnelDetails.listFromJson(
+      jsonDecode(jsonEncode(DnsTunnelDetails.listToJson(tunnels))),
+    );
+    expect(saved.last.engine, 'soar');
+  });
+
   test('a server without a tunnel (404) clears the stored copy', () async {
     final InMemoryDnsTunnelStore store = InMemoryDnsTunnelStore()
       ..tunnels = DnsTunnelDetails.listFromJson(_served);

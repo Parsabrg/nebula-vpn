@@ -376,8 +376,10 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         title: text.dnsTunnelFamily,
         subtitle: text.dnsTunnelFamilyEngines(
           engines
-              .map((AvailableProfile p) =>
-                  kDnsTunnelEngineName[dnsTunnelEngineOf(p.code)]!)
+              .map(
+                (AvailableProfile p) =>
+                    kDnsTunnelEngineName[dnsTunnelEngineOf(p.code)]!,
+              )
               .join(', '),
         ),
         toggled: open,

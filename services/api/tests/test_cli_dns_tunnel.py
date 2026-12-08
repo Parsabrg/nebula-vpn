@@ -65,6 +65,7 @@ def test_set_saves_pushes_and_says_so(
         "server_id": SERVER,
         "domains": ["t1.example.org", "b.example.eu"],
         "key": "a" * 32,
+        "engine": "cottendns",
     }
     assert "told at the next sweep" in capsys.readouterr().out
     engine.dispose.assert_awaited_once()

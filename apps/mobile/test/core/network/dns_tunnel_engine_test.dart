@@ -152,4 +152,76 @@ void main() {
       '1.1.1.1:53\n2.144.2.44',
     );
   });
+
+  test('each engine its own profile, only where the build carries it', () {
+    const DnsTunnelDetails storm = DnsTunnelDetails(
+      domains: <String>['s.example.test'],
+      key: '0123456789abcdef0123456789abcdef',
+      encryptionMethod: 5,
+      serverCode: 'study-lab-1',
+      engine: 'stormdns',
+    );
+    const DnsTunnelDetails soar = DnsTunnelDetails(
+      domains: <String>['r.example.test'],
+      key: 'cHVibGljLWtleS1mb3ItdGVzdGluZy0wMDAwMDAwMDA=',
+      encryptionMethod: 0,
+      serverCode: 'study-lab-1',
+      engine: 'soar',
+    );
+    List<String> codes(Set<String> engines) => withDnsTunnelProfile(
+      <AvailableServer>[
+        AvailableServer(
+          code: 'study-lab-1',
+          displayName: 'germany',
+          publicHost: 'h',
+          profiles: <AvailableProfile>[profile('vless-enc')],
+        ),
+      ],
+      <DnsTunnelDetails>[soar, _details, storm],
+      engines: engines,
+    ).single.profiles.map((AvailableProfile p) => p.code).toList();
+
+    expect(codes(kDnsTunnelProfileByEngine.keys.toSet()), <String>[
+      'vless-enc',
+      kDnsTunnelProfileCode,
+      'vless-enc-dns-storm',
+      'vless-enc-dns-soar',
+    ]);
+    expect(codes(<String>{'cottendns'}), <String>[
+      'vless-enc',
+      kDnsTunnelProfileCode,
+    ]);
+    for (final String code in kDnsTunnelProfileByEngine.values) {
+      expect(isDnsTunnelProfile(code), isTrue);
+      expect(credentialProfileCode(code), 'vless-enc');
+    }
+    expect(isDnsTunnelProfile('vless-enc'), isFalse);
+    expect(dnsTunnelEngineOf('vless-enc-dns-soar'), 'soar');
+
+    final Map<String, Object> stormLaunch = dnsTunnelLaunch(storm, 41000);
+    expect(stormLaunch['binary'], 'libstormdns_client.so');
+    expect(stormLaunch['args'], <String>[
+      '-config',
+      '{config}',
+      '-resolvers',
+      '{resolvers}',
+    ]);
+    expect(stormLaunch['config'], contains('LISTEN_PORT = 41000'));
+    expect(stormLaunch['config'], contains('DOMAINS = ["s.example.test"]'));
+    expect(stormLaunch['config'], contains('LOG_TO_FILE = false'));
+
+    final Map<String, Object> soarLaunch = dnsTunnelLaunch(soar, 41001);
+    expect(soarLaunch['binary'], 'libnebula_soar.so');
+    expect(
+      soarLaunch['args'],
+      containsAllInOrder(<String>[
+        '-zone',
+        'r.example.test',
+        '-pubkey',
+        soar.key,
+        '-listen',
+        '127.0.0.1:41001',
+      ]),
+    );
+  });
 }
