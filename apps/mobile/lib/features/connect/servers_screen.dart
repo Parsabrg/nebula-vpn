@@ -10,6 +10,7 @@ import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
+import '../../core/theme/look.dart';
 import '../../core/theme/new_layout.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
@@ -181,6 +182,22 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
           : '${state.profileLabel(best.key)} · ${delayLabel(text, best.value)}';
     }
 
+    // "Germany right now · 42 ms": the quickest place at the last test.
+    String? quickestNow() {
+      AvailableServer? best;
+      int bestMs = 1 << 30;
+      for (final AvailableServer s in state.servers.where(fastestCandidate)) {
+        final int? ms = latency.forServer(s.code)?.milliseconds;
+        if (ms != null && ms < bestMs) {
+          best = s;
+          bestMs = ms;
+        }
+      }
+      return best == null
+          ? null
+          : text.serversFastestNow(labels[best.code]!.title, bestMs);
+    }
+
     Widget row(AvailableServer candidate) => _PlaceRow(
       result: lastResult(candidate),
       server: candidate,
@@ -247,6 +264,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
           _FastestCard(
             selected: fastest,
             onTap: kNewLayout ? () => _connectTo(null) : _pickFastest,
+            note: kNewLayout ? quickestNow() : null,
           ),
         ],
         if (state.servers.length >= _searchFrom) ...<Widget>[
@@ -393,6 +411,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                         text,
                         state.delaysFor(server.code)[profile.code],
                       ),
+                      delay: state.delaysFor(server.code)[profile.code],
                       selected: profile.code == profileCode,
                       onTap: () => setState(() => _profileCode = profile.code),
                     ),
@@ -428,76 +447,91 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
 
 /// The large choice on top: let the app pick the server and protocol.
 class _FastestCard extends StatelessWidget {
-  const _FastestCard({required this.selected, required this.onTap});
+  const _FastestCard({required this.selected, required this.onTap, this.note});
 
   final bool selected;
   final VoidCallback onTap;
+
+  /// Replaces the explanation once a test has said which place leads.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
     final AppText text = AppText.of(context);
     final NebulaPalette p = context.palette;
     final BorderRadius radius = BorderRadius.circular(p.radiusMd);
+    final bool glass = kNewLayout && p.look == NebulaLook.glass;
     return NebulaPressable(
       onTap: onTap,
       selected: selected,
       borderRadius: radius,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-        constraints: const BoxConstraints(minHeight: 76),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: selected ? p.blue.withValues(alpha: 0.14) : p.surface,
-          borderRadius: radius,
-          border: Border.all(
-            color: selected ? p.blue : p.hairline,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: <Widget>[
-            ExcludeSemantics(
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: p.blue,
-                  shape: BoxShape.circle,
+      child: _GlassIf(
+        glass: glass,
+        radius: p.radiusMd,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          constraints: const BoxConstraints(minHeight: 76),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: glass
+              ? BoxDecoration(
+                  borderRadius: radius,
+                  border: selected
+                      ? Border.all(color: p.blue.withValues(alpha: 0.6))
+                      : null,
+                )
+              : BoxDecoration(
+                  color: selected ? p.blue.withValues(alpha: 0.14) : p.surface,
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: selected ? p.blue : p.hairline,
+                    width: selected ? 1.5 : 1,
+                  ),
                 ),
-                child: Icon(Icons.bolt, color: p.onAccent, size: 22),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    text.serversFastest,
-                    style: TextStyle(
-                      fontSize: 17,
-                      height: 22 / 17,
-                      fontWeight: FontWeight.w600,
-                      color: p.textPrimary,
-                    ),
+          child: Row(
+            children: <Widget>[
+              ExcludeSemantics(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: p.blue,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    text.serversFastestNote,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 18 / 13,
-                      color: p.textMuted,
-                    ),
-                  ),
-                ],
+                  child: Icon(Icons.bolt, color: p.onAccent, size: 22),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            _Check(selected: selected),
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      text.serversFastest,
+                      style: TextStyle(
+                        fontSize: 17,
+                        height: 22 / 17,
+                        fontWeight: FontWeight.w600,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      note ?? text.serversFastestNote,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 18 / 13,
+                        color: p.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _Check(selected: selected),
+            ],
+          ),
         ),
       ),
     );
@@ -547,9 +581,12 @@ class _PlaceRow extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (reading != null) _Latency(reading!),
-          const SizedBox(width: 12),
-          _Check(selected: selected),
+          if (reading != null)
+            kNewLayout ? _LatencyDot(reading!) : _Latency(reading!),
+          if (!kNewLayout) ...<Widget>[
+            const SizedBox(width: 12),
+            _Check(selected: selected),
+          ],
         ],
       ),
     );
@@ -666,8 +703,6 @@ class _NoMatch extends StatelessWidget {
   );
 }
 
-/// A protocol's last test result, as v2ray shows it: the delay in
-/// milliseconds, or -1 ms when no answer came back. Null before a test.
 /// A protocol's last test, in words: "42 ms · 48 Mbit/s"; null while testing.
 String? delayLabel(AppText text, ProtocolDelay? delay) {
   if (delay == null || delay.outcome == DelayOutcome.testing) {
@@ -691,22 +726,51 @@ class _ProtocolRow extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.subtitle,
+    this.delay,
   });
 
   final String code;
   final String title;
   final String? subtitle;
+
+  /// The last test, for the dot's colour.
+  final ProtocolDelay? delay;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final NebulaPalette p = context.palette;
+    if (kNewLayout) {
+      // The last test on the row, as on the mock-up: a dot that says
+      // whether it answered, and the figures.
+      return NebulaRow(
+        title: title,
+        selected: selected,
+        onTap: onTap,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (subtitle != null) ...<Widget>[
+              _Dot(color: (delay?.milliseconds ?? -1) > 0 ? p.ok : p.red),
+              const SizedBox(width: 8),
+              Text(
+                subtitle!,
+                style: TextStyle(fontSize: 13, color: p.textMuted),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Radio<String>(value: code, activeColor: p.blue),
+          ],
+        ),
+      );
+    }
     return NebulaRow(
       title: title,
       subtitle: subtitle,
       selected: selected,
       onTap: onTap,
-      trailing: Radio<String>(value: code, activeColor: context.palette.blue),
+      trailing: Radio<String>(value: code, activeColor: p.blue),
     );
   }
 }
@@ -795,6 +859,81 @@ class _RemoveFailed extends ConsumerWidget {
           await ref.read(devicesControllerProvider.notifier).load();
         },
       ),
+    );
+  }
+}
+
+/// A glass panel round [child] on the new layout's Liquid glass.
+class _GlassIf extends StatelessWidget {
+  const _GlassIf({
+    required this.glass,
+    required this.radius,
+    required this.child,
+  });
+
+  final bool glass;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      glass ? NebulaPanel(radius: radius, child: child) : child;
+}
+
+/// A small status dot with a soft glow, as on the mock-up.
+class _Dot extends StatelessWidget {
+  const _Dot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        boxShadow: <BoxShadow>[
+          BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 8),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The new layout's latency: a dot (green quick, amber slow, red no
+/// answer) and the figure.
+class _LatencyDot extends StatelessWidget {
+  const _LatencyDot(this.reading);
+
+  final ServerLatency reading;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppText text = AppText.of(context);
+    final NebulaPalette p = context.palette;
+    final int? ms = reading.milliseconds;
+    final bool answered = reading.status == LatencyStatus.reachable;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        _Dot(
+          color: !answered || ms == null
+              ? p.red
+              : ms < 150
+              ? p.ok
+              : p.amber,
+        ),
+        const SizedBox(width: 8),
+        Text(
+          reading.label(text),
+          style: TextStyle(
+            fontSize: 13,
+            color: answered ? p.textPrimary : p.textMuted,
+          ),
+        ),
+      ],
     );
   }
 }

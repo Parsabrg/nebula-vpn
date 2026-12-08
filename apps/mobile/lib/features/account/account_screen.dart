@@ -151,6 +151,16 @@ class _Details extends ConsumerWidget {
         : formatLongDate(context, account.expiresAt!);
     final bool healthy = account.state == 'active' && !expired;
 
+    if (kNewLayout) {
+      return _NewAccount(
+        account: account,
+        status: '${_stateLabel(text, account.state)} · $until',
+        healthy: healthy,
+        expired: expired,
+        update: update,
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -160,63 +170,7 @@ class _Details extends ConsumerWidget {
           healthy: healthy,
           account: account,
         ),
-        if (kNewLayout) ...<Widget>[
-          if (update != null) ...<Widget>[
-            const SizedBox(height: 16),
-            NebulaRowGroup(
-              children: <Widget>[
-                NebulaRow(
-                  icon: Icons.system_update_outlined,
-                  title: text.rowUpdate,
-                  subtitle: text.updateAvailable(update.version),
-                  subtitleColor: palette.blueText,
-                  trailing: NebulaRowTrailing.chevron(context),
-                  onTap: () => offerUpdate(context, ref, update),
-                ),
-              ],
-            ),
-          ],
-          if (expired) ...<Widget>[
-            const SizedBox(height: 16),
-            NebulaNotice(
-              text: text.accessExpired,
-              kind: NebulaNoticeKind.warning,
-            ),
-          ],
-          const SizedBox(height: 16),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaRow(
-                icon: Icons.link,
-                title: text.rowSubscriptionLink,
-                subtitle: text.subscriptionTitle,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => showSubscriptionLink(context, ref),
-              ),
-              NebulaRow(
-                icon: Icons.tune,
-                title: text.rowSettings,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => context.push(RoutePaths.homeSettings),
-              ),
-              NebulaRow(
-                icon: Icons.shield_outlined,
-                title: text.sectionDetails,
-                subtitle: text.accountDetailsMeta,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (BuildContext context) =>
-                        _AccountDetailsPage(account: account),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          const _SignOutButton(),
-          const SizedBox(height: 8),
-        ] else ...<Widget>[
+        ...<Widget>[
           NebulaSectionLabel(text.sectionDetails),
           NebulaRowGroup(
             children: <Widget>[
@@ -720,6 +674,279 @@ class _SignOutButton extends ConsumerWidget {
             .disconnectBeforeSignOut();
         await ref.read(authNotifierProvider.notifier).logout();
       },
+    );
+  }
+}
+
+/// The new layout's Account, as on the mock-up: who and the status in one
+/// card (a tap opens the details), usage as two tiles, the ways to use the
+/// account elsewhere, then Sign out and Delete account at the bottom.
+/// Settings is the gear in the header.
+class _NewAccount extends ConsumerWidget {
+  const _NewAccount({
+    required this.account,
+    required this.status,
+    required this.healthy,
+    required this.expired,
+    required this.update,
+  });
+
+  final AccountSummary account;
+  final String status;
+  final bool healthy;
+  final bool expired;
+  final AvailableUpdate? update;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppText text = AppText.of(context);
+    final NebulaPalette p = context.palette;
+    final String title = account.username ?? account.email;
+    final bool metered = account.isMetered;
+    final bool exhausted = metered && (account.remainingBytes ?? 0) == 0;
+    final TextStyle label = TextStyle(fontSize: 13, color: p.textMuted);
+    final TextStyle big = TextStyle(
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.4,
+      color: exhausted ? p.amberText : p.textMax,
+    );
+
+    Widget tile({
+      required IconData icon,
+      required String name,
+      required String value,
+      String? note,
+      double? fraction,
+    }) => Expanded(
+      child: NebulaPanel(
+        radius: p.radiusLg,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(icon, size: 16, color: p.blueText),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: label,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              maxLines: 1,
+              textDirection: TextDirection.ltr,
+              overflow: TextOverflow.ellipsis,
+              style: big,
+            ),
+            if (note != null) ...<Widget>[
+              const SizedBox(height: 2),
+              Text(
+                note,
+                style: exhausted ? label.copyWith(color: p.amberText) : label,
+              ),
+            ],
+            if (fraction != null) ...<Widget>[
+              const SizedBox(height: 10),
+              NebulaUsageMeter(
+                fraction: fraction.clamp(0, 1).toDouble(),
+                color: exhausted ? p.amber : p.blue,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const SizedBox(height: 8),
+        NebulaPanel(
+          radius: p.radiusLg,
+          child: NebulaPressable(
+            borderRadius: BorderRadius.circular(p.radiusLg),
+            semanticLabel: '$title, $status',
+            excludeChildSemantics: true,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext context) =>
+                    _AccountDetailsPage(account: account),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 52,
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          Color.lerp(p.blue, Colors.white, 0.18)!,
+                          p.blue,
+                        ],
+                      ),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: p.blue.withValues(alpha: 0.45),
+                          blurRadius: 18,
+                          spreadRadius: -4,
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      title.isEmpty
+                          ? '?'
+                          : title.characters.first.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: p.onAccent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: p.textMax,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: <Widget>[
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: healthy ? p.ok : p.amber,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                status,
+                                overflow: TextOverflow.ellipsis,
+                                style: label,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: p.textMuted),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              tile(
+                icon: Icons.download_outlined,
+                name: text.accountData,
+                value: formatBytes(
+                  metered ? account.remainingBytes ?? 0 : account.lifetimeBytes,
+                ),
+                note: !metered
+                    ? text.usedNoLimit
+                    : exhausted
+                    ? text.quotaNothingLeft
+                    : text.quotaLeft,
+                fraction: metered ? account.usedFraction ?? 0 : null,
+              ),
+              const SizedBox(width: 12),
+              tile(
+                icon: Icons.devices_outlined,
+                name: text.tabDevices,
+                value: '${account.devicesInUse} / ${account.deviceLimit}',
+                fraction: account.deviceLimit <= 0
+                    ? 0
+                    : account.devicesInUse / account.deviceLimit,
+              ),
+            ],
+          ),
+        ),
+        if (update != null) ...<Widget>[
+          const SizedBox(height: 16),
+          NebulaRowGroup(
+            children: <Widget>[
+              NebulaRow(
+                icon: Icons.system_update_outlined,
+                title: text.rowUpdate,
+                subtitle: text.updateAvailable(update!.version),
+                subtitleColor: p.blueText,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => offerUpdate(context, ref, update!),
+              ),
+            ],
+          ),
+        ],
+        if (expired) ...<Widget>[
+          const SizedBox(height: 16),
+          NebulaNotice(
+            text: text.accessExpired,
+            kind: NebulaNoticeKind.warning,
+          ),
+        ],
+        NebulaSectionLabel(text.accountUseElsewhere),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaRow(
+              icon: Icons.link,
+              title: text.subscriptionTitle,
+              subtitle: 'v2rayNG, Streisand, Hiddify',
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: () => showSubscriptionLink(context, ref),
+            ),
+            NebulaRow(
+              icon: Icons.key_outlined,
+              title: text.rowPassword,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: () => context.push(RoutePaths.homeChangePassword),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const _SignOutButton(),
+        const SizedBox(height: 8),
+        Center(
+          child: TextButton(
+            onPressed: () => context.push(RoutePaths.homeDeleteAccount),
+            child: Text(
+              text.deleteAccountRow,
+              style: TextStyle(fontSize: 14, color: p.redText),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 }

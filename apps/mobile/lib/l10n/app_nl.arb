@@ -643,5 +643,27 @@
   "warpExitCountryNote": "Automatisch maakt het vaakst verbinding. Een land waar Psiphon nu geen server heeft, maakt geen verbinding.",
   "warpExitNow": "Uitgang",
   "legalDocuments": "Privacy, voorwaarden en licenties",
-  "accountDetailsMeta": "E-mail, wachtwoord, account verwijderen"
+  "accountDetailsMeta": "E-mail, wachtwoord, account verwijderen",
+
+  "ringTapToConnect": "tik om te verbinden",
+  "ringTapToDisconnect": "tik om te verbreken",
+
+  "serversFastestNow": "{place} nu · {ms} ms",
+
+  "accountUseElsewhere": "Elders gebruiken",
+
+  "settingsMore": "Meer",
+  "settingsMoreMeta": "opstarten, DNS, taal",
+
+  "rowRoundTrip": "Retourtijd",
+  "rowSpeed": "Snelheid",
+  "rowData": "Data",
+
+  "linksPaste": "Plakken",
+  "linksPasteMeta": "een abonnement of een vless://-, ss://-, hy2://-link",
+  "linksScan": "Scannen",
+  "linksScanMeta": "een QR-code",
+  "linksNothing": "Geen link gevonden om toe te voegen.",
+  "linksSingle": "Losse configuraties",
+  "linksRefreshAll": "Alles vernieuwen"
 }

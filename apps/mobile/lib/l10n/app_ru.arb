@@ -643,5 +643,27 @@
   "warpExitCountryNote": "Автоматический выбор подключается чаще всего. Страна, где у Psiphon сейчас нет сервера, не подключится.",
   "warpExitNow": "Выход",
   "legalDocuments": "Конфиденциальность, условия и лицензии",
-  "accountDetailsMeta": "Почта, пароль, удаление аккаунта"
+  "accountDetailsMeta": "Почта, пароль, удаление аккаунта",
+
+  "ringTapToConnect": "нажмите, чтобы подключиться",
+  "ringTapToDisconnect": "нажмите, чтобы отключиться",
+
+  "serversFastestNow": "{place} сейчас · {ms} мс",
+
+  "accountUseElsewhere": "Использовать в другом месте",
+
+  "settingsMore": "Ещё",
+  "settingsMoreMeta": "запуск, DNS, язык",
+
+  "rowRoundTrip": "Задержка",
+  "rowSpeed": "Скорость",
+  "rowData": "Данные",
+
+  "linksPaste": "Вставить",
+  "linksPasteMeta": "подписка или ссылка vless://, ss://, hy2://",
+  "linksScan": "Сканировать",
+  "linksScanMeta": "QR-код",
+  "linksNothing": "Не найдено ссылки для добавления.",
+  "linksSingle": "Отдельные конфигурации",
+  "linksRefreshAll": "Обновить все"
 }

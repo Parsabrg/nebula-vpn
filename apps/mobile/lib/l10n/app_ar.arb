@@ -643,5 +643,27 @@
   "warpExitCountryNote": "الوضع التلقائي يتصل في أغلب الأحيان. البلد الذي ليس لدى Psiphon خادم فيه حاليًا لا يتصل.",
   "warpExitNow": "الخروج",
   "legalDocuments": "الخصوصية والشروط والتراخيص",
-  "accountDetailsMeta": "البريد، كلمة المرور، حذف الحساب"
+  "accountDetailsMeta": "البريد، كلمة المرور، حذف الحساب",
+
+  "ringTapToConnect": "انقر للاتصال",
+  "ringTapToDisconnect": "انقر لقطع الاتصال",
+
+  "serversFastestNow": "{place} الآن · {ms} ms",
+
+  "accountUseElsewhere": "استخدمه في مكان آخر",
+
+  "settingsMore": "المزيد",
+  "settingsMoreMeta": "التشغيل، DNS، اللغة",
+
+  "rowRoundTrip": "زمن الذهاب والإياب",
+  "rowSpeed": "السرعة",
+  "rowData": "البيانات",
+
+  "linksPaste": "لصق",
+  "linksPasteMeta": "اشتراك أو رابط vless:// أو ss:// أو hy2://",
+  "linksScan": "مسح",
+  "linksScanMeta": "رمز QR",
+  "linksNothing": "لم يُعثر على رابط لإضافته.",
+  "linksSingle": "إعدادات مفردة",
+  "linksRefreshAll": "تحديث الكل"
 }

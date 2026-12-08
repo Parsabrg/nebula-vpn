@@ -62,9 +62,29 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
       }
     });
 
+    final AccountSummary? account = state.account;
     return NebulaPage(
       title: text.tabDevices,
       showBack: false,
+      // The new layout's count beside the title, as on the mock-up.
+      trailing: kNewLayout && account != null
+          ? NebulaPanel(
+              radius: 999,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              child: Text(
+                '${account.devicesInUse} / ${account.deviceLimit}',
+                semanticsLabel: text.devicesOfLimit(
+                  account.devicesInUse,
+                  account.deviceLimit,
+                ),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.palette.textMuted,
+                ),
+              ),
+            )
+          : null,
       children: _body(context, state),
     );
   }
@@ -192,26 +212,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
     }.join(', ');
 
     return <Widget>[
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: NebulaPanel(
-          radius: 999,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          child: Text(
-            '${account.devicesInUse} / ${account.deviceLimit}',
-            semanticsLabel: text.devicesOfLimit(
-              account.devicesInUse,
-              account.deviceLimit,
-            ),
-            style: TextStyle(
-              fontFamily: 'GeistMono',
-              fontSize: 13,
-              color: p.textMuted,
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
       if (mine != null)
         NebulaPanel(
           radius: p.radiusLg,
@@ -278,13 +279,28 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
                   formatShortDate(context, device.registeredAt),
                 ].join(' · '),
                 onTap: () => _renameDevice(context, ref, device),
-                trailing: state.revokingDeviceId == device.id
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (placeOfDevice(device) case final ServerPlace place)
+                      PlaceFlags(
+                        exit: place.country,
+                        via: place.via,
+                        width: 22,
+                      ),
+                    if (state.revokingDeviceId == device.id)
+                      const Padding(
+                        padding: EdgeInsets.all(13),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
                       )
-                    : _DeviceMenu(device: device),
+                    else
+                      _DeviceMenu(device: device),
+                  ],
+                ),
               ),
           ],
         ),

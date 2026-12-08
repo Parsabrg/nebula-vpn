@@ -647,5 +647,27 @@
   "warpExitCountryNote": "حالت خودکار بیشتر از همه وصل می‌شود. کشوری که Psiphon فعلاً در آن سروری ندارد وصل نمی‌شود.",
   "warpExitNow": "خروجی",
   "legalDocuments": "حریم خصوصی، شرایط و مجوزها",
-  "accountDetailsMeta": "ایمیل، رمز عبور، حذف حساب"
+  "accountDetailsMeta": "ایمیل، رمز عبور، حذف حساب",
+
+  "ringTapToConnect": "برای اتصال ضربه بزنید",
+  "ringTapToDisconnect": "برای قطع ضربه بزنید",
+
+  "serversFastestNow": "{place} در این لحظه · {ms} ms",
+
+  "accountUseElsewhere": "استفاده در جای دیگر",
+
+  "settingsMore": "بیشتر",
+  "settingsMoreMeta": "شروع، DNS، زبان",
+
+  "rowRoundTrip": "رفت و برگشت",
+  "rowSpeed": "سرعت",
+  "rowData": "داده",
+
+  "linksPaste": "چسباندن",
+  "linksPasteMeta": "یک اشتراک یا لینک vless://، ss://، hy2://",
+  "linksScan": "اسکن",
+  "linksScanMeta": "یک کد QR",
+  "linksNothing": "لینکی برای افزودن پیدا نشد.",
+  "linksSingle": "کانفیگ‌های تکی",
+  "linksRefreshAll": "به‌روزرسانی همه"
 }

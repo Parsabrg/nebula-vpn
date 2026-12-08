@@ -57,12 +57,17 @@ class NebulaBrand extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              'Nebula',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: p.textPrimary,
+            Flexible(
+              child: Text(
+                'Nebula',
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: p.textPrimary,
+                ),
               ),
             ),
           ],

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'new_layout.dart';
+
 /// The four looks of the redesign (nebula-redesign/DESIGN_SPEC.md §1): one
 /// app, one set of widgets, four sets of token values. A look changes
 /// surfaces, corner radii and the voice of headings, never layout or copy.
@@ -11,7 +13,7 @@ enum NebulaLook {
 
   static NebulaLook parse(String? name) => NebulaLook.values.firstWhere(
     (NebulaLook look) => look.name == name,
-    orElse: () => NebulaLook.minimal,
+    orElse: () => _defaultLook,
   );
 }
 
@@ -40,7 +42,7 @@ enum NebulaAccent {
 
   static NebulaAccent parse(String? name) => NebulaAccent.values.firstWhere(
     (NebulaAccent accent) => accent.name == name,
-    orElse: () => NebulaAccent.lime,
+    orElse: () => _defaultAccent,
   );
 }
 
@@ -49,8 +51,8 @@ enum NebulaAccent {
 @immutable
 class AppearanceChoice {
   const AppearanceChoice({
-    this.look = NebulaLook.minimal,
-    this.accent = NebulaAccent.lime,
+    this.look = _defaultLook,
+    this.accent = _defaultAccent,
     this.reduceTransparency = false,
     this.customAccent,
   });
@@ -90,3 +92,12 @@ class AppearanceChoice {
   int get hashCode =>
       Object.hash(look, accent, reduceTransparency, customAccent);
 }
+
+// The new layout's mock-ups are drawn in Liquid glass with the violet accent;
+// a fresh install of it starts there. Any choice made in Appearance stays.
+const NebulaLook _defaultLook = kNewLayout
+    ? NebulaLook.glass
+    : NebulaLook.minimal;
+const NebulaAccent _defaultAccent = kNewLayout
+    ? NebulaAccent.violet
+    : NebulaAccent.lime;

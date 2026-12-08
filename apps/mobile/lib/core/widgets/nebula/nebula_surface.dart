@@ -109,11 +109,21 @@ class NebulaPanel extends StatelessWidget {
           boxShadow: p.solidPanels
               ? null
               : <BoxShadow>[
-                  BoxShadow(
-                    color: p.raisedShadow,
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
+                  // The mock-up's lift: a deep, tight shadow that sets the
+                  // pane off the ground (0 18px 44px -14px).
+                  if (kNewLayout && p.isDark)
+                    const BoxShadow(
+                      color: Color(0x9E000000),
+                      blurRadius: 44,
+                      spreadRadius: -14,
+                      offset: Offset(0, 18),
+                    )
+                  else
+                    BoxShadow(
+                      color: p.raisedShadow,
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
                 ],
         );
         if (p.solidPanels) {

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/network/dns_tunnel_resolvers.dart';
 import '../../core/routing/route_paths.dart';
+import '../../core/servers/server_place.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/settings/protection_controller.dart';
 import '../../core/storage/advanced_settings_store.dart';
@@ -16,6 +17,7 @@ import '../../core/theme/new_layout.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../../core/updates/update_check.dart';
 import '../../core/warp/warp_settings.dart';
+import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
@@ -229,11 +231,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: Icons.palette_outlined,
                 title: text.sectionAppearance,
                 value: lookName(text, ref.watch(appearanceProvider).look),
-                note: switch (mode) {
-                  ThemeMode.light => text.themeLight,
-                  ThemeMode.dark => text.themeDark,
-                  ThemeMode.system => text.themeSystem,
-                },
+                note:
+                    '${switch (mode) {
+                      ThemeMode.light => text.themeLight,
+                      ThemeMode.dark => text.themeDark,
+                      ThemeMode.system => text.themeSystem,
+                    }} · ${accentName(text, ref.watch(appearanceProvider).accent).toLowerCase()}',
                 onTap: () => go(RoutePaths.homeAppearance),
               ),
               _Tile(
@@ -261,7 +264,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Tile(
                   icon: Icons.cloud_outlined,
                   title: text.warpTitle,
-                  value: text.warpTitle,
+                  // The exit country, with its flag, as chosen on its page.
+                  value: advanced.warp.psiphonRegion == null
+                      ? text.warpAutomatic
+                      : countryName(
+                              advanced.warp.psiphonRegion!,
+                              Localizations.localeOf(context).languageCode,
+                            ) ??
+                            advanced.warp.psiphonRegion!,
+                  flag: advanced.warp.psiphonRegion,
                   onTap: () => go(RoutePaths.homeWarp),
                 )
               else
@@ -292,51 +303,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 trailing: NebulaRowTrailing.chevron(context),
                 onTap: () => go(RoutePaths.homeConnectionLog),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          NebulaRowGroup(
-            children: <Widget>[
-              if (warpSupported)
-                NebulaRow(
-                  icon: Icons.power_settings_new,
-                  title: text.sectionStartup,
-                  subtitle: protection.connectOnLaunch
-                      ? text.connectOnLaunch
-                      : text.off,
-                  trailing: NebulaRowTrailing.chevron(context),
-                  onTap: () => go(RoutePaths.homeStartup),
-                ),
-              const LanguageRow(),
+              // Startup, language, the tunnel's advanced options and About:
+              // one level deeper, as on the mock-up.
               NebulaRow(
                 icon: Icons.tune,
-                title: text.sectionAdvanced,
-                subtitle: advanced.isDefault
-                    ? text.tunnelOptionsDefault
-                    : text.tunnelOptionsCustomised,
+                title: text.settingsMore,
+                subtitle: text.settingsMoreMeta,
                 trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeAdvancedGroup),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) =>
+                        _MorePage(onAbout: () => _openAbout(context)),
+                  ),
+                ),
               ),
-            ],
-          ),
-          NebulaSectionLabel(text.sectionAbout),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaSwitchRow(
-                icon: Icons.system_update_outlined,
-                title: text.checkForUpdates,
-                value: ref.watch(updateChecksProvider),
-                onChanged: (bool on) => ref
-                    .read(updateChecksProvider.notifier)
-                    .setEnabled(enabled: on),
-              ),
-              NebulaRow(
-                icon: Icons.description_outlined,
-                title: text.legalDocuments,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => _openAbout(context),
-              ),
-              const VersionRow(),
             ],
           ),
         ] else ...<Widget>[
@@ -544,11 +524,15 @@ class _Tile extends StatelessWidget {
     required this.onTap,
     this.note,
     this.warn = false,
+    this.flag,
   });
 
   final IconData icon;
   final String title;
   final String value;
+
+  /// A country's flag after [value] (the WARP exit country).
+  final String? flag;
   final String? note;
   final bool warn;
   final VoidCallback onTap;
@@ -585,15 +569,25 @@ class _Tile extends StatelessWidget {
                   ],
                 ),
                 const Spacer(),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: p.textMax,
-                  ),
+                Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: p.textMax,
+                        ),
+                      ),
+                    ),
+                    if (flag != null) ...<Widget>[
+                      const SizedBox(width: 6),
+                      CountryFlag(iso: flag, width: 20),
+                    ],
+                  ],
                 ),
                 if (note != null)
                   Text(
@@ -610,6 +604,75 @@ class _Tile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Settings > More: startup, language and the tunnel's advanced options,
+/// then About.
+class _MorePage extends ConsumerWidget {
+  const _MorePage({required this.onAbout});
+
+  final VoidCallback onAbout;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppText text = AppText.of(context);
+    final AdvancedSettings advanced = ref.watch(
+      advancedSettingsControllerProvider,
+    );
+    final ProtectionPreferences protection = ref.watch(
+      protectionControllerProvider,
+    );
+    return NebulaPage(
+      title: text.settingsMore,
+      children: <Widget>[
+        const SizedBox(height: 12),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaRow(
+              icon: Icons.power_settings_new,
+              title: text.sectionStartup,
+              subtitle: protection.connectOnLaunch
+                  ? text.connectOnLaunch
+                  : text.off,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: () => context.push(RoutePaths.homeStartup),
+            ),
+            const LanguageRow(),
+            NebulaRow(
+              icon: Icons.tune,
+              title: text.sectionAdvanced,
+              subtitle: advanced.isDefault
+                  ? text.tunnelOptionsDefault
+                  : text.tunnelOptionsCustomised,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: () => context.push(RoutePaths.homeAdvancedGroup),
+            ),
+          ],
+        ),
+        NebulaSectionLabel(text.sectionAbout),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaSwitchRow(
+              icon: Icons.system_update_outlined,
+              title: text.checkForUpdates,
+              value: ref.watch(updateChecksProvider),
+              onChanged: (bool on) => ref
+                  .read(updateChecksProvider.notifier)
+                  .setEnabled(enabled: on),
+            ),
+            NebulaRow(
+              icon: Icons.description_outlined,
+              title: text.legalDocuments,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: onAbout,
+            ),
+            const VersionRow(),
+          ],
+        ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 }

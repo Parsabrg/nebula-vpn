@@ -643,5 +643,27 @@
   "warpExitCountryNote": "Automático conecta con más frecuencia. Un país donde Psiphon no tenga servidor en este momento no conecta.",
   "warpExitNow": "Salida",
   "legalDocuments": "Privacidad, términos y licencias",
-  "accountDetailsMeta": "Correo, contraseña, eliminar cuenta"
+  "accountDetailsMeta": "Correo, contraseña, eliminar cuenta",
+
+  "ringTapToConnect": "toca para conectar",
+  "ringTapToDisconnect": "toca para desconectar",
+
+  "serversFastestNow": "{place} ahora · {ms} ms",
+
+  "accountUseElsewhere": "Úsalo en otro lugar",
+
+  "settingsMore": "Más",
+  "settingsMoreMeta": "inicio, DNS, idioma",
+
+  "rowRoundTrip": "Ida y vuelta",
+  "rowSpeed": "Velocidad",
+  "rowData": "Datos",
+
+  "linksPaste": "Pegar",
+  "linksPasteMeta": "una suscripción o un enlace vless://, ss://, hy2://",
+  "linksScan": "Escanear",
+  "linksScanMeta": "un código QR",
+  "linksNothing": "No se encontró ningún enlace para añadir.",
+  "linksSingle": "Configuraciones sueltas",
+  "linksRefreshAll": "Actualizar todo"
 }

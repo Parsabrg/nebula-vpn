@@ -643,5 +643,27 @@
   "warpExitCountryNote": "Otomatik en sık bağlanır. Psiphon'un şu an sunucusu olmayan bir ülke bağlanmaz.",
   "warpExitNow": "Çıkış",
   "legalDocuments": "Gizlilik, koşullar ve lisanslar",
-  "accountDetailsMeta": "E-posta, parola, hesabı sil"
+  "accountDetailsMeta": "E-posta, parola, hesabı sil",
+
+  "ringTapToConnect": "bağlanmak için dokunun",
+  "ringTapToDisconnect": "bağlantıyı kesmek için dokunun",
+
+  "serversFastestNow": "Şu an {place} · {ms} ms",
+
+  "accountUseElsewhere": "Başka yerde kullan",
+
+  "settingsMore": "Daha fazla",
+  "settingsMoreMeta": "başlangıç, DNS, dil",
+
+  "rowRoundTrip": "Gidiş-dönüş",
+  "rowSpeed": "Hız",
+  "rowData": "Veri",
+
+  "linksPaste": "Yapıştır",
+  "linksPasteMeta": "bir abonelik ya da vless://, ss://, hy2:// bağlantısı",
+  "linksScan": "Tara",
+  "linksScanMeta": "bir QR kodu",
+  "linksNothing": "Eklenecek bağlantı bulunamadı.",
+  "linksSingle": "Tekli yapılandırmalar",
+  "linksRefreshAll": "Tümünü yenile"
 }

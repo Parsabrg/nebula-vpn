@@ -643,5 +643,27 @@
   "warpExitCountryNote": "自动最容易连接成功。Psiphon 目前没有服务器的国家无法连接。",
   "warpExitNow": "出口",
   "legalDocuments": "隐私、条款与许可",
-  "accountDetailsMeta": "邮箱、密码、删除账户"
+  "accountDetailsMeta": "邮箱、密码、删除账户",
+
+  "ringTapToConnect": "轻触以连接",
+  "ringTapToDisconnect": "轻触以断开",
+
+  "serversFastestNow": "当前 {place} · {ms} ms",
+
+  "accountUseElsewhere": "在其他地方使用",
+
+  "settingsMore": "更多",
+  "settingsMoreMeta": "启动、DNS、语言",
+
+  "rowRoundTrip": "往返时间",
+  "rowSpeed": "速度",
+  "rowData": "流量",
+
+  "linksPaste": "粘贴",
+  "linksPasteMeta": "订阅或 vless://、ss://、hy2:// 链接",
+  "linksScan": "扫描",
+  "linksScanMeta": "二维码",
+  "linksNothing": "没有可添加的链接。",
+  "linksSingle": "单个配置",
+  "linksRefreshAll": "全部刷新"
 }

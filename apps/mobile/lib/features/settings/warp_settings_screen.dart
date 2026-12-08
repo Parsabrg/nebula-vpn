@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/theme/color_tokens.dart';
+import '../../core/theme/new_layout.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
@@ -146,71 +147,120 @@ class WarpSettingsScreen extends ConsumerWidget {
             )
           : null,
       children: <Widget>[
-        const SizedBox(height: 8),
-        Text(
-          text.warpIntro,
-          style: TextStyle(color: palette.textMuted, fontSize: 14, height: 1.4),
-        ),
-        const SizedBox(height: 16),
-        NebulaRowGroup(
-          children: <Widget>[
-            toggle(
-              text.warpOutsideIranTitle,
-              warp.leaveOutsideIran ? text.warpOutsideIranOn : text.off,
-              warp.leaveOutsideIran,
-              (bool on) => save(warp.copyWith(leaveOutsideIran: on)),
+        if (kNewLayout) ...<Widget>[
+          // Mock-up: one switch for where WARP leaves, then the countries.
+          const SizedBox(height: 12),
+          NebulaSegmented<bool>(
+            semanticsLabel: text.warpOutsideIranTitle,
+            segments: const <(bool, String, IconData?)>[
+              (false, 'WARP', null),
+              (true, 'WARP + Psiphon', null),
+            ],
+            selected: warp.leaveOutsideIran,
+            onChanged: (bool on) => save(warp.copyWith(leaveOutsideIran: on)),
+          ),
+          explain(text.warpOutsideIranExplain),
+          if (warp.leaveOutsideIran) ...<Widget>[
+            NebulaSectionLabel(text.warpExitCountry),
+            RadioGroup<String?>(
+              groupValue: warp.psiphonRegion,
+              onChanged: (String? code) =>
+                  save(warp.copyWith(psiphonRegion: () => code)),
+              child: NebulaRowGroup(
+                children: <Widget>[
+                  for (final (String? code, String name) in regions)
+                    NebulaRow(
+                      leading: code == null
+                          ? Icon(Icons.bolt, size: 22, color: palette.blueText)
+                          : CountryFlag(iso: code, width: 24),
+                      title: name,
+                      trailing: Radio<String?>(value: code),
+                      onTap: () =>
+                          save(warp.copyWith(psiphonRegion: () => code)),
+                    ),
+                ],
+              ),
             ),
-            if (warp.leaveOutsideIran)
-              NebulaRow(
-                leading: warp.psiphonRegion == null
-                    ? Icon(Icons.bolt, size: 22, color: palette.blueText)
-                    : CountryFlag(iso: warp.psiphonRegion, width: 24),
-                title: text.warpExitCountry,
-                trailing: NebulaRowTrailing.valueChevron(
-                  context,
-                  label(regions, warp.psiphonRegion),
-                ),
-                onTap: () async {
-                  // Every country with its flag, Automatic first.
-                  final (String?,)?
-                  picked = await showModalBottomSheet<(String?,)>(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: palette.dialog,
-                    builder: (BuildContext context) => SafeArea(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-                        ),
-                        child: ListView(
-                          shrinkWrap: true,
-                          children: <Widget>[
-                            for (final (String? code, String name) in regions)
-                              ListTile(
-                                leading: code == null
-                                    ? Icon(Icons.bolt, color: palette.blueText)
-                                    : CountryFlag(iso: code, width: 26),
-                                title: Text(name),
-                                selected: code == warp.psiphonRegion,
-                                trailing: code == warp.psiphonRegion
-                                    ? Icon(Icons.check, color: palette.blueText)
-                                    : null,
-                                onTap: () => Navigator.of(context).pop((code,)),
-                              ),
-                          ],
+            explain(text.warpExitCountryNote),
+          ],
+        ] else ...<Widget>[
+          const SizedBox(height: 8),
+          Text(
+            text.warpIntro,
+            style: TextStyle(
+              color: palette.textMuted,
+              fontSize: 14,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 16),
+          NebulaRowGroup(
+            children: <Widget>[
+              toggle(
+                text.warpOutsideIranTitle,
+                warp.leaveOutsideIran ? text.warpOutsideIranOn : text.off,
+                warp.leaveOutsideIran,
+                (bool on) => save(warp.copyWith(leaveOutsideIran: on)),
+              ),
+              if (warp.leaveOutsideIran)
+                NebulaRow(
+                  leading: warp.psiphonRegion == null
+                      ? Icon(Icons.bolt, size: 22, color: palette.blueText)
+                      : CountryFlag(iso: warp.psiphonRegion, width: 24),
+                  title: text.warpExitCountry,
+                  trailing: NebulaRowTrailing.valueChevron(
+                    context,
+                    label(regions, warp.psiphonRegion),
+                  ),
+                  onTap: () async {
+                    // Every country with its flag, Automatic first.
+                    final (String?,)?
+                    picked = await showModalBottomSheet<(String?,)>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: palette.dialog,
+                      builder: (BuildContext context) => SafeArea(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+                          ),
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: <Widget>[
+                              for (final (String? code, String name) in regions)
+                                ListTile(
+                                  leading: code == null
+                                      ? Icon(
+                                          Icons.bolt,
+                                          color: palette.blueText,
+                                        )
+                                      : CountryFlag(iso: code, width: 26),
+                                  title: Text(name),
+                                  selected: code == warp.psiphonRegion,
+                                  trailing: code == warp.psiphonRegion
+                                      ? Icon(
+                                          Icons.check,
+                                          color: palette.blueText,
+                                        )
+                                      : null,
+                                  onTap: () =>
+                                      Navigator.of(context).pop((code,)),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                  if (picked != null) {
-                    save(warp.copyWith(psiphonRegion: () => picked.$1));
-                  }
-                },
-              ),
-          ],
-        ),
-        explain(text.warpOutsideIranExplain),
-        if (warp.leaveOutsideIran) explain(text.warpExitCountryNote),
+                    );
+                    if (picked != null) {
+                      save(warp.copyWith(psiphonRegion: () => picked.$1));
+                    }
+                  },
+                ),
+            ],
+          ),
+          explain(text.warpOutsideIranExplain),
+          if (warp.leaveOutsideIran) explain(text.warpExitCountryNote),
+        ],
         NebulaSectionLabel(text.warpSectionServers),
         NebulaRowGroup(
           children: <Widget>[

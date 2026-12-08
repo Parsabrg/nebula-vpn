@@ -812,5 +812,43 @@
   "legalDocuments": "Privacy, terms and licenses",
   "@legalDocuments": {"description": "Settings: one row that opens the privacy policy, the terms of use and the open-source licenses."},
   "accountDetailsMeta": "Email, password, delete account",
-  "@accountDetailsMeta": {"description": "Account: the note under the row that opens the account's details, password and deletion."}
+  "@accountDetailsMeta": {"description": "Account: the note under the row that opens the account's details, password and deletion."},
+
+  "ringTapToConnect": "tap to connect",
+  "@ringTapToConnect": {"description": "Under 'Off' inside the round connect button: what a tap does."},
+  "ringTapToDisconnect": "tap to disconnect",
+  "@ringTapToDisconnect": {"description": "After the session time inside the round button while protected, e.g. '9:30 · tap to disconnect'."},
+
+  "serversFastestNow": "{place} right now · {ms} ms",
+  "@serversFastestNow": {"description": "Under 'Fastest' in the server picker: the place with the quickest round trip at the last test and the time, e.g. 'Germany right now · 42 ms'.", "placeholders": {"place": {"type": "String"}, "ms": {"type": "int"}}},
+
+  "accountUseElsewhere": "Use it elsewhere",
+  "@accountUseElsewhere": {"description": "Section label on Account above 'Link for other apps' and 'Password': ways to use the account outside this app."},
+
+  "settingsMore": "More",
+  "@settingsMore": {"description": "Settings row and page title holding startup, language, advanced options and About."},
+  "settingsMoreMeta": "startup, DNS, language",
+  "@settingsMoreMeta": {"description": "Subtitle of the 'More' row in Settings: what is inside."},
+
+  "rowRoundTrip": "Round trip",
+  "@rowRoundTrip": {"description": "Connection details tile: time for a request to the server and back, e.g. '42 ms'."},
+  "rowSpeed": "Speed",
+  "@rowSpeed": {"description": "Connection details tile: download speed at the last test, e.g. '48 Mbit/s'."},
+  "rowData": "Data",
+  "@rowData": {"description": "Connection details tile: data used this session, down plus up."},
+
+  "linksPaste": "Paste",
+  "@linksPaste": {"description": "Your links: big action that adds what is on the clipboard."},
+  "linksPasteMeta": "a subscription or a vless://, ss://, hy2:// link",
+  "@linksPasteMeta": {"description": "Under 'Paste' on Your links: what it takes."},
+  "linksScan": "Scan",
+  "@linksScan": {"description": "Your links: big action that opens the camera to read a QR code."},
+  "linksScanMeta": "a QR code",
+  "@linksScanMeta": {"description": "Under 'Scan' on Your links."},
+  "linksNothing": "No link found to add.",
+  "@linksNothing": {"description": "Snackbar on Your links when the clipboard or the QR code holds no link."},
+  "linksSingle": "Single configs",
+  "@linksSingle": {"description": "Section label on Your links above links added one by one (not from a subscription)."},
+  "linksRefreshAll": "Refresh all",
+  "@linksRefreshAll": {"description": "Button beside 'Subscriptions' on Your links: fetch every subscription again."}
 }

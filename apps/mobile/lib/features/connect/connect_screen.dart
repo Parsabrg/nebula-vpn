@@ -130,23 +130,20 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 traffic: traffic,
                 freeMode: free,
                 onRing: connectActionOf(context, ref, view, state),
+                // The mock-up's "long-press for details", and a tap on the
+                // traffic line under it: no separate link.
+                onDetails: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) =>
+                        const ConnectionDetailsScreen(),
+                  ),
+                ),
               ),
               bottom: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   messages,
                   ConnectServerRow(view: view, state: state),
-                  Center(
-                    child: NebulaLinkButton(
-                      label: AppText.of(context).connectionDetails,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (BuildContext context) =>
-                              const ConnectionDetailsScreen(),
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -253,6 +250,7 @@ class ConnectStateBlock extends StatelessWidget {
     this.traffic,
     this.freeMode = false,
     this.onRing,
+    this.onDetails,
   });
 
   final ConnectView view;
@@ -261,6 +259,10 @@ class ConnectStateBlock extends StatelessWidget {
   /// Draw the state as the new layout's round power control, which does
   /// what this calls on a tap; null keeps the text hero.
   final VoidCallback? onRing;
+
+  /// Opens Connection details (new layout: long press on the ring, or a
+  /// tap on the line under it).
+  final VoidCallback? onDetails;
 
   /// No account and no server of one's own: the words for a signed-in
   /// failure ("Peer only", "Registered on") would say something untrue.
@@ -387,6 +389,24 @@ class ConnectStateBlock extends StatelessWidget {
     if (kNewLayout &&
         view != ConnectView.unreachable &&
         view != ConnectView.noServers) {
+      // What a tap does, in the ring, where the plain state has nothing
+      // else to say: "9:30 · tap to disconnect", "tap to connect".
+      final bool plain =
+          error == null &&
+          state.stall == null &&
+          state.localProxy == null &&
+          !state.sanctionsOnly;
+      final String? ringLine = !plain
+          ? subline
+          : switch (view) {
+              ConnectView.protected =>
+                traffic?.elapsed == null
+                    ? text.ringTapToDisconnect
+                    : '${formatTunnelDuration(traffic!.elapsed!)} · '
+                          '${text.ringTapToDisconnect}',
+              ConnectView.off => text.ringTapToConnect,
+              _ => subline,
+            };
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -394,13 +414,14 @@ class ConnectStateBlock extends StatelessWidget {
             view: view,
             title: title,
             titleColor: titleColor,
-            subline: subline,
+            subline: ringLine,
             sublineColor: error != null ? p.redText : null,
             warn: dot == p.amber,
             onTap: onRing,
+            onLongPress: onDetails,
           ),
           if (view == ConnectView.protected)
-            Center(child: _TrafficLine(traffic: traffic)),
+            _RingStats(state: state, traffic: traffic, onTap: onDetails),
         ],
       );
     }
@@ -420,6 +441,64 @@ class ConnectStateBlock extends StatelessWidget {
         ),
         if (view == ConnectView.protected) _TrafficLine(traffic: traffic),
       ],
+    );
+  }
+}
+
+/// The new layout's one line under the ring: "↓ 398 MB  ↑ 202 MB ·
+/// Hysteria2 · 42 ms". A tap opens Connection details.
+class _RingStats extends StatelessWidget {
+  const _RingStats({required this.state, this.traffic, this.onTap});
+
+  final DevicesState state;
+  final TunnelTraffic? traffic;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final NebulaPalette p = context.palette;
+    final AppText text = AppText.of(context);
+    final String? code = state.activeProfileCode;
+    final int? ms = code == null
+        ? null
+        : state.delaysFor(state.connectedServerCode)[code]?.milliseconds;
+    final TextStyle strong = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: p.textPrimary,
+    );
+    final TextStyle quiet = TextStyle(fontSize: 13, color: p.textMuted);
+    String bytes(int? b) => b == null ? '—' : formatBytes(b);
+    final String rest = <String>[
+      if (code != null) state.profileLabel(code),
+      if (ms != null && ms > 0) '$ms ms',
+    ].join(' · ');
+    return Semantics(
+      button: onTap != null,
+      label:
+          '${text.rowDownloaded} ${bytes(traffic?.rxBytes)}, '
+          '${text.rowUploaded} ${bytes(traffic?.txBytes)}'
+          '${rest.isEmpty ? '' : ', $rest'}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Text.rich(
+            TextSpan(
+              children: <InlineSpan>[
+                TextSpan(text: '↓ ', style: quiet),
+                TextSpan(text: bytes(traffic?.rxBytes), style: strong),
+                TextSpan(text: '   ↑ ', style: quiet),
+                TextSpan(text: bytes(traffic?.txBytes), style: strong),
+                if (rest.isNotEmpty) TextSpan(text: '  ·  $rest', style: quiet),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -524,13 +603,18 @@ class ConnectServerRow extends StatelessWidget {
               : place == null
               ? null
               : <String>[
-                  protocol,
+                  // New layout: the protocol in use is on the line under
+                  // the ring, so here only a chosen one, not Automatic.
+                  if (!kNewLayout || (!live && profile != automaticProfileCode))
+                    protocol,
                   if (live && state.stall == null)
                     ...traitLabels(text, state.traits),
                 ].join(' · '),
-          trailing: tappable
-              ? NebulaRowTrailing.valueChevron(context, text.change)
-              : null,
+          trailing: !tappable
+              ? null
+              : kNewLayout
+              ? Icon(Icons.chevron_right, color: p.textMuted)
+              : NebulaRowTrailing.valueChevron(context, text.change),
           onTap: tappable
               ? () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
