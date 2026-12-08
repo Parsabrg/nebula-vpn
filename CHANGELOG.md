@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Android: the protocol test measures download speed too, as on Windows and Linux, so Automatic
+  can pick the fastest protocol on the phone.
 - WireGuard connections use a preshared key, so traffic recorded today stays
   sealed even if a quantum computer later breaks the key exchange. The app
   asks for a new peer once after the update.
