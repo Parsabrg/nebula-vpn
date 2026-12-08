@@ -24,6 +24,8 @@ class AdminRole(StrEnum):
 class DevicePlatform(StrEnum):
     ANDROID = "android"
     WINDOWS = "windows"
+    # Apps before 0.1.43 registered Linux as "windows".
+    LINUX = "linux"
     # A subscription link (nebula_api/subscription.py), used from iOS apps.
     IOS = "ios"
 

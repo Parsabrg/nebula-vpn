@@ -86,6 +86,7 @@ class VpnServerEntry:
     state: str
     public_host: str
     maximum_devices: int
+    country: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,6 +250,7 @@ class TopologyAdminService:
                 state=row.state,
                 public_host=row.public_host,
                 maximum_devices=row.maximum_devices,
+                country=row.country,
             )
             for row in rows
         ]
@@ -290,12 +292,21 @@ class TopologyAdminService:
                 state=server.state,
                 public_host=server.public_host,
                 maximum_devices=server.maximum_devices,
+                country=server.country,
             )
 
     async def set_vpn_server_name(
-        self, *, server_id: UUID, display_name: str, admin_id: UUID, request_id: UUID
+        self,
+        *,
+        server_id: UUID,
+        display_name: str,
+        admin_id: UUID,
+        request_id: UUID,
+        country: str | None = None,
     ) -> VpnServerEntry | None:
-        """The name people see. A joined server starts out named by its code."""
+        """The name people see. A joined server starts out named by its code.
+        [country] (ISO alpha-2) changes the flag the apps show; None leaves
+        it, "" clears it."""
 
         async with self._session_factory() as session:
             server = await session.scalar(
@@ -304,6 +315,8 @@ class TopologyAdminService:
             if server is None:
                 return None
             server.display_name = display_name
+            if country is not None:
+                server.country = country or None
             add_audit_event(
                 session,
                 actor_kind="admin",
@@ -323,6 +336,7 @@ class TopologyAdminService:
                 state=server.state,
                 public_host=server.public_host,
                 maximum_devices=server.maximum_devices,
+                country=server.country,
             )
 
     async def relay_context(

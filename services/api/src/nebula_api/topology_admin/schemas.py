@@ -62,6 +62,8 @@ class VpnServerListItem(AuthModel):
     state: str
     public_host: str
     maximum_devices: int
+    # ISO 3166 alpha-2: the flag the apps show; None when not known.
+    country: str | None = None
     # Disabled, and still forwarding for a relay: not broken, and not to be
     # re-enabled as an exit by mistake.
     relay_only: bool = False
@@ -107,6 +109,9 @@ class SetVpnServerNameRequest(AuthModel):
     """The name the app and the panel show; the code stays as it is."""
 
     display_name: str = Field(min_length=1, max_length=96)
+    # ISO 3166 alpha-2, for the flag the apps show. Left out: unchanged;
+    # empty: none, and the apps read the place from the name again.
+    country: str | None = Field(default=None, pattern=r"^([A-Z]{2})?$")
 
 
 class VpnServerListResponse(AuthModel):

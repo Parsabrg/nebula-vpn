@@ -195,6 +195,7 @@ class EnrollmentService:
         wireguard_client_pool: IPv4Network | None = None,
         wireguard_gateway_address: IPv4Address | None = None,
         client_authority_pem: bytes | None = None,
+        country: str | None = None,
     ) -> EnrolledNode:
         """Exchange a token for a signed certificate and a server record.
 
@@ -279,6 +280,7 @@ class EnrollmentService:
                 server.state = ServerState.ACTIVE.value
                 server.wireguard_client_pool = pool
                 server.wireguard_gateway_address = gateway
+                server.country = server.country or country
             else:
                 server = VPNServer(
                     id=uuid4(),
@@ -292,6 +294,7 @@ class EnrollmentService:
                     state=ServerState.ACTIVE.value,
                     wireguard_client_pool=pool,
                     wireguard_gateway_address=gateway,
+                    country=country,
                 )
                 session.add(server)
             await session.flush()

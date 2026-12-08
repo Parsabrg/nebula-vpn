@@ -4,6 +4,7 @@ import asyncio
 from typing import Any, cast
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -303,3 +304,43 @@ def test_the_service_renames_and_audits() -> None:
     audit = next(item for item in session.added if isinstance(item, AuditLog))
     assert audit.reason_code == "server_renamed"
     assert session.commits == 1
+
+
+def test_the_service_sets_and_clears_the_country() -> None:
+    server = VPNServer(
+        id=SERVER_ID,
+        code="node-3",
+        display_name="node-3",
+        state="active",
+        agent_host="10.0.0.6",
+        agent_port=9443,
+        public_host="node-3.example.test",
+        maximum_devices=100,
+    )
+    session = _Session(server)
+
+    def rename(country: str | None) -> VpnServerEntry | None:
+        return asyncio.run(
+            _service(session).set_vpn_server_name(
+                server_id=SERVER_ID,
+                display_name="node-3",
+                admin_id=ADMIN_ID,
+                request_id=uuid4(),
+                country=country,
+            )
+        )
+
+    entry = rename("DE")
+    assert entry is not None and entry.country == "DE" and server.country == "DE"
+    rename(None)
+    assert server.country == "DE"
+    rename("")
+    assert server.country is None
+
+
+@pytest.mark.parametrize("country", ["de", "DEU", "D1"])
+def test_a_malformed_country_is_refused(country: str) -> None:
+    status, _body, topology = _post_name({"display_name": "X", "country": country})
+
+    assert status == 422
+    assert topology.calls == []

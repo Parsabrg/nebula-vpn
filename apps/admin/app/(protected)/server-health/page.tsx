@@ -227,6 +227,7 @@ export default async function ServerHealthPage({
                     serverId={server.id}
                     code={server.code}
                     name={server.displayName}
+                    country={server.country}
                     state={server.state}
                     dnsTunnel={dnsTunnels[server.id] ?? []}
                   />

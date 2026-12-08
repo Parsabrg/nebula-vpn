@@ -30,6 +30,8 @@ export interface VpnServerListItem {
   state: string;
   publicHost: string;
   maximumDevices: number;
+  /** ISO 3166 two-letter code the apps show a flag by; null when unset. */
+  country: string | null;
   /** Disabled as an exit and still forwarding for a relay. */
   relayOnly: boolean;
 }
@@ -244,6 +246,7 @@ interface VpnServerListItemBody {
   public_host: string;
   maximum_devices: number;
   relay_only?: boolean;
+  country?: string | null;
 }
 
 interface VpnServerHealthItemBody {
@@ -313,6 +316,7 @@ export async function listVpnServers(): Promise<VpnServerListItem[]> {
     state: item.state,
     publicHost: item.public_host,
     maximumDevices: item.maximum_devices,
+    country: item.country ?? null,
     relayOnly: item.relay_only ?? false,
   }));
 }

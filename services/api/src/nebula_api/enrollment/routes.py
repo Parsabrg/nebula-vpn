@@ -99,6 +99,7 @@ async def enroll_node(
             protocol_profiles=payload.protocol_profiles,
             wireguard_client_pool=payload.wireguard_client_pool,
             wireguard_gateway_address=payload.wireguard_gateway_address,
+            country=payload.country,
         )
     except UnicodeEncodeError:
         # A certificate request is PEM, which is ASCII. Refused the same way

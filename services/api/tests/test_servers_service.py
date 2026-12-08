@@ -59,6 +59,7 @@ def test_groups_multiple_profiles_under_one_server() -> None:
         {
             "server_code": "ams-1",
             "server_display_name": "Amsterdam 1",
+            "server_country": "NL",
             "server_state": "active",
             "public_host": "ams-1.example.test",
             "profile_code": "wireguard-default",
@@ -73,6 +74,7 @@ def test_groups_multiple_profiles_under_one_server() -> None:
         {
             "server_code": "ams-1",
             "server_display_name": "Amsterdam 1",
+            "server_country": None,
             "server_state": "active",
             "public_host": "ams-1.example.test",
             "profile_code": "wireguard-fast",
@@ -93,6 +95,7 @@ def test_groups_multiple_profiles_under_one_server() -> None:
 
     assert len(result) == 1
     assert result[0].code == "ams-1"
+    assert result[0].country == "NL"
     assert [profile.code for profile in result[0].profiles] == [
         "wireguard-default",
         "wireguard-fast",
@@ -105,6 +108,7 @@ def test_preserves_multiple_distinct_servers_in_order() -> None:
         {
             "server_code": "ams-1",
             "server_display_name": "Amsterdam 1",
+            "server_country": None,
             "server_state": "active",
             "public_host": "ams-1.example.test",
             "profile_code": "wireguard-default",
@@ -119,6 +123,7 @@ def test_preserves_multiple_distinct_servers_in_order() -> None:
         {
             "server_code": "nyc-1",
             "server_display_name": "New York 1",
+            "server_country": None,
             "server_state": "active",
             "public_host": "nyc-1.example.test",
             "profile_code": "wireguard-default",
@@ -144,6 +149,7 @@ def test_a_server_under_maintenance_is_flagged() -> None:
     row: dict[str, object] = {
         "server_code": "ams-1",
         "server_display_name": "Amsterdam 1",
+        "server_country": None,
         "server_state": "maintenance",
         "public_host": "ams-1.example.test",
         "profile_code": "wireguard-default",

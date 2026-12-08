@@ -35,18 +35,23 @@ export function ServerManage({
   serverId,
   code,
   name,
+  country = null,
   state,
   dnsTunnel = [],
 }: {
   serverId: string;
   code: string;
   name: string;
+  /** Two-letter code the apps show a flag by; null when unset. */
+  country?: string | null;
   state: string;
   /** Its DNS tunnel names; none when it has no tunnel. */
   dnsTunnel?: string[];
 }) {
   const router = useRouter();
   const [draftName, setDraftName] = useState(name);
+  const [draftCountry, setDraftCountry] = useState(country ?? "");
+  const countryValid = /^([A-Za-z]{2})?$/.test(draftCountry.trim());
   const saved = dnsTunnel.join(", ");
   const [draftTunnel, setDraftTunnel] = useState(saved);
   const [draftState, setDraftState] = useState<ServerState>(
@@ -72,6 +77,25 @@ export function ServerManage({
                 value={draftName}
                 maxLength={96}
                 onChange={(event) => setDraftName(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            id={`server-country-${serverId}`}
+            label="Country"
+            hint="The two-letter code of the country it is in (DE, NL, IR), for the flag the app shows. Empty: the app reads the place from the name."
+            error={countryValid ? null : "Two letters, such as DE, or empty."}
+          >
+            {(control) => (
+              <input
+                {...control}
+                value={draftCountry}
+                maxLength={2}
+                autoCapitalize="characters"
+                spellCheck={false}
+                onChange={(event) =>
+                  setDraftCountry(event.target.value.toUpperCase())
+                }
               />
             )}
           </Field>
@@ -118,8 +142,20 @@ export function ServerManage({
         </div>
       }
       action={async () => {
-        if (draftName.trim() !== name) {
-          const renamed = await renameServer(serverId, draftName);
+        const nextCountry = draftCountry.trim().toUpperCase();
+        if (!countryValid) {
+          return {
+            ok: false as const,
+            code: "unknown" as const,
+            message: "The country is two letters, such as DE, or empty.",
+          };
+        }
+        if (draftName.trim() !== name || nextCountry !== (country ?? "")) {
+          const renamed = await renameServer(
+            serverId,
+            draftName,
+            nextCountry !== (country ?? "") ? nextCountry : undefined,
+          );
           if (!renamed.ok) return renamed;
         }
         if (draftTunnel.trim() !== saved) {

@@ -93,6 +93,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- Servers, Manage: a Country field (two letters, such as DE) sets the flag the apps show for the
+  server; empty lets the apps read the place from its name again.
 - A server's Protocols page sets post-quantum key exchange for HTTPS (Auto,
   On, Off) and shows whether it is in use.
 - The admin email (`NEBULA_ADMIN_EMAIL`) can be changed under Settings > Admin email, owners
@@ -178,6 +180,16 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - REALITY ports block a connection without a user's key: it reaches the camouflage
   site at 1 byte a second from its first byte, where it used to get 32 KB first.
   The health check now reports a fallback that lets bytes through.
+- A new subscription link starts building its connections when it is made, and fetches meanwhile
+  wait on that one build rather than starting their own. The first build of a new link applies a
+  credential per protocol on every server and took a minute or more, past the 15 s v2rayNG waits,
+  so the first refresh of a new link failed; a fetch that gives up leaves the build running.
+- Servers have a country (migration 0036), sent with the server list as `country`, and for a relay
+  the country it is entered in as `via_country`. A server enrolling sends it: `NEBULA_COUNTRY`, or
+  where Cloudflare places the server's address. Existing servers have none until it is set in the
+  panel.
+- Devices can register as `linux`; Linux desktops registered as `windows` before, and the ones
+  named so are moved over (migration 0036).
 - nginx offers the hybrid post-quantum group X25519MLKEM768 where its OpenSSL
   supports it (`NEBULA_TLS_PQ`, default auto). WireGuard peers carry a
   preshared key (migration 0035); reconciliation repairs a missing one.

@@ -21,7 +21,7 @@ which only needs the outward way, kept working.
 import hmac
 import json
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, Protocol, Self
 from uuid import UUID
@@ -173,8 +173,10 @@ def with_relays(
     up: set[str],
     *,
     include_maintenance: bool,
+    countries: Mapping[str, str] | None = None,
 ) -> list[AvailableServerEntry]:
-    """[entries] plus each relay whose exit the account may use."""
+    """[entries] plus each relay whose exit the account may use. [countries]
+    by server code gives a relay the country it is entered in."""
     by_code = {entry.code: entry for entry in entries}
     listed = list(entries)
     for relay in relays:
@@ -205,6 +207,8 @@ def with_relays(
                     public_host=relay.host,
                     profiles=profiles,
                     maintenance=maintenance,
+                    country=exit_entry.country,
+                    via_country=(countries or {}).get(relay.via),
                 )
             )
     return listed

@@ -56,6 +56,11 @@ class EnrollNodeRequest(BaseModel):
     wireguard_client_pool: IPv4Network | None = None
     wireguard_gateway_address: IPv4Address | None = None
 
+    # The country the node is in (ISO 3166 alpha-2), as install.sh found it
+    # or was told: the flag the apps show. A server rebuilt keeps the one it
+    # has, which an administrator may have set.
+    country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
+
     @model_validator(mode="after")
     def _wireguard_range_is_whole(self) -> Self:
         pool, gateway = self.wireguard_client_pool, self.wireguard_gateway_address
