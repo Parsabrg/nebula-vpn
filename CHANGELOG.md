@@ -188,6 +188,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   wait on that one build rather than starting their own. The first build of a new link applies a
   credential per protocol on every server and took a minute or more, past the 15 s v2rayNG waits,
   so the first refresh of a new link failed; a fetch that gives up leaves the build running.
+- A fetch of a link whose build is still under way waits at most 10 s, then answers with the
+  links ready so far (not cached), so an app's first refresh has servers and the next one has all.
 - Servers have a country (migration 0036), sent with the server list as `country`, and for a relay
   the country it is entered in as `via_country`. A server enrolling sends it: `NEBULA_COUNTRY`, or
   where Cloudflare places the server's address. Existing servers have none until it is set in the

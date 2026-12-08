@@ -466,3 +466,31 @@ def test_fetches_at_once_share_one_build() -> None:
     asyncio.run(both())
     assert provisioning.builds == 1
     assert subscription._builds == {}
+
+
+class _SlowNetherlands(_Provisioning):
+    async def request_xray_client(self, **kwargs: object) -> RequestXrayClientResult:
+        if kwargs["server_code"] == "netherlands":
+            await asyncio.sleep(0.6)
+        return await super().request_xray_client(**kwargs)
+
+
+def test_a_slow_first_build_answers_with_what_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    # v2rayNG gives up after 15 s: what is ready by then, rather than nothing.
+    monkeypatch.setattr(subscription, "_FIRST_ANSWER_SECONDS", 0.2)
+    provisioning = _SlowNetherlands(active={"vless-reality"})
+    client = _client_with(provisioning)
+    with client:
+        first = client.get(f"/v1/sub/{_SECRET}")
+        assert first.status_code == 200
+        ready = base64.b64decode(first.text).decode().splitlines()
+        assert 1 <= len(ready) < 4
+        # Not kept as the answer: the build carries on and is cached whole.
+        for _ in range(100):
+            if subscription._cache:
+                break
+            time.sleep(0.02)
+        second = client.get(f"/v1/sub/{_SECRET}")
+    assert len(base64.b64decode(second.text).decode().splitlines()) == 4
+    assert provisioning.builds == 1
+    assert subscription._partial == {}
