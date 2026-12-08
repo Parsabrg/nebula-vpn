@@ -744,22 +744,18 @@ class _ProtocolRow extends StatelessWidget {
     if (kNewLayout) {
       // The last test on the row, as on the mock-up: a dot that says
       // whether it answered, and the figures.
+      // The figures go under the name: beside it they pushed the radio
+      // off a phone's edge.
       return NebulaRow(
         title: title,
+        subtitle: subtitle,
         selected: selected,
         onTap: onTap,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (subtitle != null) ...<Widget>[
+            if (subtitle != null)
               _Dot(color: (delay?.milliseconds ?? -1) > 0 ? p.ok : p.red),
-              const SizedBox(width: 8),
-              Text(
-                subtitle!,
-                style: TextStyle(fontSize: 13, color: p.textMuted),
-              ),
-              const SizedBox(width: 8),
-            ],
             Radio<String>(value: code, activeColor: p.blue),
           ],
         ),

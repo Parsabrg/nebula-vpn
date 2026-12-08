@@ -212,10 +212,19 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
       return null;
     }
 
-    String placesOf(AccountDevice d) => <String>{
-      for (final String code in d.serverCodes)
-        if (labels[code] != null) labels[code]!.title,
-    }.join(', ');
+    // One place and how many more: every server a device ever used made
+    // rows four lines long.
+    String placesOf(AccountDevice d) {
+      final List<String> all = <String>{
+        for (final String code in d.serverCodes)
+          if (labels[code] != null) labels[code]!.title,
+      }.toList();
+      return all.isEmpty
+          ? ''
+          : all.length == 1
+          ? all.first
+          : '${all.first} +${all.length - 1}';
+    }
 
     return <Widget>[
       const SizedBox(height: 8),

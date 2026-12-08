@@ -188,6 +188,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const SizedBox(height: 16),
         NebulaField(
           label: text.searchSettings,
+          // The field's icon and hint say what it is; the mock-up has no
+          // label over it.
+          labelVisible: !kNewLayout,
           hint: text.searchHint,
           controller: _search,
           prefixIcon: Icons.search,

@@ -590,30 +590,37 @@ class _BigAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final NebulaPalette p = context.palette;
-    return NebulaPressable(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(p.radiusMd),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 14, 15, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Icon(icon, size: 22, color: p.blueText),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: p.textMax,
+    return NebulaPanel(
+      radius: p.radiusMd,
+      child: NebulaPressable(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(p.radiusMd),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(15, 14, 15, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(icon, size: 22, color: p.blueText),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: p.textMax,
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              note,
-              style: TextStyle(fontSize: 12, height: 1.35, color: p.textMuted),
-            ),
-          ],
+              const SizedBox(height: 3),
+              Text(
+                note,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: p.textMuted,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
