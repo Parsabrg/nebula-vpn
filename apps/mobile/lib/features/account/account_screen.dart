@@ -212,7 +212,8 @@ class _Details extends ConsumerWidget {
               title: text.rowSubscriptionLink,
               subtitle: text.subscriptionTitle,
               trailing: NebulaRowTrailing.chevron(context),
-              onTap: () => showSubscriptionLink(context, ref),
+              onTap: () =>
+                  showSubscriptionLink(context, ref, account: account.email),
             ),
             NebulaRow(
               icon: Icons.password,

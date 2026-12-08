@@ -1,11 +1,14 @@
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/account/account_repository.dart';
+import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/locale_store.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_controls.dart';
 import 'package:nebula_mobile/features/devices/devices_screen.dart';
+import 'package:nebula_mobile/l10n/app_localizations.dart';
 
 import '../../core/account/fake_account_repository.dart';
 import '../../support/localised_app.dart';
@@ -77,6 +80,9 @@ Future<void> _pump(
         // A failed load writes its message in the app's language, read from
         // a store that would otherwise reach SharedPreferences.
         localeStoreProvider.overrideWithValue(InMemoryLocaleStore()),
+        deviceServersProvider.overrideWith(
+          (Ref ref) async => const <AvailableServer>[],
+        ),
       ],
       child: localisedApp(const DevicesScreen()),
     ),
@@ -95,11 +101,11 @@ void main() {
     expect(find.text('2 / 5'), findsOneWidget);
   });
 
-  testWidgets('marks this device and says where its peer is', (
+  testWidgets('marks this device and says where it is set up', (
     WidgetTester tester,
   ) async {
     await _pump(tester, _repository());
-    expect(find.text('this device · peer on de-fra-1'), findsOneWidget);
+    expect(find.text('this device · set up on de-fra-1'), findsOneWidget);
   });
 
   testWidgets('a device with no credential says so, not a server name', (
@@ -113,7 +119,7 @@ void main() {
         ],
       ),
     );
-    expect(find.textContaining('no peer'), findsOneWidget);
+    expect(find.textContaining('no server set up yet'), findsOneWidget);
   });
 
   testWidgets('only the other device offers Revoke', (
@@ -173,5 +179,33 @@ void main() {
   testWidgets('says what revoking actually does', (WidgetTester tester) async {
     await _pump(tester, _repository());
     expect(find.textContaining('signs out on next refresh'), findsOneWidget);
+  });
+
+  test('places: server names, relays left out, unknown codes kept', () {
+    AvailableServer server(String code, String name) => AvailableServer(
+      code: code,
+      displayName: name,
+      publicHost: 'example.invalid',
+      profiles: const <AvailableProfile>[],
+    );
+    final List<AvailableServer> servers = <AvailableServer>[
+      server('study-lab-1', 'germany'),
+      server('netherlands', 'netherlands'),
+      server('netherlands-via-tehran', 'netherlands via tehran'),
+    ];
+    expect(
+      devicePlaces(
+        <String>[
+          'study-lab-1',
+          'netherlands-via-tehran',
+          'netherlands',
+          'gone',
+        ],
+        servers,
+        lookupAppText(const Locale('en')),
+        'en',
+      ),
+      <String>['Germany', 'Netherlands', 'gone'],
+    );
   });
 }

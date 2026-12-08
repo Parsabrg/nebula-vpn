@@ -141,7 +141,11 @@ ImportedProfile? parseVlessLink(String text) {
     final String sni = query['sni'] ?? '';
     // REALITY borrows another site's name; without both it has nothing to
     // present and nothing to check.
-    if (transport != 'raw' || publicKey.isEmpty || sni.isEmpty) {
+    // Raw TCP (with or without Vision) or XHTTP, as Nebula's own
+    // vless-reality-xhttp profile and its subscription links are.
+    if (!<String>{'raw', 'xhttp'}.contains(transport) ||
+        publicKey.isEmpty ||
+        sni.isEmpty) {
       return null;
     }
     return (
@@ -152,7 +156,8 @@ ImportedProfile? parseVlessLink(String text) {
         serverAddress: address,
         port: port,
         sni: sni,
-        transport: 'raw',
+        transport: transport,
+        path: transport == 'xhttp' ? (path.isEmpty ? '/' : path) : null,
         transportSecurity: 'reality',
         adBlock: false,
         flow: flow.isEmpty ? null : flow,
@@ -335,7 +340,8 @@ ImportedProfile? _parseShadowsocks(String text) {
 }
 
 /// `hysteria2://auth@host:port/?sni=...&obfs=salamander&obfs-password=...`.
-/// Port hopping (a range) and obfuscation other than Salamander are refused.
+/// Port hopping (`mport`) is kept; obfuscation other than Salamander is
+/// refused.
 ImportedProfile? _parseHysteria2(String text) {
   final Uri? link = Uri.tryParse(text);
   if (link == null) {
@@ -346,11 +352,14 @@ ImportedProfile? _parseHysteria2(String text) {
   final Map<String, String> query = link.queryParameters;
   final String obfs = (query['obfs'] ?? '').toLowerCase();
   final String obfsPassword = query['obfs-password'] ?? '';
+  // Port hopping, as Nebula's own links and v2rayNG write it: "20000-50000"
+  // or several, comma-separated.
+  final String? hop = query['mport'];
   if (auth.isEmpty ||
       link.host.isEmpty ||
       port == null ||
       _insecure(query) ||
-      query.containsKey('mport') ||
+      (hop != null && !_portRanges.hasMatch(hop)) ||
       (obfs.isNotEmpty && (obfs != 'salamander' || obfsPassword.isEmpty))) {
     return null;
   }
@@ -367,9 +376,14 @@ ImportedProfile? _parseHysteria2(String text) {
       transportSecurity: 'tls',
       adBlock: false,
       obfsPassword: obfs.isEmpty ? null : obfsPassword,
+      portHop: hop,
     ),
   );
 }
+
+final RegExp _portRanges = RegExp(
+  r'^\d{1,5}(-\d{1,5})?(,\d{1,5}(-\d{1,5})?)*$',
+);
 
 /// `vmess://` + Base64 of v2rayN's JSON (`add`, `port`, `id`, `net`, `tls`,
 /// `host`, `path`, ...). WebSocket, XHTTP, gRPC or raw TCP, with TLS or

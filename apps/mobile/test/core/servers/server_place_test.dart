@@ -36,6 +36,28 @@ void main() {
     expect(place.via, 'IR');
   });
 
+  test('a country the server was sent with wins over its name', () {
+    const AvailableServer node = AvailableServer(
+      code: 'node-3',
+      displayName: 'node-3',
+      publicHost: 'example.invalid',
+      profiles: <AvailableProfile>[],
+      country: 'DE',
+    );
+    expect(placeOf(node).country, 'DE');
+    const AvailableServer relay = AvailableServer(
+      code: 'node-3-via-hop',
+      displayName: 'node-3 via hop',
+      publicHost: 'example.invalid',
+      profiles: <AvailableProfile>[],
+      country: 'DE',
+      viaCountry: 'IR',
+    );
+    expect(placeOf(relay).via, 'IR');
+    // Without one, the name as before.
+    expect(placeOf(_server('nl', 'Netherlands via Tehran')).via, 'IR');
+  });
+
   test('labels: localised names, relays, unknown names, duplicates', () {
     final List<AvailableServer> servers = <AvailableServer>[
       _server('a', 'germany'),

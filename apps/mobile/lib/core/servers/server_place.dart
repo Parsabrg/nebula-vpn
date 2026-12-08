@@ -4,14 +4,15 @@ import 'server_repository.dart';
 
 part 'server_place_names.dart';
 
-/// Where a server is, read from the name its admin gave it.
+/// Where a server is: the country its administrator set (the API's
+/// `country`, and a relay's `via_country`), else read from its name.
 ///
-/// The API has no country field: a server is named in the panel ("germany",
+/// Servers from before the field are named in the panel ("germany",
 /// "Tehran", "Netherlands via Tehran"). This turns that into one place per
 /// country, so "iran" and "Tehran" are the same place and read the same way
 /// everywhere, in the reader's own language with a flag. A name it does not
-/// know is shown as written, first letter raised; an admin renames the
-/// server in the panel to change it.
+/// know is shown as written, first letter raised, unless the server has a
+/// country set.
 class ServerPlace {
   const ServerPlace({required this.name, this.country, this.via});
 
@@ -26,11 +27,13 @@ class ServerPlace {
   final String name;
 }
 
-/// Splits "Exit via Hop" and reads each half.
+/// The countries the server was sent with, else "Exit via Hop" split and
+/// each half read.
 ServerPlace placeOf(AvailableServer server) {
   final List<String> halves = server.displayName.split(_via);
-  final String? exit = countryIn(halves.first);
-  final String? hop = halves.length > 1 ? countryIn(halves[1]) : null;
+  final String? exit = server.country ?? countryIn(halves.first);
+  final String? hop =
+      server.viaCountry ?? (halves.length > 1 ? countryIn(halves[1]) : null);
   return ServerPlace(
     name: _raised(server.displayName.trim()),
     country: exit,

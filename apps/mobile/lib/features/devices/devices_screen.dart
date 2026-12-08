@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/account/account_repository.dart';
 import '../../core/format/dates.dart';
+import '../../core/servers/server_place.dart';
+import '../../core/servers/server_repository.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -113,7 +115,13 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
                 NebulaRow(
                   icon: _platformIcon(device.platform),
                   title: device.name,
-                  subtitle: _meta(context, text, device),
+                  subtitle: _meta(
+                    context,
+                    text,
+                    device,
+                    ref.watch(deviceServersProvider).value ??
+                        const <AvailableServer>[],
+                  ),
                   onTap: () => _renameDevice(context, ref, device),
                   // The current device has no Revoke: revoking the device
                   // you are holding would drop your own tunnel, and the
@@ -140,7 +148,8 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
     }
   }
 
-  /// `this device · tunnelling` or `peer on de-fra-1 · registered 2 Sep`.
+  /// `this device · set up on Germany` or `set up on Germany, Netherlands
+  /// · registered 2 Sep`.
   ///
   /// Says what the server actually reports. A device with no live credential
   /// says so rather than being described as connected somewhere.
@@ -148,10 +157,17 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
     BuildContext context,
     AppText text,
     AccountDevice device,
+    List<AvailableServer> servers,
   ) {
-    final String where = device.serverCodes.isEmpty
+    final List<String> places = devicePlaces(
+      device.serverCodes,
+      servers,
+      text,
+      Localizations.localeOf(context).languageCode,
+    );
+    final String where = places.isEmpty
         ? text.deviceNoPeer
-        : text.devicePeerOn(device.serverCodes.join(', '));
+        : text.devicePeerOn(places.join(', '));
     if (device.isCurrent) {
       return text.deviceThisDevice(where);
     }
@@ -289,4 +305,40 @@ Future<void> _renameDevice(
   await ref
       .read(accountControllerProvider.notifier)
       .renameDevice(device.id, trimmed);
+}
+
+/// The servers a device holds credentials on, as the picker names them
+/// ("Germany", "Netherlands") rather than by code. A relay is left out: the
+/// API lists one beside its exit, whose credential it uses. A code this
+/// device's list does not have is shown as it is.
+/// The server list the device rows name places from. Codes are shown as
+/// they are while it loads, or if it cannot.
+final FutureProvider<List<AvailableServer>> deviceServersProvider =
+    FutureProvider.autoDispose<List<AvailableServer>>(
+      (Ref ref) => ref.watch(serverRepositoryProvider).listAvailableServers(),
+    );
+
+@visibleForTesting
+List<String> devicePlaces(
+  List<String> codes,
+  List<AvailableServer> servers,
+  AppText text,
+  String language,
+) {
+  final Map<String, ServerLabel> labels = serverLabels(servers, text, language);
+  final Map<String, AvailableServer> byCode = <String, AvailableServer>{
+    for (final AvailableServer server in servers) server.code: server,
+  };
+  final List<String> places = <String>[];
+  for (final String code in codes) {
+    final AvailableServer? server = byCode[code];
+    if (server != null && placeOf(server).via != null) {
+      continue;
+    }
+    final String place = labels[code]?.title ?? code;
+    if (!places.contains(place)) {
+      places.add(place);
+    }
+  }
+  return places;
 }

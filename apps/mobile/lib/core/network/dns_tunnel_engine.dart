@@ -37,6 +37,8 @@ List<AvailableServer> withDnsTunnelProfile(
           displayName: server.displayName,
           publicHost: server.publicHost,
           maintenance: server.maintenance,
+          country: server.country,
+          viaCountry: server.viaCountry,
           profiles: <AvailableProfile>[
             ...server.profiles,
             for (final AvailableProfile profile in server.profiles)
