@@ -1,0 +1,69 @@
+# The Soar engine of the DNS tunnel (services/soar-bridge), built reproducibly
+# and published as the release the installer and the app pin by sha256.
+# A pull request builds and checks the digests; a soar-bridge-v* tag publishes.
+name: soar-bridge
+
+on:
+  push:
+    tags: ["soar-bridge-v*"]
+  pull_request:
+    paths: ["services/soar-bridge/**", ".github/workflows/soar-bridge.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # actions/checkout v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.11'
+          cache: false
+      - name: Test
+        working-directory: services/soar-bridge
+        run: go test ./...
+      - name: Build
+        working-directory: services/soar-bridge
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p ../../dist
+          for target in amd64 arm64 386 arm; do
+            name="$target"; [ "$target" = arm ] && name=armv7
+            GOOS=linux GOARCH="$target" GOARM=7 \
+              go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o "../../dist/nebula-soar-linux-$name" .
+          done
+          cd ../../dist && sha256sum nebula-soar-* | tee SHA256SUMS
+          # Soar's licence (Apache-2.0) travels with the binaries.
+          cp "$(go env GOMODCACHE)/github.com/getlantern/soar@v0.2.6/LICENSE" LICENSE-soar
+      # SHA256SUMS beside the module is the reference; the installer (and
+      # through it the offline bundle) and the app pin the same digests.
+      - name: Digests match SHA256SUMS and every pin
+        run: |
+          (cd dist && sha256sum -c ../services/soar-bridge/SHA256SUMS)
+          sums=services/soar-bridge/SHA256SUMS
+          for f in install.sh apps/mobile/third_party_src/vendor_plugin.py; do
+            grep -q "nebula-soar" "$f" || continue
+            arches="amd64 arm64"
+            case "$f" in *vendor_plugin.py) arches="amd64 arm64 armv7 386";; esac
+            for a in $arches; do
+              want=$(grep " nebula-soar-linux-$a\$" "$sums" | cut -d' ' -f1)
+              grep -q "$want" "$f" || { echo "$f does not pin nebula-soar-linux-$a $want"; exit 1; }
+            done
+          done
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/soar-bridge-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+              --title "Soar bridge ${GITHUB_REF_NAME#soar-bridge-v}" \
+              --notes "Nebula's build of Soar (Apache-2.0) for the DNS tunnel. Checksums in SHA256SUMS."
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
