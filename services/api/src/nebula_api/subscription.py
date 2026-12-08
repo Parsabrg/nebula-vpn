@@ -59,6 +59,12 @@ _CACHE_MAX = 5_000
 # a fetch that gives up leaves it running, so the next one is answered at once.
 # ponytail: per process, like _cache.
 _builds: dict[UUID, asyncio.Task[tuple[list[str], bool]]] = {}
+# The links each build has so far. Even started when the link is made, a
+# first build can outlast v2rayNG's 15 s once the person pastes the link
+# there, so a fetch waits this long and then takes what is ready, uncached:
+# the app has servers, and its next refresh gets them all.
+_partial: dict[UUID, list[str]] = {}
+_FIRST_ANSWER_SECONDS = 10.0
 
 
 def _remember(device_id: UUID, links: list[str]) -> None:
@@ -85,12 +91,16 @@ def _build(
     task = _builds.get(device_id)
     if task is not None:
         return task
-    task = asyncio.create_task(_links(request, user_id, device_id))
+    sink: list[str] = []
+    task = asyncio.create_task(_links(request, user_id, device_id, sink))
     _builds[device_id] = task
+    _partial[device_id] = sink
 
     def done(finished: asyncio.Task[tuple[list[str], bool]]) -> None:
         if _builds.get(device_id) is finished:
             del _builds[device_id]
+        if _partial.get(device_id) is sink:
+            del _partial[device_id]
         if finished.cancelled() or finished.exception() is not None:
             return
         links, complete = finished.result()
@@ -209,7 +219,16 @@ async def subscription(secret: str, request: Request) -> Response:
     else:
         try:
             # Shielded: a fetch that is given up on leaves the build running.
-            links, complete = await asyncio.shield(_build(request, user_id, device_id))
+            build = _build(request, user_id, device_id)
+            try:
+                links, complete = await asyncio.wait_for(
+                    asyncio.shield(build), _FIRST_ANSWER_SECONDS
+                )
+            except TimeoutError:
+                links, complete = list(_partial.get(device_id, ())), False
+                if not links:
+                    # Nothing ready yet: an answer late beats an empty one.
+                    links, complete = await asyncio.shield(build)
         except ProvisioningRateLimited:
             # Fetched too often: the last answer while there is one.
             if cached is None:
@@ -237,8 +256,11 @@ async def subscription(secret: str, request: Request) -> Response:
     )
 
 
-async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list[str], bool]:
-    """The share links, and whether every profile was had."""
+async def _links(
+    request: Request, user_id: UUID, device_id: UUID, sink: list[str] | None = None
+) -> tuple[list[str], bool]:
+    """The share links, and whether every profile was had. Each link is also
+    added to [sink] as soon as it is had."""
 
     servers = await service_from(
         request, "server_discovery_service", ServerDiscoveryService
@@ -281,6 +303,8 @@ async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list
             link = share_link(credential, f"{server.display_name} | {profile.display_name}")
             if link is not None:
                 links.append(link)
+                if sink is not None:
+                    sink.append(link)
         return links, complete
 
     # Servers side by side, so one slow agent does not hold up the others.
