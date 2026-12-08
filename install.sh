@@ -41,7 +41,10 @@
 # login used a key or a new key made here was saved; "no" keeps passwords;
 # asked when unset, "no" without a terminal),
 # NEBULA_ALERT_TRAFFIC_GB_PER_DAY (alert when the server moves more than this
-# in and out a day: 300 by default, 0 is off).
+# in and out a day: 300 by default, 0 is off),
+# NEBULA_COUNTRY (the two-letter country the apps show this server's flag
+# for, sent when it enrolls; found from the server's address by default; the
+# panel's Servers page changes it later).
 #
 # Rebuilding a lost server from a backup, on a fresh one:
 #   sudo ./install.sh --restore nebula-backup-<time>.tar.gz.age
@@ -1631,9 +1634,15 @@ if [ ! -f $SECRETS/agent_tls_key ]; then
     token=$(api create-enrollment-token --label "${NEBULA_DOMAIN%%.*}" | grep -oE 'v1\.[A-Za-z0-9._-]+')
     control_plane="https://$APIHOST:8444" agent_host=172.30.101.1
   fi
+  # The flag the apps show: NEBULA_COUNTRY, else the country Cloudflare
+  # places this server's address in (asked directly, not through an install
+  # proxy). Nothing found leaves it to the panel.
+  country=${NEBULA_COUNTRY:-$(curl -fsS --noproxy '*' --max-time 5 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null \
+    | sed -n 's/^loc=\([A-Z][A-Z]\)$/\1/p' | grep -vx XX || true)}
   enrolled=$( set -a; . $ETC/agent.env; set +a
     printf '%s' "$token" | /opt/nebula-vpn-agent/.venv/bin/nebula-agent-enroll \
-      --control-plane "$control_plane" --public-host "$NEBULA_DOMAIN" --agent-host "$agent_host" ) \
+      --control-plane "$control_plane" --public-host "$NEBULA_DOMAIN" --agent-host "$agent_host" \
+      ${country:+--country "$country"} ) \
     || die "enrolling this server failed: the token may be used or expired (make a new one with Add server)"
   # Its code on the control plane, for the commands --configure prints.
   remember NEBULA_SERVER_CODE "$(sed -n 's/^enrolled as //p' <<<"$enrolled")"

@@ -94,8 +94,8 @@ void main() {
           'trojan://secret@edge.example.com:443?security=tls&type=ws',
       'no TLS': '$base?security=none&type=ws',
       'TLS not stated': '$base?type=ws',
-      'REALITY on anything but raw TCP':
-          '$base?security=reality&type=xhttp&pbk=abc&sni=www.example.com',
+      'REALITY on WebSocket':
+          '$base?security=reality&type=ws&pbk=abc&sni=www.example.com',
       'REALITY with no key': '$base?security=reality&sni=www.example.com',
       'REALITY with no name': '$base?security=reality&pbk=abc',
       'certificate checks off': '$base?security=tls&type=ws&allowInsecure=1',
@@ -224,6 +224,29 @@ void main() {
       expect(profile.client.obfsPassword, 'salt');
     });
 
+    // Nebula's own subscription links: these two shapes were refused, so a
+    // Nebula link could not be added under Your links.
+    test('VLESS REALITY over XHTTP keeps its path', () {
+      final ImportedProfile profile = parseLink(
+        'vless://$_id@203.0.113.10:8457?type=xhttp&security=reality'
+        '&encryption=none&sni=www.speedtest.net&fp=chrome&pbk=key&sid=ab'
+        '&path=%2Fx&host=www.speedtest.net#R',
+      )!;
+      expect(profile.client.transport, 'xhttp');
+      expect(profile.client.transportSecurity, 'reality');
+      expect(profile.client.path, '/x');
+      expect(profile.client.realityPublicKey, 'key');
+    });
+
+    test('Hysteria2 with port hopping keeps the range', () {
+      final ImportedProfile profile = parseLink(
+        'hysteria2://a%3Ab@hy.example.com:8450/?sni=hy.example.com'
+        '&obfs=salamander&obfs-password=salt&mport=20000-50000#Hy',
+      )!;
+      expect(profile.client.portHop, '20000-50000');
+      expect(profile.client.port, 8450);
+    });
+
     final Map<String, String> refused = <String, String>{
       'Trojan with certificate checks off':
           'trojan://pw@example.com:443?type=ws&allowInsecure=1',
@@ -234,7 +257,8 @@ void main() {
           'ss://aes-256-cfb:pw@example.com:8388',
       'Hysteria2 with certificate checks off':
           'hysteria2://a@example.com:443/?insecure=1',
-      'Hysteria2 port hopping': 'hysteria2://a@example.com:443/?mport=443-500',
+      'Hysteria2 port hopping that is not ports':
+          'hysteria2://a@example.com:443/?mport=443-abc',
       'Hysteria2 with an unknown obfuscation':
           'hysteria2://a@example.com:443/?obfs=gost&obfs-password=x',
       'VMess, which this app does not speak': 'vmess://eyJhZGQiOiJ4In0=',

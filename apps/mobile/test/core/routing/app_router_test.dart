@@ -197,10 +197,7 @@ void main() {
       );
 
       // The link field is the first; the second is for subscriptions.
-      await tester.enterText(
-        find.byType(TextField).first,
-        'https://example.com',
-      );
+      await tester.enterText(find.byType(TextField).first, 'vless://nonsense');
       await tester.tap(find.text('Add').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('This link cannot be used'), findsOneWidget);

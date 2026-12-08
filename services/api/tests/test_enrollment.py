@@ -122,7 +122,9 @@ def _token_row(
     )
 
 
-def _redeem(service: EnrollmentService, token: str, *, csr: bytes | None = None) -> Any:
+def _redeem(
+    service: EnrollmentService, token: str, *, csr: bytes | None = None, country: str | None = None
+) -> Any:
     request = csr if csr is not None else create_certificate_request(common_name="whatever")[0]
     return asyncio.run(
         service.redeem(
@@ -132,6 +134,7 @@ def _redeem(service: EnrollmentService, token: str, *, csr: bytes | None = None)
             public_host="vps2.example.com",
             agent_host="10.0.0.2",
             agent_port=9443,
+            country=country,
         )
     )
 
@@ -220,6 +223,16 @@ class TestRedeeming:
         assert {item.protocol_profile_id for item in enabled} == {p.id for p in profiles}
         assert "vless-ws-tls-adblock" in asked[0]
 
+    def test_a_new_server_is_stored_with_its_country(self) -> None:
+        from nebula_api.auth.opaque_tokens import issue_opaque_token
+        from nebula_api.models.topology import VPNServer
+
+        token = issue_opaque_token(1)
+        session = FakeSession([_token_row(token)])
+        _redeem(_service(session), token, country="DE")
+        server = next(item for item in session.added if isinstance(item, VPNServer))
+        assert server.country == "DE"
+
     def test_a_wireguard_node_is_stored_with_its_range(self) -> None:
         # Without it the control plane could give no device a WireGuard
         # address on a joined server.
@@ -244,6 +257,7 @@ class TestRedeeming:
         )
 
         server = next(item for item in session.added if isinstance(item, VPNServer))
+        assert server.country is None
         assert server.wireguard_client_pool == "10.77.0.0/20"
         assert server.wireguard_gateway_address == "10.77.0.1"
 
@@ -504,6 +518,18 @@ class TestRebuilding:
         assert server.state == "active"
         assert server.display_name == "Netherlands"
         assert not [a for a in session.added if type(a).__name__ == "VPNServer"]
+
+    def test_a_rebuilt_server_keeps_its_country_and_gains_one_it_lacked(self) -> None:
+        from nebula_api.auth.opaque_tokens import issue_opaque_token
+
+        for had, sent, kept in (("NL", "DE", "NL"), (None, "DE", "DE"), (None, None, None)):
+            server = self._server()
+            server.country = had
+            token = issue_opaque_token(1)
+            row = _token_row(token, label="netherlands")
+            row.vpn_server_id = server.id
+            _redeem(_service(_RebuildSession(server, [row])), token, country=sent)
+            assert server.country == kept
 
 
 def test_a_token_is_checked_for_its_dns_name_without_being_used_up() -> None:

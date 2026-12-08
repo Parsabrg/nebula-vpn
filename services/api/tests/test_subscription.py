@@ -1,12 +1,13 @@
 import asyncio
 import base64
 import json
+import time
 from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 from nebula_api import subscription
@@ -428,3 +429,68 @@ def test_missing_credentials_are_applied_on_both_servers_at_once() -> None:
     assert len(base64.b64decode(answer.text).decode().splitlines()) == 4
     assert sorted(provisioning.applied) == ["germany/vless-xhttp", "netherlands/vless-xhttp"]
     assert provisioning.most_at_once == 2
+
+
+def test_a_new_link_is_built_from_when_it_is_made() -> None:
+    # A new link's first build applies every credential, which took over a
+    # minute: past the 15 s v2rayNG waits. It starts when the link is made,
+    # so the first fetch finds it done (or waits on it, not on a second one).
+    provisioning = _Provisioning(active=set())
+    client = _client_with(provisioning)
+    with client:
+        made = client.post("/v1/account/subscription", headers={"Authorization": "Bearer t"})
+        assert made.status_code == 200
+        for _ in range(100):
+            if subscription._cache:
+                break
+            time.sleep(0.02)
+        assert provisioning.builds == 1
+        assert len(provisioning.applied) == 4
+        answer = client.get(f"/v1/sub/{_SECRET}")
+    assert len(base64.b64decode(answer.text).decode().splitlines()) == 4
+    # Answered from that build: nothing applied or counted again.
+    assert provisioning.builds == 1
+    assert len(provisioning.applied) == 4
+
+
+def test_fetches_at_once_share_one_build() -> None:
+    provisioning = _Provisioning(active=set())
+    client = _client_with(provisioning)
+    request = Request({"type": "http", "app": client.app, "headers": [], "client": None})
+
+    async def both() -> None:
+        first = subscription._build(request, _USER, _DEVICE)
+        assert subscription._build(request, _USER, _DEVICE) is first
+        await first
+
+    asyncio.run(both())
+    assert provisioning.builds == 1
+    assert subscription._builds == {}
+
+
+class _SlowNetherlands(_Provisioning):
+    async def request_xray_client(self, **kwargs: object) -> RequestXrayClientResult:
+        if kwargs["server_code"] == "netherlands":
+            await asyncio.sleep(0.6)
+        return await super().request_xray_client(**kwargs)
+
+
+def test_a_slow_first_build_answers_with_what_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    # v2rayNG gives up after 15 s: what is ready by then, rather than nothing.
+    monkeypatch.setattr(subscription, "_FIRST_ANSWER_SECONDS", 0.2)
+    provisioning = _SlowNetherlands(active={"vless-reality"})
+    client = _client_with(provisioning)
+    with client:
+        first = client.get(f"/v1/sub/{_SECRET}")
+        assert first.status_code == 200
+        ready = base64.b64decode(first.text).decode().splitlines()
+        assert 1 <= len(ready) < 4
+        # Not kept as the answer: the build carries on and is cached whole.
+        for _ in range(100):
+            if subscription._cache:
+                break
+            time.sleep(0.02)
+        second = client.get(f"/v1/sub/{_SECRET}")
+    assert len(base64.b64decode(second.text).decode().splitlines()) == 4
+    assert provisioning.builds == 1
+    assert subscription._partial == {}

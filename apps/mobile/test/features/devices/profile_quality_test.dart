@@ -156,6 +156,29 @@ void main() {
     expect(ranked, <String>['hysteria2', 'vless-xhttp-tls']);
   });
 
+  test('the phone case: a quicker round trip beats the most-used XHTTP', () {
+    // Measured on a phone: XHTTP 426 ms with many connects behind it,
+    // Shadowsocks-2022 326 ms with none. The test decides.
+    final List<String> ranked = rankByQuality(
+      <AvailableProfile>[
+        _profile('vless-reality-xhttp'),
+        _profile('shadowsocks-2022'),
+      ],
+      <String, ProtocolHistory>{
+        'vless-reality-xhttp': ProtocolHistory(
+          successes: 12,
+          lastSuccessAt: now.subtract(const Duration(minutes: 2)),
+        ),
+      },
+      <String, ProtocolDelay>{
+        'vless-reality-xhttp': const ProtocolDelay.measured(426),
+        'shadowsocks-2022': const ProtocolDelay.measured(326),
+      },
+      now,
+    ).map((AvailableProfile p) => p.code).toList();
+    expect(ranked, <String>['shadowsocks-2022', 'vless-reality-xhttp']);
+  });
+
   test('a fast protocol that just dropped stays behind', () {
     final List<String> ranked = rankByQuality(
       <AvailableProfile>[_profile('vless-xhttp-tls'), _profile('hysteria2')],

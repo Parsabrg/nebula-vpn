@@ -102,6 +102,7 @@ class ProtocolProfile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("length(code) BETWEEN 1 AND 64", name="code_length"),
         CheckConstraint("version >= 1", name="version_positive"),
         CheckConstraint("length(display_name) BETWEEN 1 AND 96", name="display_name_length"),
+        CheckConstraint("country IS NULL OR country ~ '^[A-Z]{2}$'", name="country_format"),
         CheckConstraint(
             "template_key IS NULL OR template_key ~ '^[a-z0-9][a-z0-9_.-]{0,95}$'",
             name="template_key_format",
@@ -326,6 +327,8 @@ class VPNServer(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     display_name: Mapped[str] = mapped_column(String(96), nullable=False)
+    # ISO 3166 alpha-2, what the apps show a flag by; None when not known.
+    country: Mapped[str | None] = mapped_column(String(2))
     state: Mapped[str] = mapped_column(
         String(16),
         nullable=False,

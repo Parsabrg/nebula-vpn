@@ -241,6 +241,16 @@ void main() {
             .map((FreeProfile p) => p.name),
         <String>['Mine'],
       );
+      // Several pasted at once, as other apps copy them; one that cannot be
+      // used among them is left out rather than refusing the lot.
+      expect(
+        await notifier.add(
+          '$_mine\n$_other  trojan://x@example.com:443?allowInsecure=1\n',
+        ),
+        isTrue,
+      );
+      expect(await store.read(), <String>[_mine, _other]);
+      await notifier.remove(_other);
 
       await notifier.remove(_mine);
       expect(await store.read(), isEmpty);

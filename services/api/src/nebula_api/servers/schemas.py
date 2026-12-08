@@ -33,6 +33,11 @@ class AvailableServerItem(AuthModel):
     code: str
     display_name: str
     public_host: str
+    # ISO 3166 alpha-2 of where traffic leaves, and for a relay of where it
+    # enters; None when not set. The apps show flags by these, and read the
+    # name only when they are missing.
+    country: str | None = None
+    via_country: str | None = None
     profiles: list[AvailableProfileItem]
     # Listed only when the app asks for it (include_maintenance); takes no
     # new connections until it is active again.

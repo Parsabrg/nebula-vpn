@@ -234,6 +234,15 @@ const String _chromeTrustAnchors =
 
 const String defaultMasqueSni = 'www.cloudflare.com';
 
+/// Names tried in turn when the MASQUE server name is automatic: some are
+/// blocked for MASQUE over IPv4 while others still pass, and that changes.
+const List<String> masqueSniCandidates = <String>[
+  'chatgpt.com',
+  'www.cloudflare.com',
+  'claude.ai',
+  'www.speedtest.net',
+];
+
 /// Where the app carries Aether: Android, and the Windows and Linux
 /// runtimes (desktop_aether.dart).
 bool get warpSupported =>
@@ -247,6 +256,7 @@ class WarpSettings {
     this.obfuscation = WarpObfuscation.auto,
     this.fingerprint = WarpFingerprint.chrome,
     this.masqueSni = defaultMasqueSni,
+    this.masqueSniAuto = true,
     this.fragment = false,
     this.ech = false,
     this.ipVersion = WarpIpVersion.v4,
@@ -268,6 +278,11 @@ class WarpSettings {
   /// The name MASQUE's TLS handshake carries (the HTTP host stays
   /// Cloudflare's own).
   final String masqueSni;
+
+  /// Each connect tries [masqueSni] (the last one that worked) and then
+  /// [masqueSniCandidates], and keeps the first that gets through. Off once
+  /// a name is typed in by hand.
+  final bool masqueSniAuto;
 
   /// Split the TLS ClientHello (MASQUE over HTTP/2, and the WARP API calls).
   final bool fragment;
@@ -313,6 +328,7 @@ class WarpSettings {
     WarpObfuscation? obfuscation,
     WarpFingerprint? fingerprint,
     String? masqueSni,
+    bool? masqueSniAuto,
     bool? fragment,
     bool? ech,
     WarpIpVersion? ipVersion,
@@ -330,6 +346,7 @@ class WarpSettings {
     obfuscation: obfuscation ?? this.obfuscation,
     fingerprint: fingerprint ?? this.fingerprint,
     masqueSni: masqueSni ?? this.masqueSni,
+    masqueSniAuto: masqueSniAuto ?? this.masqueSniAuto,
     fragment: fragment ?? this.fragment,
     ech: ech ?? this.ech,
     ipVersion: ipVersion ?? this.ipVersion,
@@ -349,6 +366,7 @@ class WarpSettings {
     'obfuscation': obfuscation.name,
     'fingerprint': fingerprint.name,
     'masqueSni': masqueSni,
+    'masqueSniAuto': masqueSniAuto,
     'fragment': fragment,
     'ech': ech,
     'ipVersion': ipVersion.name,
@@ -407,6 +425,11 @@ class WarpSettings {
       masqueSni: sni is String && isValidMasqueSni(sni)
           ? sni
           : defaultMasqueSni,
+      // Saved before it existed: automatic unless a name was typed in.
+      masqueSniAuto: switch (decoded['masqueSniAuto']) {
+        final bool auto => auto,
+        _ => sni is! String || sni == defaultMasqueSni,
+      },
       fragment: decoded['fragment'] == true,
       ech: decoded['ech'] == true,
       ipVersion: pick(

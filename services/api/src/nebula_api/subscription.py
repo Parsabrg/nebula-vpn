@@ -52,6 +52,63 @@ _SKIPPED_PROFILES = frozenset({"vless-enc-dns"})
 _CACHE_SECONDS = 15 * 60
 _cache: dict[UUID, tuple[float, str]] = {}
 _CACHE_MAX = 5_000
+# The build under way for each link. A new link's first build applies a
+# credential per protocol on every server, which takes a minute or more:
+# longer than v2rayNG waits (15 s). So it starts when the link is made, a
+# fetch meanwhile waits on that same build rather than starting another, and
+# a fetch that gives up leaves it running, so the next one is answered at once.
+# ponytail: per process, like _cache.
+_builds: dict[UUID, asyncio.Task[tuple[list[str], bool]]] = {}
+# The links each build has so far. Even started when the link is made, a
+# first build can outlast v2rayNG's 15 s once the person pastes the link
+# there, so a fetch waits this long and then takes what is ready, uncached:
+# the app has servers, and its next refresh gets them all.
+_partial: dict[UUID, list[str]] = {}
+_FIRST_ANSWER_SECONDS = 10.0
+
+
+def _remember(device_id: UUID, links: list[str]) -> None:
+    now = time.monotonic()
+    if len(_cache) >= _CACHE_MAX:
+        # Expired ones first; if none, the cache starts over.
+        for stale in [key for key, (until, _) in _cache.items() if until <= now]:
+            del _cache[stale]
+        if len(_cache) >= _CACHE_MAX:
+            _cache.clear()
+    _cache[device_id] = (now + _CACHE_SECONDS, _encoded(links))
+
+
+def _encoded(links: list[str]) -> str:
+    return base64.b64encode("\n".join(links).encode()).decode()
+
+
+def _build(
+    request: Request, user_id: UUID, device_id: UUID
+) -> asyncio.Task[tuple[list[str], bool]]:
+    """The build for this link: the one under way, else a new one. A full
+    one is cached when it ends, whether or not anyone still waits for it."""
+
+    task = _builds.get(device_id)
+    if task is not None:
+        return task
+    sink: list[str] = []
+    task = asyncio.create_task(_links(request, user_id, device_id, sink))
+    _builds[device_id] = task
+    _partial[device_id] = sink
+
+    def done(finished: asyncio.Task[tuple[list[str], bool]]) -> None:
+        if _builds.get(device_id) is finished:
+            del _builds[device_id]
+        if _partial.get(device_id) is sink:
+            del _partial[device_id]
+        if finished.cancelled() or finished.exception() is not None:
+            return
+        links, complete = finished.result()
+        if complete:
+            _remember(device_id, links)
+
+    task.add_done_callback(done)
+    return task
 
 
 @router.post("/v1/account/subscription")
@@ -73,6 +130,12 @@ async def new_subscription(
     except AuthenticationRejected as error:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN) from error
     apply_auth_response_headers(response)
+    # Its credentials, before another app first asks for them.
+    owner = await service_from(request, "user_auth_service", UserAuthService).subscription_owner(
+        secret
+    )
+    if owner is not None:
+        _build(request, *owner)
     path = f"/v1/sub/{secret}"
     url = await _link_base(request)
     return {"path": path, "url": f"{url}{path}"} if url else {"path": path}
@@ -155,26 +218,26 @@ async def subscription(secret: str, request: Request) -> Response:
         body = cached[1]
     else:
         try:
-            links, complete = await _links(request, user_id, device_id)
+            # Shielded: a fetch that is given up on leaves the build running.
+            build = _build(request, user_id, device_id)
+            try:
+                links, complete = await asyncio.wait_for(
+                    asyncio.shield(build), _FIRST_ANSWER_SECONDS
+                )
+            except TimeoutError:
+                links, complete = list(_partial.get(device_id, ())), False
+                if not links:
+                    # Nothing ready yet: an answer late beats an empty one.
+                    links, complete = await asyncio.shield(build)
         except ProvisioningRateLimited:
             # Fetched too often: the last answer while there is one.
             if cached is None:
                 raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS) from None
             links, complete = [], False
-        body = base64.b64encode("\n".join(links).encode()).decode()
-        if complete:
-            if len(_cache) >= _CACHE_MAX:
-                # Expired ones first; if none, the cache starts over.
-                for stale in [key for key, (until, _) in _cache.items() if until <= now]:
-                    del _cache[stale]
-                if len(_cache) >= _CACHE_MAX:
-                    _cache.clear()
-            _cache[device_id] = (now + _CACHE_SECONDS, body)
-        elif cached is not None:
-            # A profile failed this time (an agent briefly down): the last
-            # full answer, rather than a short or empty list some apps would
-            # replace their saved servers with (audit AUD-018).
-            body = cached[1]
+        # A profile that failed this time (an agent briefly down): the last
+        # full answer, rather than a short or empty list some apps would
+        # replace their saved servers with (audit AUD-018).
+        body = cached[1] if not complete and cached is not None else _encoded(links)
 
     expire = int(account.expires_at.timestamp()) if account.expires_at else 0
     return Response(
@@ -193,8 +256,11 @@ async def subscription(secret: str, request: Request) -> Response:
     )
 
 
-async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list[str], bool]:
-    """The share links, and whether every profile was had."""
+async def _links(
+    request: Request, user_id: UUID, device_id: UUID, sink: list[str] | None = None
+) -> tuple[list[str], bool]:
+    """The share links, and whether every profile was had. Each link is also
+    added to [sink] as soon as it is had."""
 
     servers = await service_from(
         request, "server_discovery_service", ServerDiscoveryService
@@ -237,6 +303,8 @@ async def _links(request: Request, user_id: UUID, device_id: UUID) -> tuple[list
             link = share_link(credential, f"{server.display_name} | {profile.display_name}")
             if link is not None:
                 links.append(link)
+                if sink is not None:
+                    sink.append(link)
         return links, complete
 
     # Servers side by side, so one slow agent does not hold up the others.

@@ -367,20 +367,40 @@ class WarpSettingsScreen extends ConsumerWidget {
               },
             ),
             if (warp.protocol.overMasque)
-              pick(text.warpSni, warp.masqueSni, () async {
-                final String? value = await _edit(
-                  context,
-                  title: text.warpSni,
-                  hint: defaultMasqueSni,
-                  initial: warp.masqueSni,
-                  invalid: text.warpSniInvalid,
-                  allowEmpty: false,
-                  valid: isValidMasqueSni,
-                );
-                if (value != null) {
-                  save(warp.copyWith(masqueSni: value));
-                }
-              }),
+              pick(
+                text.warpSni,
+                warp.masqueSniAuto
+                    ? text.warpSniAutoValue(warp.masqueSni)
+                    : warp.masqueSni,
+                () => choose(
+                  text.warpSni,
+                  <(bool, String)>[
+                    (true, text.warpSniAutoOption),
+                    (false, text.warpSniOwnOption),
+                  ],
+                  warp.masqueSniAuto,
+                  (bool auto) async {
+                    if (auto) {
+                      save(warp.copyWith(masqueSniAuto: true));
+                      return;
+                    }
+                    final String? value = await _edit(
+                      context,
+                      title: text.warpSni,
+                      hint: defaultMasqueSni,
+                      initial: warp.masqueSni,
+                      invalid: text.warpSniInvalid,
+                      allowEmpty: false,
+                      valid: isValidMasqueSni,
+                    );
+                    if (value != null) {
+                      save(
+                        warp.copyWith(masqueSni: value, masqueSniAuto: false),
+                      );
+                    }
+                  },
+                ),
+              ),
             pick(
               text.warpIpVersion,
               label(ipVersions, warp.ipVersion),

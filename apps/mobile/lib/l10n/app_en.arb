@@ -344,8 +344,8 @@
   "@devicesInUseOfLimit": {"placeholders": {"used": {"type": "int", "format": "decimalPattern"}, "limit": {"type": "int", "format": "decimalPattern"}}},
   "couldNotLoadDevices": "Could not load your devices.",
   "revokeFootnote": "Revoking releases that device's peer. It signs out on next refresh.",
-  "deviceNoPeer": "no peer",
-  "devicePeerOn": "peer on {servers}",
+  "deviceNoPeer": "no server set up yet",
+  "devicePeerOn": "set up on {servers}",
   "@devicePeerOn": {"placeholders": {"servers": {"type": "String"}}},
   "deviceThisDevice": "this device · {where}",
   "@deviceThisDevice": {"placeholders": {"where": {"type": "String"}}},
@@ -587,6 +587,8 @@
   "subscriptionReady": "Copy this link and add it as a subscription in the other app. Keep it private: anyone with it can use your account.",
   "subscriptionMake": "Make link",
   "subscriptionCopy": "Copy",
+  "subscriptionNew": "New link",
+  "subscriptionNewWarning": "A new link stops this one. Apps that use it lose your servers until you add the new link in them.",
   "subscriptionCopied": "Link copied",
   "close": "Close",
   "removeFailed": "Remove {count} that failed",
@@ -636,6 +638,16 @@
   "warpEndpointInvalid": "Enter an address and port, like 162.159.192.1:443, or leave it empty to scan.",
   "warpSni": "MASQUE server name",
   "warpSniInvalid": "Enter a domain name, such as www.cloudflare.com.",
+  "warpSniAutoValue": "Automatic ({name})",
+  "@warpSniAutoValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "warpSniAutoOption": "Automatic: the first that gets through, tested at each connect",
+  "warpSniOwnOption": "Type a name",
   "warpIpVersion": "IP version",
   "warpFragment": "Split the handshake",
   "warpEch": "Encrypted Client Hello",
