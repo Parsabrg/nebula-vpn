@@ -2,6 +2,10 @@ part of 'devices_controller.dart';
 
 /// The protocol test: latency for every protocol, then download speed.
 mixin _SpeedTests on _DevicesCore {
+  /// The server refused this account a credential (allowance used up,
+  /// access ended): every other protocol would be refused the same way.
+  bool _testRefused = false;
+
   /// Tests every profile of the selected server with a real request through
   /// it, like v2ray's "real delay", and records each result as it lands.
   ///
@@ -34,6 +38,7 @@ mixin _SpeedTests on _DevicesCore {
     if (server == null || state.pinging) {
       return;
     }
+    _testRefused = false;
     state = state.copyWith(
       pinging: true,
       protocolDelaysServer: () => server!.code,
@@ -113,6 +118,11 @@ mixin _SpeedTests on _DevicesCore {
       }
       if (profile.protocolCode == wireguardProtocolCode) {
         wireguard.add(profile);
+        continue;
+      }
+      // Refused for the account: each further request would be refused too
+      // and only delay the connect that follows the test.
+      if (_testRefused) {
         continue;
       }
       final XrayClientResult? credential = await _testCredential(
@@ -291,6 +301,9 @@ mixin _SpeedTests on _DevicesCore {
         credential: credential,
       );
       return credential;
+    } on NebulaApiException catch (error) {
+      _testRefused = error.statusCode == 402 || error.statusCode == 403;
+      return null;
     } catch (_) {
       return null;
     }

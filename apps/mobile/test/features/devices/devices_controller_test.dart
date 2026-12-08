@@ -2037,13 +2037,69 @@ void main() {
         expect(state.selectedProfileCode, automaticProfileCode);
       });
 
+      // A fresh install has no history and nothing measured: Automatic tests
+      // first, so it connects the quickest protocol, not the first listed.
+      test('on a fresh install connects the protocol the test found quickest',
+          () async {
+        final harness = _harness(
+          tunnelCarries: (_, {bool slow = false}) async => true,
+        );
+        addTearDown(harness.container.dispose);
+        final DevicesController notifier = await setUpAutomatic(harness);
+        const List<String> codes = <String>[
+          'vless-a-tls',
+          'vless-b-tls',
+          'vless-c-tls',
+          'vless-d-tls',
+          'vless-e-tls',
+        ];
+        harness.repository.requestXrayClientResultFor = (String profile) =>
+            XrayClientResult(
+              clientId: 'client-$profile',
+              uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
+              serverAddress: '198.51.100.${codes.indexOf(profile) + 1}',
+              port: 443,
+              sni: 'ams-5.example.test',
+              transport: 'tcp',
+              transportSecurity: 'tls',
+              adBlock: false,
+            );
+        harness.xrayTunnel.delayFor = (String config) =>
+            config.contains('198.51.100.3') ? 40 : 300;
+
+        await notifier.connect(_deviceId);
+
+        final DevicesState state = harness.container.read(
+          devicesControllerProvider,
+        );
+        expect(state.tunnelEstablished, isTrue);
+        expect(state.activeProfileCode, 'vless-c-tls');
+      });
+
       test('tries an inbound once, not again as its ad-block twin', () async {
         // Four tries: with twins counted apart, two went to one stalled
         // inbound and the one that worked was never reached.
-        String? asked;
-        final harness = _harness(
+        // The protocol being connected, read from the state: the test
+        // before a first connect asks for every credential first, so the
+        // last one asked for is no longer the one in use.
+        late final ({
+          ProviderContainer container,
+          FakeServerRepository repository,
+          InMemoryWireGuardKeyStore keyStore,
+          FakeTunnelController tunnel,
+          FakeXrayTunnelController xrayTunnel,
+          InMemorySelectionStore selections,
+          InMemorySplitTunnelStore splitTunnel,
+          InMemoryProtectionStore protection,
+          InMemoryAdvancedSettingsStore advanced,
+        })
+        harness;
+        harness = _harness(
           tunnelCarries: (_, {bool slow = false}) async =>
-              asked == 'vless-tcp-tls',
+              harness.container
+                  .read(devicesControllerProvider)
+                  .activeProfileCode ==
+              'vless-tcp-tls',
         );
         addTearDown(harness.container.dispose);
         harness.repository.servers = <AvailableServer>[
@@ -2072,10 +2128,7 @@ void main() {
           ),
         ];
         harness.repository.requestXrayClientResult = _xrayClientResult();
-        harness.repository.requestXrayClientResultFor = (String profile) {
-          asked = profile;
-          return null;
-        };
+
         await harness.container.read(devicesControllerProvider.notifier).load();
         final DevicesController notifier = harness.container.read(
           devicesControllerProvider.notifier,
@@ -2181,7 +2234,9 @@ void main() {
 
         await notifier.connect(_deviceId);
 
-        expect(harness.repository.requestXrayClientCalls, 1);
+        // One for the test before a first connect, which stops at the
+        // refusal, and one for the connect: not one for every protocol.
+        expect(harness.repository.requestXrayClientCalls, 2);
         expect(
           harness.container.read(devicesControllerProvider).actionErrorMessage,
           harness.container.read(appTextProvider).errorQuotaExhausted,

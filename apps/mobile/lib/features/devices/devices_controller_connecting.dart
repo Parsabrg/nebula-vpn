@@ -183,14 +183,13 @@ mixin _Connecting on _DevicesCore {
     } catch (_) {
       // No history is the same as none.
     }
-    // History here but nothing measured this run (the app restarted): test
-    // first, so the choice rests on this network today rather than on what
-    // worked last -- which kept Automatic on XHTTP, the one that had worked,
-    // while Hysteria2 was several times faster. A first connect has no such
-    // bias and skips it. Only before a tunnel is up, where the test goes
+    // Nothing measured this run (a fresh install, or the app restarted):
+    // test first, so the choice rests on this network today. Without it a
+    // first connect took the list's default order (XHTTP first), and after a
+    // restart Automatic went back to what had worked while Hysteria2 was
+    // several times faster. Only before a tunnel is up, where the test goes
     // direct, and for a few seconds: the ranking uses what landed by then.
-    if (history.isNotEmpty &&
-        state.delaysFor(server.code).isEmpty &&
+    if (state.delaysFor(server.code).isEmpty &&
         !state.tunnelEstablished) {
       try {
         await pingProtocols(
