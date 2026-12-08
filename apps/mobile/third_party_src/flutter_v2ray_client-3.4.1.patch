@@ -28,7 +28,7 @@ index b80b020..64460a5 100644
  
          <service
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/FlutterV2rayPlugin.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/FlutterV2rayPlugin.java
-index 252fab4..c446450 100644
+index 252fab4..2c30567 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/FlutterV2rayPlugin.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/FlutterV2rayPlugin.java
 @@ -106,6 +106,8 @@ public class FlutterV2rayPlugin implements FlutterPlugin, ActivityAware, PluginR
@@ -40,18 +40,19 @@ index 252fab4..c446450 100644
                      if (Boolean.TRUE.equals(call.argument("proxy_only"))) {
                          V2rayController.changeConnectionMode(AppConfigs.V2RAY_CONNECTION_MODES.PROXY_ONLY);
                      } else {
-@@ -132,7 +134,8 @@ public class FlutterV2rayPlugin implements FlutterPlugin, ActivityAware, PluginR
+@@ -132,7 +134,9 @@ public class FlutterV2rayPlugin implements FlutterPlugin, ActivityAware, PluginR
                      executor.submit(() -> {
                          try {
                              result.success(
 -                                    V2rayController.getV2rayServerDelay(call.argument("config"), call.argument("url")));
 +                                    V2rayController.getV2rayServerDelay(binding.getApplicationContext(),
-+                                            call.argument("config"), call.argument("url")));
++                                            call.argument("config"), call.argument("url"),
++                                            Boolean.TRUE.equals(call.argument("download"))));
                          } catch (Exception e) {
                              result.success(-1);
                          }
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/V2rayController.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/V2rayController.java
-index 14830fd..3b5c5be 100644
+index 14830fd..f3d77bf 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/V2rayController.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/V2rayController.java
 @@ -1,25 +1,199 @@
@@ -317,7 +318,7 @@ index 14830fd..3b5c5be 100644
      public static long getConnectedV2rayServerDelay(Context context) {
          if (V2rayController.getConnectionState() != AppConfigs.V2RAY_STATES.V2RAY_CONNECTED) {
              return -1;
-@@ -131,8 +341,37 @@ public class V2rayController {
+@@ -131,8 +341,39 @@ public class V2rayController {
          return delay[0];
      }
  
@@ -329,7 +330,8 @@ index 14830fd..3b5c5be 100644
 +     * Go runtime here crashed the app as soon as WireGuard's Go backend came
 +     * up in the same process. See DelayProbeService.
 +     */
-+    public static long getV2rayServerDelay(final Context context, final String config, final String url) {
++    public static long getV2rayServerDelay(final Context context, final String config, final String url,
++            final boolean download) {
 +        final CountDownLatch done = new CountDownLatch(1);
 +        final long[] delay = {-1L};
 +        final ResultReceiver receiver = new ResultReceiver(null) {
@@ -342,6 +344,7 @@ index 14830fd..3b5c5be 100644
 +        context.startService(new Intent(context, DelayProbeService.class)
 +                .putExtra(DelayProbeService.EXTRA_CONFIG, config)
 +                .putExtra(DelayProbeService.EXTRA_URL, url)
++                .putExtra(DelayProbeService.EXTRA_DOWNLOAD, download)
 +                .putExtra(DelayProbeService.EXTRA_RECEIVER, receiver));
 +        try {
 +            // Past the probe's own timeouts: a Hysteria2 client waiting for
@@ -358,7 +361,7 @@ index 14830fd..3b5c5be 100644
  
      public static AppConfigs.V2RAY_CONNECTION_MODES getConnectionMode() {
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
-index 98a666e..966f18c 100644
+index 98a666e..dffa672 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 @@ -13,6 +13,7 @@ import android.content.Context;
@@ -1273,15 +1276,21 @@ index 98a666e..966f18c 100644
          if (coreController != null) {
              return coreController.getIsRunning();
          }
-@@ -389,23 +1072,250 @@ public final class V2rayCoreManager {
+@@ -389,23 +1072,300 @@ public final class V2rayCoreManager {
          }
      }
  
 -    public Long getV2rayServerDelay(final String config, final String url) {
-+    public Long getV2rayServerDelay(final Context context, final String config, final String url) {
++    /**
++     * The delay to [url] through [config] in milliseconds or, with
++     * [download], the download speed of [url] through it in bits a second;
++     * -1 when it fails.
++     */
++    public Long getV2rayServerDelay(final Context context, final String config, final String url,
++            final boolean download) {
 +        final String hysteriaYaml = extractHysteriaConfig(config);
 +        if (hysteriaYaml != null) {
-+            return getHysteriaServerDelay(context, config, hysteriaYaml, url);
++            return getHysteriaServerDelay(context, config, hysteriaYaml, url, download);
 +        }
          try {
 -            try {
@@ -1301,7 +1310,7 @@ index 98a666e..966f18c 100644
 +            if (routing != null) {
 +                routing.remove("rules");
              }
-+            return measureThroughCore(config_json, url);
++            return measureThroughCore(config_json, url, download);
          } catch (Exception e) {
              Log.e("getV2rayServerDelayCore", e.toString());
              return -1L;
@@ -1316,7 +1325,8 @@ index 98a666e..966f18c 100644
 +     * tunnel carried nothing (owner, 2026-11-10). A second Xray instance
 +     * with a SOCKS inbound of its own, and the request made through it here.
 +     */
-+    private static long measureThroughCore(final JSONObject config, final String url) throws Exception {
++    private static long measureThroughCore(final JSONObject config, final String url,
++            final boolean download) throws Exception {
 +        final int port;
 +        try (java.net.ServerSocket probe = new java.net.ServerSocket(0)) {
 +            port = probe.getLocalPort();
@@ -1346,7 +1356,7 @@ index 98a666e..966f18c 100644
 +        });
 +        core.startLoop(config.toString(), 0);
 +        try {
-+            return twiceThrough(url, port);
++            return download ? downloadThrough(url, port) : twiceThrough(url, port);
 +        } finally {
 +            try {
 +                core.stopLoop();
@@ -1369,6 +1379,48 @@ index 98a666e..966f18c 100644
 +        }
 +        Thread.sleep(2_000);
 +        return timedGet(url, socksPort) < 0 ? -1L : first;
++    }
++
++    /**
++     * Bits a second over a download of [url] through the SOCKS proxy on
++     * [socksPort], as v2rayN's speed test and the desktop apps: what arrived
++     * in at most ten seconds, so a route that stalls part way reads slow
++     * rather than failed. -1 when nothing arrived.
++     */
++    static long downloadThrough(final String url, final int socksPort) {
++        java.net.HttpURLConnection connection = null;
++        final long start = System.nanoTime();
++        long received = 0;
++        try {
++            final java.net.Proxy proxy = new java.net.Proxy(
++                    java.net.Proxy.Type.SOCKS, new java.net.InetSocketAddress("127.0.0.1", socksPort));
++            connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection(proxy);
++            connection.setConnectTimeout(10_000);
++            connection.setReadTimeout(5_000);
++            connection.setUseCaches(false);
++            if (connection.getResponseCode() >= 400) {
++                return -1L;
++            }
++            try (java.io.InputStream body = connection.getInputStream()) {
++                final byte[] buffer = new byte[64 * 1024];
++                int read;
++                while ((read = body.read(buffer)) > 0) {
++                    received += read;
++                    if (System.nanoTime() - start > 10_000_000_000L) {
++                        break;
++                    }
++                }
++            }
++        } catch (Exception e) {
++            // What arrived before the stall still counts.
++            Log.w("downloadThrough", e.toString());
++        } finally {
++            if (connection != null) {
++                connection.disconnect();
++            }
++        }
++        final long nanos = System.nanoTime() - start;
++        return received == 0 || nanos <= 0 ? -1L : received * 8L * 1_000_000_000L / nanos;
 +    }
 +
 +    /**
@@ -1452,7 +1504,8 @@ index 98a666e..966f18c 100644
 +     * a connection uses, plus a socks outbound to that port for Xray.
 +     */
 +    private Long getHysteriaServerDelay(
-+            final Context context, final String config, final String yaml, final String url) {
++            final Context context, final String config, final String yaml, final String url,
++            final boolean download) {
 +        Process process = null;
 +        File configFile = null;
 +        try {
@@ -1491,7 +1544,7 @@ index 98a666e..966f18c 100644
 +            }
 +            // Through Xray's socks outbound to the client, as before: Java's
 +            // SOCKS client cannot read the Hysteria2 client's replies.
-+            return measureThroughCore(json, url);
++            return measureThroughCore(json, url, download);
 +        } catch (Exception e) {
 +            Log.e("getHysteriaServerDelay", e.toString());
 +            return -1L;
@@ -1537,10 +1590,10 @@ index 98a666e..966f18c 100644
  }
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/DelayProbeService.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/DelayProbeService.java
 new file mode 100644
-index 0000000..1df187f
+index 0000000..6076d05
 --- /dev/null
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/DelayProbeService.java
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,75 @@
 +package dev.amirzr.flutter_v2ray_client.v2ray.services;
 +
 +import android.app.Service;
@@ -1568,6 +1621,7 @@ index 0000000..1df187f
 +public class DelayProbeService extends Service {
 +    public static final String EXTRA_CONFIG = "config";
 +    public static final String EXTRA_URL = "url";
++    public static final String EXTRA_DOWNLOAD = "download";
 +    public static final String EXTRA_RECEIVER = "receiver";
 +    public static final String RESULT_DELAY = "delay";
 +
@@ -1586,12 +1640,13 @@ index 0000000..1df187f
 +        }
 +        final String config = intent.getStringExtra(EXTRA_CONFIG);
 +        final String url = intent.getStringExtra(EXTRA_URL);
++        final boolean download = intent.getBooleanExtra(EXTRA_DOWNLOAD, false);
 +        final ResultReceiver receiver = intent.getParcelableExtra(EXTRA_RECEIVER);
 +        running.incrementAndGet();
 +        executor.submit(() -> {
 +            long delay = -1L;
 +            try {
-+                delay = V2rayCoreManager.getInstance().getV2rayServerDelay(this, config, url);
++                delay = V2rayCoreManager.getInstance().getV2rayServerDelay(this, config, url, download);
 +            } catch (Exception ignored) {
 +                // -1 is the answer for anything that did not come back.
 +            } finally {
@@ -2246,7 +2301,7 @@ index f7db76b..8313feb 100644
      public int APPLICATION_ICON;
  }
 diff --git a/lib/flutter_v2ray.dart b/lib/flutter_v2ray.dart
-index 1cc9634..cef26ea 100644
+index 1cc9634..cf018ed 100644
 --- a/lib/flutter_v2ray.dart
 +++ b/lib/flutter_v2ray.dart
 @@ -58,6 +58,7 @@ class V2ray {
@@ -2273,8 +2328,31 @@ index 1cc9634..cef26ea 100644
      );
    }
  
+@@ -96,10 +99,12 @@ class V2ray {
+   /// [config] is the V2Ray configuration in JSON format.
+   /// [url] is the server URL to test for delay (default is 'https://google.com/generate_204').
+   /// Throws an [ArgumentError] if the config is not valid JSON.
+-  /// Returns a [Future] that completes with the delay in milliseconds.
++  /// Returns a [Future] that completes with the delay in milliseconds or,
++  /// with [download], the download speed of [url] in bits a second; -1 on failure.
+   Future<int> getServerDelay({
+     required String config,
+     String url = 'https://google.com/generate_204',
++    bool download = false,
+   }) async {
+     try {
+       if (jsonDecode(config) == null) {
+@@ -109,7 +114,7 @@ class V2ray {
+       throw ArgumentError('The provided string is not valid JSON');
+     }
+     return FlutterV2rayPlatform.instance
+-        .getServerDelay(config: config, url: url);
++        .getServerDelay(config: config, url: url, download: download);
+   }
+ 
+   /// Measures the delay to the currently connected V2Ray server.
 diff --git a/lib/flutter_v2ray_method_channel.dart b/lib/flutter_v2ray_method_channel.dart
-index f3b8985..af4eb31 100644
+index f3b8985..90aeb22 100644
 --- a/lib/flutter_v2ray_method_channel.dart
 +++ b/lib/flutter_v2ray_method_channel.dart
 @@ -48,6 +48,7 @@ class MethodChannelFlutterV2ray extends FlutterV2rayPlatform {
@@ -2293,8 +2371,21 @@ index f3b8985..af4eb31 100644
      });
    }
  
+@@ -68,10 +70,12 @@ class MethodChannelFlutterV2ray extends FlutterV2rayPlatform {
+   Future<int> getServerDelay({
+     required String config,
+     required String url,
++    bool download = false,
+   }) async {
+     return await methodChannel.invokeMethod('getServerDelay', {
+       'config': config,
+       'url': url,
++      'download': download,
+     });
+   }
+ 
 diff --git a/lib/flutter_v2ray_platform_interface.dart b/lib/flutter_v2ray_platform_interface.dart
-index 9868f41..0974596 100644
+index 9868f41..52ee322 100644
 --- a/lib/flutter_v2ray_platform_interface.dart
 +++ b/lib/flutter_v2ray_platform_interface.dart
 @@ -64,6 +64,7 @@ abstract class FlutterV2rayPlatform extends PlatformInterface {
@@ -2305,3 +2396,16 @@ index 9868f41..0974596 100644
    }) {
      throw UnimplementedError('startV2Ray() has not been implemented.');
    }
+@@ -78,7 +79,11 @@ abstract class FlutterV2rayPlatform extends PlatformInterface {
+   /// [config] is the V2Ray configuration in JSON format.
+   /// [url] is the server URL to test.
+   /// Returns a [Future] that completes with the delay in milliseconds.
+-  Future<int> getServerDelay({required String config, required String url}) {
++  Future<int> getServerDelay({
++    required String config,
++    required String url,
++    bool download = false,
++  }) {
+     throw UnimplementedError('getServerDelay() has not been implemented.');
+   }
+ 

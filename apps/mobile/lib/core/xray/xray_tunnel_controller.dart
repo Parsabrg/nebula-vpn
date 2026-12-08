@@ -254,8 +254,18 @@ class AndroidXrayTunnelController implements XrayTunnelController {
   }
 
   @override
-  Future<double?> measureDownload(String config, {required String url}) async =>
-      null;
+  // The patched plugin's delay probe in download mode: bits a second over
+  // at most ten seconds of [url], through a second Xray (or the Hysteria2
+  // client) in the daemon process, as the desktop apps measure it.
+  Future<double?> measureDownload(String config, {required String url}) async {
+    await _ensureInitialized();
+    final int bits = await _v2ray.getServerDelay(
+      config: config,
+      url: url,
+      download: true,
+    );
+    return bits < 0 ? -1 : bits / 1e6;
+  }
 }
 
 /// Every other platform this app can build for -- Windows Xray support is a
