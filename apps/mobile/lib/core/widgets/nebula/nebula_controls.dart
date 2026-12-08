@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/color_tokens.dart';
 import '../../theme/look.dart';
+import '../../theme/new_layout.dart';
 import 'nebula_surface.dart';
 
 enum NebulaButtonKind { primary, secondary, danger, text, dangerText }
@@ -137,7 +138,31 @@ class NebulaButton extends StatelessWidget {
     switch (kind) {
       case NebulaButtonKind.primary:
         box = DecoratedBox(
-          decoration: BoxDecoration(color: p.blue, borderRadius: radius),
+          decoration: BoxDecoration(
+            color: p.blue,
+            borderRadius: radius,
+            // The new layout's raised accent: lit from above, with a glow.
+            gradient: kNewLayout && onPressed != null
+                ? LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[
+                      Color.lerp(p.blue, Colors.white, 0.18)!,
+                      p.blue,
+                    ],
+                  )
+                : null,
+            boxShadow: kNewLayout && onPressed != null && !row
+                ? <BoxShadow>[
+                    BoxShadow(
+                      color: p.blue.withValues(alpha: 0.45),
+                      blurRadius: 30,
+                      offset: const Offset(0, 12),
+                      spreadRadius: -10,
+                    ),
+                  ]
+                : null,
+          ),
           child: box,
         );
       case NebulaButtonKind.danger:

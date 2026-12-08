@@ -641,5 +641,7 @@
   "chooseLocation": "Bir konum seçin",
   "warpExitCountry": "Çıkış ülkesi",
   "warpExitCountryNote": "Otomatik en sık bağlanır. Psiphon'un şu an sunucusu olmayan bir ülke bağlanmaz.",
-  "warpExitNow": "Çıkış"
+  "warpExitNow": "Çıkış",
+  "legalDocuments": "Gizlilik, koşullar ve lisanslar",
+  "accountDetailsMeta": "E-posta, parola, hesabı sil"
 }

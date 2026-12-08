@@ -15,6 +15,7 @@ import '../../core/format/dates.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
+import '../../core/theme/new_layout.dart';
 import '../../core/updates/update_check.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -159,97 +160,155 @@ class _Details extends ConsumerWidget {
           healthy: healthy,
           account: account,
         ),
-        NebulaSectionLabel(text.sectionDetails),
-        NebulaRowGroup(
-          children: <Widget>[
-            NebulaRow(
-              title: text.rowEmail,
-              // Mono, as the design sets an address.
-              trailing: NebulaRowTrailing.value(context, account.email),
+        if (kNewLayout) ...<Widget>[
+          if (update != null) ...<Widget>[
+            const SizedBox(height: 16),
+            NebulaRowGroup(
+              children: <Widget>[
+                NebulaRow(
+                  icon: Icons.system_update_outlined,
+                  title: text.rowUpdate,
+                  subtitle: text.updateAvailable(update.version),
+                  subtitleColor: palette.blueText,
+                  trailing: NebulaRowTrailing.chevron(context),
+                  onTap: () => offerUpdate(context, ref, update),
+                ),
+              ],
             ),
-            NebulaRow(
-              title: text.rowStatus,
-              trailing: NebulaRowTrailing.value(
-                context,
-                _stateLabel(text, account.state),
-                mono: false,
+          ],
+          if (expired) ...<Widget>[
+            const SizedBox(height: 16),
+            NebulaNotice(
+              text: text.accessExpired,
+              kind: NebulaNoticeKind.warning,
+            ),
+          ],
+          const SizedBox(height: 16),
+          NebulaRowGroup(
+            children: <Widget>[
+              NebulaRow(
+                icon: Icons.link,
+                title: text.rowSubscriptionLink,
+                subtitle: text.subscriptionTitle,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => showSubscriptionLink(context, ref),
               ),
-            ),
-            NebulaRow(
-              title: text.rowAccessUntil,
-              trailing: Text(
-                until,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: expired ? palette.amberText : palette.textMuted,
+              NebulaRow(
+                icon: Icons.tune,
+                title: text.rowSettings,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => context.push(RoutePaths.homeSettings),
+              ),
+              NebulaRow(
+                icon: Icons.shield_outlined,
+                title: text.sectionDetails,
+                subtitle: text.accountDetailsMeta,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) =>
+                        _AccountDetailsPage(account: account),
+                  ),
                 ),
               ),
-            ),
-            if (me != null)
+            ],
+          ),
+          const SizedBox(height: 24),
+          const _SignOutButton(),
+          const SizedBox(height: 8),
+        ] else ...<Widget>[
+          NebulaSectionLabel(text.sectionDetails),
+          NebulaRowGroup(
+            children: <Widget>[
               NebulaRow(
-                title: text.rowSessionId,
+                title: text.rowEmail,
+                // Mono, as the design sets an address.
+                trailing: NebulaRowTrailing.value(context, account.email),
+              ),
+              NebulaRow(
+                title: text.rowStatus,
                 trailing: NebulaRowTrailing.value(
                   context,
-                  _truncate(me.sessionId),
+                  _stateLabel(text, account.state),
+                  mono: false,
                 ),
               ),
-          ],
-        ),
-        NebulaSectionLabel(text.sectionApp),
-        NebulaRowGroup(
-          children: <Widget>[
-            if (update != null)
               NebulaRow(
-                icon: Icons.system_update_outlined,
-                title: text.rowUpdate,
-                subtitle: text.updateAvailable(update.version),
-                subtitleColor: palette.blueText,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => offerUpdate(context, ref, update),
+                title: text.rowAccessUntil,
+                trailing: Text(
+                  until,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: expired ? palette.amberText : palette.textMuted,
+                  ),
+                ),
               ),
-            NebulaRow(
-              icon: Icons.phone_iphone,
-              title: text.rowSubscriptionLink,
-              subtitle: text.subscriptionTitle,
-              trailing: NebulaRowTrailing.chevron(context),
-              onTap: () => showSubscriptionLink(context, ref),
-            ),
-            NebulaRow(
-              icon: Icons.password,
-              title: text.rowPassword,
-              trailing: NebulaRowTrailing.valueChevron(context, text.change),
-              onTap: () => context.push(RoutePaths.homeChangePassword),
-            ),
-            NebulaRow(
-              icon: Icons.tune,
-              title: text.rowSettings,
-              trailing: NebulaRowTrailing.chevron(context),
-              onTap: () => context.push(RoutePaths.homeSettings),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        NebulaRowGroup(
-          children: <Widget>[
-            NebulaRow(
-              icon: Icons.delete_outline,
-              title: text.deleteAccountRow,
-              tone: NebulaTone.danger,
-              trailing: NebulaRowTrailing.chevron(context),
-              onTap: () => context.push(RoutePaths.homeDeleteAccount),
-            ),
-          ],
-        ),
-        if (expired) ...<Widget>[
-          const SizedBox(height: 16),
-          NebulaNotice(
-            text: text.accessExpired,
-            kind: NebulaNoticeKind.warning,
+              if (me != null)
+                NebulaRow(
+                  title: text.rowSessionId,
+                  trailing: NebulaRowTrailing.value(
+                    context,
+                    _truncate(me.sessionId),
+                  ),
+                ),
+            ],
           ),
+          NebulaSectionLabel(text.sectionApp),
+          NebulaRowGroup(
+            children: <Widget>[
+              if (update != null)
+                NebulaRow(
+                  icon: Icons.system_update_outlined,
+                  title: text.rowUpdate,
+                  subtitle: text.updateAvailable(update.version),
+                  subtitleColor: palette.blueText,
+                  trailing: NebulaRowTrailing.chevron(context),
+                  onTap: () => offerUpdate(context, ref, update),
+                ),
+              NebulaRow(
+                icon: Icons.phone_iphone,
+                title: text.rowSubscriptionLink,
+                subtitle: text.subscriptionTitle,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => showSubscriptionLink(context, ref),
+              ),
+              NebulaRow(
+                icon: Icons.password,
+                title: text.rowPassword,
+                trailing: NebulaRowTrailing.valueChevron(context, text.change),
+                onTap: () => context.push(RoutePaths.homeChangePassword),
+              ),
+              NebulaRow(
+                icon: Icons.tune,
+                title: text.rowSettings,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => context.push(RoutePaths.homeSettings),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          NebulaRowGroup(
+            children: <Widget>[
+              NebulaRow(
+                icon: Icons.delete_outline,
+                title: text.deleteAccountRow,
+                tone: NebulaTone.danger,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => context.push(RoutePaths.homeDeleteAccount),
+              ),
+            ],
+          ),
+          if (expired) ...<Widget>[
+            const SizedBox(height: 16),
+            NebulaNotice(
+              text: text.accessExpired,
+              kind: NebulaNoticeKind.warning,
+            ),
+          ],
+          const SizedBox(height: 24),
+          const _SignOutButton(),
+          const SizedBox(height: 8),
         ],
-        const SizedBox(height: 24),
-        const _SignOutButton(),
-        const SizedBox(height: 8),
       ],
     );
   }
@@ -271,6 +330,86 @@ class _Details extends ConsumerWidget {
       return value;
     }
     return '${value.substring(0, 8)}…${value.substring(value.length - 4)}';
+  }
+}
+
+/// The new layout's second page of the account: the record (email, status,
+/// until when, this session), the password, and deleting the account --
+/// what is looked at rarely, off the tab.
+class _AccountDetailsPage extends ConsumerWidget {
+  const _AccountDetailsPage({required this.account});
+
+  final AccountSummary account;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppText text = AppText.of(context);
+    final NebulaPalette palette = context.palette;
+    final AuthState authState = ref.watch(authNotifierProvider);
+    final UserPrincipal? me = authState is AuthAuthenticated
+        ? authState.me
+        : null;
+    final bool expired = account.hasExpiredAt(DateTime.now());
+    final String until = account.expiresAt == null
+        ? text.noExpiry
+        : formatLongDate(context, account.expiresAt!);
+    return NebulaPage(
+      title: text.sectionDetails,
+      children: <Widget>[
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaRow(
+              title: text.rowEmail,
+              trailing: NebulaRowTrailing.value(context, account.email),
+            ),
+            NebulaRow(
+              title: text.rowStatus,
+              trailing: NebulaRowTrailing.value(
+                context,
+                _Details._stateLabel(text, account.state),
+                mono: false,
+              ),
+            ),
+            NebulaRow(
+              title: text.rowAccessUntil,
+              trailing: Text(
+                until,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: expired ? palette.amberText : palette.textMuted,
+                ),
+              ),
+            ),
+            if (me != null)
+              NebulaRow(
+                title: text.rowSessionId,
+                trailing: NebulaRowTrailing.value(
+                  context,
+                  _Details._truncate(me.sessionId),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaRow(
+              icon: Icons.password,
+              title: text.rowPassword,
+              trailing: NebulaRowTrailing.valueChevron(context, text.change),
+              onTap: () => context.push(RoutePaths.homeChangePassword),
+            ),
+            NebulaRow(
+              icon: Icons.delete_outline,
+              title: text.deleteAccountRow,
+              tone: NebulaTone.danger,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: () => context.push(RoutePaths.homeDeleteAccount),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 

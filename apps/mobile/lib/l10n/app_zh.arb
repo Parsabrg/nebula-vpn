@@ -641,5 +641,7 @@
   "chooseLocation": "选择位置",
   "warpExitCountry": "出口国家",
   "warpExitCountryNote": "自动最容易连接成功。Psiphon 目前没有服务器的国家无法连接。",
-  "warpExitNow": "出口"
+  "warpExitNow": "出口",
+  "legalDocuments": "隐私、条款与许可",
+  "accountDetailsMeta": "邮箱、密码、删除账户"
 }

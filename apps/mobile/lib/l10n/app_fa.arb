@@ -645,5 +645,7 @@
   "chooseLocation": "یک مکان انتخاب کنید",
   "warpExitCountry": "کشور خروجی",
   "warpExitCountryNote": "حالت خودکار بیشتر از همه وصل می‌شود. کشوری که Psiphon فعلاً در آن سروری ندارد وصل نمی‌شود.",
-  "warpExitNow": "خروجی"
+  "warpExitNow": "خروجی",
+  "legalDocuments": "حریم خصوصی، شرایط و مجوزها",
+  "accountDetailsMeta": "ایمیل، رمز عبور، حذف حساب"
 }

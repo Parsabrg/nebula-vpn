@@ -11,12 +11,15 @@ import '../../core/settings/protection_controller.dart';
 import '../../core/storage/advanced_settings_store.dart';
 import '../../core/storage/protection_preference_store.dart';
 import '../../core/theme/appearance_controller.dart';
+import '../../core/theme/color_tokens.dart';
+import '../../core/theme/new_layout.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../../core/updates/update_check.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
+import '../../core/widgets/nebula/nebula_surface.dart';
 import '../../l10n/app_localizations.dart';
 import 'appearance_screen.dart';
 import 'legal_document_screen.dart';
@@ -209,6 +212,133 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
               ],
             ),
+        ] else if (kNewLayout) ...<Widget>[
+          const SizedBox(height: 12),
+          // The four settings people change most, each with its value.
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            // Taller with larger text, so the value is never cut.
+            childAspectRatio:
+                1.55 / MediaQuery.textScalerOf(context).scale(1).clamp(1, 2.2),
+            children: <Widget>[
+              _Tile(
+                icon: Icons.palette_outlined,
+                title: text.sectionAppearance,
+                value: lookName(text, ref.watch(appearanceProvider).look),
+                note: switch (mode) {
+                  ThemeMode.light => text.themeLight,
+                  ThemeMode.dark => text.themeDark,
+                  ThemeMode.system => text.themeSystem,
+                },
+                onTap: () => go(RoutePaths.homeAppearance),
+              ),
+              _Tile(
+                icon: Icons.alt_route,
+                title: text.sectionRouting,
+                value: advanced.routingMode == RoutingMode.sanctionedOnly
+                    ? text.routingSanctionsOnly
+                    : text.routingEverything,
+                note: advanced.blockAds ? text.traitAdBlock : null,
+                onTap: () => go(RoutePaths.homeRouting),
+              ),
+              _Tile(
+                icon: Icons.shield_outlined,
+                title: text.sectionProtection,
+                value: text.killSwitch,
+                note: android
+                    ? androidKillSwitchMeta(text, killSwitch)
+                    : (protection.blockWhenVpnDrops ? text.on : text.off),
+                warn: android
+                    ? killSwitch?.lockdown != true
+                    : !protection.blockWhenVpnDrops,
+                onTap: () => go(RoutePaths.homeProtection),
+              ),
+              if (warpSupported)
+                _Tile(
+                  icon: Icons.cloud_outlined,
+                  title: text.warpTitle,
+                  value: text.warpTitle,
+                  onTap: () => go(RoutePaths.homeWarp),
+                )
+              else
+                _Tile(
+                  icon: Icons.power_settings_new,
+                  title: text.sectionStartup,
+                  value: protection.connectOnLaunch
+                      ? text.connectOnLaunch
+                      : text.off,
+                  onTap: () => go(RoutePaths.homeStartup),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          NebulaRowGroup(
+            children: <Widget>[
+              NebulaRow(
+                icon: Icons.monitor_heart_outlined,
+                title: text.sectionDiagnostics,
+                subtitle: text.diagnosticsMeta,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => go(RoutePaths.homeDiagnostics),
+              ),
+              NebulaRow(
+                icon: Icons.receipt_long_outlined,
+                title: text.connectionLog,
+                subtitle: text.connectionLogMeta,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => go(RoutePaths.homeConnectionLog),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          NebulaRowGroup(
+            children: <Widget>[
+              if (warpSupported)
+                NebulaRow(
+                  icon: Icons.power_settings_new,
+                  title: text.sectionStartup,
+                  subtitle: protection.connectOnLaunch
+                      ? text.connectOnLaunch
+                      : text.off,
+                  trailing: NebulaRowTrailing.chevron(context),
+                  onTap: () => go(RoutePaths.homeStartup),
+                ),
+              const LanguageRow(),
+              NebulaRow(
+                icon: Icons.tune,
+                title: text.sectionAdvanced,
+                subtitle: advanced.isDefault
+                    ? text.tunnelOptionsDefault
+                    : text.tunnelOptionsCustomised,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => go(RoutePaths.homeAdvancedGroup),
+              ),
+            ],
+          ),
+          NebulaSectionLabel(text.sectionAbout),
+          NebulaRowGroup(
+            children: <Widget>[
+              NebulaSwitchRow(
+                icon: Icons.system_update_outlined,
+                title: text.checkForUpdates,
+                value: ref.watch(updateChecksProvider),
+                onChanged: (bool on) => ref
+                    .read(updateChecksProvider.notifier)
+                    .setEnabled(enabled: on),
+              ),
+              NebulaRow(
+                icon: Icons.description_outlined,
+                title: text.legalDocuments,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => _openAbout(context),
+              ),
+              const VersionRow(),
+            ],
+          ),
         ] else ...<Widget>[
           NebulaSectionLabel(text.sectionAppearance),
           NebulaRowGroup(
@@ -348,6 +478,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  /// Privacy, terms and licenses as one choice, instead of three rows.
+  static Future<void> _openAbout(BuildContext context) async {
+    final AppText text = AppText.of(context);
+    final int? choice = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: context.palette.dialog,
+      builder: (BuildContext context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final (int i, IconData icon, String title)
+                in <(int, IconData, String)>[
+                  (0, Icons.privacy_tip_outlined, text.privacyPolicy),
+                  (1, Icons.description_outlined, text.termsOfUse),
+                  (2, Icons.gavel_outlined, text.openSourceLicenses),
+                ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(title),
+                onTap: () => Navigator.of(context).pop(i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || choice == null) {
+      return;
+    }
+    switch (choice) {
+      case 0:
+        _openLegal(context, text.privacyPolicy, true);
+      case 1:
+        _openLegal(context, text.termsOfUse, false);
+      default:
+        _openLicenses(context);
+    }
+  }
+
   static void _openLicenses(BuildContext context) => showLicensePage(
     context: context,
     applicationName: 'Nebula VPN',
@@ -365,4 +533,83 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       );
+}
+
+/// One of the hub's four tiles: what it is, its current value, a note.
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onTap,
+    this.note,
+    this.warn = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+  final String? note;
+  final bool warn;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final NebulaPalette p = context.palette;
+    return Semantics(
+      button: true,
+      label: <String>[title, value, ?note].join(', '),
+      excludeSemantics: true,
+      child: NebulaPanel(
+        radius: p.radiusLg,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(p.radiusLg),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Icon(icon, size: 16, color: p.blue),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, color: p.textMuted),
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: p.textMax,
+                  ),
+                ),
+                if (note != null)
+                  Text(
+                    note!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: warn ? p.amberText : p.textMuted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

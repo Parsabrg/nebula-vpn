@@ -2,10 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/settings/advanced_settings_controller.dart';
+import '../../core/storage/advanced_settings_store.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
+import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../core/xray/xray_tunnel_controller.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -83,6 +86,33 @@ class _ConnectionLogScreenState extends ConsumerState<ConnectionLogScreen> {
         onPressed: _load,
       ),
       children: <Widget>[
+        // How much the core records, here beside the record itself: it
+        // used to be a separate "Logging" setting under Advanced.
+        NebulaSectionLabel(text.sectionLogging),
+        NebulaSegmented<XrayLogLevel>(
+          semanticsLabel: text.logLevel,
+          segments: <(XrayLogLevel, String, IconData?)>[
+            (XrayLogLevel.none, text.logOff, null),
+            (XrayLogLevel.error, text.logErrors, null),
+            (XrayLogLevel.warning, text.logWarnings, null),
+            (XrayLogLevel.info, text.logEverything, null),
+          ],
+          selected: ref.watch(advancedSettingsControllerProvider).logLevel,
+          onChanged: ref
+              .read(advancedSettingsControllerProvider.notifier)
+              .setLogLevel,
+        ),
+        if (ref
+            .watch(advancedSettingsControllerProvider)
+            .logLevel
+            .recordsDestinations) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(
+            text.logRecordsDestinations,
+            style: TextStyle(fontSize: 13, color: palette.amberText),
+          ),
+        ],
+        const SizedBox(height: 16),
         if (_error != null)
           NebulaEmptyState(
             icon: Icons.receipt_long_outlined,

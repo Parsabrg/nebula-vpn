@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/color_tokens.dart';
 import '../../theme/look.dart';
+import '../../theme/new_layout.dart';
 import 'nebula_surface.dart';
 
 /// Windows and Linux at 900 dp and wider: a sidebar instead of the tab bar
@@ -37,6 +38,37 @@ class NebulaBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final NebulaPalette p = context.palette;
+    if (kNewLayout) {
+      // The new layout: the mark and the name in a pill of the material.
+      return NebulaPanel(
+        radius: 999,
+        padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 14, 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset(
+                'assets/brand/icon.png',
+                width: 24,
+                height: 24,
+                cacheWidth: 72,
+                excludeFromSemantics: true,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Nebula',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: p.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return p.look == NebulaLook.minimal
         ? Text(
             'NEBULA',

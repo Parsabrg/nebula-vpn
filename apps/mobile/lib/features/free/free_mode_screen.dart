@@ -9,6 +9,7 @@ import '../../core/free/free_mode.dart';
 import '../../core/free/subscriptions.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/theme/color_tokens.dart';
+import '../../core/theme/new_layout.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -235,10 +236,12 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
           : NebulaButton.secondary(label: text.freeLeave, onPressed: _leave),
       children: <Widget>[
         const SizedBox(height: 8),
-        Text(
-          widget.ownLinks ? text.ownLinksIntro : text.freeIntro,
-          style: intro(),
-        ),
+        // The new layout drops the paragraphs: the fields say what they take.
+        if (!kNewLayout || !widget.ownLinks)
+          Text(
+            widget.ownLinks ? text.ownLinksIntro : text.freeIntro,
+            style: intro(),
+          ),
         if (!widget.ownLinks && warpSupported) ...<Widget>[
           NebulaSectionLabel(text.freeBuiltIn),
           NebulaRowGroup(
@@ -279,8 +282,10 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
           ),
           const SizedBox(height: 16),
         ],
-        Text(text.freeAddIntro, style: intro()),
-        const SizedBox(height: 12),
+        if (!kNewLayout) ...<Widget>[
+          Text(text.freeAddIntro, style: intro()),
+          const SizedBox(height: 12),
+        ],
         NebulaField(
           label: text.freeLinkLabel,
           controller: _field,
@@ -306,8 +311,10 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
               ),
           ],
         ),
-        Text(text.freeSubscriptionsIntro, style: intro()),
-        const SizedBox(height: 12),
+        if (!kNewLayout) ...<Widget>[
+          Text(text.freeSubscriptionsIntro, style: intro()),
+          const SizedBox(height: 12),
+        ],
         if (subscriptions.isNotEmpty) ...<Widget>[
           NebulaRowGroup(
             children: <Widget>[

@@ -808,5 +808,9 @@
   "warpExitCountryNote": "Automatic connects most often. A country Psiphon has no server in at the moment does not connect.",
   "@warpExitCountryNote": {"description": "WARP settings: under Exit country."},
   "warpExitNow": "Exit",
-  "@warpExitNow": {"description": "Connection details while connected through WARP: where traffic leaves the internet, e.g. 'Poland · 203.0.113.7'. The address is Cloudflare's or Psiphon's, not the user's."}
+  "@warpExitNow": {"description": "Connection details while connected through WARP: where traffic leaves the internet, e.g. 'Poland · 203.0.113.7'. The address is Cloudflare's or Psiphon's, not the user's."},
+  "legalDocuments": "Privacy, terms and licenses",
+  "@legalDocuments": {"description": "Settings: one row that opens the privacy policy, the terms of use and the open-source licenses."},
+  "accountDetailsMeta": "Email, password, delete account",
+  "@accountDetailsMeta": {"description": "Account: the note under the row that opens the account's details, password and deletion."}
 }

@@ -641,5 +641,7 @@
   "chooseLocation": "Elige una ubicación",
   "warpExitCountry": "País de salida",
   "warpExitCountryNote": "Automático conecta con más frecuencia. Un país donde Psiphon no tenga servidor en este momento no conecta.",
-  "warpExitNow": "Salida"
+  "warpExitNow": "Salida",
+  "legalDocuments": "Privacidad, términos y licencias",
+  "accountDetailsMeta": "Correo, contraseña, eliminar cuenta"
 }

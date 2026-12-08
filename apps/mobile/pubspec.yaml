@@ -54,6 +54,8 @@ flutter:
     # The privacy policy and terms of use, copies of docs/privacy.md and
     # docs/terms.md (test/features/settings/legal_document_test.dart).
     - assets/legal/
+    # The app's mark, for the brand pill in the header.
+    - assets/brand/
     # The DNS tunnel's starting resolver list (CottenDNS, MIT).
     - path: assets/dns_tunnel/
       platforms: [android, windows, linux]

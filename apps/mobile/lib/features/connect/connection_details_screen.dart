@@ -5,12 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format/bytes.dart';
 import '../../core/platform/secure_screen.dart';
 import '../../core/servers/server_place.dart';
+import '../../core/theme/color_tokens.dart';
+import '../../core/theme/new_layout.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
+import '../../core/widgets/nebula/nebula_surface.dart';
 import '../../core/xray/local_proxy.dart';
 import '../../core/xray/xray_config.dart';
 import '../../l10n/app_localizations.dart';
@@ -19,6 +22,7 @@ import '../devices/devices_state.dart';
 import '../settings/diagnostics_screen.dart';
 import 'configuration_screen.dart';
 import 'connect_screen.dart';
+import 'servers_screen.dart' show delayLabel;
 import 'tunnel_traffic_provider.dart';
 
 /// Where a WARP connection leaves the internet, measured through it: the
@@ -121,8 +125,30 @@ class ConnectionDetailsBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        if (kNewLayout && state.selectedServer != null) ...<Widget>[
+          const SizedBox(height: 16),
+          _PlaceCard(state: state, protocol: protocol),
+        ],
         const SizedBox(height: 16),
         NebulaStatsGrid(stats: stats),
+        if (kNewLayout && state.selectedServer != null) ...<Widget>[
+          NebulaSectionLabel(text.rowProtocol),
+          NebulaRowGroup(
+            children: <Widget>[
+              for (final MapEntry<String, ProtocolDelay> entry
+                  in state.delaysFor(state.selectedServer!.code).entries)
+                NebulaRow(
+                  leading: _ResultDot(outcome: entry.value.outcome),
+                  title: state.profileLabel(entry.key),
+                  trailing: NebulaRowTrailing.value(
+                    context,
+                    delayLabel(text, entry.value) ?? '…',
+                    mono: false,
+                  ),
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         NebulaRowGroup(
           children: <Widget>[
@@ -227,6 +253,78 @@ class ConnectionDetailsBody extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The new layout's first card: where (flags, exit first) and how.
+class _PlaceCard extends StatelessWidget {
+  const _PlaceCard({required this.state, required this.protocol});
+
+  final DevicesState state;
+  final String protocol;
+
+  @override
+  Widget build(BuildContext context) {
+    final NebulaPalette p = context.palette;
+    final ServerPlace place = placeOf(state.selectedServer!);
+    return NebulaPanel(
+      radius: p.radiusLg,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: <Widget>[
+          PlaceFlags(exit: place.country, via: place.via),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  placeTitle(context, state) ?? place.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: p.textMax,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  protocol,
+                  style: TextStyle(fontSize: 12.5, color: p.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Green worked, red failed, grey not tested yet.
+class _ResultDot extends StatelessWidget {
+  const _ResultDot({required this.outcome});
+
+  final DelayOutcome outcome;
+
+  @override
+  Widget build(BuildContext context) {
+    final NebulaPalette p = context.palette;
+    return ExcludeSemantics(
+      child: Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: switch (outcome) {
+            DelayOutcome.measured => p.ok,
+            DelayOutcome.testing => p.dotOff,
+            _ => p.red,
+          },
+        ),
+      ),
     );
   }
 }

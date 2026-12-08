@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
+import '../../core/theme/new_layout.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -83,6 +86,24 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     _profileCode = automaticProfileCode;
   });
 
+  /// The new layout: a tap on a place uses it and connects at once, the
+  /// way back to Connect shows it coming up.
+  void _connectTo(String? code) {
+    final DevicesController controller = ref.read(
+      devicesControllerProvider.notifier,
+    );
+    if (code == null) {
+      controller.chooseFastest();
+    } else {
+      controller.choose(code, automaticProfileCode);
+    }
+    final String? deviceId = ref.read(deviceIdStoreProvider).read();
+    if (deviceId != null) {
+      unawaited(controller.connect(deviceId));
+    }
+    Navigator.of(context).maybePop();
+  }
+
   void _pickFastest() => setState(() {
     _fastest = true;
     _profileCode = automaticProfileCode;
@@ -133,12 +154,44 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         state.pinging &&
         state.protocolDelaysServer == server.code;
 
+    // The new layout keeps each place's last protocol test on its row:
+    // the fastest protocol that answered, and how fast.
+    String? lastResult(AvailableServer candidate) {
+      if (!kNewLayout) {
+        return null;
+      }
+      MapEntry<String, ProtocolDelay>? best;
+      for (final MapEntry<String, ProtocolDelay> e
+          in state.delaysFor(candidate.code).entries) {
+        if (e.value.outcome != DelayOutcome.measured) {
+          continue;
+        }
+        final double rate = e.value.megabits ?? 0;
+        final double top = best?.value.megabits ?? -1;
+        if (best == null ||
+            rate > top ||
+            (rate == top &&
+                (e.value.milliseconds ?? 1 << 30) <
+                    (best.value.milliseconds ?? 1 << 30))) {
+          best = e;
+        }
+      }
+      return best == null
+          ? null
+          : '${state.profileLabel(best.key)} · ${delayLabel(text, best.value)}';
+    }
+
     Widget row(AvailableServer candidate) => _PlaceRow(
+      result: lastResult(candidate),
       server: candidate,
       label: labels[candidate.code]!,
       reading: latency.forServer(candidate.code),
       selected: !fastest && candidate.code == serverCode,
-      onTap: candidate.maintenance ? null : () => _pickServer(candidate.code),
+      onTap: candidate.maintenance
+          ? null
+          : kNewLayout
+          ? () => _connectTo(candidate.code)
+          : () => _pickServer(candidate.code),
     );
 
     final List<AvailableServer> shownPlaces = places.where(matches).toList();
@@ -162,30 +215,39 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                   : Icon(Icons.refresh, color: palette.textMuted),
             )
           : null,
-      footer: NebulaButton(
-        label: fastest
-            ? text.useFastest
-            : server == null
-            ? text.useServer
-            : text.useNamedServer(labels[server.code]!.title),
-        onPressed: fastest
-            ? () {
-                ref.read(devicesControllerProvider.notifier).chooseFastest();
-                Navigator.of(context).maybePop();
-              }
-            : server == null
-            ? null
-            : () {
-                ref
-                    .read(devicesControllerProvider.notifier)
-                    .choose(server.code, profileCode);
-                Navigator.of(context).maybePop();
-              },
-      ),
+      // The new layout connects on a tap; the button stays only for a
+      // protocol picked by hand under Advanced.
+      footer: kNewLayout && !(advancedOpen && server != null && !fastest)
+          ? null
+          : NebulaButton(
+              label: fastest
+                  ? text.useFastest
+                  : server == null
+                  ? text.useServer
+                  : text.useNamedServer(labels[server.code]!.title),
+              onPressed: fastest
+                  ? () {
+                      ref
+                          .read(devicesControllerProvider.notifier)
+                          .chooseFastest();
+                      Navigator.of(context).maybePop();
+                    }
+                  : server == null
+                  ? null
+                  : () {
+                      ref
+                          .read(devicesControllerProvider.notifier)
+                          .choose(server.code, profileCode);
+                      Navigator.of(context).maybePop();
+                    },
+            ),
       children: <Widget>[
         if (fastestOffered) ...<Widget>[
           const SizedBox(height: 8),
-          _FastestCard(selected: fastest, onTap: _pickFastest),
+          _FastestCard(
+            selected: fastest,
+            onTap: kNewLayout ? () => _connectTo(null) : _pickFastest,
+          ),
         ],
         if (state.servers.length >= _searchFrom) ...<Widget>[
           const SizedBox(height: 16),
@@ -327,7 +389,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                     _ProtocolRow(
                       code: profile.code,
                       title: state.profileLabel(profile.code),
-                      subtitle: _delayLabel(
+                      subtitle: delayLabel(
                         text,
                         state.delaysFor(server.code)[profile.code],
                       ),
@@ -450,8 +512,11 @@ class _PlaceRow extends StatelessWidget {
     required this.reading,
     required this.selected,
     required this.onTap,
+    this.result,
   });
 
+  /// The last protocol test, in words; null when there is none.
+  final String? result;
   final AvailableServer server;
   final ServerLabel label;
   final ServerLatency? reading;
@@ -466,7 +531,7 @@ class _PlaceRow extends StatelessWidget {
     return NebulaRow(
       leading: ownLinks
           ? Icon(Icons.link, size: 22, color: p.textMuted)
-          : CountryFlag(iso: label.place.country),
+          : PlaceFlags(exit: label.place.country, via: label.place.via),
       title: label.title,
       titleColor: selected ? p.blueText : null,
       subtitle: server.maintenance
@@ -474,7 +539,7 @@ class _PlaceRow extends StatelessWidget {
           // A group of this device's own links: how many, not a code.
           : ownLinks && server.publicHost.isEmpty
           ? text.freeSubscriptionCount(server.profiles.length)
-          : null,
+          : result,
       // Under maintenance: listed, amber, and not to be picked.
       subtitleColor: server.maintenance ? p.amberText : null,
       selected: selected,
@@ -603,7 +668,8 @@ class _NoMatch extends StatelessWidget {
 
 /// A protocol's last test result, as v2ray shows it: the delay in
 /// milliseconds, or -1 ms when no answer came back. Null before a test.
-String? _delayLabel(AppText text, ProtocolDelay? delay) {
+/// A protocol's last test, in words: "42 ms · 48 Mbit/s"; null while testing.
+String? delayLabel(AppText text, ProtocolDelay? delay) {
   if (delay == null || delay.outcome == DelayOutcome.testing) {
     return null;
   }

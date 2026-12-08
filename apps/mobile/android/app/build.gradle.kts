@@ -110,6 +110,11 @@ android {
         (project.findProperty("nebula.applicationIdSuffix") as String?)?.let {
             applicationIdSuffix = it
         }
+        // The name under the launcher icon and in Android's VPN settings, so
+        // a build installed beside the everyday app can be told apart:
+        //   -P nebula.appLabel="Nebula Preview"
+        manifestPlaceholders["appLabel"] =
+            (project.findProperty("nebula.appLabel") as String?) ?: "Nebula VPN"
     }
 
     signingConfigs {

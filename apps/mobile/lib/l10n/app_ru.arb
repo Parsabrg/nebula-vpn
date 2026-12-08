@@ -641,5 +641,7 @@
   "chooseLocation": "Выберите локацию",
   "warpExitCountry": "Страна выхода",
   "warpExitCountryNote": "Автоматический выбор подключается чаще всего. Страна, где у Psiphon сейчас нет сервера, не подключится.",
-  "warpExitNow": "Выход"
+  "warpExitNow": "Выход",
+  "legalDocuments": "Конфиденциальность, условия и лицензии",
+  "accountDetailsMeta": "Почта, пароль, удаление аккаунта"
 }

@@ -4,6 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/color_tokens.dart';
 import '../../theme/look.dart';
+import '../../theme/new_layout.dart';
+
+/// White light on dark glass, a deeper film on light glass.
+Color _sheen(NebulaPalette p, double alpha) => p.isDark
+    ? Colors.white.withValues(alpha: alpha)
+    : Colors.white.withValues(alpha: alpha * 6);
 
 /// [c] mixed into [base] at [percent] (CSS `color-mix(in srgb, c p%, base)`).
 Color nebulaMix(Color c, double percent, Color base) =>
@@ -79,8 +85,27 @@ class NebulaPanel extends StatelessWidget {
       case NebulaLook.glass:
         final BoxDecoration decoration = BoxDecoration(
           color: color ?? p.surface,
-          borderRadius: corners,
-          border: Border.all(color: p.solidPanels ? p.panelEdge : p.film),
+          // The new glass: a sheen falling off from the top edge, as light
+          // on a pane, over the panel's tint.
+          gradient: kNewLayout && !p.solidPanels && color == null
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const <double>[0, 0.42, 1],
+                  colors: <Color>[
+                    Color.alphaBlend(_sheen(p, 0.085), p.surface),
+                    Color.alphaBlend(_sheen(p, 0.018), p.surface),
+                    p.surface,
+                  ],
+                )
+              : null,
+          border: Border.all(
+            color: p.solidPanels
+                ? p.panelEdge
+                : kNewLayout
+                ? _sheen(p, 0.10)
+                : p.film,
+          ),
           boxShadow: p.solidPanels
               ? null
               : <BoxShadow>[

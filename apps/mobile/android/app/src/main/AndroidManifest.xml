@@ -31,7 +31,7 @@
          of that list is a security decision, and it should not require
          recognising a module name. -->
     <application
-        android:label="Nebula VPN"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

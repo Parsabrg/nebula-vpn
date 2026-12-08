@@ -641,5 +641,7 @@
   "chooseLocation": "Kies een locatie",
   "warpExitCountry": "Uitgangsland",
   "warpExitCountryNote": "Automatisch maakt het vaakst verbinding. Een land waar Psiphon nu geen server heeft, maakt geen verbinding.",
-  "warpExitNow": "Uitgang"
+  "warpExitNow": "Uitgang",
+  "legalDocuments": "Privacy, voorwaarden en licenties",
+  "accountDetailsMeta": "E-mail, wachtwoord, account verwijderen"
 }
