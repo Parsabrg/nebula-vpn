@@ -10,6 +10,8 @@ const List<(List<String>, String)> _bundled = <(List<String>, String)>[
   (<String>['AndroidLibXrayLite'], 'androidlibxraylite.txt'),
   (<String>['Hysteria'], 'hysteria.txt'),
   (<String>['CottenDNS'], 'cottendns.txt'),
+  (<String>['StormDNS'], 'stormdns.txt'),
+  (<String>['Soar'], 'soar.txt'),
   (<String>['Aether'], 'aether.txt'),
   (<String>['Aether (bundled crates)'], 'aether-third-party.txt'),
   (<String>['Psiphon'], 'psiphon.txt'),

@@ -126,6 +126,32 @@ def android_engines() -> list[dict[str, Any]]:
                 f"{plugin.HYSTERIA_REPO}/tree/{plugin.HYSTERIA_COMMIT}",
             )
         )
+    # The DNS tunnel's other engines, downloaded per ABI and pinned by digest.
+    for abi, (name, digest) in plugin.STORMDNS_ARCHIVES.items():
+        components.append(
+            _component(
+                "application",
+                f"stormdns client ({abi}, archive)",
+                plugin.STORMDNS_VERSION,
+                f"pkg:github/NullRoute1970/StormDNS@{plugin.STORMDNS_VERSION}?arch={abi}",
+                "app-android",
+                digest,
+                f"{plugin.STORMDNS_RELEASE}{name}.tar.gz",
+            )
+        )
+    soar_version = plugin.SOAR_RELEASE.rstrip("/").rsplit("-v", 1)[1]
+    for abi, (name, digest) in plugin.SOAR_BINARIES.items():
+        components.append(
+            _component(
+                "application",
+                f"soar ({abi}, nebula build)",
+                soar_version,
+                f"pkg:golang/github.com/getlantern/soar@v{soar_version}?arch={abi}",
+                "app-android",
+                digest,
+                f"{plugin.SOAR_RELEASE}{name}",
+            )
+        )
     gradle = (MOBILE / "android" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
     wireguard = re.search(r'"com\.wireguard\.android:tunnel:([^"]+)"', gradle)
     if wireguard:
