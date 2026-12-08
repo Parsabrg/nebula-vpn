@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Android: the DNS tunnel has two more engines, StormDNS and Soar, beside CottenDNS. The server
+  picker groups them under one "DNS tunnel" row that you open to choose an engine. On a network
+  where one engine fails, another may get through.
 - Android: the protocol test measures download speed too, as on Windows and Linux, so Automatic
   can pick the fastest protocol on the phone.
 - WireGuard connections use a preshared key, so traffic recorded today stays
@@ -93,6 +96,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- Servers > Manage > DNS tunnel has a name field and a status check for each engine
+  (CottenDNS, StormDNS, Soar).
 - A server's Protocols page sets post-quantum key exchange for HTTPS (Auto,
   On, Off) and shows whether it is in use.
 - The admin email (`NEBULA_ADMIN_EMAIL`) can be changed under Settings > Admin email, owners
@@ -175,6 +180,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- The DNS tunnel has three engines: CottenDNS, StormDNS and Soar. Each has its own name and
+  key. A router (CottenRouter) on port 53 passes each query unchanged to the engine that owns
+  the name. The engines listen on loopback and reach only the VLESS Encryption inbound. Soar
+  runs through Nebula's own bridge, because upstream's server would dial any address a client
+  asks for. `install.sh` installs and pins all of them, and an existing CottenDNS on port 53
+  moves behind the router. `nebula-api set-dns-tunnel --engine`. Migration `20261208_0036`.
 - REALITY ports block a connection without a user's key: it reaches the camouflage
   site at 1 byte a second from its first byte, where it used to get 32 KB first.
   The health check now reports a fallback that lets bytes through.
