@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Android: the protocol test measures download speed too, as on Windows and Linux, so Automatic
+  can pick the fastest protocol on the phone.
 - WireGuard connections use a preshared key, so traffic recorded today stays
   sealed even if a quantum computer later breaks the key exchange. The app
   asks for a new peer once after the update.
@@ -173,6 +175,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- REALITY ports block a connection without a user's key: it reaches the camouflage
+  site at 1 byte a second from its first byte, where it used to get 32 KB first.
+  The health check now reports a fallback that lets bytes through.
 - nginx offers the hybrid post-quantum group X25519MLKEM768 where its OpenSSL
   supports it (`NEBULA_TLS_PQ`, default auto). WireGuard peers carry a
   preshared key (migration 0035); reconciliation repairs a missing one.

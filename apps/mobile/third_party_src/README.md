@@ -48,6 +48,10 @@ Go runtime there; WireGuard's Go backend then loaded a second one into the
 same process, and the app died with SIGSEGV as soon as WireGuard came up.
 Seen on a phone: test the protocols, then connect with WireGuard.
 
+**The speed test uses the same probe.** `getServerDelay` with `download: true`
+returns bits a second over at most ten seconds of a download through the same
+second Xray (or Hysteria2 client), as the desktop apps measure it.
+
 **The delay test runs Hysteria2 the same way.** `getServerDelay` with a
 config carrying `nebulaHysteriaConfig` starts the reference client for the
 length of the test, on the port given in `nebulaHysteriaPort`, and has Xray
