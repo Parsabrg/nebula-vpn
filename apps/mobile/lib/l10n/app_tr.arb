@@ -93,6 +93,8 @@
   "cleanIpUseAutomatic": "Otomatik kullan",
   "cleanIpInUse": "kullanımda",
   "cleanIpAppliesNext": "Sonraki bağlantıdan itibaren geçerli.",
+  "dnsTunnelFamily": "DNS tüneli (yavaş, son çare)",
+  "dnsTunnelFamilyEngines": "{engines}",
   "dnsTunnelResolvers": "DNS tüneli çözümleyicileri",
   "dnsTunnelResolversBuiltIn": "Yerleşik (İran)",
   "dnsTunnelResolversIntro": "DNS tüneli herkese açık DNS çözümleyicileri üzerinden geçer. Çözümleyicileri yapıştırın (IPv4, IPv4:port veya [IPv6]:port; her satıra bir tane ya da boşluk veya virgülle ayrılmış); listeniz kaydedilir, bir kez yapıştırırsınız. Test 10 tanesi çalışınca durur, ardından arka planda bazıları İran içinde olmak üzere 30'a kadar daha fazlası aranır. Her ağın kendi listesi vardır ve bir hafta sonra yeniden test edilir.",

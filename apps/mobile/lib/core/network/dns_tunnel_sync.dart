@@ -15,6 +15,7 @@ class DnsTunnelDetails {
     required this.key,
     required this.encryptionMethod,
     required this.serverCode,
+    this.engine = 'cottendns',
   });
 
   /// Tried in turn: a second name on another domain needs no app update.
@@ -26,6 +27,9 @@ class DnsTunnelDetails {
   /// person's credential for it is still needed.
   final String serverCode;
 
+  /// cottendns, stormdns or soar. For soar, [key] is the server's public key.
+  final String engine;
+
   static DnsTunnelDetails? fromJson(Object? body) {
     if (body is! Map<String, dynamic>) {
       return null;
@@ -34,12 +38,14 @@ class DnsTunnelDetails {
     final Object? key = body['key'];
     final Object? method = body['encryption_method'];
     final Object? server = body['server_code'];
+    final Object? engine = body['engine'] ?? 'cottendns';
     if (domains is! List<Object?> ||
         key is! String ||
         key.isEmpty ||
         method is! int ||
         server is! String ||
-        server.isEmpty) {
+        server.isEmpty ||
+        engine is! String) {
       return null;
     }
     final List<String> names = domains
@@ -54,12 +60,21 @@ class DnsTunnelDetails {
       key: key,
       encryptionMethod: method,
       serverCode: server,
+      engine: engine,
     );
   }
 
-  /// Every tunnel in [body]: the server's list, or the single tunnel an
-  /// older server (or an older copy on this device) gave.
+  /// Every tunnel in [body]: every engine's (`engines`), else the
+  /// CottenDNS list an older server gave, or the single tunnel from before
+  /// that (or an older copy on this device).
   static List<DnsTunnelDetails> listFromJson(Object? body) {
+    if (body is Map<String, dynamic> && body['engines'] is List<Object?>) {
+      return <DnsTunnelDetails>[
+        for (final Object? item in body['engines'] as List<Object?>)
+          if (DnsTunnelDetails.fromJson(item) case final DnsTunnelDetails one)
+            one,
+      ];
+    }
     if (body is Map<String, dynamic> && body['tunnels'] is List<Object?>) {
       return <DnsTunnelDetails>[
         for (final Object? item in body['tunnels'] as List<Object?>)
@@ -73,7 +88,7 @@ class DnsTunnelDetails {
 
   static Map<String, Object> listToJson(List<DnsTunnelDetails> tunnels) =>
       <String, Object>{
-        'tunnels': <Map<String, Object>>[
+        'engines': <Map<String, Object>>[
           for (final DnsTunnelDetails tunnel in tunnels) tunnel.toJson(),
         ],
       };
@@ -83,16 +98,20 @@ class DnsTunnelDetails {
     'key': key,
     'encryption_method': encryptionMethod,
     'server_code': serverCode,
+    'engine': engine,
   };
 }
 
-/// The tunnel on [serverCode], or the first one when no server is named.
+/// The [engine]'s tunnel on [serverCode], or its first one when no server
+/// is named.
 DnsTunnelDetails? dnsTunnelFor(
   List<DnsTunnelDetails> tunnels, [
   String? serverCode,
+  String engine = 'cottendns',
 ]) {
   for (final DnsTunnelDetails tunnel in tunnels) {
-    if (serverCode == null || tunnel.serverCode == serverCode) {
+    if (tunnel.engine == engine &&
+        (serverCode == null || tunnel.serverCode == serverCode)) {
       return tunnel;
     }
   }

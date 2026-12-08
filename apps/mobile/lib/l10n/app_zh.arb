@@ -93,6 +93,8 @@
   "cleanIpUseAutomatic": "使用自动",
   "cleanIpInUse": "使用中",
   "cleanIpAppliesNext": "从下次连接起生效。",
+  "dnsTunnelFamily": "DNS 隧道（较慢，最后手段）",
+  "dnsTunnelFamilyEngines": "{engines}",
   "dnsTunnelResolvers": "DNS 隧道解析器",
   "dnsTunnelResolversBuiltIn": "内置（伊朗）",
   "dnsTunnelResolversIntro": "DNS 隧道经由公共 DNS 解析器传输。粘贴解析器（IPv4、IPv4:端口 或 [IPv6]:端口，每行一个，或用空格、逗号分隔）；你的列表会被保存，只需粘贴一次。测试在找到 10 个可用的解析器后停止，随后在后台继续寻找，最多 30 个，其中包括一些伊朗境内的。每个网络都有自己的可用列表，一周后重新测试。",

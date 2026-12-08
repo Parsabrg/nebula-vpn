@@ -83,6 +83,53 @@ COTTENDNS_ZIP = (
     "cbf12eeebfaa9ec50d07a3195ea9a39b75c5da55f05742db5fa2aeda525665bf",
 )
 
+# StormDNS (MIT) and Soar (Apache-2.0, through Nebula's own build in
+# services/soar-bridge), the DNS tunnel's other engines: executables named
+# like libraries, run as child processes like CottenDNS. StormDNS's Termux
+# builds are Android executables; for x86 its static Linux ones. Pinned to the
+# releases the server half uses (install.sh).
+STORMDNS_RELEASE = (
+    "https://github.com/NullRoute1970/StormDNS/releases/download/v2026.05.13.223445-87348df/"
+)
+STORMDNS_VERSION = "v2026.05.13.223445-87348df"
+STORMDNS_ARCHIVES = {
+    "arm64-v8a": (
+        "StormDNS_Client_Termux_ARM64",
+        "b26b5559815756f70b1e9ec07791761447d37a05a25023e013b78405aaad51c9",
+    ),
+    "armeabi-v7a": (
+        "StormDNS_Client_Termux_ARMV7",
+        "f95c1d96a97f464cfbb9c71bef99dcfcfa906c503baea0978f158085a0b31ca0",
+    ),
+    "x86_64": (
+        "StormDNS_Client_Linux_AMD64",
+        "072dc2d5b11e8f83af19edc77541cc641228dfdd374a449cb9f41ab31e764e81",
+    ),
+    "x86": (
+        "StormDNS_Client_Linux_X86",
+        "2945f2ed03ce17d38a1c5759aa1f2d1ea4399401e7cb21d91e14d3d4a75613e9",
+    ),
+}
+SOAR_RELEASE = "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v0.2.6/"
+SOAR_BINARIES = {
+    "arm64-v8a": (
+        "nebula-soar-linux-arm64",
+        "f8dfcf45bfaadd8e2bb367ce6f91e2ecfa80744ccf56b230e93c274e4b292309",
+    ),
+    "armeabi-v7a": (
+        "nebula-soar-linux-armv7",
+        "ff8afe2824393962fc8bc07b1ab036ca36e4492bbde21667548a9140100ede9d",
+    ),
+    "x86_64": (
+        "nebula-soar-linux-amd64",
+        "300450172c760759a0264c5ee1d59420a4a61f15daf268e9cdc6a85f74b24c17",
+    ),
+    "x86": (
+        "nebula-soar-linux-386",
+        "aa1ca904cfc00d44db5d06c6fcda585ec5f01bcad84d147593c6e0eaedf4f328",
+    ),
+}
+
 # Aether, the Cloudflare WARP client (patterniha/Aether, AGPL-3.0): WARP mode
 # and the way in to our servers through WARP. Run as a child process like
 # Hysteria2; the `aether` binary of each release archive is taken, and its
@@ -170,6 +217,30 @@ def fetch_cottendns(jni_libs: Path) -> None:
             name = f"jniLibs/{abi}/libcottendns_client.so"
             (jni_libs / abi / "libcottendns_client.so").write_bytes(archive.read(name))
             print(f"  {abi:<12} extracted")
+
+
+def _verified(url: str, digest: str) -> bytes:
+    print(f"  downloading {url.rsplit('/', 1)[-1]}")
+    payload = download(url)
+    actual = hashlib.sha256(payload).hexdigest()
+    if actual != digest:
+        raise SystemExit(f"{url} digest mismatch\n  expected {digest}\n  got      {actual}")
+    return payload
+
+
+def fetch_dns_engines(jni_libs: Path) -> None:
+    for abi, (name, digest) in STORMDNS_ARCHIVES.items():
+        payload = _verified(f"{STORMDNS_RELEASE}{name}.tar.gz", digest)
+        with tarfile.open(fileobj=io.BytesIO(payload)) as archive:
+            member = archive.extractfile(f"{name}_{STORMDNS_VERSION}")
+            assert member is not None
+            (jni_libs / abi / "libstormdns_client.so").write_bytes(member.read())
+        print(f"  {abi:<12} StormDNS extracted")
+    for abi, (name, digest) in SOAR_BINARIES.items():
+        (jni_libs / abi / "libnebula_soar.so").write_bytes(
+            _verified(f"{SOAR_RELEASE}{name}", digest)
+        )
+        print(f"  {abi:<12} Soar written")
 
 
 def fetch_aether(jni_libs: Path) -> None:
@@ -353,6 +424,9 @@ def main() -> None:
 
     print("fetching the CottenDNS client (pinned by digest)")
     fetch_cottendns(TARGET / "android/src/main/jniLibs")
+
+    print("fetching the StormDNS and Soar clients (pinned by digest)")
+    fetch_dns_engines(TARGET / "android/src/main/jniLibs")
 
     print("fetching the Aether WARP client (pinned by digest)")
     fetch_aether(TARGET / "android/src/main/jniLibs")
