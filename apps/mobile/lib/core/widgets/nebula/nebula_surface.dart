@@ -85,6 +85,7 @@ class NebulaPanel extends StatelessWidget {
       case NebulaLook.glass:
         final BoxDecoration decoration = BoxDecoration(
           color: color ?? p.surface,
+          borderRadius: corners,
           // The new glass: a sheen falling off from the top edge, as light
           // on a pane, over the panel's tint.
           gradient: kNewLayout && !p.solidPanels && color == null

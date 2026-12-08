@@ -7,6 +7,7 @@ import 'package:nebula_mobile/core/widgets/nebula/nebula_controls.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_data.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_nav.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_rows.dart';
+import 'package:nebula_mobile/core/widgets/nebula/nebula_surface.dart';
 
 /// Every shared widget, drawn in every look and mode: one set of widgets
 /// whose look is only token values, so none may fail in any of them.
@@ -28,6 +29,33 @@ void main() {
       ),
     );
     expect(find.text('DEĞİL'), findsOneWidget);
+  });
+
+  testWidgets('a Liquid glass panel has rounded corners, not square ones', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NebulaTheme.resolve(
+          Brightness.dark,
+          const AppearanceChoice(look: NebulaLook.glass),
+        ),
+        home: const Scaffold(
+          body: NebulaPanel(radius: 22, child: SizedBox(width: 80, height: 40)),
+        ),
+      ),
+    );
+    final BoxDecoration decoration =
+        tester
+                .widget<DecoratedBox>(
+                  find.descendant(
+                    of: find.byType(NebulaPanel),
+                    matching: find.byType(DecoratedBox),
+                  ),
+                )
+                .decoration
+            as BoxDecoration;
+    expect(decoration.borderRadius, BorderRadius.circular(22));
   });
 
   for (final NebulaLook look in NebulaLook.values) {
