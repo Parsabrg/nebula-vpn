@@ -778,6 +778,7 @@ mixin _Connecting on _DevicesCore {
     bool trySaved = true,
     List<CdnDial>? cdnDials,
     bool warpThroughAether = false,
+    Set<String> sniCarriedNothing = const <String>{},
   }) async {
     state = state.copyWith(isSubmitting: true, actionErrorMessage: () => null);
     try {
@@ -865,6 +866,8 @@ mixin _Connecting on _DevicesCore {
             _protocolCodeFor(protocolProfileCode) ?? protocolProfileCode,
         activeProfileCode: () => protocolProfileCode,
       );
+
+      final bool sniAuto = await _chooseMasqueSni(result, sniCarriedNothing);
 
       // Read at connect time, not watched: the config is built once per
       // connection, and watching would rebuild the controller and drop a live
@@ -1019,6 +1022,30 @@ mixin _Connecting on _DevicesCore {
         // route). Shown as Off in between, every first connect after a
         // server change flashed Off for a second.
         await disconnect(deviceId, keepConnecting: true);
+        // Some MASQUE server names are cut only after the handshake: the
+        // check before the connect passed this one, the traffic did not.
+        // The next name, before anything else is tried.
+        final String sni = ref
+            .read(advancedSettingsControllerProvider)
+            .warp
+            .masqueSni;
+        final Set<String> carriedNothing = <String>{...sniCarriedNothing, sni};
+        if (sniAuto &&
+            masqueSniCandidates.any(
+              (String n) => !carriedNothing.contains(n),
+            ) &&
+            !_cancelled(attempt)) {
+          _mark('warp: $sni carried nothing, next server name');
+          await _connectXray(
+            attempt: attempt,
+            deviceId: deviceId,
+            serverCode: serverCode,
+            protocolProfileCode: protocolProfileCode,
+            warpThroughAether: warpThroughAether,
+            sniCarriedNothing: carriedNothing,
+          );
+          return;
+        }
         // WARP inside Xray dials the gateway Aether last used; one that has
         // since been blocked carries nothing. The same WARP once more through
         // Aether, which looks for a gateway that answers and records it for
@@ -1354,5 +1381,47 @@ mixin _Connecting on _DevicesCore {
       }
     }
     return null;
+  }
+
+  /// For a connection through WARP over MASQUE with the server name left
+  /// automatic: the name that gets through now (none of [carriedNothing]),
+  /// saved, so this connect, the next one and WARP settings all use it.
+  /// Nothing passing: left as it is. True when the name is automatic here.
+  Future<bool> _chooseMasqueSni(
+    XrayClientResult result,
+    Set<String> carriedNothing,
+  ) async {
+    final AdvancedSettings settings = ref.read(
+      advancedSettingsControllerProvider,
+    );
+    final WarpSettings warp = settings.warp;
+    if (!warp.masqueSniAuto ||
+        !warp.protocol.overMasque ||
+        (result.transport != kWarpTransport &&
+            !(warp.throughWarp &&
+                reachesServerThroughWarp(result, settings)))) {
+      return false;
+    }
+    final WarpIdentity? identity = await readWarpIdentity(warp);
+    final String gateway = identity == null
+        ? (warp.endpoint ?? defaultWarpGateway)
+        : warpGatewayFor(warp, identity);
+    final String? sni = await firstPassingSni(
+      gateway,
+      warp.masqueSni,
+      skip: carriedNothing,
+    );
+    _mark('warp: server name ${sni ?? 'none passed'}');
+    if (sni == null && carriedNothing.contains(warp.masqueSni)) {
+      // Every name left fails the handshake and this one carried nothing:
+      // no next name to try, the usual fallbacks follow.
+      return false;
+    }
+    if (sni != null && sni != warp.masqueSni && ref.mounted) {
+      await ref
+          .read(advancedSettingsControllerProvider.notifier)
+          .setWarp(warp.copyWith(masqueSni: sni));
+    }
+    return true;
   }
 }

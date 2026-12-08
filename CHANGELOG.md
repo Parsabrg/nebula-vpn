@@ -17,6 +17,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   (among those not failing now), instead of XHTTP every time. Where the test times only the round
   trip (Android), the quickest is used first. After a restart, on a server it has connected to
   before, Automatic runs the test itself (up to 8 s) instead of going back to the one that worked last.
+- WARP over MASQUE: the server name (SNI) is automatic by default. Each connect tries the last
+  one that worked and a short list of others, and uses the first that gets through; some names,
+  such as www.cloudflare.com, are now blocked for MASQUE over IPv4. WARP settings show the name in
+  use, and a name typed in by hand turns automatic off.
 - Android: screenshots and the recent-apps preview are blocked while the subscription link or a
   connection's configuration is on screen.
 - Errors no screen handled are logged in test builds instead of ending the app, and a screen that

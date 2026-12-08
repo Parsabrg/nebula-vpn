@@ -236,3 +236,64 @@ Map<String, dynamic> xrayWarpOutbound(
     },
   };
 }
+
+/// Whether a TLS handshake to [gateway] ("ip:port") naming [sni] completes
+/// within [timeout]. Where a name is blocked for MASQUE, the handshake is
+/// cut; the gateway's certificate is not for these names, so it is not
+/// checked here (the tunnel itself pins Cloudflare's key).
+typedef SniKnock = Future<bool> Function(
+  String gateway,
+  String sni,
+  Duration timeout,
+);
+
+Future<bool> knockTls(String gateway, String sni, Duration timeout) async {
+  final int colon = gateway.lastIndexOf(':');
+  Socket? raw;
+  try {
+    raw = await Socket.connect(
+      gateway.substring(0, colon).replaceAll(RegExp(r'[\[\]]'), ''),
+      int.parse(gateway.substring(colon + 1)),
+      timeout: timeout,
+    );
+    final SecureSocket tls = await SecureSocket.secure(
+      raw,
+      host: sni,
+      supportedProtocols: const <String>['h2'],
+      onBadCertificate: (_) => true,
+    ).timeout(timeout);
+    tls.destroy();
+    return true;
+  } on Object {
+    raw?.destroy();
+    return false;
+  }
+}
+
+/// The MASQUE server name to use: [current] (the last that worked) first,
+/// then [masqueSniCandidates], leaving out [skip] (names that carried
+/// nothing on this connect), all tried at once; the first in that order
+/// whose handshake completes, or null if none does. A handshake that
+/// completes is not proof: some names are cut only after it, which the
+/// connect finds out from the traffic and then skips that name.
+Future<String?> firstPassingSni(
+  String gateway,
+  String current, {
+  Set<String> skip = const <String>{},
+  Duration timeout = const Duration(seconds: 3),
+  SniKnock knock = knockTls,
+}) async {
+  final List<String> names = <String>[
+    current,
+    ...masqueSniCandidates.where((String n) => n != current),
+  ].where((String n) => !skip.contains(n)).toList();
+  final List<bool> passed = await Future.wait(<Future<bool>>[
+    for (final String name in names) knock(gateway, name, timeout),
+  ]);
+  for (int i = 0; i < names.length; i++) {
+    if (passed[i]) {
+      return names[i];
+    }
+  }
+  return null;
+}
