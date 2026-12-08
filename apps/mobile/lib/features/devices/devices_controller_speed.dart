@@ -39,7 +39,7 @@ mixin _SpeedTests on _DevicesCore {
       protocolDelaysServer: () => server!.code,
       protocolDelays: <String, ProtocolDelay>{
         for (final AvailableProfile profile in server.profiles)
-          if (profile.code != kDnsTunnelProfileCode)
+          if (!isDnsTunnelProfile(profile.code))
             profile.code: const ProtocolDelay.testing(),
       },
     );
@@ -103,7 +103,7 @@ mixin _SpeedTests on _DevicesCore {
 
     for (final AvailableProfile profile in tested.profiles) {
       // Measured here it would be plain VLESS Encryption, not the tunnel.
-      if (profile.code == kDnsTunnelProfileCode) {
+      if (isDnsTunnelProfile(profile.code)) {
         continue;
       }
       // WARP needs Aether running, and finding an edge alone can take a

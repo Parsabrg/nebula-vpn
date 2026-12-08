@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/free/free_mode.dart';
+import '../../core/network/dns_tunnel_engine.dart';
 import '../../core/servers/server_latency.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
@@ -56,6 +57,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
   String? _profileCode;
   bool? _fastest;
   bool? _advancedOpen;
+  bool? _dnsTunnelOpen;
   bool _refreshing = false;
   String _query = '';
 
@@ -324,16 +326,21 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                     state.delaysFor(server.code),
                     pinging: pinging,
                   ))
-                    _ProtocolRow(
-                      code: profile.code,
-                      title: state.profileLabel(profile.code),
-                      subtitle: _delayLabel(
-                        text,
-                        state.delaysFor(server.code)[profile.code],
+                    if (!isDnsTunnelProfile(profile.code))
+                      _ProtocolRow(
+                        code: profile.code,
+                        title: state.profileLabel(profile.code),
+                        subtitle: _delayLabel(
+                          text,
+                          state.delaysFor(server.code)[profile.code],
+                        ),
+                        selected: profile.code == profileCode,
+                        onTap: () =>
+                            setState(() => _profileCode = profile.code),
                       ),
-                      selected: profile.code == profileCode,
-                      onTap: () => setState(() => _profileCode = profile.code),
-                    ),
+                  // The DNS tunnel's engines as one family, folded: each is
+                  // slow and for when nothing else gets through.
+                  ..._dnsTunnelRows(text, server, profileCode),
                 ],
               ),
             ),
@@ -349,6 +356,49 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         ],
       ],
     );
+  }
+
+  List<Widget> _dnsTunnelRows(
+    AppText text,
+    AvailableServer server,
+    String? profileCode,
+  ) {
+    final List<AvailableProfile> engines = <AvailableProfile>[
+      for (final AvailableProfile profile in server.profiles)
+        if (isDnsTunnelProfile(profile.code)) profile,
+    ];
+    if (engines.isEmpty) {
+      return const <Widget>[];
+    }
+    final bool open = _dnsTunnelOpen ?? isDnsTunnelProfile(profileCode);
+    return <Widget>[
+      NebulaRow(
+        title: text.dnsTunnelFamily,
+        subtitle: text.dnsTunnelFamilyEngines(
+          engines
+              .map((AvailableProfile p) =>
+                  kDnsTunnelEngineName[dnsTunnelEngineOf(p.code)]!)
+              .join(', '),
+        ),
+        toggled: open,
+        onTap: () => setState(() => _dnsTunnelOpen = !open),
+        trailing: ExcludeSemantics(
+          child: Icon(
+            open ? Icons.expand_less : Icons.expand_more,
+            size: 20,
+            color: context.palette.textMuted,
+          ),
+        ),
+      ),
+      if (open)
+        for (final AvailableProfile profile in engines)
+          _ProtocolRow(
+            code: profile.code,
+            title: kDnsTunnelEngineName[dnsTunnelEngineOf(profile.code)]!,
+            selected: profile.code == profileCode,
+            onTap: () => setState(() => _profileCode = profile.code),
+          ),
+    ];
   }
 
   static AvailableServer? _serverIn(DevicesState state, String? code) {

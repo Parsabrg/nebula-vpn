@@ -4,32 +4,73 @@ import 'dart:io';
 import '../servers/server_repository.dart';
 import 'dns_tunnel_sync.dart';
 
-/// The DNS tunnel as one more protocol on its server. Its credential is the
-/// server's VLESS Encryption one: the tunnel only carries that connection.
-/// Starts with `vless-enc`, so Automatic leaves it out
+/// The DNS tunnel as one more protocol on its server, once per engine. Its
+/// credential is the server's VLESS Encryption one: the tunnel only carries
+/// that connection. Starts with `vless-enc`, so Automatic leaves it out
 /// ([AvailableProfile.manualOnly]); listed last ([orderedProfiles]).
 const String kDnsTunnelProfileCode = 'vless-enc-dns';
 const String _kVlessEncProfileCode = 'vless-enc';
 
+/// The DNS tunnel's engines: each one's profile code and name. CottenDNS
+/// keeps the code it had before there were others.
+const Map<String, String> kDnsTunnelProfileByEngine = <String, String>{
+  'cottendns': kDnsTunnelProfileCode,
+  'stormdns': '$kDnsTunnelProfileCode-storm',
+  'soar': '$kDnsTunnelProfileCode-soar',
+};
+const Map<String, String> kDnsTunnelEngineName = <String, String>{
+  'cottendns': 'CottenDNS',
+  'stormdns': 'StormDNS',
+  'soar': 'Soar',
+};
+
+/// Whether [code] is one of the DNS tunnel's profiles.
+bool isDnsTunnelProfile(String? code) =>
+    code != null && kDnsTunnelProfileByEngine.containsValue(code);
+
+/// The engine behind a DNS tunnel profile [code] (CottenDNS for any other).
+String dnsTunnelEngineOf(String code) {
+  for (final MapEntry<String, String> entry
+      in kDnsTunnelProfileByEngine.entries) {
+    if (entry.value == code) {
+      return entry.key;
+    }
+  }
+  return 'cottendns';
+}
+
+/// The engines this build carries: every one on Android; on the desktops
+/// only CottenDNS so far.
+Set<String> supportedDnsTunnelEngines() => Platform.isAndroid
+    ? kDnsTunnelProfileByEngine.keys.toSet()
+    : const <String>{'cottendns'};
+
 /// The profile the server knows for [code].
 String credentialProfileCode(String code) =>
-    code == kDnsTunnelProfileCode ? _kVlessEncProfileCode : code;
+    isDnsTunnelProfile(code) ? _kVlessEncProfileCode : code;
 
-/// [servers] with a DNS tunnel offered on each server one reaches, when
-/// that server lists VLESS Encryption.
+/// [servers] with a DNS tunnel offered on each server one reaches, once per
+/// engine this build carries, when that server lists VLESS Encryption.
 List<AvailableServer> withDnsTunnelProfile(
   List<AvailableServer> servers,
-  List<DnsTunnelDetails> tunnels,
-) {
-  if (tunnels.isEmpty) {
+  List<DnsTunnelDetails> tunnels, {
+  Set<String>? engines,
+}) {
+  final Set<String> supported = engines ?? supportedDnsTunnelEngines();
+  final Map<String, List<String>> reached = <String, List<String>>{};
+  for (final String engine in kDnsTunnelProfileByEngine.keys) {
+    for (final DnsTunnelDetails tunnel in tunnels) {
+      if (tunnel.engine == engine && supported.contains(engine)) {
+        (reached[tunnel.serverCode] ??= <String>[]).add(engine);
+      }
+    }
+  }
+  if (reached.isEmpty) {
     return servers;
   }
-  final Set<String> reached = <String>{
-    for (final DnsTunnelDetails tunnel in tunnels) tunnel.serverCode,
-  };
   return <AvailableServer>[
     for (final AvailableServer server in servers)
-      if (!reached.contains(server.code))
+      if (!reached.containsKey(server.code))
         server
       else
         AvailableServer(
@@ -41,13 +82,15 @@ List<AvailableServer> withDnsTunnelProfile(
             ...server.profiles,
             for (final AvailableProfile profile in server.profiles)
               if (profile.code == _kVlessEncProfileCode)
-                AvailableProfile(
-                  code: kDnsTunnelProfileCode,
-                  displayName: 'DNS tunnel (slow, last resort)',
-                  protocolId: profile.protocolId,
-                  protocolCode: profile.protocolCode,
-                  adBlock: false,
-                ),
+                for (final String engine in reached[server.code]!)
+                  AvailableProfile(
+                    code: kDnsTunnelProfileByEngine[engine]!,
+                    displayName:
+                        'DNS tunnel: ${kDnsTunnelEngineName[engine]} (slow)',
+                    protocolId: profile.protocolId,
+                    protocolCode: profile.protocolCode,
+                    adBlock: false,
+                  ),
           ],
         ),
   ];
@@ -72,11 +115,67 @@ String withDnsTunnelConfig(
   next['address'] = '127.0.0.1';
   next['port'] = port;
   config['nebulaDnsTunnel'] = <String, Object>{
-    'config': renderDnsTunnelConfig(details, port),
+    ...dnsTunnelLaunch(details, port),
     'resolvers': resolvers,
     'port': port,
   };
   return jsonEncode(config);
+}
+
+/// How the plugin starts [details]'s engine: its binary (from jniLibs), its
+/// arguments (`{config}` and `{resolvers}` stand for the files it writes)
+/// and the config file's text.
+Map<String, Object> dnsTunnelLaunch(DnsTunnelDetails details, int port) =>
+    switch (details.engine) {
+      'stormdns' => <String, Object>{
+        'engine': 'stormdns',
+        'binary': 'libstormdns_client.so',
+        'args': <String>['-config', '{config}', '-resolvers', '{resolvers}'],
+        'config': renderStormDnsConfig(details, port),
+      },
+      'soar' => <String, Object>{
+        'engine': 'soar',
+        'binary': 'libnebula_soar.so',
+        'args': <String>[
+          'client',
+          '-zone',
+          details.domains.first,
+          '-pubkey',
+          details.key,
+          '-resolvers',
+          '{resolvers}',
+          '-listen',
+          '127.0.0.1:$port',
+        ],
+        'config': '',
+      },
+      _ => <String, Object>{
+        'engine': 'cottendns',
+        'binary': 'libcottendns_client.so',
+        'args': <String>['-config', '{config}', '-resolvers', '{resolvers}'],
+        'config': renderDnsTunnelConfig(details, port),
+      },
+    };
+
+/// StormDNS's client config: the same family as CottenDNS's, without the
+/// keys only CottenDNS has.
+String renderStormDnsConfig(DnsTunnelDetails details, int port) {
+  String quote(String value) =>
+      '"${value.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
+  return <String>[
+    'DOMAINS = [${details.domains.map(quote).join(', ')}]',
+    'DATA_ENCRYPTION_METHOD = ${details.encryptionMethod}',
+    'ENCRYPTION_KEY = ${quote(details.key)}',
+    'PROTOCOL_TYPE = "TCP"',
+    'LISTEN_IP = "127.0.0.1"',
+    'LISTEN_PORT = $port',
+    'LOG_TO_FILE = false',
+    'LOG_LEVEL = "INFO"',
+    // As for CottenDNS: one try per size and a short timeout at connect.
+    'MTU_TEST_RETRIES_RESOLVERS = 1',
+    'MTU_TEST_TIMEOUT_RESOLVERS = 1.5',
+    '',
+  ].join('\n');
 }
 
 /// The DNS tunnel's client config (CottenDNS TOML) for the details the

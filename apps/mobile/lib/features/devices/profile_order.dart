@@ -31,8 +31,8 @@ List<AvailableProfile> orderedProfiles(
   final bool sortByDelay = !pinging && delays.isNotEmpty;
   ordered.sort((AvailableProfile a, AvailableProfile b) {
     // The DNS tunnel is slow by nature: last, even when it answers.
-    final bool dnsA = a.code == kDnsTunnelProfileCode;
-    final bool dnsB = b.code == kDnsTunnelProfileCode;
+    final bool dnsA = isDnsTunnelProfile(a.code);
+    final bool dnsB = isDnsTunnelProfile(b.code);
     if (dnsA != dnsB) {
       return dnsA ? 1 : -1;
     }

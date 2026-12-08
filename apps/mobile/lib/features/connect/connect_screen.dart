@@ -602,7 +602,7 @@ class _Action extends ConsumerWidget {
 
 /// Over the DNS tunnel, the resolvers in use; null on any other protocol.
 List<String>? activeDnsResolvers(WidgetRef ref, DevicesState state) =>
-    state.activeProfileCode == kDnsTunnelProfileCode
+    isDnsTunnelProfile(state.activeProfileCode)
     ? ref.watch(dnsTunnelActiveResolversProvider).value
     : null;
 

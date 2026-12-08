@@ -93,6 +93,8 @@
   "cleanIpUseAutomatic": "Automatisch gebruiken",
   "cleanIpInUse": "in gebruik",
   "cleanIpAppliesNext": "Geldt vanaf de volgende verbinding.",
+  "dnsTunnelFamily": "DNS-tunnel (traag, laatste redmiddel)",
+  "dnsTunnelFamilyEngines": "{engines}",
   "dnsTunnelResolvers": "Resolvers voor de DNS-tunnel",
   "dnsTunnelResolversBuiltIn": "Ingebouwd (Iran)",
   "dnsTunnelResolversIntro": "De DNS-tunnel loopt via openbare DNS-resolvers. Plak resolvers (IPv4, IPv4:poort of [IPv6]:poort, één per regel of gescheiden door spaties of komma's); je lijst wordt bewaard, je plakt hem maar één keer. Een test stopt zodra er 10 werken; daarna wordt op de achtergrond naar meer gezocht, tot 30, waarvan enkele in Iran. Elk netwerk houdt zijn eigen lijst bij en test die na een week opnieuw.",

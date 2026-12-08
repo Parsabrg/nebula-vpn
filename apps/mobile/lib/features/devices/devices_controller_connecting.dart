@@ -738,17 +738,26 @@ mixin _Connecting on _DevicesCore {
 
   /// [config] routed through the DNS tunnel: its engine on a free loopback
   /// port, Xray's outbound dialling that port.
-  Future<String> _throughDnsTunnel(String config, String serverCode) async {
-    final DnsTunnelDetails? details = dnsTunnelFor(
-      await ref.read(dnsTunnelStoreProvider).read(),
-      serverCode,
-    );
+  Future<String> _throughDnsTunnel(
+    String config,
+    String serverCode,
+    String engine,
+  ) async {
+    final List<DnsTunnelDetails> tunnels = await ref
+        .read(dnsTunnelStoreProvider)
+        .read();
+    final DnsTunnelDetails? details = dnsTunnelFor(tunnels, serverCode, engine);
     if (details == null) {
       throw StateError('No DNS tunnel details on this device');
     }
     // This network's tested list, retested first when it is a week old.
+    // Resolvers are tested with CottenDNS; every engine uses the same list.
     final DnsTunnelResolvers resolvers = ref.read(dnsTunnelResolversProvider);
-    final String network = await resolvers.ensureFresh(details);
+    final DnsTunnelDetails? tester =
+        dnsTunnelFor(tunnels, serverCode) ?? dnsTunnelFor(tunnels);
+    final String network = tester == null
+        ? await resolvers.currentNetwork()
+        : await resolvers.ensureFresh(tester);
     // On a computer this app's own traffic goes through its tunnel: a test
     // still running would send its hundreds of questions through the DNS
     // tunnel itself and stall it. Android's app is
@@ -943,8 +952,12 @@ mixin _Connecting on _DevicesCore {
             warpIdentity: warpIdentity,
           );
           aetherCarriesWarp = aetherCarriesWarp && warpIdentity == null;
-          if (protocolProfileCode == kDnsTunnelProfileCode) {
-            config = await _throughDnsTunnel(config, serverCode);
+          if (isDnsTunnelProfile(protocolProfileCode)) {
+            config = await _throughDnsTunnel(
+              config,
+              serverCode,
+              dnsTunnelEngineOf(protocolProfileCode),
+            );
           }
           await _xrayTunnel.connect(
             config,
@@ -1002,7 +1015,7 @@ mixin _Connecting on _DevicesCore {
           runningProxy == null &&
           !await _tunnelCarriesTraffic(
             attempt,
-            slow: protocolProfileCode == kDnsTunnelProfileCode,
+            slow: isDnsTunnelProfile(protocolProfileCode),
             engineCheckedData: aetherCarriesWarp,
           ) &&
           !_cancelled(attempt)) {
