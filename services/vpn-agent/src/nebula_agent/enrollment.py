@@ -260,6 +260,7 @@ def enroll(
     service_group: str | None = None,
     protocol_profiles: list[str] | None = None,
     wireguard: tuple[str, str] | None = None,
+    country: str | None = None,
 ) -> tuple[str, str | None] | None:
     """Obtain and install this node's identity.
 
@@ -303,6 +304,8 @@ def enroll(
                 if wireguard is not None
                 else {}
             ),
+            # Only when known: the flag the apps show for this server.
+            **({"country": country} if country else {}),
         },
         context,
     )
@@ -348,11 +351,27 @@ def _parser() -> argparse.ArgumentParser:
         f"(default: {DEFAULT_SERVICE_GROUP}; pass an empty value to leave it root-only)",
     )
     parser.add_argument(
+        "--country",
+        type=_country,
+        help="ISO 3166 two-letter code of the country this node is in, for the apps' flag",
+    )
+    parser.add_argument(
         "--control-plane-ca",
         help="certificate authority to verify the control plane against, for a "
         "deployment not using a publicly trusted certificate",
     )
     return parser
+
+
+def _country(value: str) -> str | None:
+    """An ISO 3166 alpha-2 code, upper-cased; empty for none."""
+
+    code = value.strip().upper()
+    if not code:
+        return None
+    if len(code) != 2 or not code.isascii() or not code.isalpha():
+        raise argparse.ArgumentTypeError(f"{value!r} is not a two-letter country code")
+    return code
 
 
 def _wireguard_range(settings: object) -> tuple[str, str] | None:
@@ -402,6 +421,7 @@ def main(argv: list[str] | None = None) -> int:
             service_group=arguments.service_group or None,
             protocol_profiles=served_profiles(settings),
             wireguard=_wireguard_range(settings),
+            country=arguments.country,
         )
     except (EnrollmentError, OSError) as error:
         print(f"enrollment failed: {error}", file=sys.stderr)

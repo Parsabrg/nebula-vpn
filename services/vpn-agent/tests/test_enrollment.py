@@ -233,6 +233,18 @@ class TestAFreshNode:
         assert received[0]["public_host"] == "vps2.example.com"
         assert received[0]["agent_host"] == "10.0.0.2"
         assert received[0]["agent_port"] == 9443
+        # Sent only when known, so a control plane without the field still
+        # takes it.
+        assert "country" not in received[0]
+
+    def test_it_says_which_country_it_is_in_when_known(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        received = _stub_control_plane(monkeypatch)
+
+        _enroll(tmp_path, country="DE")
+
+        assert received[0]["country"] == "DE"
 
     @pytest.mark.skipif(
         os.name != "posix",
@@ -685,3 +697,20 @@ def test_a_private_authority_can_be_supplied_for_the_control_plane(tmp_path: Pat
     context = enrollment._tls_context(CONTROL_PLANE, str(ca_file))
 
     assert context.get_ca_certs()
+
+
+@pytest.mark.parametrize(("value", "code"), [("de", "DE"), (" nl ", "NL"), ("", None)])
+def test_a_country_code_is_read_upper_cased(value: str, code: str | None) -> None:
+    from nebula_agent.enrollment import _country
+
+    assert _country(value) == code
+
+
+@pytest.mark.parametrize("value", ["DEU", "D1", "Ü1"])
+def test_anything_else_is_not_a_country_code(value: str) -> None:
+    import argparse
+
+    from nebula_agent.enrollment import _country
+
+    with pytest.raises(argparse.ArgumentTypeError):
+        _country(value)

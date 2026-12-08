@@ -592,3 +592,27 @@ def test_a_relay_forwards_shadowsocks_over_both_transports() -> None:
     assert _transports("shadowsocks-2022", False) == ("tcp", "udp")
     assert _transports("hysteria2", True) == ("udp",)
     assert _transports("vless-tcp-tls", False) == ("tcp",)
+
+
+def test_a_relay_carries_its_exit_country_and_where_it_is_entered() -> None:
+    discovery = FakeServerDiscoveryService()
+    discovery.entries = [
+        AvailableServerEntry(
+            code="de-1",
+            display_name="node-3",
+            public_host="de.example.test",
+            profiles=[_profile("vless-tcp-tls", "vless", 8447)],
+            country="DE",
+        )
+    ]
+    discovery.country_by_code = {"de-1": "DE", "thr": "IR"}
+    app = _app(_health(up=True))
+    app.state.settings = Settings(env="test", relays=RELAYS)
+    app.state.server_discovery_service = cast(ServerDiscoveryService, discovery)
+    app.include_router(servers_router)
+    with TestClient(app) as client:
+        items = client.get("/v1/servers/", headers=AUTH_HEADERS).json()["items"]
+    assert [(i["code"], i["country"], i["via_country"]) for i in items] == [
+        ("de-1", "DE", None),
+        ("de-via-thr", "DE", "IR"),
+    ]

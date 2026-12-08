@@ -46,6 +46,7 @@ async def list_available_servers(
             relays,
             await relays_up(request, relays),
             include_maintenance=include_maintenance,
+            countries=await _service(request).countries(),
         )
     # Every profile is listed on every route. Through the CDN, the ones that
     # cross it are listed at the CDN's port; the rest keep their own and will
@@ -61,6 +62,8 @@ async def list_available_servers(
                 code=entry.code,
                 display_name=entry.display_name,
                 public_host=entry.public_host,
+                country=entry.country,
+                via_country=entry.via_country,
                 maintenance=entry.maintenance,
                 profiles=[
                     AvailableProfileItem(

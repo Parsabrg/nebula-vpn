@@ -31,6 +31,7 @@ class FakeServerDiscoveryService:
     def __init__(self) -> None:
         self.entries: list[AvailableServerEntry] = []
         self.received_user_id: UUID | None = None
+        self.country_by_code: dict[str, str] = {}
 
     async def list_available_servers(
         self, user_id: UUID, *, include_maintenance: bool = False
@@ -38,6 +39,9 @@ class FakeServerDiscoveryService:
         self.received_user_id = user_id
         self.include_maintenance = include_maintenance
         return self.entries
+
+    async def countries(self) -> dict[str, str]:
+        return self.country_by_code
 
 
 def make_client(

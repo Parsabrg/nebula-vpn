@@ -266,6 +266,7 @@ async def list_vpn_servers(request: Request, response: Response) -> VpnServerLis
                 state=entry.state,
                 public_host=entry.public_host,
                 maximum_devices=entry.maximum_devices,
+                country=entry.country,
                 relay_only=entry.state == "disabled" and entry.code in vias,
             )
             for entry in entries
@@ -345,7 +346,11 @@ async def set_vpn_server_name(
         )
     principal = await authorize_admin_mutation(request, allowed_roles=_MUTATION_ROLES)
     entry = await _service(request).set_vpn_server_name(
-        server_id=server_id, display_name=name, admin_id=principal.admin_id, request_id=uuid4()
+        server_id=server_id,
+        display_name=name,
+        admin_id=principal.admin_id,
+        request_id=uuid4(),
+        country=payload.country,
     )
     if entry is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Server not found")
@@ -357,6 +362,7 @@ async def set_vpn_server_name(
         state=entry.state,
         public_host=entry.public_host,
         maximum_devices=entry.maximum_devices,
+        country=entry.country,
     )
 
 

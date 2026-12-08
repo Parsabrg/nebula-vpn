@@ -47,6 +47,8 @@ class AvailableServerEntry:
     public_host: str
     profiles: list[AvailableProfileEntry] = field(default_factory=list)
     maintenance: bool = False
+    country: str | None = None
+    via_country: str | None = None
 
 
 class ServerDiscoveryService:
@@ -83,6 +85,7 @@ class ServerDiscoveryService:
             select(
                 VPNServer.code.label("server_code"),
                 VPNServer.display_name.label("server_display_name"),
+                VPNServer.country.label("server_country"),
                 VPNServer.state.label("server_state"),
                 VPNServer.public_host,
                 ProtocolProfile.code.label("profile_code"),
@@ -139,6 +142,7 @@ class ServerDiscoveryService:
                     display_name=row["server_display_name"],
                     public_host=row["public_host"],
                     maintenance=row["server_state"] == ServerState.MAINTENANCE.value,
+                    country=row["server_country"],
                 )
                 order.append(server_code)
             servers[server_code].profiles.append(
@@ -154,3 +158,13 @@ class ServerDiscoveryService:
                 )
             )
         return [servers[code] for code in order]
+
+    async def countries(self) -> dict[str, str]:
+        """Each server's country by code, for those that have one: a relay
+        enters through a server the account may not be given."""
+
+        async with self._session_factory() as session:
+            rows = await session.execute(
+                select(VPNServer.code, VPNServer.country).where(VPNServer.country.is_not(None))
+            )
+        return {code: country for code, country in rows if country}

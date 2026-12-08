@@ -76,15 +76,25 @@ export async function reconcileNow(
   );
 }
 
-/** The name the app shows for a server; its code stays as it is. */
+/**
+ * The name the app shows for a server, and the country it shows a flag for
+ * (a two-letter code; "" for none, left out to keep it). Its code stays.
+ */
 export async function renameServer(
   serverId: string,
   displayName: string,
+  country?: string,
 ): Promise<ActionResult<string>> {
   return toActionResult(
     apiFetch<{ display_name: string }>(
       `/v1/admin/vpn-servers/${encodeURIComponent(serverId)}/name`,
-      { method: "POST", body: { display_name: displayName } },
+      {
+        method: "POST",
+        body: {
+          display_name: displayName,
+          ...(country === undefined ? {} : { country }),
+        },
+      },
     ).then((body) => body.display_name),
   );
 }
