@@ -21,6 +21,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   one that worked and a short list of others, and uses the first that gets through; some names,
   such as www.cloudflare.com, are now blocked for MASQUE over IPv4. WARP settings show the name in
   use, and a name typed in by hand turns automatic off.
+- Automatic protocol: a test result now outweighs how often a protocol connected before (past
+  connects still count against one that failed or dropped), so the most-used protocol no longer
+  wins over one the test found quicker.
 - Android: screenshots and the recent-apps preview are blocked while the subscription link or a
   connection's configuration is on screen.
 - Errors no screen handled are logged in test builds instead of ending the app, and a screen that

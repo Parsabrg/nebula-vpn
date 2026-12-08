@@ -106,7 +106,11 @@ List<AvailableProfile> rankByQuality(
   final Map<String, double> scores = <String, double>{
     for (final AvailableProfile profile in profiles)
       profile.code:
-          qualityScore(histories[profile.code], delays[profile.code], now) +
+          qualityScore(
+            _forRanking(histories[profile.code], delays[profile.code]),
+            delays[profile.code],
+            now,
+          ) +
           (fastest > 0
               ? speedBonus(profile)
               : quickest < 1 << 30
@@ -135,6 +139,23 @@ List<AvailableProfile> rankByQuality(
       return byScore != 0 ? byScore : a.compareTo(b);
     });
   return <AvailableProfile>[for (final int i in order) profiles[i]];
+}
+
+/// With a test result, the result ranks: past connects only count against a
+/// protocol (failures, drops). Counted for it as well, the most-used one --
+/// XHTTP -- outranked a faster one the test had just measured.
+ProtocolHistory? _forRanking(ProtocolHistory? history, ProtocolDelay? delay) {
+  if (history == null ||
+      delay == null ||
+      delay.outcome == DelayOutcome.testing) {
+    return history;
+  }
+  return ProtocolHistory(
+    failures: history.failures,
+    drops: history.drops,
+    lastFailureAt: history.lastFailureAt,
+    lastDropAt: history.lastDropAt,
+  );
 }
 
 bool _failingNow(ProtocolHistory? h, ProtocolDelay? delay, DateTime now) {
