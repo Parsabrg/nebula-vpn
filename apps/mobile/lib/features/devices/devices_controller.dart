@@ -80,6 +80,10 @@ String _inboundOf(String profileCode) => profileCode.endsWith('-adblock')
 /// would otherwise keep somebody at Connecting for four minutes.
 const int _automaticTries = 4;
 
+/// How long Automatic waits for the protocol test it runs when nothing on
+/// the server has been measured yet; the ranking uses what landed by then.
+const Duration _preConnectTestBudget = Duration(seconds: 8);
+
 /// The counters when this device last received anything over the tunnel.
 typedef TrafficMark = ({int rx, int tx, DateTime at});
 

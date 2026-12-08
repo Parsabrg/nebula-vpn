@@ -60,23 +60,70 @@ List<AvailableProfile> rankByQuality(
   Map<String, ProtocolDelay> delays,
   DateTime now,
 ) {
+  // After a speed test, measured speed outweighs the XHTTP bonus and a long
+  // history: they kept Automatic on XHTTP when Hysteria2 had just tested
+  // several times faster. Up to 150 for the fastest; a protocol the test
+  // does not time (WireGuard is only pinged) is counted as half the fastest.
+  // A protocol failing now gets nothing for speed.
+  final double fastest = profiles.fold<double>(
+    0,
+    (double top, AvailableProfile p) =>
+        (delays[p.code]?.megabits ?? 0) > top ? delays[p.code]!.megabits! : top,
+  );
+  double speedBonus(AvailableProfile p) {
+    if (_failingNow(histories[p.code], delays[p.code], now)) {
+      return 0;
+    }
+    final double? megabits = delays[p.code]?.megabits;
+    return 150 * (megabits == null ? 0.5 : megabits / fastest);
+  }
+
+  // No speeds (Android's test times only the delay): the round trip
+  // instead, up to 150 for the quickest, so a measured fast protocol still
+  // leads one that merely worked before. A protocol not measured gets
+  // half, one failing nothing.
+  final int quickest = profiles.fold<int>(1 << 30, (
+    int best,
+    AvailableProfile p,
+  ) {
+    final ProtocolDelay? d = delays[p.code];
+    final int? ms = d?.outcome == DelayOutcome.measured
+        ? d!.milliseconds
+        : null;
+    return ms != null && ms > 0 && ms < best ? ms : best;
+  });
+  double latencyBonus(AvailableProfile p) {
+    if (_failingNow(histories[p.code], delays[p.code], now)) {
+      return 0;
+    }
+    final ProtocolDelay? d = delays[p.code];
+    final int? ms = d?.outcome == DelayOutcome.measured
+        ? d!.milliseconds
+        : null;
+    return 150 * (ms == null || ms <= 0 ? 0.5 : quickest / ms);
+  }
+
   final Map<String, double> scores = <String, double>{
     for (final AvailableProfile profile in profiles)
       profile.code:
           qualityScore(histories[profile.code], delays[profile.code], now) +
-          // XHTTP first among protocols that work: through Cloudflare from
-          // Iran it set up a connection in about 0.6 s where WebSocket took
-          // 1.1 s, and downloaded 4.4 MB/s against 3.0.
-          // Only while nothing says it is failing here: with the bonus kept
-          // after a drop or a failed test, a stalled Cloudflare route
-          // outranked a direct protocol that had just passed the test, and
-          // Automatic kept picking it.
-          (profile.code.contains('xhttp') &&
-                  !_failingNow(
-                    histories[profile.code],
-                    delays[profile.code],
-                    now,
-                  )
+          (fastest > 0
+              ? speedBonus(profile)
+              : quickest < 1 << 30
+              ? latencyBonus(profile)
+              // Before a speed test, XHTTP first among protocols that work:
+              // through Cloudflare it set up a connection in about 0.6 s
+              // where WebSocket took 1.1 s, and downloaded 4.4 MB/s against
+              // 3.0. Only while nothing says it is failing here: with the
+              // bonus kept after a drop or a failed test, a stalled
+              // Cloudflare route outranked a direct protocol that had just
+              // passed the test, and Automatic kept picking it.
+              : profile.code.contains('xhttp') &&
+                    !_failingNow(
+                      histories[profile.code],
+                      delays[profile.code],
+                      now,
+                    )
               ? 70
               : 0),
   };
