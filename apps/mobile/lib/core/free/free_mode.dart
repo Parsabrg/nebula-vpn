@@ -154,7 +154,11 @@ List<FreeProfile> freeProfilesFrom({
     final int? at = byKey[key];
     if (at != null) {
       final FreeProfile first = profiles[at];
-      if (source != null && !first.sources.contains(source)) {
+      // One added by hand stays the person's own, listed under Your links,
+      // when a subscription has it too.
+      if (source != null &&
+          first.sources.isNotEmpty &&
+          !first.sources.contains(source)) {
         profiles[at] = (
           code: first.code,
           name: first.name,
@@ -236,17 +240,27 @@ class FreeProfilesNotifier extends AsyncNotifier<List<FreeProfile>> {
     subscribed: await ref.watch(subscriptionsProvider.future),
   );
 
-  /// False for a link this app cannot connect with, so the field can say so.
-  /// One already listed is taken and left as it was.
-  Future<bool> add(String link) async {
-    final String text = link.trim();
-    if (parseLink(text) == null) {
+  /// Adds what [pasted] holds: one link, or several on their own lines or
+  /// separated by spaces, as v2rayNG and others copy them. False when none
+  /// is one this app can connect with, so the field can say so; the ones it
+  /// cannot read among others are left out. One already listed is left as
+  /// it was.
+  Future<bool> add(String pasted) async {
+    final List<String> wanted = <String>[
+      for (final String part in pasted.split(RegExp(r'\s+')))
+        if (part.isNotEmpty && parseLink(part) != null) part,
+    ];
+    if (wanted.isEmpty) {
       return false;
     }
     final FreeLinkStore store = ref.read(freeLinkStoreProvider);
     final List<String> links = await store.read();
-    if (!links.contains(text)) {
-      await store.write(<String>[...links, text]);
+    final List<String> added = <String>[
+      for (final String link in wanted.toSet())
+        if (!links.contains(link)) link,
+    ];
+    if (added.isNotEmpty) {
+      await store.write(<String>[...links, ...added]);
       ref.invalidateSelf();
       await future;
     }

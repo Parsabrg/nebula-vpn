@@ -322,7 +322,9 @@ void main() {
       );
 
       expect(profiles.single.name, 'Alpha');
-      expect(profiles.single.sources, <String>['https://one.example/s']);
+      // Listed under Your links, not counted as the subscription's: it was
+      // taken and then never shown anywhere.
+      expect(profiles.single.sources, isEmpty);
     });
 
     test(

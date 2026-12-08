@@ -70,12 +70,22 @@ class AvailableServer {
     required this.publicHost,
     required this.profiles,
     this.maintenance = false,
+    this.country,
+    this.viaCountry,
   });
 
   final String code;
   final String displayName;
   final String publicHost;
   final List<AvailableProfile> profiles;
+
+  /// ISO 3166 alpha-2 of where traffic leaves, as the server's administrator
+  /// set it; null from an older server or when unset (the name is read
+  /// instead, see server_place.dart).
+  final String? country;
+
+  /// For a relay, the country it is entered in; null for a direct server.
+  final String? viaCountry;
 
   /// Listed so the person can see why it cannot be used, rather than have it
   /// vanish. Takes no new connections until it is active again.
@@ -378,6 +388,10 @@ class DioServerRepository implements ServerRepository {
     }
   }
 
+  /// An ISO alpha-2 code as sent, else null: anything else is ignored.
+  static String? _countryCode(Object? value) =>
+      value is String && RegExp(r'^[A-Z]{2}$').hasMatch(value) ? value : null;
+
   static List<AvailableServer> _parseServers(Map<String, dynamic> data) {
     final List<dynamic> items = data['items'] as List<dynamic>;
     return items.map((dynamic rawItem) {
@@ -388,6 +402,8 @@ class DioServerRepository implements ServerRepository {
         displayName: item['display_name'] as String,
         publicHost: item['public_host'] as String,
         maintenance: (item['maintenance'] as bool?) ?? false,
+        country: _countryCode(item['country']),
+        viaCountry: _countryCode(item['via_country']),
         // A server's "(Ad-block)" duplicates are left out: the Settings
         // switch blocks ads on every profile instead.
         profiles: rawProfiles

@@ -186,6 +186,14 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
   Future<void> _reload() => ref.read(devicesControllerProvider.notifier).load();
 
   Future<void> _add() async {
+    // A subscription's address pasted here: added as one, not refused.
+    if (isSubscriptionAddress(_field.text)) {
+      _subscriptionField.text = _field.text.trim();
+      _field.clear();
+      setState(() => _invalid = false);
+      await _addSubscription();
+      return;
+    }
     final bool taken = await ref
         .read(freeProfilesProvider.notifier)
         .add(_field.text);

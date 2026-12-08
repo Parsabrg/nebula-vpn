@@ -15,8 +15,11 @@ const String kClientVersion = '0.1.42';
 /// `dart:io`'s `Platform.operatingSystem` is sufficient to answer this
 /// API's `platform` enum without a plugin -- this app has no other target
 /// platforms in Phase 1.
-DevicePlatform get currentDevicePlatform =>
-    Platform.isAndroid ? DevicePlatform.android : DevicePlatform.windows;
+DevicePlatform get currentDevicePlatform => Platform.isAndroid
+    ? DevicePlatform.android
+    : Platform.isLinux
+    ? DevicePlatform.linux
+    : DevicePlatform.windows;
 
 /// What this device is called in Devices: the phone's maker and model on
 /// Android, the computer's name on Windows and Linux (Linux marked, as the

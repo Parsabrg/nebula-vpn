@@ -10,6 +10,16 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - Android: the protocol test measures download speed too, as on Windows and Linux, so Automatic
   can pick the fastest protocol on the phone.
+- Your links accepts Nebula's own subscription links: VLESS REALITY over XHTTP and Hysteria2 with
+  port hopping were refused. Several links pasted at once are added together, and a subscription
+  address pasted into the link field is added as a subscription. A link that a subscription also
+  lists stays under Your links.
+- The subscription link dialog shows the link already made instead of making a new one, which
+  stopped the old link in every app that used it. New link makes another, after a warning.
+- Devices: each device row names the servers it is set up on as places (Germany, not
+  study-lab-1), leaves relays out, and no longer says "peer". Linux registers as Linux.
+- Server flags come from the country the server list sends, and for a relay the country it is
+  entered in; the name is read only when there is none.
 - WireGuard connections use a preshared key, so traffic recorded today stays
   sealed even if a quantum computer later breaks the key exchange. The app
   asks for a new peer once after the update.

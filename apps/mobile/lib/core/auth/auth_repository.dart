@@ -6,9 +6,9 @@ import '../network/api_exception.dart';
 import 'token_pair.dart';
 import 'user_principal.dart';
 
-/// Matches the API's `platform` enum exactly (`"android" | "windows"`, no
-/// `"ios"` -- see `services/api/src/nebula_api/models/types.py`).
-enum DevicePlatform { android, windows }
+/// Matches the API's `platform` enum (`services/api/src/nebula_api/models/
+/// types.py`); "ios" is a subscription link's, never an app's.
+enum DevicePlatform { android, windows, linux }
 
 extension DevicePlatformWireValue on DevicePlatform {
   String get wireValue => name;
@@ -61,18 +61,27 @@ class DioAuthRepository implements AuthRepository {
     required String clientVersion,
     String? hardwareId,
   }) async {
-    final Response<dynamic> response = await _post(
-      '/v1/auth/login',
-      <String, dynamic>{
-        'identifier': identifier,
-        'password': password,
-        'device_id': deviceId,
-        'device_name': deviceName,
-        'platform': platform.wireValue,
-        'client_version': clientVersion,
-        'hardware_id': ?hardwareId,
-      },
-    );
+    Future<Response<dynamic>> send(String platformValue) =>
+        _post('/v1/auth/login', <String, dynamic>{
+          'identifier': identifier,
+          'password': password,
+          'device_id': deviceId,
+          'device_name': deviceName,
+          'platform': platformValue,
+          'client_version': clientVersion,
+          'hardware_id': ?hardwareId,
+        });
+    Response<dynamic> response;
+    try {
+      response = await send(platform.wireValue);
+    } on NebulaApiException catch (error) {
+      // A server from before "linux" refuses it (422); Linux was "windows"
+      // there, as it was in this app before.
+      if (platform != DevicePlatform.linux || error.statusCode != 422) {
+        rethrow;
+      }
+      response = await send(DevicePlatform.windows.wireValue);
+    }
     return _tokenPairFrom(response.data as Map<String, dynamic>);
   }
 
