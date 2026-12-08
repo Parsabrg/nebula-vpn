@@ -136,6 +136,26 @@ void main() {
     expect(ranked, <String>['hysteria2', 'vless-xhttp-tls']);
   });
 
+  test('without speeds the quicker round trip leads XHTTP and history', () {
+    // Android times only the delay: Hysteria2 answering in a third of
+    // XHTTP's time leads it, though XHTTP worked twenty times before.
+    final List<String> ranked = rankByQuality(
+      <AvailableProfile>[_profile('vless-xhttp-tls'), _profile('hysteria2')],
+      <String, ProtocolHistory>{
+        'vless-xhttp-tls': ProtocolHistory(
+          successes: 20,
+          lastSuccessAt: now.subtract(const Duration(hours: 1)),
+        ),
+      },
+      <String, ProtocolDelay>{
+        'vless-xhttp-tls': const ProtocolDelay.measured(240),
+        'hysteria2': const ProtocolDelay.measured(80),
+      },
+      now,
+    ).map((AvailableProfile p) => p.code).toList();
+    expect(ranked, <String>['hysteria2', 'vless-xhttp-tls']);
+  });
+
   test('a fast protocol that just dropped stays behind', () {
     final List<String> ranked = rankByQuality(
       <AvailableProfile>[_profile('vless-xhttp-tls'), _profile('hysteria2')],

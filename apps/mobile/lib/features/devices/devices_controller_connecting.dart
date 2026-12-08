@@ -3,6 +3,9 @@ part of 'devices_controller.dart';
 /// Connecting and disconnecting: the automatic order, WireGuard and Xray
 /// connects, cancel, and clearing up a tunnel left from before.
 mixin _Connecting on _DevicesCore {
+  /// The protocol test (_SpeedTests), run before Automatic chooses.
+  Future<void> pingProtocols(String deviceId, {AvailableServer? server});
+
   @override
   Future<void> connect(String deviceId) async {
     _connectedDeviceId = deviceId;
@@ -179,6 +182,27 @@ mixin _Connecting on _DevicesCore {
       history = ref.read(protocolHistoryStoreProvider).forServer(serverCode);
     } catch (_) {
       // No history is the same as none.
+    }
+    // History here but nothing measured this run (the app restarted): test
+    // first, so the choice rests on this network today rather than on what
+    // worked last -- which kept Automatic on XHTTP, the one that had worked,
+    // while Hysteria2 was several times faster. A first connect has no such
+    // bias and skips it. Only before a tunnel is up, where the test goes
+    // direct, and for a few seconds: the ranking uses what landed by then.
+    if (history.isNotEmpty &&
+        state.delaysFor(server.code).isEmpty &&
+        !state.tunnelEstablished) {
+      try {
+        await pingProtocols(
+          deviceId,
+          server: server,
+        ).timeout(_preConnectTestBudget);
+      } catch (_) {
+        // Timed out or failed: rank with what is there.
+      }
+      if (!ref.mounted || _cancelled(attempt)) {
+        return null;
+      }
     }
     // Best quality first (roadmap section 9): this device's own record of
     // each protocol here, and the last test. The last one that worked leads

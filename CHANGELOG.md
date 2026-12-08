@@ -12,7 +12,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   sealed even if a quantum computer later breaks the key exchange. The app
   asks for a new peer once after the update.
 - Automatic protocol: after a protocol test, the protocol that moved data fastest is used first
-  (among those not failing now), instead of XHTTP every time; before any test the order is unchanged.
+  (among those not failing now), instead of XHTTP every time. Where the test times only the round
+  trip (Android), the quickest is used first. After a restart, on a server it has connected to
+  before, Automatic runs the test itself (up to 8 s) instead of going back to the one that worked last.
 - Android: screenshots and the recent-apps preview are blocked while the subscription link or a
   connection's configuration is on screen.
 - Errors no screen handled are logged in test builds instead of ending the app, and a screen that
