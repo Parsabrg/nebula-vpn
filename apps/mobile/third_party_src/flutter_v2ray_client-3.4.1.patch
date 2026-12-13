@@ -361,7 +361,7 @@ index 14830fd..f3d77bf 100644
  
      public static AppConfigs.V2RAY_CONNECTION_MODES getConnectionMode() {
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
-index 98a666e..dffa672 100644
+index 98a666e..fbb859f 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 @@ -13,6 +13,7 @@ import android.content.Context;
@@ -688,7 +688,7 @@ index 98a666e..dffa672 100644
              coreController.startLoop(v2rayConfig.V2RAY_FULL_JSON_CONFIG, 0);
              V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTED;
              if (isV2rayCoreRunning()) {
-@@ -217,7 +398,406 @@ public final class V2rayCoreManager {
+@@ -217,7 +398,461 @@ public final class V2rayCoreManager {
          return true;
      }
  
@@ -873,13 +873,68 @@ index 98a666e..dffa672 100644
 +        stopDnsTunnel();
 +        try {
 +            final Service service = v2rayServicesListener.getService();
-+            dnsTunnelProcess = startCottenDns(service, tunnel.optString("config"),
-+                    tunnel.optString("resolvers"), false);
++            dnsTunnelProcess = tunnel.has("binary")
++                    ? startDnsEngine(service, tunnel)
++                    : startCottenDns(service, tunnel.optString("config"),
++                            tunnel.optString("resolvers"), false);
 +            return dnsTunnelProcess != null;
 +        } catch (Exception e) {
 +            Log.e(V2rayCoreManager.class.getSimpleName(), "startDnsTunnel failed =>", e);
 +            return false;
 +        }
++    }
++
++    /**
++     * Any of the DNS tunnel's engines (CottenDNS, StormDNS, Soar), as the app
++     * describes it: the binary in jniLibs, its arguments ({config} and
++     * {resolvers} stand for the files written here) and the config's text.
++     * Output goes to logcat under the engine's name.
++     */
++    public static Process startDnsEngine(final Context context, final JSONObject tunnel)
++            throws java.io.IOException, org.json.JSONException {
++        final String engine = tunnel.optString("engine", "dnstunnel");
++        final File folder = new File(context.getFilesDir(), "cottendns");
++        folder.mkdirs();
++        final File configFile = new File(folder, engine + "_config.toml");
++        final File resolversFile = new File(folder, "client_resolvers.txt");
++        try (FileOutputStream out = new FileOutputStream(configFile)) {
++            out.write(tunnel.optString("config").getBytes(StandardCharsets.UTF_8));
++        }
++        configFile.setReadable(false, false);
++        configFile.setReadable(true, true);
++        try (FileOutputStream out = new FileOutputStream(resolversFile)) {
++            out.write(tunnel.optString("resolvers").getBytes(StandardCharsets.UTF_8));
++        }
++        final File binary = new File(
++                context.getApplicationInfo().nativeLibraryDir, tunnel.getString("binary"));
++        if (!binary.exists() || !binary.getName().matches("lib[a-z0-9_]+\\.so")) {
++            Log.e(engine, "binary missing at " + binary.getAbsolutePath());
++            return null;
++        }
++        final java.util.List<String> command = new java.util.ArrayList<>();
++        command.add(binary.getAbsolutePath());
++        final org.json.JSONArray args = tunnel.getJSONArray("args");
++        for (int i = 0; i < args.length(); i++) {
++            command.add(args.getString(i)
++                    .replace("{config}", configFile.getAbsolutePath())
++                    .replace("{resolvers}", resolversFile.getAbsolutePath()));
++        }
++        final ProcessBuilder builder = new ProcessBuilder(command);
++        builder.redirectErrorStream(true);
++        builder.directory(folder);
++        final Process started = builder.start();
++        new Thread(() -> {
++            try (java.io.BufferedReader reader = new java.io.BufferedReader(
++                    new java.io.InputStreamReader(started.getInputStream()))) {
++                String line;
++                while ((line = reader.readLine()) != null) {
++                    Log.i(engine, line);
++                }
++            } catch (Exception ignored) {
++                // stream closed on shutdown
++            }
++        }, engine + "_Log").start();
++        return started;
 +    }
 +
 +    /**
@@ -1095,7 +1150,7 @@ index 98a666e..dffa672 100644
          try {
              // Safely cancel notification - handle cases where service might be null
              if (v2rayServicesListener != null && v2rayServicesListener.getService() != null) {
-@@ -232,14 +812,18 @@ public final class V2rayCoreManager {
+@@ -232,14 +867,18 @@ public final class V2rayCoreManager {
          }
  
          try {
@@ -1119,7 +1174,7 @@ index 98a666e..dffa672 100644
              }
              sendDisconnectedBroadCast();
          } catch (Exception e) {
-@@ -307,6 +891,63 @@ public final class V2rayCoreManager {
+@@ -307,6 +946,63 @@ public final class V2rayCoreManager {
          return "";
      }
  
@@ -1183,7 +1238,7 @@ index 98a666e..dffa672 100644
      private void showNotification(final V2rayConfig v2rayConfig) {
          Service context = v2rayServicesListener.getService();
          if (context == null) {
-@@ -321,20 +962,50 @@ public final class V2rayCoreManager {
+@@ -321,20 +1017,50 @@ public final class V2rayCoreManager {
              }
          }
  
@@ -1241,7 +1296,7 @@ index 98a666e..dffa672 100644
  
          String notificationChannelID = createNotificationChannelID(v2rayConfig.APPLICATION_NAME);
  
-@@ -357,7 +1028,7 @@ public final class V2rayCoreManager {
+@@ -357,7 +1083,7 @@ public final class V2rayCoreManager {
                      notificationChannelID)
                      .setSmallIcon(v2rayConfig.APPLICATION_ICON)
                      .setContentTitle(v2rayConfig.REMARK)
@@ -1250,7 +1305,7 @@ index 98a666e..dffa672 100644
                      .setPriority(NotificationCompat.PRIORITY_MIN)
                      .setShowWhen(false)
                      .setOnlyAlertOnce(true)
-@@ -366,6 +1037,10 @@ public final class V2rayCoreManager {
+@@ -366,6 +1092,10 @@ public final class V2rayCoreManager {
                      .setOngoing(true);
  
              context.startForeground(NOTIFICATION_ID, notificationBuilder.build());
@@ -1261,7 +1316,7 @@ index 98a666e..dffa672 100644
          } catch (Exception e) {
              Log.w("V2rayCoreManager", "Failed to show notification, continuing without notification", e);
              // VPN/Proxy continues to work even if notification fails
-@@ -373,6 +1048,14 @@ public final class V2rayCoreManager {
+@@ -373,6 +1103,14 @@ public final class V2rayCoreManager {
      }
  
      public boolean isV2rayCoreRunning() {
@@ -1276,7 +1331,7 @@ index 98a666e..dffa672 100644
          if (coreController != null) {
              return coreController.getIsRunning();
          }
-@@ -389,23 +1072,300 @@ public final class V2rayCoreManager {
+@@ -389,23 +1127,300 @@ public final class V2rayCoreManager {
          }
      }
  

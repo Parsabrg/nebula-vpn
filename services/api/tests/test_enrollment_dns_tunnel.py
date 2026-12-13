@@ -23,9 +23,12 @@ def test_a_new_server_gets_its_tunnel_and_records(monkeypatch: pytest.MonkeyPatc
     server_id = uuid4()
     applied: list[Any] = []
 
-    async def give(_sessions: object, _settings: Settings, wanted: object) -> TunnelEntry:
+    async def give(_sessions: object, _settings: Settings, wanted: object) -> list[TunnelEntry]:
         assert wanted == server_id
-        return TunnelEntry(server_id, "nl", "nl.example.org", ["t-nl.example.org"], "k")
+        return [
+            TunnelEntry(server_id, "nl", "nl.example.org", ["t-nl.example.org"], "k"),
+            TunnelEntry(server_id, "nl", "nl.example.org", ["s1.example.org"], "k", "stormdns"),
+        ]
 
     async def apply(_secret: str, records: list[Any], **_: object) -> list[Any]:
         applied.extend(records)
@@ -43,6 +46,8 @@ def test_a_new_server_gets_its_tunnel_and_records(monkeypatch: pytest.MonkeyPatc
     assert [(r.name, r.type, r.value) for r in applied] == [
         ("t-nl.example.org", "NS", "ns-t-nl.example.org"),
         ("ns-t-nl.example.org", "A", "203.0.113.7"),
+        ("s1.example.org", "NS", "ns-s1.example.org"),
+        ("ns-s1.example.org", "A", "203.0.113.7"),
     ]
 
     # A private address (the first server's agent): records come from the

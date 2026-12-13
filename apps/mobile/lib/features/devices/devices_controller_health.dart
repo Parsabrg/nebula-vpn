@@ -356,7 +356,7 @@ mixin _HealthChecks on _DevicesCore {
   /// The DNS tunnel: slow by nature, so a reading that times out says
   /// little. Each waits [slowTrafficProbe] and five in a row -- about three
   /// minutes -- end it: slow but working stays, dead goes.
-  bool get _slowTunnel => state.activeProfileCode == kDnsTunnelProfileCode;
+  bool get _slowTunnel => isDnsTunnelProfile(state.activeProfileCode);
   Duration get _deadWindow =>
       ref.read(deadTunnelWindowProvider) * (_slowTunnel ? 3 : 1);
 

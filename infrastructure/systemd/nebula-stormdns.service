@@ -1,0 +1,49 @@
+[Unit]
+Description=Nebula VPN DNS tunnel server (StormDNS)
+Documentation=https://github.com/Parsabrg/nebula-vpn/blob/main/docs/runbooks/dns-tunnel.md
+After=network-online.target
+Wants=network-online.target
+# Rendered by nebula-agent once the control plane gives this server tunnel
+# names; until then (or after they are removed) there is nothing to run.
+ConditionPathExists=/etc/nebula/stormdns/server_config.toml
+StartLimitIntervalSec=60
+StartLimitBurst=20
+OnFailure=nebula-alert@%n.service
+
+[Service]
+Type=simple
+# On loopback (127.0.0.1:5311), behind nebula-dnsrouter or whatever else owns
+# port 53 (agent.env NEBULA_STORMDNS_LISTEN).
+# It forwards every connection to the VLESS Encryption inbound and nowhere else.
+ExecStart=/usr/local/bin/stormdns-server -config /etc/nebula/stormdns/server_config.toml
+User=nebula-stormdns
+Group=nebula-stormdns
+# The key sits beside the config, in this unit's group (written by the agent).
+StateDirectory=nebula-stormdns
+WorkingDirectory=/var/lib/nebula-stormdns
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+TasksMax=512
+
+[Install]
+WantedBy=multi-user.target

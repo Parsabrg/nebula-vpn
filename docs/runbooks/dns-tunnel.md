@@ -9,9 +9,9 @@ ADR 0004, "2026-11-05 revision"; this page is the server half. The app half
 ## How it fits together
 
 ```
-phone -> ISP resolver -> ... -> NS for t1.<domain> = this server, port 53
-      -> CottenDNS (nebula-cottendns.service) on port 53 of the server's
-         address, or on 127.0.0.1:5310 behind whatever else owns port 53
+phone -> ISP resolver -> ... -> NS for t1/s1/r1.<domain> = this server, port 53
+      -> nebula-dnsrouter (CottenRouter) on port 53, routing by name to
+         CottenDNS 127.0.0.1:5310, StormDNS 127.0.0.1:5311, Soar 127.0.0.1:5312
       -> 127.0.0.1:8453, this server's VLESS Encryption inbound, only
 ```
 
@@ -38,6 +38,39 @@ phone -> ISP resolver -> ... -> NS for t1.<domain> = this server, port 53
   has it (the firewall opens 53/udp and 53/tcp), else loopback port 5310
   behind whatever owns 53, which is left alone. It needs VLESS Encryption on
   that server (`--configure`).
+
+## Engines
+
+Three engines carry the tunnel, each under its own name and key; the app
+offers them as one "DNS tunnel" family on the server, and the person picks
+the one that gets through on their network.
+
+| Engine | Name | Server unit | Key | Licence |
+|---|---|---|---|---|
+| CottenDNS | `tN` | `nebula-cottendns` | 32 hex characters, AES-256-GCM | MIT |
+| StormDNS | `sN` | `nebula-stormdns` | 32 hex characters, AES-256-GCM | MIT |
+| Soar | `rN` | `nebula-soar` (Nebula's bridge, `services/soar-bridge`) | Ed25519 seed; apps get the public key | Apache-2.0 (bridge GPL-3.0) |
+
+- **Router.** `nebula-dnsrouter` runs CottenRouter on port 53 of the
+  server's address. It forwards each query unchanged (byte for byte) to the
+  engine that owns the name, and drops names it does not know. Engines
+  listen on loopback only. When port 53 is taken by another program, the
+  installer leaves it alone and does not start the router.
+- **Fixed target, for every engine.** StormDNS runs in TCP mode with
+  `FORWARD_IP`/`FORWARD_PORT` set to the VLESS Encryption inbound. Upstream
+  Soar's server dials whatever address the client names, so Nebula runs it
+  through its own bridge, which dials only the VLESS Encryption inbound. A
+  stranger with a tunnel key reaches nothing.
+- **Pinned.** StormDNS and CottenRouter come from upstream releases. The
+  Soar bridge comes from this repository's `soar-bridge-v*` release, built
+  reproducibly by the `soar-bridge` workflow. All are checked by sha256 in
+  `install.sh`, `tool/server-bundle.sh` and the app's `vendor_plugin.py`.
+- **Panel.** Servers → Manage → DNS tunnel has a field per engine. CLI:
+  `nebula-api set-dns-tunnel --engine stormdns|soar ...`. `--default` gives
+  a server all three names.
+- **Apps.** Android carries all three engines. Windows and Linux carry
+  CottenDNS only for now. Older apps keep reading `tunnels` (CottenDNS);
+  newer ones read `engines`.
 
 ## Turning it on
 

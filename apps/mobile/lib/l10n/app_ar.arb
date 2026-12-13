@@ -93,6 +93,8 @@
   "cleanIpUseAutomatic": "استخدام الوضع التلقائي",
   "cleanIpInUse": "قيد الاستخدام",
   "cleanIpAppliesNext": "يُطبق من الاتصال التالي.",
+  "dnsTunnelFamily": "نفق DNS (بطيء، الملاذ الأخير)",
+  "dnsTunnelFamilyEngines": "{engines}",
   "dnsTunnelResolvers": "محللات نفق DNS",
   "dnsTunnelResolversBuiltIn": "مدمجة (إيران)",
   "dnsTunnelResolversIntro": "يمر نفق DNS عبر محللات DNS العامة. الصق المحللات (IPv4 أو IPv4:port أو [IPv6]:port، واحد في كل سطر أو مفصولة بمسافات أو فواصل)؛ تُحفظ قائمتك فتلصقها مرة واحدة. يتوقف الاختبار عندما يعمل 10، ثم يُبحث عن المزيد في الخلفية حتى 30 بينها بعض المحللات داخل إيران. لكل شبكة قائمتها العاملة ويُعاد اختبارها بعد أسبوع.",

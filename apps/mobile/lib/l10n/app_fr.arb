@@ -93,6 +93,8 @@
   "cleanIpUseAutomatic": "Utiliser le mode automatique",
   "cleanIpInUse": "utilisée",
   "cleanIpAppliesNext": "S'applique dès la prochaine connexion.",
+  "dnsTunnelFamily": "Tunnel DNS (lent, dernier recours)",
+  "dnsTunnelFamilyEngines": "{engines}",
   "dnsTunnelResolvers": "Résolveurs du tunnel DNS",
   "dnsTunnelResolversBuiltIn": "Intégré (Iran)",
   "dnsTunnelResolversIntro": "Le tunnel DNS passe par des résolveurs DNS publics. Collez des résolveurs (IPv4, IPv4:port ou [IPv6]:port, un par ligne ou séparés par des espaces ou des virgules) ; votre liste est enregistrée, vous ne la collez qu'une fois. Un test s'arrête dès que 10 fonctionnent, puis d'autres sont cherchés en arrière-plan, jusqu'à 30 dont certains en Iran. Chaque réseau garde sa propre liste et la reteste après une semaine.",

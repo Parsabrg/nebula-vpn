@@ -62,6 +62,9 @@ def parse_dns_redirect(value: str) -> tuple[str, str] | None:
     return address.strip(), target.strip()
 
 
+_LOOPBACK_PORT = r"^127\.0\.0\.1:[0-9]{1,5}$"
+
+
 class Settings(BaseSettings):
     """Immutable agent settings; operation payloads cannot override these paths."""
 
@@ -192,6 +195,18 @@ class Settings(BaseSettings):
         pattern=r"^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}:[0-9]{1,5}$",
     )
     cottendns_config_file: PurePosixPath = PurePosixPath("/etc/nebula/cottendns/server_config.toml")
+    # The other engines (drivers/dns_engines.py), always on loopback, and the
+    # router on port 53 of the server's address that sends each name to its
+    # engine. Empty router address: another program owns port 53 (install.sh
+    # decides) and forwards the names itself.
+    stormdns_listen: str = Field(default="127.0.0.1:5311", pattern=_LOOPBACK_PORT)
+    stormdns_config_file: PurePosixPath = PurePosixPath("/etc/nebula/stormdns/server_config.toml")
+    soar_listen: str = Field(default="127.0.0.1:5312", pattern=_LOOPBACK_PORT)
+    soar_env_file: PurePosixPath = PurePosixPath("/etc/nebula/soar/server.env")
+    dns_router_listen: str = Field(
+        default="", pattern=r"^$|^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}:53$"
+    )
+    dns_router_config_file: PurePosixPath = PurePosixPath("/etc/nebula/dnsrouter/config.json")
     # A relay (docs/runbooks/relay.md) forwards some of its ports to another
     # server. These are that server's forwarded TCP ports as "host:port,...";
     # each usage poll reports the source "relay" failed when none answers,
