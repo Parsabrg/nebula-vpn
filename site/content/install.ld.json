@@ -1,0 +1,19 @@
+{
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Install Nebula VPN on Android",
+  "step": [
+    {
+      "@type": "HowToStep",
+      "text": "Download the Android APK from the latest release on GitHub."
+    },
+    {
+      "@type": "HowToStep",
+      "text": "Open the file and allow installing from this source."
+    },
+    {
+      "@type": "HowToStep",
+      "text": "Open Nebula VPN and connect to your server or use Free mode."
+    }
+  ]
+}
