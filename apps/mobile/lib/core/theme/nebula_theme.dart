@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../routing/nebula_page.dart';
 import 'color_tokens.dart';
 import 'look.dart';
 import 'type_scale.dart';
@@ -143,11 +144,51 @@ abstract final class NebulaTheme {
           borderRadius: BorderRadius.circular(palette.radiusLg),
         ),
       ),
+      // Sheets and menus on the dialog colour: the scheme's surface is the
+      // page, transparent on Liquid glass, and a sheet or menu over a list
+      // read as two texts on top of each other.
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: palette.dialog,
+        modalBackgroundColor: palette.dialog,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: palette.border,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: palette.dialog,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(palette.radiusMd),
+          side: BorderSide(color: palette.hairline),
+        ),
+      ),
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll<Color>(palette.dialog),
+          surfaceTintColor: const WidgetStatePropertyAll<Color>(
+            Colors.transparent,
+          ),
+        ),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll<Color>(palette.dialog),
+        ),
+      ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: palette.blue,
         linearTrackColor: palette.hairline,
       ),
       splashFactory: InkSparkle.splashFactory,
+      // Liquid glass's pages are see-through: the same fade-through as the
+      // app's routes, so a pushed page never shows over the one below.
+      pageTransitionsTheme: palette.backdrop == null
+          ? null
+          : PageTransitionsTheme(
+              builders: <TargetPlatform, PageTransitionsBuilder>{
+                for (final TargetPlatform platform in TargetPlatform.values)
+                  platform: const NebulaFadeThroughBuilder(),
+              },
+            ),
     );
   }
 

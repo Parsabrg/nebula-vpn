@@ -603,15 +603,14 @@ class ConnectServerRow extends ConsumerWidget {
     // WARP: a cloud, and where it leaves when that is through Psiphon
     // ("exits in Finland · via Psiphon"), with that country's flag.
     final bool warp = state.selectedServer?.code == kWarpServerCode;
-    final WarpSettings warpSettings = ref.watch(
-      advancedSettingsControllerProvider.select((a) => a.warp),
-    );
-    final String? psiphonExit = warp && warpSettings.leaveOutsideIran
-        ? warpSettings.psiphonRegion
+    // Read only for WARP: the settings live in storage.
+    final WarpSettings? warpSettings = kNewLayout && warp
+        ? ref.watch(advancedSettingsControllerProvider.select((a) => a.warp))
         : null;
-    final String? warpNote = !kNewLayout || !warp
-        ? null
-        : !warpSettings.leaveOutsideIran
+    final String? psiphonExit = warpSettings?.leaveOutsideIran ?? false
+        ? warpSettings!.psiphonRegion
+        : null;
+    final String? warpNote = !(warpSettings?.leaveOutsideIran ?? false)
         ? null
         : psiphonExit == null
         ? text.warpViaPsiphon

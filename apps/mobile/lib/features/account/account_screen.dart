@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -176,8 +177,13 @@ class _Details extends ConsumerWidget {
             children: <Widget>[
               NebulaRow(
                 title: text.rowEmail,
-                // Mono, as the design sets an address.
-                trailing: NebulaRowTrailing.value(context, account.email),
+                trailing: _EmailText(
+                  account.email,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.palette.textMuted,
+                  ),
+                ),
               ),
               NebulaRow(
                 title: text.rowStatus,
@@ -315,7 +321,36 @@ class _AccountDetailsPage extends ConsumerWidget {
           children: <Widget>[
             NebulaRow(
               title: text.rowEmail,
-              trailing: NebulaRowTrailing.value(context, account.email),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Flexible(
+                    child: _EmailText(
+                      account.email,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: context.palette.textMuted,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: text.copy,
+                    icon: Icon(
+                      Icons.copy_rounded,
+                      size: 18,
+                      color: context.palette.textMuted,
+                    ),
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: account.email),
+                      );
+                      if (context.mounted) {
+                        showNebulaSnackbar(context, text.copiedToClipboard);
+                      }
+                    },
+                  ),
+                ],
+              ),
             ),
             NebulaRow(
               title: text.rowStatus,
@@ -824,39 +859,13 @@ class _NewAccount extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        // An email is cut in its name, not its domain:
-                        // "parsa.b…@gmail.com", as on the mock-up.
-                        Builder(
-                          builder: (BuildContext context) {
-                            final TextStyle style = TextStyle(
+                        _EmailText(
+                          title,
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: p.textMax,
-                          );
-                            final int at = title.lastIndexOf('@');
-                            if (at <= 0) {
-                              return Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: style,
-                              );
-                            }
-                            return Row(
-                              textDirection: TextDirection.ltr,
-                              children: <Widget>[
-                                Flexible(
-                                  child: Text(
-                                    title.substring(0, at),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: style,
-                                  ),
-                                ),
-                                Text(title.substring(at), style: style),
-                              ],
-                            );
-                          },
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -973,6 +982,47 @@ class _NewAccount extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
       ],
+    );
+  }
+}
+
+/// An address cut in its name, never its domain ("parsa.b…@gmail.com"),
+/// the same on every screen.
+class _EmailText extends StatelessWidget {
+  const _EmailText(this.email, {required this.style});
+
+  final String email;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final int at = email.lastIndexOf('@');
+    if (at <= 0) {
+      return Text(
+        email,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    }
+    return Semantics(
+      label: email,
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        textDirection: TextDirection.ltr,
+        children: <Widget>[
+          Flexible(
+            child: Text(
+              email.substring(0, at),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+          Text(email.substring(at), maxLines: 1, style: style),
+        ],
+      ),
     );
   }
 }

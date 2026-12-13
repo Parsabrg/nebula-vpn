@@ -104,11 +104,13 @@ class NebulaPanel extends StatelessWidget {
                   ],
                 )
               : null,
+          // Light glass: a dark hairline, as white on near-white had no
+          // edge at all.
           border: Border.all(
             color: p.solidPanels
                 ? p.panelEdge
                 : kNewLayout
-                ? _sheen(p, 0.10)
+                ? (p.isDark ? _sheen(p, 0.10) : const Color(0x1A101014))
                 : p.film,
           ),
           boxShadow: p.solidPanels

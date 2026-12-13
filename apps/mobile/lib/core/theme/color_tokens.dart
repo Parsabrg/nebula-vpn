@@ -267,9 +267,11 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
                 s2: const Color(0xBFFFFFFF),
                 strong: const Color(0x6B101014),
                 dialog: const Color(0xFFFFFFFF),
+                // See-through enough that the glows show in it: at 62%
+                // the light panels were flat white cards (Minimal's look).
                 surface: solid
                     ? const Color(0xFFFFFFFF)
-                    : const Color(0x9EFFFFFF),
+                    : const Color(0x80FFFFFF),
               );
         // The new layout's mock-up: 22-24 px cards and pill buttons.
         r = kNewLayout
