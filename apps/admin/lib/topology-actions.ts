@@ -163,13 +163,11 @@ export async function checkDnsTunnel(
       checks: DnsTunnelCheck[];
     }>(
       `/v1/admin/dns-tunnels/${encodeURIComponent(serverId)}/check?engine=${engine}`,
-    ).then(
-      (body) => ({
-        serverIp: body.server_ip,
-        records: body.records,
-        checks: body.checks,
-      }),
-    ),
+    ).then((body) => ({
+      serverIp: body.server_ip,
+      records: body.records,
+      checks: body.checks,
+    })),
   );
 }
 

@@ -29,25 +29,27 @@ def upgrade() -> None:
         sa.Column("engine", sa.String(length=16), server_default="cottendns", nullable=False),
     )
     op.alter_column("dns_tunnels", "key", type_=sa.String(length=44))
-    op.drop_constraint("ck_dns_tunnels_key_format", "dns_tunnels", type_="check")
+    op.drop_constraint(op.f("ck_dns_tunnels_key_format"), "dns_tunnels", type_="check")
     op.create_check_constraint(op.f("ck_dns_tunnels_key_format"), "dns_tunnels", _KEY_FORMAT)
     op.create_check_constraint(
         op.f("ck_dns_tunnels_engine_known"),
         "dns_tunnels",
         "engine IN ('cottendns', 'stormdns', 'soar')",
     )
-    op.drop_constraint("uq_dns_tunnels_vpn_server_id", "dns_tunnels", type_="unique")
+    op.drop_constraint(op.f("uq_dns_tunnels_vpn_server_id"), "dns_tunnels", type_="unique")
     op.create_unique_constraint(
-        "uq_dns_tunnels_vpn_server_id_engine", "dns_tunnels", ["vpn_server_id", "engine"]
+        op.f("uq_dns_tunnels_vpn_server_id_engine"), "dns_tunnels", ["vpn_server_id", "engine"]
     )
 
 
 def downgrade() -> None:
     op.execute("DELETE FROM dns_tunnels WHERE engine <> 'cottendns'")
-    op.drop_constraint("uq_dns_tunnels_vpn_server_id_engine", "dns_tunnels", type_="unique")
-    op.create_unique_constraint("uq_dns_tunnels_vpn_server_id", "dns_tunnels", ["vpn_server_id"])
-    op.drop_constraint("ck_dns_tunnels_engine_known", "dns_tunnels", type_="check")
-    op.drop_constraint("ck_dns_tunnels_key_format", "dns_tunnels", type_="check")
+    op.drop_constraint(op.f("uq_dns_tunnels_vpn_server_id_engine"), "dns_tunnels", type_="unique")
+    op.create_unique_constraint(
+        op.f("uq_dns_tunnels_vpn_server_id"), "dns_tunnels", ["vpn_server_id"]
+    )
+    op.drop_constraint(op.f("ck_dns_tunnels_engine_known"), "dns_tunnels", type_="check")
+    op.drop_constraint(op.f("ck_dns_tunnels_key_format"), "dns_tunnels", type_="check")
     op.create_check_constraint(
         op.f("ck_dns_tunnels_key_format"), "dns_tunnels", "key ~ '^[0-9a-f]{32}$'"
     )
