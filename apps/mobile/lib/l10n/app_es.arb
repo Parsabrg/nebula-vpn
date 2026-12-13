@@ -646,5 +646,10 @@
   "chooseLocation": "Elige una ubicación",
   "warpExitCountry": "País de salida",
   "warpExitCountryNote": "Automático conecta con más frecuencia. Un país donde Psiphon no tenga servidor en este momento no conecta.",
-  "warpExitNow": "Salida"
+  "warpExitNow": "Salida",
+
+  "testDelay": "Latencia",
+  "testSpeed": "Velocidad",
+  "testSpeedQuestion": "¿Probar la velocidad de descarga?",
+  "testSpeedBody": "Cada protocolo descarga durante hasta 10 segundos. Usa datos y cuenta para tu límite. La prueba de latencia casi no usa datos."
 }

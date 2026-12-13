@@ -2,6 +2,10 @@ part of 'devices_controller.dart';
 
 /// The protocol test: latency for every protocol, then download speed.
 mixin _SpeedTests on _DevicesCore {
+  /// The server refused this account a credential (allowance used up,
+  /// access ended): every other protocol would be refused the same way.
+  bool _testRefused = false;
+
   /// Tests every profile of the selected server with a real request through
   /// it, like v2ray's "real delay", and records each result as it lands.
   ///
@@ -29,11 +33,21 @@ mixin _SpeedTests on _DevicesCore {
   /// selected one yet: with only the selection, a first-time user -- who has
   /// not pressed "Use" -- pressed Test and nothing happened. Seen on
   /// Windows.
-  Future<void> pingProtocols(String deviceId, {AvailableServer? server}) async {
+  ///
+  /// [measureSpeed] false skips the download half: the test Automatic runs
+  /// before a connect takes round trips only, as up to ten seconds of
+  /// download per protocol on every connect used up an account's data
+  /// allowance.
+  Future<void> pingProtocols(
+    String deviceId, {
+    AvailableServer? server,
+    bool measureSpeed = true,
+  }) async {
     server ??= state.selectedServer;
     if (server == null || state.pinging) {
       return;
     }
+    _testRefused = false;
     state = state.copyWith(
       pinging: true,
       protocolDelaysServer: () => server!.code,
@@ -115,6 +129,11 @@ mixin _SpeedTests on _DevicesCore {
         wireguard.add(profile);
         continue;
       }
+      // Refused for the account: each further request would be refused too
+      // and only delay the connect that follows the test.
+      if (_testRefused) {
+        continue;
+      }
       final XrayClientResult? credential = await _testCredential(
         deviceId: deviceId,
         serverCode: tested.code,
@@ -156,6 +175,12 @@ mixin _SpeedTests on _DevicesCore {
       );
     }
     await Future.wait(measuring);
+    if (!measureSpeed) {
+      if (ref.mounted) {
+        state = state.copyWith(pinging: false);
+      }
+      return;
+    }
     // Then the download, one protocol at a time so they do not share the
     // line, as v2rayN's latency-and-speed test: a throttled route answers
     // the delay test and stalls a transfer.
@@ -291,6 +316,9 @@ mixin _SpeedTests on _DevicesCore {
         credential: credential,
       );
       return credential;
+    } on NebulaApiException catch (error) {
+      _testRefused = error.statusCode == 402 || error.statusCode == 403;
+      return null;
     } catch (_) {
       return null;
     }

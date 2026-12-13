@@ -820,5 +820,14 @@
   "warpExitCountryNote": "Automatic connects most often. A country Psiphon has no server in at the moment does not connect.",
   "@warpExitCountryNote": {"description": "WARP settings: under Exit country."},
   "warpExitNow": "Exit",
-  "@warpExitNow": {"description": "Connection details while connected through WARP: where traffic leaves the internet, e.g. 'Poland · 203.0.113.7'. The address is Cloudflare's or Psiphon's, not the user's."}
+  "@warpExitNow": {"description": "Connection details while connected through WARP: where traffic leaves the internet, e.g. 'Poland · 203.0.113.7'. The address is Cloudflare's or Psiphon's, not the user's."},
+
+  "testDelay": "Delay",
+  "@testDelay": {"description": "Server picker, beside the protocol list: test each protocol's round trip (v2rayN's 'real delay'). Uses almost no data."},
+  "testSpeed": "Speed",
+  "@testSpeed": {"description": "Server picker, beside the protocol list: test each protocol's download speed. Uses data."},
+  "testSpeedQuestion": "Test download speed?",
+  "@testSpeedQuestion": {"description": "Title of the dialog before a download speed test of every protocol."},
+  "testSpeedBody": "Each protocol downloads for up to 10 seconds. This uses data and counts toward your allowance. The delay test uses almost none.",
+  "@testSpeedBody": {"description": "Body of the dialog before a speed test: what it costs."}
 }

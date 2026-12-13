@@ -646,5 +646,10 @@
   "chooseLocation": "选择位置",
   "warpExitCountry": "出口国家",
   "warpExitCountryNote": "自动最容易连接成功。Psiphon 目前没有服务器的国家无法连接。",
-  "warpExitNow": "出口"
+  "warpExitNow": "出口",
+
+  "testDelay": "延迟",
+  "testSpeed": "速度",
+  "testSpeedQuestion": "测试下载速度？",
+  "testSpeedBody": "每个协议最多下载 10 秒。这会消耗流量并计入你的额度。延迟测试几乎不用流量。"
 }
