@@ -465,7 +465,7 @@
   "removeFailedTitle": "{count} لینک حذف شود؟",
   "removeFailedBody": "این لینک‌ها در تست همین الان ناموفق بودند. از این دستگاه حذف می‌شوند؛ هر وقت خواستید دوباره اضافه‌شان کنید.",
   "on": "روشن",
-  "warpServerName": "Cloudflare WARP (رایگان)",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "VPN رایگان کلادفلر و تنظیماتش",
   "warpIntro": "WARP، VPN رایگان کلادفلر است. نبولا آن را با Aether اجرا می‌کند که آدرسی از کلادفلر را پیدا می‌کند که شبکهٔ شما اجازه می‌دهد. «Cloudflare WARP» را در فهرست سرورها انتخاب کنید یا از پایین، سرورهایتان را از طریق آن وصل کنید.",
@@ -674,5 +674,14 @@
   "linksScanMeta": "یک کد QR",
   "linksNothing": "لینکی برای افزودن پیدا نشد.",
   "linksSingle": "کانفیگ‌های تکی",
-  "linksRefreshAll": "به‌روزرسانی همه"
+  "linksRefreshAll": "به‌روزرسانی همه",
+
+  "placeVia": "از طریق {hop}",
+  "ringFastestHint": "سریع‌ترین هنگام اتصال بهترین سرور را برمی‌گزیند",
+
+  "devicesOther": "دستگاه‌های دیگر",
+  "deviceOnNow": "اکنون روشن",
+
+  "warpExitsVia": "خروج در {country} · از طریق Psiphon",
+  "warpViaPsiphon": "از طریق Psiphon"
 }

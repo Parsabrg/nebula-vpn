@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/color_tokens.dart';
@@ -8,7 +10,12 @@ import 'connect_view.dart';
 /// that connects, cancels or disconnects. Lit in the accent while
 /// protected, amber while connected but not carrying, a spinning arc while
 /// connecting, a quiet ring while off.
-class PowerRing extends StatelessWidget {
+///
+/// It moves, gently, so the one control reads as live: a glow that breathes
+/// while off (opacity only), a comet running round the edge while
+/// connecting, and the lit edge turning slowly while protected. With the
+/// system's reduce-motion setting it holds still.
+class PowerRing extends StatefulWidget {
   const PowerRing({
     required this.view,
     required this.title,
@@ -36,6 +43,63 @@ class PowerRing extends StatelessWidget {
 
   static const double size = 236;
 
+  /// Off in widget tests: a loop never settles, so pumpAndSettle would wait
+  /// for ever.
+  @visibleForTesting
+  static bool debugMotion = true;
+
+  @override
+  State<PowerRing> createState() => _PowerRingState();
+}
+
+class _PowerRingState extends State<PowerRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _loop = AnimationController(vsync: this);
+
+  /// One turn of the loop: quick while connecting, slow otherwise.
+  Duration get _period => widget.view == ConnectView.connecting
+      ? const Duration(milliseconds: 1400)
+      : const Duration(seconds: 12);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _run();
+  }
+
+  @override
+  void didUpdateWidget(PowerRing old) {
+    super.didUpdateWidget(old);
+    if (old.view != widget.view) {
+      _run();
+    }
+  }
+
+  void _run() {
+    final bool still =
+        !PowerRing.debugMotion || MediaQuery.disableAnimationsOf(context);
+    _loop.duration = _period;
+    if (still) {
+      _loop.stop();
+    } else {
+      _loop.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    super.dispose();
+  }
+
+  ConnectView get view => widget.view;
+  String get title => widget.title;
+  String? get subline => widget.subline;
+  bool get warn => widget.warn;
+  Color? get titleColor => widget.titleColor;
+  Color? get sublineColor => widget.sublineColor;
+  static const double size = PowerRing.size;
+
   @override
   Widget build(BuildContext context) {
     final NebulaPalette p = context.palette;
@@ -57,12 +121,16 @@ class PowerRing extends StatelessWidget {
         : p.surface;
 
     final bool glass = p.look == NebulaLook.glass && !p.solidPanels;
+    final bool connecting = view == ConnectView.connecting;
+    // A lit edge: the accent swept round while protected, a comet with a
+    // fading tail while connecting.
+    final bool lit = (on || connecting) && glass;
     // The mock-up's orb: a glass pane (sheen from the top over the panel
     // tint), a lit edge swept round in the accent while protected, a halo
     // and a glow under it.
     // Inside a lit edge the pane sits on the page colour, or the edge's
     // sweep would show through it.
-    final Color base = on && glass ? Color.alphaBlend(fill, p.canvas) : fill;
+    final Color base = lit ? Color.alphaBlend(fill, p.canvas) : fill;
     final Gradient? sheen = glass && !filled
         ? LinearGradient(
             begin: Alignment.topCenter,
@@ -75,57 +143,86 @@ class PowerRing extends StatelessWidget {
             ],
           )
         : null;
-    final Widget face = AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-      width: size,
-      height: size,
-      padding: EdgeInsets.all(on && glass ? 3 : 0),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: on && glass
-            ? SweepGradient(
-                transform: const GradientRotation(3.5),
-                colors: <Color>[
-                  edge,
-                  Color.lerp(edge, const Color(0xFF8FD3FF), 0.7)!,
-                  edge,
-                  edge.withValues(alpha: 0.15),
-                  edge,
-                ],
-                stops: const <double>[0, 0.3, 0.6, 0.75, 1],
-              )
-            : null,
-        border: on && glass
-            ? null
-            : Border.all(color: edge, width: on || warn ? 2 : 1.5),
-        boxShadow: on
-            ? <BoxShadow>[
-                BoxShadow(
-                  color: p.blue.withValues(alpha: 0.10),
-                  spreadRadius: 6,
-                ),
-                BoxShadow(
-                  color: p.blue.withValues(alpha: filled ? 0.45 : 0.55),
-                  blurRadius: 60,
-                  spreadRadius: -6,
-                ),
-              ]
-            : glass
-            ? const <BoxShadow>[
-                BoxShadow(
-                  color: Color(0x8C000000),
-                  blurRadius: 60,
-                  spreadRadius: -18,
-                  offset: Offset(0, 24),
-                ),
-              ]
-            : null,
-      ),
+    final Widget face = AnimatedBuilder(
+      animation: _loop,
+      builder: (BuildContext context, Widget? child) {
+        final double t = _loop.value;
+        // Two breaths per turn while protected or off (6 s each): slow
+        // enough to read as calm, an opacity change only.
+        final double breath = 0.5 - 0.5 * math.cos(t * 4 * math.pi);
+        return Container(
+          width: size,
+          height: size,
+          padding: EdgeInsets.all(lit ? 3 : 0),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: lit
+                ? SweepGradient(
+                    transform: GradientRotation(3.5 + t * 2 * math.pi),
+                    colors: connecting
+                        ? <Color>[
+                            p.blue.withValues(alpha: 0),
+                            p.blue.withValues(alpha: 0.15),
+                            Color.lerp(p.blue, const Color(0xFF8FD3FF), 0.6)!,
+                            p.blue.withValues(alpha: 0),
+                          ]
+                        : <Color>[
+                            edge,
+                            Color.lerp(edge, const Color(0xFF8FD3FF), 0.7)!,
+                            edge,
+                            edge.withValues(alpha: 0.15),
+                            edge,
+                          ],
+                    stops: connecting
+                        ? const <double>[0, 0.55, 0.97, 1]
+                        : const <double>[0, 0.3, 0.6, 0.75, 1],
+                  )
+                : null,
+            border: lit
+                ? null
+                : Border.all(color: edge, width: on || warn ? 2 : 1.5),
+            boxShadow: on
+                ? <BoxShadow>[
+                    BoxShadow(
+                      color: p.blue.withValues(alpha: 0.10),
+                      spreadRadius: 6,
+                    ),
+                    BoxShadow(
+                      color: p.blue.withValues(
+                        alpha: (filled ? 0.40 : 0.45) + 0.15 * breath,
+                      ),
+                      blurRadius: 60,
+                      spreadRadius: -6,
+                    ),
+                  ]
+                : glass
+                ? <BoxShadow>[
+                    // Off: a faint accent glow breathing under the pane,
+                    // so the one control invites the tap.
+                    if (!warn && !connecting)
+                      BoxShadow(
+                        color: p.blue.withValues(alpha: 0.06 + 0.12 * breath),
+                        blurRadius: 50,
+                        spreadRadius: -8,
+                      ),
+                    const BoxShadow(
+                      color: Color(0x8C000000),
+                      blurRadius: 60,
+                      spreadRadius: -18,
+                      offset: Offset(0, 24),
+                    ),
+                  ]
+                : null,
+          ),
+          child: child,
+        );
+      },
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: base,
+          // Not with the sheen: a gradient is painted through this colour,
+          // which multiplied the pane's tint away.
+          color: sheen == null ? base : null,
           gradient: sheen,
         ),
         child: Padding(
@@ -188,7 +285,7 @@ class PowerRing extends StatelessWidget {
 
     return Semantics(
       button: true,
-      enabled: onTap != null,
+      enabled: widget.onTap != null,
       label: subline == null ? title : '$title, $subline',
       excludeSemantics: true,
       child: SizedBox(
@@ -197,7 +294,9 @@ class PowerRing extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: <Widget>[
-            if (view == ConnectView.connecting)
+            // The other looks show progress as a spinner; Liquid glass runs
+            // a comet round the edge instead.
+            if (connecting && !lit)
               SizedBox(
                 width: size + 10,
                 height: size + 10,
@@ -212,8 +311,8 @@ class PowerRing extends StatelessWidget {
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: onTap,
-                onLongPress: onLongPress,
+                onTap: widget.onTap,
+                onLongPress: widget.onLongPress,
                 customBorder: const CircleBorder(),
                 child: face,
               ),

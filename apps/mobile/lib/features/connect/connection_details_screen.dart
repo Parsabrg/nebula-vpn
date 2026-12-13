@@ -262,6 +262,13 @@ class _PlaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final NebulaPalette p = context.palette;
     final ServerPlace place = placeOf(state.selectedServer!);
+    final String language = Localizations.localeOf(context).languageCode;
+    final String? exitName = place.country == null
+        ? null
+        : countryName(place.country!, language);
+    final String? viaName = place.via == null
+        ? null
+        : countryName(place.via!, language);
     return NebulaPanel(
       radius: p.radiusLg,
       padding: const EdgeInsets.all(16),
@@ -274,7 +281,10 @@ class _PlaceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  placeTitle(context, state) ?? place.name,
+                  // The country; the way in goes on the line under it.
+                  (place.via == null ? null : exitName) ??
+                      placeTitle(context, state) ??
+                      place.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -285,7 +295,10 @@ class _PlaceCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  protocol,
+                  <String>[
+                    if (viaName != null) AppText.of(context).placeVia(viaName),
+                    protocol,
+                  ].join(' · '),
                   style: TextStyle(fontSize: 12.5, color: p.textMuted),
                 ),
               ],

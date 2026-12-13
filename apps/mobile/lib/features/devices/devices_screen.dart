@@ -189,6 +189,9 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
     final List<AvailableServer> servers = ref
         .watch(devicesControllerProvider)
         .servers;
+    final bool online = ref.watch(
+      devicesControllerProvider.select((s) => s.tunnelEstablished),
+    );
     final Map<String, ServerLabel> labels = serverLabels(
       servers,
       text,
@@ -268,9 +271,35 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
                         ),
                       ),
                       const SizedBox(height: 3),
-                      Text(
-                        text.deviceThisDeviceBadge,
-                        style: TextStyle(fontSize: 12.5, color: p.textMuted),
+                      // "● This device · on now" while this device's
+                      // tunnel is up, as on the mock-up.
+                      Row(
+                        children: <Widget>[
+                          if (online) ...<Widget>[
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: p.ok,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              online
+                                  ? '${text.deviceThisDeviceBadge} · ${text.deviceOnNow}'
+                                  : text.deviceThisDeviceBadge,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: p.textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -282,13 +311,14 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
           ),
         ),
       if (others.isNotEmpty) ...<Widget>[
-        NebulaSectionLabel(text.devicesSignedIn),
+        NebulaSectionLabel(text.devicesOther),
         NebulaRowGroup(
           children: <Widget>[
             for (final AccountDevice device in others)
               NebulaRow(
                 icon: _platformIcon(device.platform),
                 title: device.name,
+                oneLine: true,
                 subtitle: <String>[
                   if (placesOf(device).isNotEmpty) placesOf(device),
                   formatShortDate(context, device.registeredAt),

@@ -461,7 +461,7 @@
   "removeFailedTitle": "Удалить ссылки: {count}?",
   "removeFailedBody": "Эти ссылки только что не прошли проверку. Они будут удалены с этого устройства; их можно добавить снова в любой момент.",
   "on": "Вкл.",
-  "warpServerName": "Cloudflare WARP (бесплатно)",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "Бесплатный VPN Cloudflare и его настройки",
   "warpIntro": "WARP — бесплатный VPN Cloudflare. Nebula запускает его через Aether, который находит адрес Cloudflare, пропускаемый вашей сетью. Выберите «Cloudflare WARP» в списке серверов или подключайтесь к своим серверам через него ниже.",
@@ -670,5 +670,14 @@
   "linksScanMeta": "QR-код",
   "linksNothing": "Не найдено ссылки для добавления.",
   "linksSingle": "Отдельные конфигурации",
-  "linksRefreshAll": "Обновить все"
+  "linksRefreshAll": "Обновить все",
+
+  "placeVia": "через {hop}",
+  "ringFastestHint": "«Самый быстрый» выберет лучший сервер при подключении",
+
+  "devicesOther": "Другие устройства",
+  "deviceOnNow": "сейчас подключено",
+
+  "warpExitsVia": "выход в {country} · через Psiphon",
+  "warpViaPsiphon": "через Psiphon"
 }

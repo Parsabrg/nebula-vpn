@@ -597,7 +597,7 @@
   "@removeFailed": {"placeholders": {"count": {"type": "int"}}},
   "@removeFailedTitle": {"placeholders": {"count": {"type": "int"}}},
   "on": "On",
-  "warpServerName": "Cloudflare WARP (free)",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "Free Cloudflare VPN and its settings",
   "warpIntro": "WARP is Cloudflare's free VPN. Nebula runs it with Aether, which finds a Cloudflare address your network lets through. Choose “Cloudflare WARP” in the server list, or reach your servers through it below.",
@@ -862,5 +862,20 @@
   "linksSingle": "Single configs",
   "@linksSingle": {"description": "Section label on Your links above links added one by one (not from a subscription)."},
   "linksRefreshAll": "Refresh all",
-  "@linksRefreshAll": {"description": "Button beside 'Subscriptions' on Your links: fetch every subscription again."}
+  "@linksRefreshAll": {"description": "Button beside 'Subscriptions' on Your links: fetch every subscription again."},
+
+  "placeVia": "via {hop}",
+  "@placeVia": {"description": "Second line under a server's country on Connect: the country its traffic enters through, e.g. 'via Iran'.", "placeholders": {"hop": {"type": "String"}}},
+  "ringFastestHint": "Fastest picks the best server when you connect",
+  "@ringFastestHint": {"description": "Under the round connect button while off with 'Fastest' chosen: what happens on tap."},
+
+  "devicesOther": "Other devices",
+  "@devicesOther": {"description": "Devices page: section label over the account's devices other than this one."},
+  "deviceOnNow": "on now",
+  "@deviceOnNow": {"description": "After 'This device' on the Devices page while its VPN is connected, e.g. 'This device · on now'."},
+
+  "warpExitsVia": "exits in {country} · via Psiphon",
+  "@warpExitsVia": {"description": "Under 'Cloudflare WARP' on Connect when it leaves outside Iran through Psiphon: the exit country, e.g. 'exits in Finland · via Psiphon'.", "placeholders": {"country": {"type": "String"}}},
+  "warpViaPsiphon": "via Psiphon",
+  "@warpViaPsiphon": {"description": "Under 'Cloudflare WARP' on Connect when it leaves through Psiphon with the country chosen automatically."}
 }

@@ -191,7 +191,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // The field's icon and hint say what it is; the mock-up has no
           // label over it.
           labelVisible: !kNewLayout,
-          hint: text.searchHint,
+          hint: kNewLayout ? text.searchSettings : text.searchHint,
           controller: _search,
           prefixIcon: Icons.search,
           autocorrect: false,
@@ -220,15 +220,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ] else if (kNewLayout) ...<Widget>[
           const SizedBox(height: 12),
           // The four settings people change most, each with its value.
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            // Taller with larger text, so the value is never cut.
-            childAspectRatio:
-                1.55 / MediaQuery.textScalerOf(context).scale(1).clamp(1, 2.2),
+          _TileGrid(
             children: <Widget>[
               _Tile(
                 icon: Icons.palette_outlined,
@@ -518,6 +510,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
 }
 
+/// Tiles two by two, each pair as tall as its taller tile: sized to the
+/// words, so a long value wraps instead of being cut, and a short one
+/// leaves no gap.
+class _TileGrid extends StatelessWidget {
+  const _TileGrid({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: <Widget>[
+      for (int i = 0; i < children.length; i += 2) ...<Widget>[
+        if (i > 0) const SizedBox(height: 10),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(child: children[i]),
+              const SizedBox(width: 10),
+              Expanded(
+                child: i + 1 < children.length
+                    ? children[i + 1]
+                    : const SizedBox(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
 /// One of the hub's four tiles: what it is, its current value, a note.
 class _Tile extends StatelessWidget {
   const _Tile({
@@ -561,25 +585,29 @@ class _Tile extends StatelessWidget {
                   children: <Widget>[
                     Icon(icon, size: 16, color: p.blue),
                     const SizedBox(width: 7),
+                    // Two lines rather than cut ("Cloudflare WA…").
                     Expanded(
                       child: Text(
                         title,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12.5, color: p.textMuted),
                       ),
                     ),
                   ],
                 ),
-                const Spacer(),
+                const SizedBox(height: 8),
                 Row(
                   children: <Widget>[
                     Flexible(
+                      // Two lines before an ellipsis: "Sanctioned services
+                      // only" does not fit one at half the width.
                       child: Text(
                         value,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
+                          height: 1.15,
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: p.textMax,
@@ -595,7 +623,7 @@ class _Tile extends StatelessWidget {
                 if (note != null)
                   Text(
                     note!,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,

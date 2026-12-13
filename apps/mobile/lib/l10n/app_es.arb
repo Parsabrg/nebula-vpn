@@ -461,7 +461,7 @@
   "removeFailedTitle": "¿Quitar {count} enlaces?",
   "removeFailedBody": "Estos enlaces fallaron la prueba ahora mismo. Se quitan de este dispositivo; puedes volver a añadirlos cuando quieras.",
   "on": "Activado",
-  "warpServerName": "Cloudflare WARP (gratis)",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "VPN gratuita de Cloudflare y sus ajustes",
   "warpIntro": "WARP es la VPN gratuita de Cloudflare. Nebula la ejecuta con Aether, que encuentra una dirección de Cloudflare que tu red deja pasar. Elige «Cloudflare WARP» en la lista de servidores, o llega a tus servidores a través de ella abajo.",
@@ -670,5 +670,14 @@
   "linksScanMeta": "un código QR",
   "linksNothing": "No se encontró ningún enlace para añadir.",
   "linksSingle": "Configuraciones sueltas",
-  "linksRefreshAll": "Actualizar todo"
+  "linksRefreshAll": "Actualizar todo",
+
+  "placeVia": "vía {hop}",
+  "ringFastestHint": "«Más rápido» elige el mejor servidor al conectar",
+
+  "devicesOther": "Otros dispositivos",
+  "deviceOnNow": "activo ahora",
+
+  "warpExitsVia": "sale en {country} · vía Psiphon",
+  "warpViaPsiphon": "vía Psiphon"
 }

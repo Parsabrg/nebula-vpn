@@ -83,12 +83,16 @@ class NebulaPanel extends StatelessWidget {
           child: inner,
         );
       case NebulaLook.glass:
+        final bool sheen = kNewLayout && !p.solidPanels && color == null;
         final BoxDecoration decoration = BoxDecoration(
-          color: color ?? p.surface,
+          // Never with the gradient: Flutter paints a gradient through a
+          // paint of this colour, so a 7% fill multiplied a 15% sheen down to
+          // about 1% and the glass all but vanished on the phone.
+          color: sheen ? null : color ?? p.surface,
           borderRadius: corners,
           // The new glass: a sheen falling off from the top edge, as light
           // on a pane, over the panel's tint.
-          gradient: kNewLayout && !p.solidPanels && color == null
+          gradient: sheen
               ? LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -179,12 +183,15 @@ class _OuterShadow extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final RRect box = corners.toRRect(Offset.zero & size);
     canvas.save();
+    // Even-odd: the ring between a large rect and the panel. Path.combine's
+    // difference left the inside open on Impeller and in tests, so the 62%
+    // black shadow showed through the translucent pane and turned the glass
+    // into an outline on black.
     canvas.clipPath(
-      Path.combine(
-        PathOperation.difference,
-        Path()..addRect((Offset.zero & size).inflate(shadow.blurRadius * 3)),
-        Path()..addRRect(box),
-      ),
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect((Offset.zero & size).inflate(shadow.blurRadius * 3))
+        ..addRRect(box),
     );
     canvas.drawRRect(
       box.shift(shadow.offset).inflate(shadow.spreadRadius),

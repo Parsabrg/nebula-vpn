@@ -9,11 +9,13 @@ import '../../core/network/dns_tunnel_engine.dart';
 import '../../core/network/dns_tunnel_resolvers.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
+import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
 import '../../core/theme/new_layout.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
+import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -421,7 +423,16 @@ class ConnectStateBlock extends StatelessWidget {
             onLongPress: onDetails,
           ),
           if (view == ConnectView.protected)
-            _RingStats(state: state, traffic: traffic, onTap: onDetails),
+            _RingStats(state: state, traffic: traffic, onTap: onDetails)
+          else if (view == ConnectView.off && plain && state.autoServer)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+              child: Text(
+                text.ringFastestHint,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: p.textMuted),
+              ),
+            ),
         ],
       );
     }
@@ -555,14 +566,14 @@ class _TrafficLine extends StatelessWidget {
 /// The one server row: server, protocol, "Change". Not tappable while
 /// connecting: changing the target mid-handshake would leave the request
 /// and the screen disagreeing.
-class ConnectServerRow extends StatelessWidget {
+class ConnectServerRow extends ConsumerWidget {
   const ConnectServerRow({super.key, required this.view, required this.state});
 
   final ConnectView view;
   final DevicesState state;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AppText text = AppText.of(context);
     final NebulaPalette p = context.palette;
     final bool live =
@@ -582,15 +593,45 @@ class ConnectServerRow extends StatelessWidget {
     final ServerPlace? where = state.selectedServer == null
         ? null
         : placeOf(state.selectedServer!);
+    final String language = Localizations.localeOf(context).languageCode;
+    final String? exitName = where?.country == null
+        ? null
+        : countryName(where!.country!, language);
+    final String? viaName = where?.via == null
+        ? null
+        : countryName(where!.via!, language);
+    // WARP: a cloud, and where it leaves when that is through Psiphon
+    // ("exits in Finland · via Psiphon"), with that country's flag.
+    final bool warp = state.selectedServer?.code == kWarpServerCode;
+    final WarpSettings warpSettings = ref.watch(
+      advancedSettingsControllerProvider.select((a) => a.warp),
+    );
+    final String? psiphonExit = warp && warpSettings.leaveOutsideIran
+        ? warpSettings.psiphonRegion
+        : null;
+    final String? warpNote = !kNewLayout || !warp
+        ? null
+        : !warpSettings.leaveOutsideIran
+        ? null
+        : psiphonExit == null
+        ? text.warpViaPsiphon
+        : text.warpExitsVia(countryName(psiphonExit, language) ?? psiphonExit);
     return NebulaRowGroup(
       children: <Widget>[
         NebulaRow(
           leading: fastest
               ? Icon(Icons.bolt, size: 24, color: p.blueText)
+              : kNewLayout && warp
+              ? Icon(Icons.cloud_outlined, size: 24, color: p.blueText)
               : place == null
               ? Icon(Icons.public, size: 24, color: p.textMuted)
               : PlaceFlags(exit: where?.country, via: where?.via),
-          title: fastest ? text.serversFastest : place ?? text.chooseLocation,
+          title: fastest
+              ? text.serversFastest
+              // The mock-up's card: the country, and the way in under it.
+              : kNewLayout && viaName != null
+              ? exitName ?? place ?? text.chooseLocation
+              : place ?? text.chooseLocation,
           // "Try another server" is what the error says when none of a
           // server's protocols got through: the row says where to do it.
           titleColor: view == ConnectView.notProtected ? p.amberText : null,
@@ -603,6 +644,8 @@ class ConnectServerRow extends StatelessWidget {
               : place == null
               ? null
               : <String>[
+                  ?warpNote,
+                  if (kNewLayout && viaName != null) text.placeVia(viaName),
                   // New layout: the protocol in use is on the line under
                   // the ring, so here only a chosen one, not Automatic.
                   if (!kNewLayout || (!live && profile != automaticProfileCode))
@@ -613,7 +656,16 @@ class ConnectServerRow extends StatelessWidget {
           trailing: !tappable
               ? null
               : kNewLayout
-              ? Icon(Icons.chevron_right, color: p.textMuted)
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (psiphonExit != null) ...<Widget>[
+                      CountryFlag(iso: psiphonExit, width: 22),
+                      const SizedBox(width: 8),
+                    ],
+                    Icon(Icons.chevron_right, color: p.textMuted),
+                  ],
+                )
               : NebulaRowTrailing.valueChevron(context, text.change),
           onTap: tappable
               ? () => Navigator.of(context).push(

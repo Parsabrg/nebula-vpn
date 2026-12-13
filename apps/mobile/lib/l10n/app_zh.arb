@@ -461,7 +461,7 @@
   "removeFailedTitle": "移除 {count} 个链接？",
   "removeFailedBody": "这些链接刚刚未通过测试。它们将从此设备移除；你可以随时重新添加。",
   "on": "开",
-  "warpServerName": "Cloudflare WARP（免费）",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "Cloudflare 免费 VPN 及其设置",
   "warpIntro": "WARP 是 Cloudflare 的免费 VPN。Nebula 通过 Aether 运行它，Aether 会找到你的网络放行的 Cloudflare 地址。在服务器列表中选择“Cloudflare WARP”，或在下方通过它连接你的服务器。",
@@ -670,5 +670,14 @@
   "linksScanMeta": "二维码",
   "linksNothing": "没有可添加的链接。",
   "linksSingle": "单个配置",
-  "linksRefreshAll": "全部刷新"
+  "linksRefreshAll": "全部刷新",
+
+  "placeVia": "经由{hop}",
+  "ringFastestHint": "“最快”会在连接时选择最佳服务器",
+
+  "devicesOther": "其他设备",
+  "deviceOnNow": "正在使用",
+
+  "warpExitsVia": "从{country}出口 · 经由 Psiphon",
+  "warpViaPsiphon": "经由 Psiphon"
 }

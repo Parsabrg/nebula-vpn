@@ -824,15 +824,39 @@ class _NewAccount extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                        // An email is cut in its name, not its domain:
+                        // "parsa.b…@gmail.com", as on the mock-up.
+                        Builder(
+                          builder: (BuildContext context) {
+                            final TextStyle style = TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: p.textMax,
-                          ),
+                          );
+                            final int at = title.lastIndexOf('@');
+                            if (at <= 0) {
+                              return Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style,
+                              );
+                            }
+                            return Row(
+                              textDirection: TextDirection.ltr,
+                              children: <Widget>[
+                                Flexible(
+                                  child: Text(
+                                    title.substring(0, at),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: style,
+                                  ),
+                                ),
+                                Text(title.substring(at), style: style),
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: 4),
                         Row(

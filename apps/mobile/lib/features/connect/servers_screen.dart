@@ -563,7 +563,9 @@ class _PlaceRow extends StatelessWidget {
     final NebulaPalette p = context.palette;
     final bool ownLinks = isOwnLinkCode(server.code);
     return NebulaRow(
-      leading: ownLinks
+      leading: server.code == kWarpServerCode
+          ? Icon(Icons.cloud_outlined, size: 22, color: p.blueText)
+          : ownLinks
           ? Icon(Icons.link, size: 22, color: p.textMuted)
           : PlaceFlags(exit: label.place.country, via: label.place.via),
       title: label.title,
