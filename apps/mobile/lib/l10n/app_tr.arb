@@ -646,5 +646,10 @@
   "chooseLocation": "Bir konum seçin",
   "warpExitCountry": "Çıkış ülkesi",
   "warpExitCountryNote": "Otomatik en sık bağlanır. Psiphon'un şu an sunucusu olmayan bir ülke bağlanmaz.",
-  "warpExitNow": "Çıkış"
+  "warpExitNow": "Çıkış",
+
+  "testDelay": "Gecikme",
+  "testSpeed": "Hız",
+  "testSpeedQuestion": "İndirme hızı test edilsin mi?",
+  "testSpeedBody": "Her protokol 10 saniyeye kadar indirme yapar. Bu veri kullanır ve kotanızdan düşer. Gecikme testi neredeyse hiç veri kullanmaz."
 }

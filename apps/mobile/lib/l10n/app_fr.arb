@@ -646,5 +646,10 @@
   "chooseLocation": "Choisir un emplacement",
   "warpExitCountry": "Pays de sortie",
   "warpExitCountryNote": "Automatique se connecte le plus souvent. Un pays où Psiphon n’a pas de serveur en ce moment ne se connecte pas.",
-  "warpExitNow": "Sortie"
+  "warpExitNow": "Sortie",
+
+  "testDelay": "Latence",
+  "testSpeed": "Débit",
+  "testSpeedQuestion": "Tester le débit ?",
+  "testSpeedBody": "Chaque protocole télécharge pendant 10 secondes au plus. Cela consomme des données, décomptées de votre forfait. Le test de latence n'en consomme presque pas."
 }

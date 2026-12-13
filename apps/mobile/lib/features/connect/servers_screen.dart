@@ -241,7 +241,11 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         ],
         // The protocol is a detail of one location. Fastest picks its own,
         // so there is nothing to fold out under it.
-        if (server != null && !fastest) ...<Widget>[
+        // One protocol (WARP): nothing to choose, and "Automatic" would be
+        // that same protocol under a second name.
+        if (server != null &&
+            !fastest &&
+            server.profiles.length > 1) ...<Widget>[
           const SizedBox(height: 8),
           NebulaRowGroup(
             children: <Widget>[
@@ -294,12 +298,34 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
               busy: pinging,
               tested: state.delaysFor(server.code).isNotEmpty,
               canMeasure: canMeasure,
+              // Two tests, as v2rayN: the delay test (almost no data) and,
+              // asked for on its own and after saying so, the speed test
+              // that downloads through each protocol.
               onTest: () => ref
                   .read(devicesControllerProvider.notifier)
                   .pingProtocols(
                     ref.read(deviceIdStoreProvider).read() ?? '',
                     server: server,
+                    measureSpeed: false,
                   ),
+              onTestSpeed: () async {
+                final bool go = await showNebulaConfirm(
+                  context,
+                  title: text.testSpeedQuestion,
+                  body: text.testSpeedBody,
+                  action: text.testSpeed,
+                  cancel: text.cancel,
+                );
+                if (!go || !mounted) {
+                  return;
+                }
+                await ref
+                    .read(devicesControllerProvider.notifier)
+                    .pingProtocols(
+                      ref.read(deviceIdStoreProvider).read() ?? '',
+                      server: server,
+                    );
+              },
             ),
             RadioGroup<String>(
               groupValue: profileCode,
@@ -655,6 +681,7 @@ class _SectionWithTest extends StatelessWidget {
     required this.tested,
     required this.canMeasure,
     required this.onTest,
+    this.onTestSpeed,
   });
 
   final String title;
@@ -662,6 +689,9 @@ class _SectionWithTest extends StatelessWidget {
   final bool tested;
   final bool canMeasure;
   final VoidCallback onTest;
+
+  /// With it, two tests (Delay, Speed) in place of one.
+  final VoidCallback? onTestSpeed;
 
   @override
   Widget build(BuildContext context) {
@@ -680,9 +710,13 @@ class _SectionWithTest extends StatelessWidget {
             ),
           )
         else
-          // Disabled rather than hidden while connected, so the control does
-          // not appear and vanish as the tunnel comes up: with the tunnel up,
-          // a request could go through it and report on the wrong path.
+        // Disabled rather than hidden while connected, so the control does
+        // not appear and vanish as the tunnel comes up: with the tunnel up,
+        // a request could go through it and report on the wrong path.
+        if (onTestSpeed != null && canMeasure) ...<Widget>[
+          NebulaButton.text(label: text.testDelay, onPressed: onTest),
+          NebulaButton.text(label: text.testSpeed, onPressed: onTestSpeed),
+        ] else
           NebulaButton.text(
             label: canMeasure
                 ? (tested ? text.latencyTestAgain : text.latencyTest)

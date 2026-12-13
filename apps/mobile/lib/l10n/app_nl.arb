@@ -646,5 +646,10 @@
   "chooseLocation": "Kies een locatie",
   "warpExitCountry": "Uitgangsland",
   "warpExitCountryNote": "Automatisch maakt het vaakst verbinding. Een land waar Psiphon nu geen server heeft, maakt geen verbinding.",
-  "warpExitNow": "Uitgang"
+  "warpExitNow": "Uitgang",
+
+  "testDelay": "Vertraging",
+  "testSpeed": "Snelheid",
+  "testSpeedQuestion": "Downloadsnelheid testen?",
+  "testSpeedBody": "Elk protocol downloadt tot 10 seconden. Dat kost data en telt mee voor je tegoed. De vertragingstest gebruikt bijna niets."
 }
