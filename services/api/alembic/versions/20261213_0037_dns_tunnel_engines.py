@@ -3,8 +3,8 @@
 Expand only: every existing row is CottenDNS; a server may now have one tunnel
 per engine. Soar's key is an Ed25519 seed in base64, the others 32 hex digits.
 
-Revision ID: 20261208_0036
-Revises: 20261207_0035
+Revision ID: 20261213_0037
+Revises: 20261208_0036
 Create Date: 2026-12-08
 """
 
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "20261208_0036"
-down_revision = "20261207_0035"
+revision = "20261213_0037"
+down_revision = "20261208_0036"
 branch_labels = None
 depends_on = None
 

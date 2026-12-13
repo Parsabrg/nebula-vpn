@@ -211,7 +211,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the name. The engines listen on loopback and reach only the VLESS Encryption inbound. Soar
   runs through Nebula's own bridge, because upstream's server would dial any address a client
   asks for. `install.sh` installs and pins all of them, and an existing CottenDNS on port 53
-  moves behind the router. `nebula-api set-dns-tunnel --engine`. Migration `20261208_0036`.
+  moves behind the router. `nebula-api set-dns-tunnel --engine`. Migration `20261213_0037`.
 - REALITY ports block a connection without a user's key: it reaches the camouflage
   site at 1 byte a second from its first byte, where it used to get 32 KB first.
   The health check now reports a fallback that lets bytes through.
