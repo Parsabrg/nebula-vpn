@@ -2039,42 +2039,52 @@ void main() {
 
       // A fresh install has no history and nothing measured: Automatic tests
       // first, so it connects the quickest protocol, not the first listed.
-      test('on a fresh install connects the protocol the test found quickest',
-          () async {
-        final harness = _harness(
-          tunnelCarries: (_, {bool slow = false}) async => true,
-        );
-        addTearDown(harness.container.dispose);
-        final DevicesController notifier = await setUpAutomatic(harness);
-        const List<String> codes = <String>[
-          'vless-a-tls',
-          'vless-b-tls',
-          'vless-c-tls',
-          'vless-d-tls',
-          'vless-e-tls',
-        ];
-        harness.repository.requestXrayClientResultFor = (String profile) =>
-            XrayClientResult(
-              clientId: 'client-$profile',
-              uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
-              serverAddress: '198.51.100.${codes.indexOf(profile) + 1}',
-              port: 443,
-              sni: 'ams-5.example.test',
-              transport: 'tcp',
-              transportSecurity: 'tls',
-              adBlock: false,
-            );
-        harness.xrayTunnel.delayFor = (String config) =>
-            config.contains('198.51.100.3') ? 40 : 300;
+      test(
+        'on a fresh install connects the protocol the test found quickest',
+        () async {
+          final harness = _harness(
+            tunnelCarries: (_, {bool slow = false}) async => true,
+          );
+          addTearDown(harness.container.dispose);
+          final DevicesController notifier = await setUpAutomatic(harness);
+          const List<String> codes = <String>[
+            'vless-a-tls',
+            'vless-b-tls',
+            'vless-c-tls',
+            'vless-d-tls',
+            'vless-e-tls',
+          ];
+          harness.repository.requestXrayClientResultFor = (String profile) =>
+              XrayClientResult(
+                clientId: 'client-$profile',
+                uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
+                serverAddress: '198.51.100.${codes.indexOf(profile) + 1}',
+                port: 443,
+                sni: 'ams-5.example.test',
+                transport: 'tcp',
+                transportSecurity: 'tls',
+                adBlock: false,
+              );
+          harness.xrayTunnel.delayFor = (String config) =>
+              config.contains('198.51.100.3') ? 40 : 300;
+          // The test before a connect takes round trips only: a download per
+          // protocol on every connect used up the account's data allowance.
+          int downloads = 0;
+          harness.xrayTunnel.downloadFor = (String _) {
+            downloads++;
+            return 12.5;
+          };
 
-        await notifier.connect(_deviceId);
+          await notifier.connect(_deviceId);
+          expect(downloads, 0);
 
-        final DevicesState state = harness.container.read(
-          devicesControllerProvider,
-        );
-        expect(state.tunnelEstablished, isTrue);
-        expect(state.activeProfileCode, 'vless-c-tls');
-      });
+          final DevicesState state = harness.container.read(
+            devicesControllerProvider,
+          );
+          expect(state.tunnelEstablished, isTrue);
+          expect(state.activeProfileCode, 'vless-c-tls');
+        },
+      );
 
       test('tries an inbound once, not again as its ad-block twin', () async {
         // Four tries: with twins counted apart, two went to one stalled

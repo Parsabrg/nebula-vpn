@@ -33,7 +33,16 @@ mixin _SpeedTests on _DevicesCore {
   /// selected one yet: with only the selection, a first-time user -- who has
   /// not pressed "Use" -- pressed Test and nothing happened. Seen on
   /// Windows.
-  Future<void> pingProtocols(String deviceId, {AvailableServer? server}) async {
+  ///
+  /// [measureSpeed] false skips the download half: the test Automatic runs
+  /// before a connect takes round trips only, as up to ten seconds of
+  /// download per protocol on every connect used up an account's data
+  /// allowance.
+  Future<void> pingProtocols(
+    String deviceId, {
+    AvailableServer? server,
+    bool measureSpeed = true,
+  }) async {
     server ??= state.selectedServer;
     if (server == null || state.pinging) {
       return;
@@ -166,6 +175,12 @@ mixin _SpeedTests on _DevicesCore {
       );
     }
     await Future.wait(measuring);
+    if (!measureSpeed) {
+      if (ref.mounted) {
+        state = state.copyWith(pinging: false);
+      }
+      return;
+    }
     // Then the download, one protocol at a time so they do not share the
     // line, as v2rayN's latency-and-speed test: a throttled route answers
     // the delay test and stalls a transfer.

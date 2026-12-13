@@ -10,7 +10,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - Automatic tests the server's protocols before the first connect on a fresh install too, so it
   connects the quickest one rather than the first listed (XHTTP). A test refused for the account
-  stops asking for the other protocols.
+  stops asking for the other protocols. That test measures round trips only: it no longer downloads
+  through each protocol on every connect, which used up the account's data allowance.
 - Android: the protocol test measures download speed too, as on Windows and Linux, so Automatic
   can pick the fastest protocol on the phone.
 - Your links accepts Nebula's own subscription links: VLESS REALITY over XHTTP and Hysteria2 with

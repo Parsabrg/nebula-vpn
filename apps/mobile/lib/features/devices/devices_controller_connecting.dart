@@ -4,7 +4,11 @@ part of 'devices_controller.dart';
 /// connects, cancel, and clearing up a tunnel left from before.
 mixin _Connecting on _DevicesCore {
   /// The protocol test (_SpeedTests), run before Automatic chooses.
-  Future<void> pingProtocols(String deviceId, {AvailableServer? server});
+  Future<void> pingProtocols(
+    String deviceId, {
+    AvailableServer? server,
+    bool measureSpeed,
+  });
 
   @override
   Future<void> connect(String deviceId) async {
@@ -189,12 +193,13 @@ mixin _Connecting on _DevicesCore {
     // restart Automatic went back to what had worked while Hysteria2 was
     // several times faster. Only before a tunnel is up, where the test goes
     // direct, and for a few seconds: the ranking uses what landed by then.
-    if (state.delaysFor(server.code).isEmpty &&
-        !state.tunnelEstablished) {
+    if (state.delaysFor(server.code).isEmpty && !state.tunnelEstablished) {
       try {
+        // Round trips only: no download on every connect (data allowance).
         await pingProtocols(
           deviceId,
           server: server,
+          measureSpeed: false,
         ).timeout(_preConnectTestBudget);
       } catch (_) {
         // Timed out or failed: rank with what is there.
