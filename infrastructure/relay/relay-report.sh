@@ -27,7 +27,7 @@ if ! post; then
   sent=0
   for server in "-p 5354 @127.0.0.1" "@1.1.1.1" "@9.9.9.9"; do
     # shellcheck disable=SC2086 # the port and server are two words
-    address=$(dig +short +time=2 +tries=1 $server "$host" A 2> /dev/null | grep -Em1 '^[0-9.]+$') || continue
+    address=$(grep -Em1 '^[0-9.]+$' <<<"$(dig +short +time=2 +tries=1 $server "$host" A 2> /dev/null)") || continue
     if post --resolve "$host:443:$address"; then
       sent=1
       break

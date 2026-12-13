@@ -11,6 +11,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Android: the DNS tunnel has two more engines, StormDNS and Soar, beside CottenDNS. The server
   picker groups them under one "DNS tunnel" row that you open to choose an engine. On a network
   where one engine fails, another may get through.
+- Two screens opening together (Connect and Servers, Account and Devices) share one load of the
+  server list or the account instead of each sending the same requests.
 - Automatic tests the server's protocols before the first connect on a fresh install too, so it
   connects the quickest one rather than the first listed (XHTTP). A test refused for the account
   stops asking for the other protocols. That test measures round trips only: it no longer downloads
@@ -122,6 +124,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Admin panel
 - Servers > Manage > DNS tunnel has a name field and a status check for each engine
   (CottenDNS, StormDNS, Soar).
+- Pages that show the pending account requests ask the API once per page, not twice (the menu
+  badge and the page now share the answer).
 - Servers, Manage: a Country field (two letters, such as DE) sets the flag the apps show for the
   server; empty lets the apps read the place from its name again.
 - A server's Protocols page sets post-quantum key exchange for HTTPS (Auto,
@@ -212,6 +216,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   runs through Nebula's own bridge, because upstream's server would dial any address a client
   asks for. `install.sh` installs and pins all of them, and an existing CottenDNS on port 53
   moves behind the router. `nebula-api set-dns-tunnel --engine`. Migration `20261213_0037`.
+- `install.sh`, `backup.sh` and the relay scripts: checks that piped a command into
+  `grep -q` or `grep -m1` could fail at random under `pipefail`, when grep stopped reading
+  early. A reinstall could then skip seeding the direct and Shadowsocks-2022 protocols, or fetch
+  dnsproxy and a certificate again when they were current; a relay could misread whether ufw is
+  on.
 - REALITY ports block a connection without a user's key: it reaches the camouflage
   site at 1 byte a second from its first byte, where it used to get 32 KB first.
   The health check now reports a fallback that lets bytes through.

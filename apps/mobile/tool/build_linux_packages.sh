@@ -47,7 +47,7 @@ sed -n "/^const String linuxVpnSupervisorScript = r'''/,/^''';/p" \
   lib/core/xray/linux_vpn_supervisor.dart | sed "1s/^.*r'''//;\$d" | tr -d '\r' > "$helper"
 chmod 755 "$helper"
 bash -n "$helper"
-head -1 "$helper" | grep -qx '#!/bin/bash'
+grep -qx '#!/bin/bash' <<<"$(head -1 "$helper")"
 
 # The icon: the 256 px frame of the Windows icon, which is a PNG already.
 python3 - assets/app_icon.ico \

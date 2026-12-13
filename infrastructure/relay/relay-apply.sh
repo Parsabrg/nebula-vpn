@@ -101,7 +101,7 @@ if [ -n "$PORTS" ]; then
 else
   rm -f /etc/modules-load.d/nebula-relay.conf /etc/sysctl.d/99-nebula-relay.conf
 fi
-if command -v ufw > /dev/null && ufw status | grep -q '^Status: active'; then
+if command -v ufw > /dev/null && grep -q '^Status: active' <<<"$(ufw status)"; then
   # The installer's nat blocks would be added again beside the live ones.
   awk 'prev ~ /^# nebula-/ && /^\*nat/ { n = 1 } n && /^-A / { print } n && /^COMMIT/ { n = 0 } { prev = $0 }' "$FILE" \
     | sort -u | while read -r rule; do

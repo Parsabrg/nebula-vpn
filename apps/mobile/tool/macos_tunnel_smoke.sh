@@ -44,9 +44,9 @@ if ! sudo /bin/bash "$state/helper.sh" start "$xray" "$state/client.json" "$stat
   echo "helper failed: $(sudo cat "$out/startup.error" 2>/dev/null)"; exit 1
 fi
 echo "route to 1.1.1.1: $(route -n get 1.1.1.1 | awk '/interface:/ {print $2}')"
-route -n get 1.1.1.1 | grep -q "interface: utun188"
+grep -q "interface: utun188" <<<"$(route -n get 1.1.1.1)"
 networksetup -listallnetworkservices
-scutil --dns | grep -m3 nameserver || true
+grep -m3 nameserver <<<"$(scutil --dns)" || true
 
 curl -fsS -m 20 -o /dev/null -w 'through the tunnel: HTTP %{http_code}\n' https://www.example.com/
 grep -q "accepted tcp:.*:443" "$work/server-access.log" || { echo "server carried no HTTPS connection"; cat "$work/server-access.log"; exit 1; }
@@ -56,7 +56,7 @@ grep -c accepted "$work/server-access.log" | xargs echo "connections the server 
 finish
 trap - EXIT
 [ -f "$out/stopped" ] || { echo "helper did not stop"; exit 1; }
-if route -n get 1.1.1.1 | grep -q "interface: utun188"; then echo "routes left behind"; exit 1; fi
+if grep -q "interface: utun188" <<<"$(route -n get 1.1.1.1)"; then echo "routes left behind"; exit 1; fi
 dns_after="$(dns_state)"
 [ "$dns_before" = "$dns_after" ] || { echo "DNS not restored: '$dns_before' -> '$dns_after'"; exit 1; }
 curl -fsS -m 20 -o /dev/null https://www.example.com/ && echo "after stop: direct traffic works"
