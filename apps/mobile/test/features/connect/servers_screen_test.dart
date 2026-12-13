@@ -46,7 +46,10 @@ final AvailableServer _helsinki = AvailableServer(
   code: 'fi-hel-1',
   displayName: 'Helsinki',
   publicHost: 'hel.example.org',
-  profiles: <AvailableProfile>[_profile('wireguard', 'wireguard')],
+  profiles: <AvailableProfile>[
+    _profile('wireguard', 'wireguard'),
+    _profile('hysteria2', 'hysteria2'),
+  ],
 );
 
 /// Latency readings are seeded rather than measured here.
@@ -241,10 +244,27 @@ void main() {
     await tester.tap(find.text('Finland'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(Radio<String>), findsNWidgets(2));
+    expect(find.byType(Radio<String>), findsNWidgets(3));
     expect(chosen('wireguard'), isFalse);
     // The app chooses until the person does.
     expect(chosen('Automatic'), isTrue);
+  });
+
+  testWidgets('a server with one protocol offers no protocol choice', (
+    WidgetTester tester,
+  ) async {
+    // WARP has one protocol: "Automatic" beside it was the same thing twice.
+    final AvailableServer single = AvailableServer(
+      code: 'se-sto-1',
+      displayName: 'Stockholm',
+      publicHost: 'sto.example.org',
+      profiles: <AvailableProfile>[_profile('wireguard', 'wireguard')],
+    );
+    await _pump(tester, <AvailableServer>[_frankfurt, single]);
+    await tester.tap(find.text('Sweden'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Advanced'), findsNothing);
   });
 
   testWidgets('the action names the location it will use', (
