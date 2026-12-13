@@ -1,0 +1,47 @@
+# The website (https://parsabrg.github.io/nebula-vpn/). site/build.py writes
+# every page from site/content and docs/privacy.md, docs/terms.md; a pull
+# request checks the pages are current, a push to main publishes site/ to
+# the gh-pages branch that GitHub Pages serves.
+name: site
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "docs/privacy.md", "docs/terms.md", ".github/workflows/site.yml"]
+  pull_request:
+    paths: ["site/**", "docs/privacy.md", "docs/terms.md", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # actions/checkout v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Pages are current
+        run: python3 site/build.py --check
+      - name: Publish to gh-pages
+        if: github.event_name != 'pull_request'
+        run: |
+          out=$(mktemp -d)
+          git worktree add "$out" origin/gh-pages
+          find "$out" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          tar -C site --exclude=build.py --exclude=content -cf - . | tar -C "$out" -xf -
+          touch "$out/.nojekyll"
+          cd "$out"
+          git add -A
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Publish site from ${GITHUB_SHA::8}"
+          git push origin HEAD:gh-pages
