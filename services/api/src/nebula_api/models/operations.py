@@ -268,6 +268,9 @@ class ReconciliationRecord(UUIDPrimaryKeyMixin, Base):
             "target_id",
             "checked_at",
         ),
+        # Deleting an agent operation checks this column; unindexed, the
+        # weekly prune timed out.
+        Index("ix_reconciliation_records_agent_operation_id", "agent_operation_id"),
     )
 
     vpn_server_id: Mapped[UUID] = mapped_column(
