@@ -94,7 +94,7 @@ def test_every_engine_forwards_only_to_vless_encryption(
     systemctl.clear()
     assert client.post("/v1/dns-tunnel", json=BODY).status_code == 204
     assert systemctl == []
-    body = {**BODY, "engines": BODY["engines"][:1]}  # type: ignore[index]
+    body = {**BODY, "engines": BODY["engines"][:1]}
     assert client.post("/v1/dns-tunnel", json=body).status_code == 204
     assert not (tmp_path / "soar" / "server.env").exists()
     assert not (tmp_path / "soar" / "key").exists()
