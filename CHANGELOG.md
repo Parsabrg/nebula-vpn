@@ -122,6 +122,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- The panel opens in Liquid glass with the violet accent, as the website does. Its background
+  glows now take their colour from the chosen accent, as in the app. A look picked under
+  Appearance is kept.
 - Servers > Manage > DNS tunnel has a name field and a status check for each engine
   (CottenDNS, StormDNS, Soar).
 - Pages that show the pending account requests ask the API once per page, not twice (the menu

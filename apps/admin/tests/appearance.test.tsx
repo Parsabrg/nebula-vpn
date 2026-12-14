@@ -24,7 +24,7 @@ describe("appearance", () => {
       JSON.stringify({ look: "neon", mode: "dark", accent: "teal" }),
     );
     expect(readAppearance(window.localStorage)).toEqual({
-      look: "minimal",
+      look: DEFAULT_APPEARANCE.look,
       mode: "dark",
       accent: "teal",
     });
@@ -45,15 +45,15 @@ describe("appearance", () => {
   it("applies and keeps a choice in this browser", async () => {
     render(<AppearancePanel />);
 
-    await userEvent.click(screen.getByRole("radio", { name: "Liquid glass" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Violet" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Minimal" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Teal" }));
 
-    expect(document.documentElement.dataset.look).toBe("glass");
-    expect(document.documentElement.dataset.accent).toBe("violet");
+    expect(document.documentElement.dataset.look).toBe("minimal");
+    expect(document.documentElement.dataset.accent).toBe("teal");
     expect(readAppearance(window.localStorage)).toMatchObject({
-      look: "glass",
-      accent: "violet",
+      look: "minimal",
+      accent: "teal",
     });
-    expect(screen.getByRole("radio", { name: "Liquid glass" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Minimal" })).toBeChecked();
   });
 });
