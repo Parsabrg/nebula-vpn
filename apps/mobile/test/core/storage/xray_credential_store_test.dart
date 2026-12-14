@@ -39,4 +39,36 @@ void main() {
     expect(read?.caCertificate, ca);
     expect(read?.path, '/xhttp-path');
   });
+
+  test("a saved credential keeps a link's mask and obfuscation", () async {
+    // Lost on a restart, the tunnel would come up without them.
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    final FlutterSecureXrayCredentialStore store =
+        FlutterSecureXrayCredentialStore();
+    await store.write(
+      serverCode: 'node-1',
+      profileCode: 'hy2',
+      credential: const XrayClientResult(
+        clientId: 'imported',
+        uuid: 'pw',
+        serverAddress: '203.0.113.7',
+        port: 443,
+        sni: 'a.example',
+        transport: 'hysteria',
+        transportSecurity: 'tls',
+        adBlock: false,
+        obfsPassword: 'x',
+        obfsType: 'gecko',
+        obfsPacketSize: '900-1200',
+        finalMask: '{"tcp":[{"type":"fragment"}]}',
+      ),
+    );
+    final XrayClientResult? read = await store.read(
+      serverCode: 'node-1',
+      profileCode: 'hy2',
+    );
+    expect(read?.obfsType, 'gecko');
+    expect(read?.obfsPacketSize, '900-1200');
+    expect(read?.finalMask, '{"tcp":[{"type":"fragment"}]}');
+  });
 }

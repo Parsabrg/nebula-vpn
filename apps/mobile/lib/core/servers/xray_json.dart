@@ -74,6 +74,14 @@ String? _linkFor(Map<String, dynamic> outbound, String remarks) {
       _s(_map(outbound['proxySettings'])['tag']).isNotEmpty) {
     return null;
   }
+  // The outbound's own mask, carried as the link's `fm` the way v2rayNG
+  // shares one; `udpmasks` is the field's name in older configs.
+  final Map<String, dynamic> finalMask = <String, dynamic>{
+    ..._map(stream['finalmask']),
+    if (stream['finalmask'] == null && stream['udpmasks'] is List)
+      'udp': stream['udpmasks'],
+  };
+  final String fm = finalMask.isEmpty ? '' : jsonEncode(finalMask);
   final String tag = _s(outbound['tag']);
   final String name = remarks.isNotEmpty
       ? remarks
@@ -104,21 +112,16 @@ String? _linkFor(Map<String, dynamic> outbound, String remarks) {
           utf8.encode('${_s(server['method'])}:${_s(server['password'])}'),
         )
         .replaceAll('=', '');
-    return 'ss://$userInfo@$host:$port$fragment';
+    return 'ss://$userInfo@$host:$port'
+        '${_query(<String, String>{if (fm.isNotEmpty) 'fm': fm})}$fragment';
   }
   if (protocol == 'hysteria') {
     final Map<String, dynamic> hy = _map(stream['hysteriaSettings']);
     final Map<String, dynamic> tls = _map(stream['tlsSettings']);
-    final Map<String, dynamic> mask = switch (stream['udpmasks']) {
-      final List<dynamic> m when m.isNotEmpty => _map(m.first),
-      _ => const <String, dynamic>{},
-    };
     final Map<String, String> query = <String, String>{
       if (_s(tls['serverName']).isNotEmpty) 'sni': _s(tls['serverName']),
       if (tls['allowInsecure'] == true) 'insecure': '1',
-      if (mask.isNotEmpty) 'obfs': _s(mask['type']),
-      if (mask.isNotEmpty)
-        'obfs-password': _s(_map(mask['settings'])['password']),
+      if (fm.isNotEmpty) 'fm': fm,
     };
     return 'hysteria2://${Uri.encodeComponent(_s(hy['auth']))}@$host:$port'
         '${_query(query)}$fragment';
@@ -127,6 +130,9 @@ String? _linkFor(Map<String, dynamic> outbound, String remarks) {
   final Map<String, String> query = _streamQuery(stream);
   if (query.isEmpty) {
     return null;
+  }
+  if (fm.isNotEmpty) {
+    query['fm'] = fm;
   }
   // Only a VMess link carries the HTTP disguise; dropped, the outbound
   // would reach a server that expects it.
@@ -160,6 +166,7 @@ String? _linkFor(Map<String, dynamic> outbound, String remarks) {
         'sni': query['sni'] ?? '',
         'fp': query['fp'] ?? '',
         if (query['allowInsecure'] == '1') 'allowInsecure': '1',
+        if (fm.isNotEmpty) 'fm': fm,
       };
       return 'vmess://${base64.encode(utf8.encode(jsonEncode(fields)))}';
   }
