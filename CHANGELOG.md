@@ -13,6 +13,16 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   and Settings open on tiles that show each value. Liquid glass with the violet accent is the
   default; the other looks and accents stay as choices. Language sits on the first Settings page,
   and the Paste hint in Your links names Xray JSON.
+- Android DNS tunnel:
+  - The full resolver scan checks the network your traffic actually leaves on. A joined
+    Wi-Fi with no working internet no longer counts as Wi-Fi, so the scan doesn't run on
+    mobile data by mistake.
+  - A resolver the engine reports twice counts once, so the progress count never passes
+    the total.
+  - A failed read of the address list is tried again instead of being kept until restart.
+  - The address-list reader refuses damaged data, and addresses and ports are parsed
+    strictly.
+  - A stopped scan's engine process is waited for and cleaned up.
 - Your links reads Xray JSON configs too: paste a config, a list of configs or bare outbounds,
   or add a subscription that serves them. Each proxy outbound becomes a link and passes the same
   checks as a pasted link; an outbound chained through another one is left out.
