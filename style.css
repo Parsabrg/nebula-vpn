@@ -158,7 +158,6 @@ a.tile h3::after, .more::after { transition: transform .2s ease; }
 .cols p { margin: 0; color: var(--faint); font-size: 15px; max-width: 18rem; }
 .cols a { display: block; color: var(--muted); text-decoration: none; font-size: 15px; padding: 4px 0; }
 .cols a:hover { color: var(--ink); }
-.fine { margin: 36px 0 0; color: var(--faint); font-size: 14px; }
 
 @media (max-width: 900px) {
   .hero, .split { grid-template-columns: 1fr; }
