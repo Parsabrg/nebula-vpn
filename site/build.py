@@ -264,7 +264,6 @@ def layout(page: Page) -> str:
     <div><b>Project</b><a href="{REPO}">Source code</a><a href="{REPO}/releases">Releases</a><a href="{REPO}/blob/main/CHANGELOG.md">Changelog</a><a href="{REPO}/blob/main/SECURITY.md">Security</a></div>
     <div><b>Legal</b><a href="{BASE}privacy.html">Privacy policy</a><a href="{BASE}terms.html">Terms of use</a><a href="{REPO}/blob/main/LICENSE">License (GPL-3.0)</a></div>
   </div>
-  <p class="fine">Not affiliated with Slack's or Defined Networking's Nebula overlay network.</p>
 </footer>
 </body>
 </html>

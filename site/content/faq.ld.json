@@ -4,14 +4,6 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Is Nebula VPN the same as Slack's Nebula?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "No. Slack's Nebula (by Defined Networking) is an overlay network for connecting servers. Nebula VPN is an unrelated, free, open-source VPN for getting past censorship, with Android, Windows and Linux apps."
-      }
-    },
-    {
-      "@type": "Question",
       "name": "Is Nebula VPN free?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -31,7 +23,7 @@
       "name": "Is there an iPhone app?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Not yet. Make a subscription link in the app and add it to Streisand, V2Box, Hiddify or FoXray on the iPhone or iPad."
+        "text": "Not yet. Make a subscription link in the app and add it to any Xray-compatible app on the iPhone or iPad."
       }
     },
     {
