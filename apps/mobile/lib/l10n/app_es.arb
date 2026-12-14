@@ -391,7 +391,7 @@
   "freeIntro": "Estás usando Nebula sin un servidor propio. Las conexiones vienen de la suscripción gratuita con la que empieza la app y de los enlaces que añadas. No hay cuenta y no se guarda nada sobre ti. Los servidores públicos aparecen y desaparecen: pruébalos y elige uno que funcione.",
   "freeNoRelays": "Esta aplicación vino sin relé. Añade el tuyo abajo.",
   "freeRelayYours": "añadido por ti",
-  "freeAddIntro": "Añade el tuyo: pega un enlace vless://, vmess://, trojan://, ss:// o hysteria2:// de confianza. El tuyo no se comparte con nadie.",
+  "freeAddIntro": "Añade el tuyo: pega un enlace vless://, vmess://, trojan://, ss:// o hysteria2:// de confianza, o una configuración JSON de Xray. El tuyo no se comparte con nadie.",
   "freeAdd": "Añadir",
   "freeAddInvalid": "Este enlace no se puede usar. Nebula lee enlaces vless:// (TLS o REALITY), vmess://, trojan://, ss:// y hysteria2://, y rechaza los que desactivan la verificación del certificado o necesitan un plugin.",
   "freeRemove": "Quitar",

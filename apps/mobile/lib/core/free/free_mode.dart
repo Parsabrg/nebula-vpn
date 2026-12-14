@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../servers/profile_link.dart';
 import '../servers/server_repository.dart';
+import '../servers/xray_json.dart';
 import '../storage/device_id_store.dart';
 import '../storage/storage_providers.dart';
 import '../xray/xray_config.dart';
@@ -246,8 +247,13 @@ class FreeProfilesNotifier extends AsyncNotifier<List<FreeProfile>> {
   /// cannot read among others are left out. One already listed is left as
   /// it was.
   Future<bool> add(String pasted) async {
+    // An Xray JSON config, as v2rayN and v2rayNG export one, is kept as the
+    // links its outbounds amount to.
     final List<String> wanted = <String>[
-      for (final String part in pasted.split(RegExp(r'\s+')))
+      for (final String part
+          in looksLikeXrayJson(pasted)
+              ? linksFromXrayJson(pasted)
+              : pasted.split(RegExp(r'\s+')))
         if (part.isNotEmpty && parseLink(part) != null) part,
     ];
     if (wanted.isEmpty) {
