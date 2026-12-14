@@ -6,7 +6,6 @@ import '../../core/format/bytes.dart';
 import '../../core/platform/secure_screen.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/theme/color_tokens.dart';
-import '../../core/theme/new_layout.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -45,13 +44,11 @@ class ConnectionDetailsScreen extends ConsumerWidget {
     return NebulaPage(
       title: AppText.of(context).connectionDetails,
       // The configuration opens from the top-right icon (mock-up).
-      trailing: kNewLayout
-          ? IconButton(
-              tooltip: AppText.of(context).rowConfiguration,
-              icon: const Icon(Icons.description_outlined),
-              onPressed: () => openConfiguration(context),
-            )
-          : null,
+      trailing: IconButton(
+        tooltip: AppText.of(context).rowConfiguration,
+        icon: const Icon(Icons.description_outlined),
+        onPressed: () => openConfiguration(context),
+      ),
       children: <Widget>[
         ConnectionDetailsBody(
           state: state,
@@ -132,27 +129,18 @@ class ConnectionDetailsBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (kNewLayout && state.selectedServer != null) ...<Widget>[
+        if (state.selectedServer != null) ...<Widget>[
           const SizedBox(height: 16),
           _PlaceCard(state: state, protocol: protocol),
         ],
         const SizedBox(height: 16),
-        if (kNewLayout && state.selectedServer != null)
+        if (state.selectedServer != null)
           _Tiles(state: state, traffic: up ? traffic : null)
         else
           NebulaStatsGrid(stats: stats),
         const SizedBox(height: 16),
         NebulaRowGroup(
           children: <Widget>[
-            if (!kNewLayout)
-              NebulaRow(
-                title: text.rowServer,
-                trailing: NebulaRowTrailing.value(
-                  context,
-                  placeTitle(context, state) ?? '—',
-                  mono: false,
-                ),
-              ),
             if (exit?.address != null)
               NebulaRow(
                 title: text.warpExitNow,
@@ -181,15 +169,6 @@ class ConnectionDetailsBody extends StatelessWidget {
                   ],
                 ),
               ),
-            if (!kNewLayout)
-              NebulaRow(
-                title: text.rowProtocol,
-                trailing: NebulaRowTrailing.value(
-                  context,
-                  protocol,
-                  mono: false,
-                ),
-              ),
             if (resolvers != null && resolvers.isNotEmpty)
               NebulaRow(
                 title: text.rowDnsResolvers,
@@ -211,13 +190,6 @@ class ConnectionDetailsBody extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-            if (!kNewLayout)
-              NebulaRow(
-                icon: Icons.description_outlined,
-                title: text.rowConfiguration,
-                trailing: NebulaRowTrailing.valueChevron(context, text.view),
-                onTap: () => openConfiguration(context),
               ),
           ],
         ),

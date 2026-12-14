@@ -9,7 +9,6 @@ import '../../core/network/error_copy.dart';
 import '../../core/settings/locale_controller.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
-import '../../core/theme/new_layout.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_surface.dart';
@@ -45,20 +44,18 @@ class _Frame extends StatelessWidget {
   Widget build(BuildContext context) => NebulaPage(
     title: title,
     footer: action,
-    children: kNewLayout
-        ? <Widget>[
-            const SizedBox(height: 12),
-            // The new layout: the form as one card of the material.
-            NebulaPanel(
-              radius: context.palette.radiusLg,
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: fields,
-              ),
-            ),
-          ]
-        : fields,
+    children: <Widget>[
+      const SizedBox(height: 12),
+      // The new layout: the form as one card of the material.
+      NebulaPanel(
+        radius: context.palette.radiusLg,
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: fields,
+        ),
+      ),
+    ],
   );
 }
 

@@ -13,7 +13,6 @@ import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
-import '../../core/theme/new_layout.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/country_flag.dart';
@@ -119,7 +118,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       ],
     );
 
-    if (kNewLayout && _hasServerRow(view)) {
+    if (_hasServerRow(view)) {
       return Scaffold(
         backgroundColor: p.bg,
         body: SafeArea(
@@ -388,9 +387,7 @@ class ConnectStateBlock extends StatelessWidget {
           ConnectView.loading => null,
         };
 
-    if (kNewLayout &&
-        view != ConnectView.unreachable &&
-        view != ConnectView.noServers) {
+    if (view != ConnectView.unreachable && view != ConnectView.noServers) {
       // What a tap does, in the ring, where the plain state has nothing
       // else to say: "9:30 · tap to disconnect", "tap to connect".
       final bool plain =
@@ -620,7 +617,7 @@ class ConnectServerRow extends ConsumerWidget {
     // ("exits in Finland · via Psiphon"), with that country's flag.
     final bool warp = state.selectedServer?.code == kWarpServerCode;
     // Read only for WARP: the settings live in storage.
-    final WarpSettings? warpSettings = kNewLayout && warp
+    final WarpSettings? warpSettings = warp
         ? ref.watch(advancedSettingsControllerProvider.select((a) => a.warp))
         : null;
     final String? psiphonExit = warpSettings?.leaveOutsideIran ?? false
@@ -636,7 +633,7 @@ class ConnectServerRow extends ConsumerWidget {
         NebulaRow(
           leading: fastest
               ? Icon(Icons.bolt, size: 24, color: p.blueText)
-              : kNewLayout && warp
+              : warp
               ? Icon(Icons.cloud_outlined, size: 24, color: p.blueText)
               : place == null
               ? Icon(Icons.public, size: 24, color: p.textMuted)
@@ -644,7 +641,7 @@ class ConnectServerRow extends ConsumerWidget {
           title: fastest
               ? text.serversFastest
               // The mock-up's card: the country, and the way in under it.
-              : kNewLayout && viaName != null
+              : viaName != null
               ? exitName ?? place ?? text.chooseLocation
               : place ?? text.chooseLocation,
           // "Try another server" is what the error says when none of a
@@ -660,18 +657,16 @@ class ConnectServerRow extends ConsumerWidget {
               ? null
               : <String>[
                   ?warpNote,
-                  if (kNewLayout && viaName != null) text.placeVia(viaName),
+                  if (viaName != null) text.placeVia(viaName),
                   // New layout: the protocol in use is on the line under
                   // the ring, so here only a chosen one, not Automatic.
-                  if (!kNewLayout || (!live && profile != automaticProfileCode))
-                    protocol,
+                  if (!live && profile != automaticProfileCode) protocol,
                   if (live && state.stall == null)
                     ...traitLabels(text, state.traits),
                 ].join(' · '),
           trailing: !tappable
               ? null
-              : kNewLayout
-              ? Row(
+              : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     if (psiphonExit != null) ...<Widget>[
@@ -680,8 +675,7 @@ class ConnectServerRow extends ConsumerWidget {
                     ],
                     Icon(Icons.chevron_right, color: p.textMuted),
                   ],
-                )
-              : NebulaRowTrailing.valueChevron(context, text.change),
+                ),
           onTap: tappable
               ? () => Navigator.of(context).push(
                   MaterialPageRoute<void>(

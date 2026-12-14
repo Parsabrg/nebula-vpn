@@ -9,7 +9,6 @@ import '../../core/format/dates.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/theme/color_tokens.dart';
-import '../../core/theme/new_layout.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -67,7 +66,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
       title: text.tabDevices,
       showBack: false,
       // The new layout's count beside the title, as on the mock-up.
-      trailing: kNewLayout && account != null
+      trailing: account != null
           ? NebulaPanel(
               radius: 999,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -91,7 +90,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
 
   List<Widget> _body(BuildContext context, AccountState state) {
     final AppText text = AppText.of(context);
-    final NebulaPalette palette = context.palette;
 
     switch (state.loadStatus) {
       case AccountLoadStatus.loading:
@@ -121,57 +119,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
 
       case AccountLoadStatus.loaded:
         final AccountSummary account = state.account!;
-        if (kNewLayout) {
-          return _newBody(context, state, account);
-        }
-        return <Widget>[
-          NebulaLedeMeter(
-            label: text.devicesOfLimit(
-              account.devicesInUse,
-              account.deviceLimit,
-            ),
-            value: '${account.devicesInUse} / ${account.deviceLimit}',
-            fraction: account.deviceLimit <= 0
-                ? 0
-                : account.devicesInUse / account.deviceLimit,
-          ),
-          NebulaSectionLabel(text.devicesSignedIn),
-          NebulaRowGroup(
-            children: <Widget>[
-              for (final AccountDevice device in state.devices)
-                NebulaRow(
-                  icon: _platformIcon(device.platform),
-                  title: device.name,
-                  subtitle: _meta(
-                    context,
-                    text,
-                    device,
-                    ref.watch(deviceServersProvider).value ??
-                        const <AvailableServer>[],
-                  ),
-                  onTap: () => _renameDevice(context, ref, device),
-                  // The current device has no Revoke: revoking the device
-                  // you are holding would drop your own tunnel, and the
-                  // server refuses it anyway.
-                  trailing: device.isCurrent
-                      ? NebulaRowTrailing.badge(
-                          context,
-                          text.deviceThisDeviceBadge,
-                        )
-                      : _RevokeAction(
-                          device: device,
-                          busy: state.revokingDeviceId == device.id,
-                        ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '${text.devicesRenameHint} ${text.revokeFootnote}',
-            style: TextStyle(fontSize: 12, color: palette.textMuted),
-          ),
-          const SizedBox(height: 8),
-        ];
+        return _newBody(context, state, account);
     }
   }
 
@@ -361,34 +309,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
     ];
   }
 
-  /// `this device · tunnelling` or `peer on de-fra-1 · registered 2 Sep`.
-  ///
-  /// Says what the server actually reports. A device with no live credential
-  /// says so rather than being described as connected somewhere.
-  static String _meta(
-    BuildContext context,
-    AppText text,
-    AccountDevice device,
-    List<AvailableServer> servers,
-  ) {
-    final List<String> places = devicePlaces(
-      device.serverCodes,
-      servers,
-      text,
-      Localizations.localeOf(context).languageCode,
-    );
-    final String where = places.isEmpty
-        ? text.deviceNoPeer
-        : text.devicePeerOn(places.join(', '));
-    if (device.isCurrent) {
-      return text.deviceThisDevice(where);
-    }
-    return text.deviceRegistered(
-      where,
-      formatShortDate(context, device.registeredAt),
-    );
-  }
-
   static IconData _platformIcon(String platform) {
     switch (platform) {
       case 'android':
@@ -400,53 +320,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
       default:
         return Icons.devices_other;
     }
-  }
-}
-
-class _RevokeAction extends ConsumerWidget {
-  const _RevokeAction({required this.device, required this.busy});
-
-  final AccountDevice device;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (busy) {
-      return SizedBox(
-        width: 44,
-        height: 44,
-        child: Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: context.palette.textMuted,
-            ),
-          ),
-        ),
-      );
-    }
-    final AppText text = AppText.of(context);
-    return NebulaButton.rowAction(
-      label: text.revoke,
-      danger: true,
-      onPressed: () async {
-        final bool confirmed = await showNebulaConfirm(
-          context,
-          title: text.revokeDeviceQuestion(device.name),
-          body: text.revokeDeviceBody,
-          action: text.revoke,
-          cancel: text.cancel,
-          destructive: true,
-        );
-        if (confirmed) {
-          await ref
-              .read(accountControllerProvider.notifier)
-              .revokeDevice(device.id);
-        }
-      },
-    );
   }
 }
 

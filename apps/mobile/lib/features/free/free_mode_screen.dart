@@ -9,7 +9,6 @@ import '../../core/free/free_mode.dart';
 import '../../core/free/subscriptions.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/theme/color_tokens.dart';
-import '../../core/theme/new_layout.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -405,7 +404,7 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
       children: <Widget>[
         const SizedBox(height: 8),
         // The new layout drops the paragraphs: the fields say what they take.
-        if (!kNewLayout || !widget.ownLinks)
+        if (!widget.ownLinks)
           Text(
             widget.ownLinks ? text.ownLinksIntro : text.freeIntro,
             style: intro(),
@@ -424,114 +423,9 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
             ],
           ),
         ],
-        if (kNewLayout) ...<Widget>[
+        ...<Widget>[
           if (!widget.ownLinks) NebulaSectionLabel(text.ownLinksTitle),
           ..._newLinks(text, profiles, subscriptions),
-        ] else ...<Widget>[
-          NebulaSectionLabel(text.ownLinksTitle),
-          if (!widget.ownLinks && profiles.isEmpty && subscriptions.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                text.freeNoRelays,
-                style: intro().copyWith(color: palette.amberText),
-              ),
-            ),
-          if (profiles.isNotEmpty) ...<Widget>[
-            NebulaRowGroup(
-              children: <Widget>[
-                for (final FreeProfile profile in profiles)
-                  NebulaRow(
-                    title: profile.name,
-                    subtitle: text.freeRelayYours,
-                    trailing: _IconAction(
-                      icon: Icons.close,
-                      tooltip: text.freeRemove,
-                      onPressed: () => _remove(profile),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
-          if (!kNewLayout) ...<Widget>[
-            Text(text.freeAddIntro, style: intro()),
-            const SizedBox(height: 12),
-          ],
-          NebulaField(
-            label: text.freeLinkLabel,
-            controller: _field,
-            hint: 'vless:// trojan:// ss:// hysteria2://',
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            mono: true,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _add(),
-            errorText: _invalid ? text.freeAddInvalid : null,
-            addLabel: text.freeAdd,
-            onAdd: _add,
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              Expanded(child: NebulaSectionLabel(text.freeSubscriptions)),
-              if (subscriptions.isNotEmpty)
-                NebulaButton.text(
-                  label: text.freeSubscriptionsRefresh,
-                  busy: _refreshing,
-                  onPressed: () => _refreshSubscriptions(force: true),
-                ),
-            ],
-          ),
-          if (!kNewLayout) ...<Widget>[
-            Text(text.freeSubscriptionsIntro, style: intro()),
-            const SizedBox(height: 12),
-          ],
-          if (subscriptions.isNotEmpty) ...<Widget>[
-            NebulaRowGroup(
-              children: <Widget>[
-                for (final Subscription subscription in subscriptions)
-                  NebulaRow(
-                    title: subscription.name,
-                    subtitle: _subscriptionStatus(text, subscription),
-                    subtitleColor: subscription.failure == null
-                        ? null
-                        : palette.amberText,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        _IconAction(
-                          icon: Icons.edit_outlined,
-                          tooltip: text.subscriptionRename,
-                          onPressed: () => _renameSubscription(subscription),
-                        ),
-                        _IconAction(
-                          icon: Icons.close,
-                          tooltip: text.freeRemove,
-                          onPressed: () => _removeSubscription(subscription),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          NebulaField(
-            label: text.freeSubscriptionAddress,
-            controller: _subscriptionField,
-            hint: 'https://',
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            mono: true,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _addSubscription(),
-            errorText: _subscriptionInvalid
-                ? text.freeSubscriptionInvalid
-                : null,
-            addLabel: text.freeAdd,
-            onAdd: _refreshing ? null : _addSubscription,
-          ),
         ],
         if (!widget.ownLinks) ...<Widget>[
           const SizedBox(height: 24),

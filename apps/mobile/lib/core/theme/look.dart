@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'new_layout.dart';
-
 /// The four looks of the redesign (nebula-redesign/DESIGN_SPEC.md §1): one
 /// app, one set of widgets, four sets of token values. A look changes
 /// surfaces, corner radii and the voice of headings, never layout or copy.
@@ -95,9 +93,5 @@ class AppearanceChoice {
 
 // The new layout's mock-ups are drawn in Liquid glass with the violet accent;
 // a fresh install of it starts there. Any choice made in Appearance stays.
-const NebulaLook _defaultLook = kNewLayout
-    ? NebulaLook.glass
-    : NebulaLook.minimal;
-const NebulaAccent _defaultAccent = kNewLayout
-    ? NebulaAccent.violet
-    : NebulaAccent.lime;
+const NebulaLook _defaultLook = NebulaLook.glass;
+const NebulaAccent _defaultAccent = NebulaAccent.violet;

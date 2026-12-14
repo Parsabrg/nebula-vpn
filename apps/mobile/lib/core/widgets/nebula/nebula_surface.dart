@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/color_tokens.dart';
 import '../../theme/look.dart';
-import '../../theme/new_layout.dart';
 
 /// White light on dark glass, a deeper film on light glass.
 Color _sheen(NebulaPalette p, double alpha) => p.isDark
@@ -83,7 +82,7 @@ class NebulaPanel extends StatelessWidget {
           child: inner,
         );
       case NebulaLook.glass:
-        final bool sheen = kNewLayout && !p.solidPanels && color == null;
+        final bool sheen = !p.solidPanels && color == null;
         final BoxDecoration decoration = BoxDecoration(
           // Never with the gradient: Flutter paints a gradient through a
           // paint of this colour, so a 7% fill multiplied a 15% sheen down to
@@ -109,16 +108,14 @@ class NebulaPanel extends StatelessWidget {
           border: Border.all(
             color: p.solidPanels
                 ? p.panelEdge
-                : kNewLayout
-                ? (p.isDark ? _sheen(p, 0.10) : const Color(0x1A101014))
-                : p.film,
+                : (p.isDark ? _sheen(p, 0.10) : const Color(0x1A101014)),
           ),
           boxShadow: p.solidPanels
               ? null
               : <BoxShadow>[
                   // The mock-up's lift: a deep, tight shadow that sets the
                   // pane off the ground (0 18px 44px -14px).
-                  if (kNewLayout && p.isDark)
+                  if (p.isDark)
                     const BoxShadow(
                       color: Color(0x9E000000),
                       blurRadius: 44,

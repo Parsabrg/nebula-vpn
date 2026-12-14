@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/color_tokens.dart';
 import '../../theme/look.dart';
-import '../../theme/new_layout.dart';
 import '../nebula/nebula_controls.dart';
 import '../nebula/nebula_nav.dart';
 import '../nebula/nebula_page.dart';
@@ -91,7 +90,7 @@ class AuthScaffold extends StatelessWidget {
                   child: NebulaBackButton(),
                 ),
               )
-            else if (kNewLayout)
+            else
               Padding(
                 padding: EdgeInsets.only(
                   left: pad.left,
@@ -102,9 +101,7 @@ class AuthScaffold extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: NebulaBrand(),
                 ),
-              )
-            else
-              SizedBox(height: nebulaCompact(context) ? 32 : 64),
+              ),
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(horizontal: pad.left),
@@ -122,18 +119,14 @@ class AuthScaffold extends StatelessWidget {
                         child: Text(
                           title,
                           style: TextStyle(
-                            fontSize: kNewLayout
-                                ? (compact ? 28 : 32)
-                                : (compact ? 34 : 40),
-                            height: kNewLayout
-                                ? 1.15
-                                : (compact ? 40 / 34 : 46 / 40),
+                            fontSize: (compact ? 28 : 32),
+                            height: 1.15,
                             fontWeight:
                                 palette.look == NebulaLook.glass ||
                                     palette.look == NebulaLook.soft
                                 ? FontWeight.w600
                                 : FontWeight.w500,
-                            letterSpacing: kNewLayout ? -0.8 : -1.4,
+                            letterSpacing: -0.8,
                             color: palette.textPrimary,
                           ),
                         ),
@@ -156,7 +149,7 @@ class AuthScaffold extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (kNewLayout && fields.isNotEmpty) ...<Widget>[
+                    if (fields.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 20),
                       // The new layout: the form as one card of the material.
                       NebulaPanel(

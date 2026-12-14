@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/color_tokens.dart';
-import '../../core/theme/new_layout.dart';
 import '../../core/updates/update_check.dart';
 import '../../core/updates/update_install.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
@@ -197,18 +196,16 @@ class _UpdateDownloadPageState extends State<UpdateDownloadPage> {
                     height: 220,
                     // The new layout: the ring on a disc of the material,
                     // as the power control on Connect.
-                    decoration: kNewLayout
-                        ? BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: p.surface,
-                            boxShadow: <BoxShadow>[
-                              BoxShadow(
-                                color: p.blue.withValues(alpha: 0.25),
-                                blurRadius: 48,
-                              ),
-                            ],
-                          )
-                        : null,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: p.surface,
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: p.blue.withValues(alpha: 0.25),
+                          blurRadius: 48,
+                        ),
+                      ],
+                    ),
                     child: Stack(
                       fit: StackFit.expand,
                       children: <Widget>[
