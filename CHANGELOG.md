@@ -206,6 +206,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- The weekly history prune no longer times out. Deleting an old agent operation made
+  PostgreSQL scan every reconciliation record for a reference to it. The column now has an
+  index, built without locking the table.
 - The DNS tunnel has three engines: CottenDNS, StormDNS and Soar. Each has its own name and
   key. A router (CottenRouter) on port 53 passes each query unchanged to the engine that owns
   the name. The engines listen on loopback and reach only the VLESS Encryption inbound. Soar
