@@ -13,20 +13,18 @@ import 'package:nebula_mobile/core/xray/xray_config.dart';
 /// present, and the TUN inbound sniffs so that rule can match.
 void main() {
   test('a rendered config gives the desktop TUN its sniffing', () {
-    final Map<String, dynamic> rendered =
-        jsonDecode(
-              renderXrayClientConfigJson(
-                parseLink(
-                  'vless://11111111-2222-3333-4444-555555555555@1.2.3.4:443'
-                  '?type=ws&security=tls&sni=a.example&path=%2Fw',
-                )!.client,
-                localProxy: const LocalProxy(port: 1, username: 'u', password: 'p'),
-                settings: AdvancedSettings.defaults.copyWith(
-                  bypassDomains: <String>['example.ir'],
-                ),
-              ),
-            )
-            as Map<String, dynamic>;
+    final Map<String, dynamic> rendered = jsonDecode(
+      renderXrayClientConfigJson(
+        parseLink(
+          'vless://11111111-2222-3333-4444-555555555555@1.2.3.4:443'
+          '?type=ws&security=tls&sni=a.example&path=%2Fw',
+        )!.client,
+        localProxy: const LocalProxy(port: 1, username: 'u', password: 'p'),
+        settings: AdvancedSettings.defaults.copyWith(
+          bypassDomains: <String>['example.ir'],
+        ),
+      ),
+    ) as Map<String, dynamic>;
     expect(jsonEncode(rendered['routing']), contains('example.ir'));
     for (final Map<String, dynamic> tun in <Map<String, dynamic>>[
       windowsXrayTunConfig(rendered),

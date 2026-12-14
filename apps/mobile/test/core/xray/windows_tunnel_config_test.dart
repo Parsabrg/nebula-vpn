@@ -240,10 +240,14 @@ tls:
     Map<String, dynamic> inbound(Map<String, dynamic> tun) =>
         (tun['inbounds'] as List<dynamic>).single as Map<String, dynamic>;
     expect(inbound(windowsXrayTunConfig(source))['sniffing'], sniffing);
-    expect(inbound(linuxXrayTunConfig(source, <String>['9.9.9.9']))['sniffing'],
-        sniffing);
     expect(
-      inbound(windowsXrayTunConfig(<String, dynamic>{...source}..remove('inbounds'))),
+      inbound(linuxXrayTunConfig(source, <String>['9.9.9.9']))['sniffing'],
+      sniffing,
+    );
+    expect(
+      inbound(
+        windowsXrayTunConfig(<String, dynamic>{...source}..remove('inbounds')),
+      ),
       isNot(contains('sniffing')),
     );
   });
