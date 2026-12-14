@@ -2868,6 +2868,36 @@ void _selectionMemoryTests() {
       expect(state.sanctionsOnly, isTrue);
     });
 
+    test('"Allow local network" while connected reconnects to apply it', () async {
+      // It lives with the protection settings, which nothing listened to:
+      // switched while connected, it did nothing until the next connect.
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      harness.repository.servers = <AvailableServer>[_xrayOnlyServer];
+      await harness.container.read(devicesControllerProvider.notifier).load();
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      notifier.selectServer('ams-2');
+      notifier.selectProfile('vless-xhttp-tls');
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      await notifier.connect(_deviceId);
+
+      await harness.container
+          .read(protectionControllerProvider.notifier)
+          .setBypassLocalNetwork(enabled: true);
+      for (int i = 0; i < 40 && harness.xrayTunnel.connectCalls < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+
+      expect(harness.xrayTunnel.connectCalls, 2);
+      expect(harness.xrayTunnel.lastRoutes, isNot(contains('0.0.0.0/0')));
+      expect(
+        harness.container.read(devicesControllerProvider).isConnected,
+        isTrue,
+      );
+    });
+
     test('picking another protocol while connected moves to it', () async {
       // It was only stored: the old protocol kept running until the person
       // disconnected and connected again.
@@ -3168,9 +3198,10 @@ void _connectOnLaunchTests() {
       harness.container,
       harness.repository,
     );
-    await harness.protection.write(
-      ProtectionPreferences.defaults.copyWith(connectOnLaunch: false),
-    );
+    // Through the controller, as the Settings switch does.
+    await harness.container
+        .read(protectionControllerProvider.notifier)
+        .setConnectOnLaunch(enabled: false);
 
     await notifier.connectOnLaunchIfWanted(_deviceId);
 

@@ -1,3 +1,5 @@
+import 'windows_tunnel_config.dart' show tunSniffing;
+
 /// The firewall mark Xray puts on its own connections on Linux, and the
 /// routing table the tunnel's default route lives in.
 ///
@@ -44,6 +46,8 @@ Map<String, dynamic> linuxXrayTunConfig(
           'name': linuxTunnelInterface,
           'mtu': 1500,
         },
+        if (tunSniffing(config) case final Object sniffing)
+          'sniffing': sniffing,
       },
     ],
     'outbounds': <dynamic>[
