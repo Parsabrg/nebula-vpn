@@ -84,6 +84,20 @@ DevicesState _state({
             transportSecurity: 'tls',
             adBlock: false,
           ),
+    // A WireGuard tunnel has its peer behind it, as every tunnel has a
+    // credential.
+    peer: tunnel && transport == null
+        ? const WireGuardPeerResult(
+            peerId: 'peer-1',
+            assignedAddress: '10.77.0.2',
+            serverPublicKey: 'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS=',
+            listenPort: 51820,
+            publicEndpoint: 'ams-1.example.test:51820',
+            clientDns: '10.77.0.1',
+            clientAllowedIps: '0.0.0.0/0,::/0',
+            persistentKeepaliveSeconds: 25,
+          )
+        : null,
   );
 }
 

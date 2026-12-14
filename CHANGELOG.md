@@ -8,6 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- A connection that had stalled no longer hands "Reconnecting" to the next one: the stall ended
+  with its tunnel only when a later check passed, so a new connection could open on that word.
+  Off is now one definition in the app, and every change of the connection state is checked
+  against rules no state may break (a tunnel with no credential, a stall with no tunnel).
 - Windows and Linux: rules that match by website name now work: websites that skip the VPN,
   Iranian sites going direct, sanctioned services, and the ad block. The desktop tunnel did not
   read hostnames, so those rules matched nothing there. Switching "Allow local network" while

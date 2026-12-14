@@ -3716,6 +3716,42 @@ void _tunnelHonestyTests() {
     },
   );
 
+  test('a stall ends with its tunnel, not on the next one', () async {
+    bool carries = true;
+    final harness = _harness(
+      watchInterval: interval,
+      trafficInterval: interval,
+      trafficRecheck: interval,
+      deadWindow: const Duration(hours: 1),
+      tunnelCarries: (_, {bool slow = false}) async => carries,
+    );
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await xraySelected(
+      harness.container,
+      harness.repository,
+    );
+    harness.xrayTunnel.sharedVpn = harness.tunnel;
+    await notifier.connect(_deviceId);
+    carries = false;
+    await Future<void>.delayed(interval * 10);
+    expect(
+      harness.container.read(devicesControllerProvider).stall,
+      TunnelStall.recovering,
+    );
+
+    await notifier.disconnect(_deviceId);
+    expect(harness.container.read(devicesControllerProvider).stall, isNull);
+
+    // Connected again, before any check has run on the new tunnel.
+    carries = true;
+    await notifier.connect(_deviceId);
+    final DevicesState state = harness.container.read(
+      devicesControllerProvider,
+    );
+    expect(state.tunnelEstablished, isTrue);
+    expect(state.stall, isNull);
+  });
+
   test('with no network at all, a tunnel is not ended', () async {
     // Wi-Fi and mobile data both gone: not the protocol's fault. It waits,
     // and the minute starts again once a network is back.
