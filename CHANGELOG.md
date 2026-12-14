@@ -8,6 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Windows and Linux: rules that match by website name now work: websites that skip the VPN,
+  Iranian sites going direct, sanctioned services, and the ad block. The desktop tunnel did not
+  read hostnames, so those rules matched nothing there. Switching "Allow local network" while
+  connected now takes effect at once instead of at the next connect.
 - A new layout replaces the old one on every platform. Connect has a round power control, and a tap
   on a location in the server picker connects to it. Panels use sheen-and-edge glass, and Account
   and Settings open on tiles that show each value. Liquid glass with the violet accent is the

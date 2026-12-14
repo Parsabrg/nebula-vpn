@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/routing/tunnel_routes.dart';
+import 'package:nebula_mobile/core/xray/linux_tunnel_config.dart';
 import 'package:nebula_mobile/core/xray/windows_tunnel_config.dart';
 
 void main() {
@@ -217,6 +218,38 @@ tls:
       '1.1.1.1',
     ]);
     expect(jsonEncode(tun), isNot(contains('94.140.14.140')));
+  });
+
+  test('the TUN reads hostnames as the local inbound did', () {
+    // Without it, every domain rule matched nothing on the desktop.
+    const Map<String, dynamic> sniffing = <String, dynamic>{
+      'enabled': true,
+      'routeOnly': true,
+    };
+    final Map<String, dynamic> source = <String, dynamic>{
+      'dns': <String, dynamic>{
+        'servers': <String>['9.9.9.9'],
+      },
+      'inbounds': <Map<String, dynamic>>[
+        <String, dynamic>{'tag': 'socks-in', 'sniffing': sniffing},
+      ],
+      'outbounds': <Map<String, dynamic>>[
+        <String, dynamic>{'tag': 'proxy', 'protocol': 'vless'},
+      ],
+    };
+    Map<String, dynamic> inbound(Map<String, dynamic> tun) =>
+        (tun['inbounds'] as List<dynamic>).single as Map<String, dynamic>;
+    expect(inbound(windowsXrayTunConfig(source))['sniffing'], sniffing);
+    expect(
+      inbound(linuxXrayTunConfig(source, <String>['9.9.9.9']))['sniffing'],
+      sniffing,
+    );
+    expect(
+      inbound(
+        windowsXrayTunConfig(<String, dynamic>{...source}..remove('inbounds')),
+      ),
+      isNot(contains('sniffing')),
+    );
   });
 
   test('"Allow local network" sends private addresses out directly', () {
