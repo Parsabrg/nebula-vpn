@@ -232,6 +232,7 @@ def layout(page: Page) -> str:
 <meta name="description" content="{html.escape(page.description)}">{canonical}{robots}{verify}
 <meta name="theme-color" content="#050508">
 <link rel="icon" type="image/png" href="{BASE}favicon.png">
+<link rel="preload" href="{BASE}fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{BASE}style.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nebula VPN">
