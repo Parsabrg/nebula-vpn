@@ -1,7 +1,7 @@
 # Nebula VPN
 
 **Nebula VPN** is a free, open-source, self-hosted VPN built for networks that
-filter and throttle, Iran's first. One server runs the control plane and the
+filter and throttle. One server runs the control plane and the
 VPN; the apps for Android, Windows and Linux connect to it with whichever
 protocol the network lets through (VLESS REALITY, XHTTP, Hysteria2, WireGuard,
 a DNS tunnel), and keep working when the server's own address is blocked.
@@ -27,7 +27,7 @@ record of what is done and how it was tested; the full target is in
   [free_sub](https://github.com/Parsabrg/free_sub) subscription (public
   configurations verified through Xray), plus any links and subscriptions the
   person adds (VLESS, REALITY, VMess, Trojan, Shadowsocks, Hysteria2).
-- **Routing:** sanctioned services (sites that block Iran) through the VPN
+- **Routing:** sanctioned services (sites that block your country) through the VPN
   and everything else direct, Iranian sites direct, local network direct.
   Switches apply to a live connection at once.
 - **Protection:** kill switch on Windows and Linux, Android's always-on VPN,
@@ -120,9 +120,10 @@ To check that every protocol the server offers carries traffic, run
 `sudo python3 infrastructure/check-protocols.py`: it connects through each one
 the way the app does and fetches a page.
 
-- **Server inside Iran:** PyPI's download host is unreachable there. The
-  installer notices and asks for an HTTP proxy for the build. Pick a domain
-  that is not filtered in Iran: DuckDNS names cannot get a certificate there.
+- **Server on a filtered network:** where PyPI's download host is unreachable,
+  the installer notices and asks for an HTTP proxy for the build. Pick a domain
+  that the network does not filter; some networks block DuckDNS, and its names
+  then cannot get a certificate.
 - **Backups:** kept encrypted in `/var/backups/nebula`. The installer shows
   the backup key once; keep it off the server. On a new server,
   `sudo ./install.sh --restore <backup file>` brings everything back: users,
