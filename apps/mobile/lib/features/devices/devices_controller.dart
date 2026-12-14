@@ -248,6 +248,15 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   void Function()? _stopResumeWatch;
 
   @override
+  bool updateShouldNotify(DevicesState previous, DevicesState next) {
+    assert(
+      next.brokenInvariant == null,
+      'DevicesState: ${next.brokenInvariant}',
+    );
+    return super.updateShouldNotify(previous, next);
+  }
+
+  @override
   DevicesState build() {
     _repository = ref.watch(serverRepositoryProvider);
     _keyStore = ref.watch(wireGuardKeyStoreProvider);

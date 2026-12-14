@@ -126,20 +126,9 @@ mixin _HealthChecks on _DevicesCore {
       return;
     }
     // A revoke inside disconnect may well be refused; off all the same.
-    state = state.copyWith(
+    state = state.withoutConnection(
       isSubmitting: false,
-      peer: () => null,
-      xrayClient: () => null,
-      connectedServerCode: () => null,
-      activeProtocolCode: () => null,
-      activeProfileCode: () => null,
-      tunnelEstablished: false,
-      tunnelEstablishedAt: () => null,
-      sanctionsOnly: false,
-      throughWarp: () => null,
-      traits: ConnectionTraits.none,
-      localProxy: () => null,
-      actionErrorMessage: () => reason,
+      actionErrorMessage: reason,
     );
   }
 
@@ -467,6 +456,7 @@ mixin _HealthChecks on _DevicesCore {
       tunnelEstablishedAt: () => null,
       sanctionsOnly: false,
       throughWarp: () => null,
+      stall: () => null,
       traits: ConnectionTraits.none,
       localProxy: () => null,
     );
@@ -479,15 +469,7 @@ mixin _HealthChecks on _DevicesCore {
       // The revoke did not go through -- offline, most likely. Off all the
       // same: nothing is tunnelling, and the client is revoked the next time
       // this device connects or the server prunes it.
-      state = state.copyWith(
-        isSubmitting: false,
-        peer: () => null,
-        xrayClient: () => null,
-        connectedServerCode: () => null,
-        activeProtocolCode: () => null,
-        activeProfileCode: () => null,
-        actionErrorMessage: () => null,
-      );
+      state = state.withoutConnection(isSubmitting: false);
     }
   }
 
