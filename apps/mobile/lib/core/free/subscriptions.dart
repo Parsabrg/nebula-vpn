@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../servers/profile_link.dart';
+import '../servers/xray_json.dart';
 
 /// Subscriptions somebody added in free mode: an HTTPS address that serves a
 /// list of connection links, as v2rayNG and its kind read them. Only ones the
@@ -180,6 +181,10 @@ List<String> decodeSubscription(String body) {
   final String text = body.trim();
   if (text.isEmpty) {
     return const <String>[];
+  }
+  // Some providers serve Xray JSON configs rather than links.
+  if (looksLikeXrayJson(text)) {
+    return linksFromXrayJson(text);
   }
   if (text.contains('://')) {
     return <String>[

@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Your links reads Xray JSON configs too: paste a config, a list of configs or bare outbounds,
+  or add a subscription that serves them. Each proxy outbound becomes a link and passes the same
+  checks as a pasted link; an outbound chained through another one is left out.
 - Android: the DNS tunnel has two more engines, StormDNS and Soar, beside CottenDNS. The server
   picker groups them under one "DNS tunnel" row that you open to choose an engine. On a network
   where one engine fails, another may get through.

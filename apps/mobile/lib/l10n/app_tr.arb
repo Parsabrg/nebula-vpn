@@ -391,7 +391,7 @@
   "freeIntro": "Nebula'yı kendi sunucunuz olmadan kullanıyorsunuz. Bağlantılar uygulamanın başladığı ücretsiz abonelikten ve eklediğiniz bağlantılardan gelir. Hesap yoktur ve hakkınızda hiçbir şey tutulmaz. Herkese açık sunucular gelip gider: test edin ve çalışan birini seçin.",
   "freeNoRelays": "Bu uygulama aktarıcı olmadan geldi. Aşağıdan kendinizinkini ekleyin.",
   "freeRelayYours": "siz eklediniz",
-  "freeAddIntro": "Kendinizinkini ekleyin: güvendiğiniz bir vless://, vmess://, trojan://, ss:// veya hysteria2:// bağlantısı yapıştırın. Sizinki kimseyle paylaşılmaz.",
+  "freeAddIntro": "Kendinizinkini ekleyin: güvendiğiniz bir vless://, vmess://, trojan://, ss:// veya hysteria2:// bağlantısı ya da bir Xray JSON yapılandırması yapıştırın. Sizinki kimseyle paylaşılmaz.",
   "freeAdd": "Ekle",
   "freeAddInvalid": "Bu bağlantı kullanılamaz. Nebula vless:// (TLS veya REALITY), vmess://, trojan://, ss:// ve hysteria2:// bağlantılarını okur; sertifika denetimini kapatan veya eklenti gerektirenleri reddeder.",
   "freeRemove": "Kaldır",
