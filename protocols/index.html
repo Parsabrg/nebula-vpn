@@ -3,41 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VPN protocols for censored networks: REALITY, XHTTP, Hysteria2, DNS tunnel – Nebula VPN</title>
-<meta name="description" content="Which VPN protocols get through censorship in Iran and why: VLESS REALITY, XHTTP, gRPC, WebSocket, Hysteria2, Shadowsocks-2022, WireGuard and a DNS tunnel, as used by Nebula VPN.">
+<title>VPN protocols for censored networks – Nebula VPN</title>
+<meta name="description" content="Which VPN protocols get through censorship and why: VLESS REALITY, XHTTP, gRPC, WebSocket, Hysteria2, Shadowsocks-2022, WireGuard and a DNS tunnel.">
 <link rel="canonical" href="https://parsabrg.github.io/nebula-vpn/protocols/">
-<link rel="icon" type="image/png" href="../favicon.png">
-<meta property="og:type" content="article">
+<meta name="theme-color" content="#050508">
+<link rel="icon" type="image/png" href="/nebula-vpn/favicon.png">
+<link rel="preload" href="/nebula-vpn/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/nebula-vpn/style.css">
+<meta property="og:type" content="website">
 <meta property="og:site_name" content="Nebula VPN">
-<meta property="og:title" content="VPN protocols for censored networks: REALITY, XHTTP, Hysteria2, DNS tunnel – Nebula VPN">
-<meta property="og:description" content="Which VPN protocols get through censorship in Iran and why: VLESS REALITY, XHTTP, gRPC, WebSocket, Hysteria2, Shadowsocks-2022, WireGuard and a DNS tunnel, as used by Nebula VPN.">
+<meta property="og:title" content="VPN protocols for censored networks – Nebula VPN">
+<meta property="og:description" content="Which VPN protocols get through censorship and why: VLESS REALITY, XHTTP, gRPC, WebSocket, Hysteria2, Shadowsocks-2022, WireGuard and a DNS tunnel.">
 <meta property="og:url" content="https://parsabrg.github.io/nebula-vpn/protocols/">
-<meta property="og:image" content="https://parsabrg.github.io/nebula-vpn/icon.png">
-<link rel="stylesheet" href="../style.css">
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
-    {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Nebula VPN",
-      "item": "https://parsabrg.github.io/nebula-vpn/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "VPN protocols for censored networks: REALITY, XHTTP, Hysteria2, DNS tunnel",
-      "item": "https://parsabrg.github.io/nebula-vpn/protocols/"
-    }
-  ]
-}
-</script>
+<meta property="og:image" content="https://parsabrg.github.io/nebula-vpn/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nebula VPN app on a phone, connected">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Nebula VPN","item":"https://parsabrg.github.io/nebula-vpn/"},{"@type":"ListItem","position":2,"name":"VPN protocols for censored networks","item":"https://parsabrg.github.io/nebula-vpn/protocols/"}]}</script>
 </head>
 <body>
-<main>
-<nav><a href="../">Nebula VPN</a><a href="../install/">Install</a><a href="../server/">Run a server</a><a href="../protocols/">Protocols</a><a href="../faq/">FAQ</a><a href="https://github.com/Parsabrg/nebula-vpn">GitHub</a></nav>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <nav class="bar" aria-label="Main">
+    <a class="brand" href="/nebula-vpn/"><img src="/nebula-vpn/favicon.png" alt="" width="28" height="28">Nebula VPN</a>
+    <div class="menu"><a href="/nebula-vpn/install/">Install</a><a href="/nebula-vpn/server/">Run a server</a><a href="/nebula-vpn/protocols/" aria-current="page">Protocols</a><a href="/nebula-vpn/faq/">FAQ</a><a href="https://github.com/Parsabrg/nebula-vpn">GitHub</a></div>
+    <a class="button small primary" href="https://github.com/Parsabrg/nebula-vpn/releases/latest">Download</a>
+  </nav>
+</header>
+<main id="main">
+<article class="doc">
 <h1>Protocols in Nebula VPN</h1>
 <p class="lede">Filtered networks block different things on different days. Nebula VPN offers several
 protocols on one server, tests them on the network you are on, and shows which ones carry real data.</p>
@@ -60,7 +55,7 @@ the TCP protocols.</p>
 that leave them alone.</p>
 
 <h2>WireGuard</h2>
-<p>The simplest and fastest where it is allowed. Easy for filters to recognise, so in Iran it often is not.</p>
+<p>The simplest and fastest where it is allowed. Easy for filters to recognise, so on filtered networks it often is not.</p>
 
 <h2>DNS tunnel</h2>
 <p>The last resort, for shutdowns when only DNS gets through. It carries traffic inside DNS queries
@@ -71,7 +66,16 @@ resolvers on your network and keeps the ones that work.</p>
 <p>Automatic tries the protocols on your network and keeps a score per protocol and server. A
 connection is called Protected only after real data has moved through it, and a protocol that stops
 working is turned off with the reason shown, never swapped behind your back.</p>
-<footer>Nebula VPN is free and open source. Not affiliated with Slack's or Defined Networking's Nebula overlay network.</footer>
+</article>
 </main>
+<footer class="foot">
+  <div class="cols">
+    <div><b>Nebula VPN</b><p>A free, open-source VPN for networks that filter and throttle.</p></div>
+    <div><b>Use it</b><a href="/nebula-vpn/install/">Install</a><a href="/nebula-vpn/server/">Run a server</a><a href="/nebula-vpn/protocols/">Protocols</a><a href="/nebula-vpn/faq/">FAQ</a></div>
+    <div><b>Project</b><a href="https://github.com/Parsabrg/nebula-vpn">Source code</a><a href="https://github.com/Parsabrg/nebula-vpn/releases">Releases</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/SECURITY.md">Security</a></div>
+    <div><b>Legal</b><a href="/nebula-vpn/privacy.html">Privacy policy</a><a href="/nebula-vpn/terms.html">Terms of use</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/LICENSE">License (GPL-3.0)</a></div>
+  </div>
+  <p class="fine">Not affiliated with Slack's or Defined Networking's Nebula overlay network.</p>
+</footer>
 </body>
 </html>
