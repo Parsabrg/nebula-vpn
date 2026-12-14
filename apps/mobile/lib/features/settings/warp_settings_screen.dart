@@ -5,6 +5,7 @@ import '../../core/servers/server_place.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/warp/warp_settings.dart';
+import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
@@ -160,15 +161,51 @@ class WarpSettingsScreen extends ConsumerWidget {
               (bool on) => save(warp.copyWith(leaveOutsideIran: on)),
             ),
             if (warp.leaveOutsideIran)
-              pick(
-                text.warpExitCountry,
-                label(regions, warp.psiphonRegion),
-                () => choose(
-                  text.warpExitCountry,
-                  regions,
-                  warp.psiphonRegion,
-                  (String? v) => save(warp.copyWith(psiphonRegion: () => v)),
+              NebulaRow(
+                leading: warp.psiphonRegion == null
+                    ? Icon(Icons.bolt, size: 22, color: palette.blueText)
+                    : CountryFlag(iso: warp.psiphonRegion, width: 24),
+                title: text.warpExitCountry,
+                trailing: NebulaRowTrailing.valueChevron(
+                  context,
+                  label(regions, warp.psiphonRegion),
                 ),
+                onTap: () async {
+                  // Every country with its flag, Automatic first.
+                  final (String?,)?
+                  picked = await showModalBottomSheet<(String?,)>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: palette.dialog,
+                    builder: (BuildContext context) => SafeArea(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+                        ),
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: <Widget>[
+                            for (final (String? code, String name) in regions)
+                              ListTile(
+                                leading: code == null
+                                    ? Icon(Icons.bolt, color: palette.blueText)
+                                    : CountryFlag(iso: code, width: 26),
+                                title: Text(name),
+                                selected: code == warp.psiphonRegion,
+                                trailing: code == warp.psiphonRegion
+                                    ? Icon(Icons.check, color: palette.blueText)
+                                    : null,
+                                onTap: () => Navigator.of(context).pop((code,)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                  if (picked != null) {
+                    save(warp.copyWith(psiphonRegion: () => picked.$1));
+                  }
+                },
               ),
           ],
         ),

@@ -8,6 +8,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- A new layout replaces the old one on every platform. Connect has a round power control, and a tap
+  on a location in the server picker connects to it. Panels use sheen-and-edge glass, and Account
+  and Settings open on tiles that show each value. Liquid glass with the violet accent is the
+  default; the other looks and accents stay as choices. Language sits on the first Settings page,
+  and the Paste hint in Your links names Xray JSON.
 - Your links reads Xray JSON configs too: paste a config, a list of configs or bare outbounds,
   or add a subscription that serves them. Each proxy outbound becomes a link and passes the same
   checks as a pasted link; an outbound chained through another one is left out.

@@ -103,6 +103,7 @@ void main() {
     // form asking for a password they had never been able to set.
     await tester.pumpWidget(_harness(FakeAuthRepository()));
 
+    await tester.ensureVisible(find.text('I have a code'));
     await tester.tap(find.text('I have a code'));
     await tester.pumpAndSettle();
 

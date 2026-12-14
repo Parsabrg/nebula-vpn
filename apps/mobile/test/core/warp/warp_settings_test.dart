@@ -233,7 +233,7 @@ void main() {
     final LocalServerRepository repository = LocalServerRepository(
       store: InMemoryFreeLinkStore(),
       importedName: () => 'Imported',
-      offersWarp: () => 'Cloudflare WARP (free)',
+      offersWarp: () => 'Cloudflare WARP',
     );
     final List<AvailableServer> servers = await repository
         .listAvailableServers();

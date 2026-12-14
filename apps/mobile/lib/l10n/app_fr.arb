@@ -463,7 +463,7 @@
   "removeFailedTitle": "Retirer {count} liens ?",
   "removeFailedBody": "Ces liens viennent d'échouer au test. Ils sont retirés de cet appareil ; vous pouvez les rajouter à tout moment.",
   "on": "Activé",
-  "warpServerName": "Cloudflare WARP (gratuit)",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "VPN gratuit de Cloudflare et ses réglages",
   "warpIntro": "WARP est le VPN gratuit de Cloudflare. Nebula le fait tourner avec Aether, qui trouve une adresse Cloudflare que votre réseau laisse passer. Choisissez « Cloudflare WARP » dans la liste des serveurs, ou passez par lui pour joindre vos serveurs ci-dessous.",
@@ -653,5 +653,38 @@
   "testDelay": "Latence",
   "testSpeed": "Débit",
   "testSpeedQuestion": "Tester le débit ?",
-  "testSpeedBody": "Chaque protocole télécharge pendant 10 secondes au plus. Cela consomme des données, décomptées de votre forfait. Le test de latence n'en consomme presque pas."
+  "testSpeedBody": "Chaque protocole télécharge pendant 10 secondes au plus. Cela consomme des données, décomptées de votre forfait. Le test de latence n'en consomme presque pas.",
+  "legalDocuments": "Confidentialité, conditions et licences",
+  "accountDetailsMeta": "E-mail, mot de passe, supprimer le compte",
+
+  "ringTapToConnect": "touchez pour vous connecter",
+  "ringTapToDisconnect": "touchez pour vous déconnecter",
+
+  "serversFastestNow": "{place} en ce moment · {ms} ms",
+
+  "accountUseElsewhere": "L'utiliser ailleurs",
+
+  "settingsMore": "Plus",
+  "settingsMoreMeta": "démarrage, DNS",
+
+  "rowRoundTrip": "Aller-retour",
+  "rowSpeed": "Vitesse",
+  "rowData": "Données",
+
+  "linksPaste": "Coller",
+  "linksPasteMeta": "un abonnement, un lien vless://, ss://, hy2:// ou une configuration JSON Xray",
+  "linksScan": "Scanner",
+  "linksScanMeta": "un code QR",
+  "linksNothing": "Aucun lien à ajouter.",
+  "linksSingle": "Configurations seules",
+  "linksRefreshAll": "Tout actualiser",
+
+  "placeVia": "via {hop}",
+  "ringFastestHint": "Le plus rapide choisit le meilleur serveur à la connexion",
+
+  "devicesOther": "Autres appareils",
+  "deviceOnNow": "actif",
+
+  "warpExitsVia": "sort en {country} · via Psiphon",
+  "warpViaPsiphon": "via Psiphon"
 }

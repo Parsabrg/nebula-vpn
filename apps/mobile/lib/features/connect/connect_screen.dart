@@ -9,10 +9,13 @@ import '../../core/network/dns_tunnel_engine.dart';
 import '../../core/network/dns_tunnel_resolvers.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
+import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
+import '../../core/theme/new_layout.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
+import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -27,6 +30,7 @@ import '../devices/devices_state.dart';
 import '../free/free_mode_screen.dart';
 import 'connect_view.dart';
 import 'connection_details_screen.dart';
+import 'power_ring.dart';
 import 'servers_screen.dart';
 import 'tunnel_traffic_provider.dart';
 
@@ -114,6 +118,41 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         const SizedBox(height: 16),
       ],
     );
+
+    if (kNewLayout && _hasServerRow(view)) {
+      return Scaffold(
+        backgroundColor: p.bg,
+        body: SafeArea(
+          child: Padding(
+            padding: nebulaPagePadding(context),
+            child: _RingLayout(
+              hero: ConnectStateBlock(
+                view: view,
+                state: state,
+                traffic: traffic,
+                freeMode: free,
+                onRing: connectActionOf(context, ref, view, state),
+                // The mock-up's "long-press for details", and a tap on the
+                // traffic line under it: no separate link.
+                onDetails: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) =>
+                        const ConnectionDetailsScreen(),
+                  ),
+                ),
+              ),
+              bottom: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  messages,
+                  ConnectServerRow(view: view, state: state),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -212,10 +251,20 @@ class ConnectStateBlock extends StatelessWidget {
     super.key,
     this.traffic,
     this.freeMode = false,
+    this.onRing,
+    this.onDetails,
   });
 
   final ConnectView view;
   final DevicesState state;
+
+  /// Draw the state as the new layout's round power control, which does
+  /// what this calls on a tap; null keeps the text hero.
+  final VoidCallback? onRing;
+
+  /// Opens Connection details (new layout: long press on the ring, or a
+  /// tap on the line under it).
+  final VoidCallback? onDetails;
 
   /// No account and no server of one's own: the words for a signed-in
   /// failure ("Peer only", "Registered on") would say something untrue.
@@ -339,6 +388,71 @@ class ConnectStateBlock extends StatelessWidget {
           ConnectView.loading => null,
         };
 
+    if (kNewLayout &&
+        view != ConnectView.unreachable &&
+        view != ConnectView.noServers) {
+      // What a tap does, in the ring, where the plain state has nothing
+      // else to say: "9:30 · tap to disconnect", "tap to connect".
+      final bool plain =
+          error == null &&
+          state.stall == null &&
+          state.localProxy == null &&
+          !state.sanctionsOnly;
+      // A reason (an error, a stall) goes under the ring in full: it ends
+      // in the one thing that fixes it, and the ring had room for three
+      // lines at most.
+      final String? ringLine = !plain
+          ? null
+          : switch (view) {
+              ConnectView.protected =>
+                traffic?.elapsed == null
+                    ? text.ringTapToDisconnect
+                    : '${formatTunnelDuration(traffic!.elapsed!)} · '
+                          '${text.ringTapToDisconnect}',
+              ConnectView.off => text.ringTapToConnect,
+              _ => subline,
+            };
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          PowerRing(
+            view: view,
+            title: title,
+            titleColor: titleColor,
+            subline: ringLine,
+            sublineColor: error != null ? p.redText : null,
+            warn: dot == p.amber,
+            onTap: onRing,
+            onLongPress: onDetails,
+          ),
+          if (!plain && subline != null && subline.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: Text(
+                subline,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 20 / 14,
+                  color: error != null ? p.redText : p.textMuted,
+                ),
+              ),
+            ),
+          if (view == ConnectView.protected)
+            _RingStats(state: state, traffic: traffic, onTap: onDetails)
+          else if (view == ConnectView.off && plain && state.autoServer)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+              child: Text(
+                text.ringFastestHint,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: p.textMuted),
+              ),
+            ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -354,6 +468,64 @@ class ConnectStateBlock extends StatelessWidget {
         ),
         if (view == ConnectView.protected) _TrafficLine(traffic: traffic),
       ],
+    );
+  }
+}
+
+/// The new layout's one line under the ring: "↓ 398 MB  ↑ 202 MB ·
+/// Hysteria2 · 42 ms". A tap opens Connection details.
+class _RingStats extends StatelessWidget {
+  const _RingStats({required this.state, this.traffic, this.onTap});
+
+  final DevicesState state;
+  final TunnelTraffic? traffic;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final NebulaPalette p = context.palette;
+    final AppText text = AppText.of(context);
+    final String? code = state.activeProfileCode;
+    final int? ms = code == null
+        ? null
+        : state.delaysFor(state.connectedServerCode)[code]?.milliseconds;
+    final TextStyle strong = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: p.textPrimary,
+    );
+    final TextStyle quiet = TextStyle(fontSize: 13, color: p.textMuted);
+    String bytes(int? b) => b == null ? '—' : formatBytes(b);
+    final String rest = <String>[
+      if (code != null) state.profileLabel(code),
+      if (ms != null && ms > 0) '$ms ms',
+    ].join(' · ');
+    return Semantics(
+      button: onTap != null,
+      label:
+          '${text.rowDownloaded} ${bytes(traffic?.rxBytes)}, '
+          '${text.rowUploaded} ${bytes(traffic?.txBytes)}'
+          '${rest.isEmpty ? '' : ', $rest'}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Text.rich(
+            TextSpan(
+              children: <InlineSpan>[
+                TextSpan(text: '↓ ', style: quiet),
+                TextSpan(text: bytes(traffic?.rxBytes), style: strong),
+                TextSpan(text: '   ↑ ', style: quiet),
+                TextSpan(text: bytes(traffic?.txBytes), style: strong),
+                if (rest.isNotEmpty) TextSpan(text: '  ·  $rest', style: quiet),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -410,14 +582,14 @@ class _TrafficLine extends StatelessWidget {
 /// The one server row: server, protocol, "Change". Not tappable while
 /// connecting: changing the target mid-handshake would leave the request
 /// and the screen disagreeing.
-class ConnectServerRow extends StatelessWidget {
+class ConnectServerRow extends ConsumerWidget {
   const ConnectServerRow({super.key, required this.view, required this.state});
 
   final ConnectView view;
   final DevicesState state;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AppText text = AppText.of(context);
     final NebulaPalette p = context.palette;
     final bool live =
@@ -434,18 +606,47 @@ class ConnectServerRow extends StatelessWidget {
     // Fastest before it has connected anywhere: the choice, not a server.
     final bool fastest = state.autoServer && !live;
     final String? place = placeTitle(context, state);
-    final String? iso = state.selectedServer == null
+    final ServerPlace? where = state.selectedServer == null
         ? null
-        : placeOf(state.selectedServer!).country;
+        : placeOf(state.selectedServer!);
+    final String language = Localizations.localeOf(context).languageCode;
+    final String? exitName = where?.country == null
+        ? null
+        : countryName(where!.country!, language);
+    final String? viaName = where?.via == null
+        ? null
+        : countryName(where!.via!, language);
+    // WARP: a cloud, and where it leaves when that is through Psiphon
+    // ("exits in Finland · via Psiphon"), with that country's flag.
+    final bool warp = state.selectedServer?.code == kWarpServerCode;
+    // Read only for WARP: the settings live in storage.
+    final WarpSettings? warpSettings = kNewLayout && warp
+        ? ref.watch(advancedSettingsControllerProvider.select((a) => a.warp))
+        : null;
+    final String? psiphonExit = warpSettings?.leaveOutsideIran ?? false
+        ? warpSettings!.psiphonRegion
+        : null;
+    final String? warpNote = !(warpSettings?.leaveOutsideIran ?? false)
+        ? null
+        : psiphonExit == null
+        ? text.warpViaPsiphon
+        : text.warpExitsVia(countryName(psiphonExit, language) ?? psiphonExit);
     return NebulaRowGroup(
       children: <Widget>[
         NebulaRow(
           leading: fastest
               ? Icon(Icons.bolt, size: 24, color: p.blueText)
+              : kNewLayout && warp
+              ? Icon(Icons.cloud_outlined, size: 24, color: p.blueText)
               : place == null
               ? Icon(Icons.public, size: 24, color: p.textMuted)
-              : CountryFlag(iso: iso),
-          title: fastest ? text.serversFastest : place ?? text.chooseLocation,
+              : PlaceFlags(exit: where?.country, via: where?.via),
+          title: fastest
+              ? text.serversFastest
+              // The mock-up's card: the country, and the way in under it.
+              : kNewLayout && viaName != null
+              ? exitName ?? place ?? text.chooseLocation
+              : place ?? text.chooseLocation,
           // "Try another server" is what the error says when none of a
           // server's protocols got through: the row says where to do it.
           titleColor: view == ConnectView.notProtected ? p.amberText : null,
@@ -458,13 +659,29 @@ class ConnectServerRow extends StatelessWidget {
               : place == null
               ? null
               : <String>[
-                  protocol,
+                  ?warpNote,
+                  if (kNewLayout && viaName != null) text.placeVia(viaName),
+                  // New layout: the protocol in use is on the line under
+                  // the ring, so here only a chosen one, not Automatic.
+                  if (!kNewLayout || (!live && profile != automaticProfileCode))
+                    protocol,
                   if (live && state.stall == null)
                     ...traitLabels(text, state.traits),
                 ].join(' · '),
-          trailing: tappable
-              ? NebulaRowTrailing.valueChevron(context, text.change)
-              : null,
+          trailing: !tappable
+              ? null
+              : kNewLayout
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (psiphonExit != null) ...<Widget>[
+                      CountryFlag(iso: psiphonExit, width: 22),
+                      const SizedBox(width: 8),
+                    ],
+                    Icon(Icons.chevron_right, color: p.textMuted),
+                  ],
+                )
+              : NebulaRowTrailing.valueChevron(context, text.change),
           onTap: tappable
               ? () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -538,65 +755,112 @@ class _Action extends ConsumerWidget {
     if (view == ConnectView.loading) {
       return const SizedBox(height: 52);
     }
-    final String? deviceId = ref.watch(deviceIdStoreProvider).read();
-    final DevicesController controller = ref.read(
-      devicesControllerProvider.notifier,
-    );
     final String label = view.ctaLabel(AppText.of(context))!;
-    switch (view) {
-      case ConnectView.off:
-        // With nothing chosen yet, Connect opens the server list: a button
-        // that looked live and did nothing left a first launch stuck
-        // (the controller ignores a connect with nothing selected).
-        final bool ready =
-            state.selectedServerCode != null &&
-            state.selectedProfileCode != null;
-        return NebulaButton(
-          label: label,
-          icon: Icons.power_settings_new,
-          onPressed: deviceId == null
-              ? null
-              : ready
-              ? () => controller.connect(deviceId)
-              : () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (BuildContext context) => const ServersScreen(),
-                  ),
-                ),
+    final VoidCallback? action = connectActionOf(context, ref, view, state);
+    return switch (view) {
+      ConnectView.off ||
+      ConnectView.notProtected ||
+      ConnectView.unreachable => NebulaButton(
+        label: label,
+        icon: view == ConnectView.unreachable ? null : Icons.power_settings_new,
+        onPressed: action,
+      ),
+      ConnectView.connecting ||
+      ConnectView.protected ||
+      ConnectView.noServers => NebulaButton.secondary(
+        label: label,
+        icon: view == ConnectView.noServers ? null : Icons.power_settings_new,
+        onPressed: action,
+      ),
+      ConnectView.loading => throw StateError('handled above'),
+    };
+  }
+}
+
+/// What the Connect screen's action does in [view]: the button's, and the
+/// new layout's power control's.
+VoidCallback? connectActionOf(
+  BuildContext context,
+  WidgetRef ref,
+  ConnectView view,
+  DevicesState state,
+) {
+  final String? deviceId = ref.watch(deviceIdStoreProvider).read();
+  final DevicesController controller = ref.read(
+    devicesControllerProvider.notifier,
+  );
+  switch (view) {
+    case ConnectView.off:
+      // With nothing chosen yet, Connect opens the server list: a button
+      // that looked live and did nothing left a first launch stuck
+      // (the controller ignores a connect with nothing selected).
+      final bool ready =
+          state.selectedServerCode != null && state.selectedProfileCode != null;
+      return deviceId == null
+          ? null
+          : ready
+          ? () => controller.connect(deviceId)
+          : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext context) => const ServersScreen(),
+              ),
+            );
+    case ConnectView.connecting:
+      // Live while a connect is in flight; a disconnect finishing has
+      // nothing to cancel.
+      return controller.canCancelConnect ? controller.cancelConnect : null;
+    case ConnectView.protected:
+      return deviceId == null ? null : () => controller.disconnect(deviceId);
+    case ConnectView.notProtected:
+      return deviceId == null ? null : () => controller.connect(deviceId);
+    case ConnectView.unreachable:
+    case ConnectView.noServers:
+      return controller.load;
+    case ConnectView.loading:
+      return null;
+  }
+}
+
+/// The new layout: header, the power control in the middle of the free
+/// space, then the place and the way to its details at the bottom, by the
+/// thumb. Short screens scroll it as one page.
+class _RingLayout extends StatelessWidget {
+  const _RingLayout({required this.hero, required this.bottom});
+
+  final Widget hero;
+  final Widget bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        if (box.maxHeight < _pinnedLayoutMinHeight) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const _Header(),
+                const SizedBox(height: 16),
+                hero,
+                const SizedBox(height: 24),
+                bottom,
+              ],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const _Header(),
+            Expanded(
+              child: Center(child: SingleChildScrollView(child: hero)),
+            ),
+            bottom,
+            const SizedBox(height: 8),
+          ],
         );
-      case ConnectView.connecting:
-        // Live while a connect is in flight; a disconnect finishing has
-        // nothing to cancel.
-        return NebulaButton.secondary(
-          label: label,
-          icon: Icons.power_settings_new,
-          onPressed: controller.canCancelConnect
-              ? controller.cancelConnect
-              : null,
-        );
-      case ConnectView.protected:
-        return NebulaButton.secondary(
-          label: label,
-          icon: Icons.power_settings_new,
-          onPressed: deviceId == null
-              ? null
-              : () => controller.disconnect(deviceId),
-        );
-      case ConnectView.notProtected:
-        return NebulaButton(
-          label: label,
-          icon: Icons.power_settings_new,
-          onPressed: deviceId == null
-              ? null
-              : () => controller.connect(deviceId),
-        );
-      case ConnectView.unreachable:
-        return NebulaButton(label: label, onPressed: controller.load);
-      case ConnectView.noServers:
-        return NebulaButton.secondary(label: label, onPressed: controller.load);
-      case ConnectView.loading:
-        throw StateError('handled above');
-    }
+      },
+    );
   }
 }
 

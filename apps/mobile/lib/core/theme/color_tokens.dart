@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'contrast.dart';
 import 'look.dart';
+import 'new_layout.dart';
 
 /// The app's colours, radii and surfaces for one look, mode and accent, as a
 /// theme extension.
@@ -266,11 +267,16 @@ class NebulaPalette extends ThemeExtension<NebulaPalette> {
                 s2: const Color(0xBFFFFFFF),
                 strong: const Color(0x6B101014),
                 dialog: const Color(0xFFFFFFFF),
+                // See-through enough that the glows show in it: at 62%
+                // the light panels were flat white cards (Minimal's look).
                 surface: solid
                     ? const Color(0xFFFFFFFF)
-                    : const Color(0x9EFFFFFF),
+                    : const Color(0x80FFFFFF),
               );
-        r = const <double>[10, 20, 22, 26];
+        // The new layout's mock-up: 22-24 px cards and pill buttons.
+        r = kNewLayout
+            ? const <double>[12, 22, 24, 999]
+            : const <double>[10, 20, 22, 26];
         // Two soft radial glows over the base (§2); none when solid, so
         // panels and background read as two clear layers.
         backdrop = solid

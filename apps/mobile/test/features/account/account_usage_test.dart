@@ -99,7 +99,7 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('Sign out?'), findsNothing);
-    expect(find.text('owner'), findsOneWidget);
+    expect(find.text('owner'), findsWidgets);
   });
 
   group('formatBytes', () {

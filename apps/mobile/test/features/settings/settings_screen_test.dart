@@ -75,7 +75,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Minimal · System'), findsOneWidget);
+    // The Appearance tile: the look, then the mode and the accent.
+    expect(find.text('Liquid glass'), findsOneWidget);
+    expect(find.text('System · violet'), findsOneWidget);
   });
 
   testWidgets('a look, an accent and Reduce transparency persist at once', (

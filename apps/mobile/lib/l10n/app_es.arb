@@ -463,7 +463,7 @@
   "removeFailedTitle": "¿Quitar {count} enlaces?",
   "removeFailedBody": "Estos enlaces fallaron la prueba ahora mismo. Se quitan de este dispositivo; puedes volver a añadirlos cuando quieras.",
   "on": "Activado",
-  "warpServerName": "Cloudflare WARP (gratis)",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "VPN gratuita de Cloudflare y sus ajustes",
   "warpIntro": "WARP es la VPN gratuita de Cloudflare. Nebula la ejecuta con Aether, que encuentra una dirección de Cloudflare que tu red deja pasar. Elige «Cloudflare WARP» en la lista de servidores, o llega a tus servidores a través de ella abajo.",
@@ -653,5 +653,38 @@
   "testDelay": "Latencia",
   "testSpeed": "Velocidad",
   "testSpeedQuestion": "¿Probar la velocidad de descarga?",
-  "testSpeedBody": "Cada protocolo descarga durante hasta 10 segundos. Usa datos y cuenta para tu límite. La prueba de latencia casi no usa datos."
+  "testSpeedBody": "Cada protocolo descarga durante hasta 10 segundos. Usa datos y cuenta para tu límite. La prueba de latencia casi no usa datos.",
+  "legalDocuments": "Privacidad, términos y licencias",
+  "accountDetailsMeta": "Correo, contraseña, eliminar cuenta",
+
+  "ringTapToConnect": "toca para conectar",
+  "ringTapToDisconnect": "toca para desconectar",
+
+  "serversFastestNow": "{place} ahora · {ms} ms",
+
+  "accountUseElsewhere": "Úsalo en otro lugar",
+
+  "settingsMore": "Más",
+  "settingsMoreMeta": "inicio, DNS",
+
+  "rowRoundTrip": "Ida y vuelta",
+  "rowSpeed": "Velocidad",
+  "rowData": "Datos",
+
+  "linksPaste": "Pegar",
+  "linksPasteMeta": "una suscripción, un enlace vless://, ss://, hy2:// o una configuración JSON de Xray",
+  "linksScan": "Escanear",
+  "linksScanMeta": "un código QR",
+  "linksNothing": "No se encontró ningún enlace para añadir.",
+  "linksSingle": "Configuraciones sueltas",
+  "linksRefreshAll": "Actualizar todo",
+
+  "placeVia": "vía {hop}",
+  "ringFastestHint": "«Más rápido» elige el mejor servidor al conectar",
+
+  "devicesOther": "Otros dispositivos",
+  "deviceOnNow": "activo ahora",
+
+  "warpExitsVia": "sale en {country} · vía Psiphon",
+  "warpViaPsiphon": "vía Psiphon"
 }

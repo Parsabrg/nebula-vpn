@@ -256,8 +256,17 @@ void main() {
     addTearDown(container.dispose);
     await _pump(tester, container, screen: const SettingsScreen());
 
-    // Scrolled to, not assumed on screen: the settings list is longer than
-    // the viewport, and a lazily built ListView has not created the About
+    // About is under "More", one level down.
+    // A phone's height: the More row sits below an 800x600 window.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+
+    // Scrolled to, not assumed on screen: the page is longer than the
+    // viewport, and a lazily built ListView has not created the About
     // section until it is reached.
     await tester.scrollUntilVisible(
       find.text('Version'),

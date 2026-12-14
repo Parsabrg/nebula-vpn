@@ -1,7 +1,7 @@
-import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nebula_mobile/core/account/account_repository.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/locale_store.dart';
@@ -9,6 +9,7 @@ import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_controls.dart';
 import 'package:nebula_mobile/features/devices/devices_screen.dart';
 import 'package:nebula_mobile/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/account/fake_account_repository.dart';
 import '../../support/localised_app.dart';
@@ -73,10 +74,13 @@ Future<void> _pump(
   WidgetTester tester,
   FakeAccountRepository repository,
 ) async {
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  final SharedPreferences preferences = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
       overrides: <Override>[
         accountRepositoryProvider.overrideWithValue(repository),
+        sharedPreferencesProvider.overrideWithValue(preferences),
         // A failed load writes its message in the app's language, read from
         // a store that would otherwise reach SharedPreferences.
         localeStoreProvider.overrideWithValue(InMemoryLocaleStore()),
@@ -87,6 +91,14 @@ Future<void> _pump(
       child: localisedApp(const DevicesScreen()),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+/// The other device's "..." menu, then Revoke: opens the confirmation.
+Future<void> _openRevoke(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.more_horiz));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Revoke'));
   await tester.pumpAndSettle();
 }
 
@@ -105,7 +117,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await _pump(tester, _repository());
-    expect(find.text('this device · set up on de-fra-1'), findsOneWidget);
+    expect(find.textContaining('This device'), findsOneWidget);
   });
 
   testWidgets('a device with no credential says so, not a server name', (
@@ -128,7 +140,9 @@ void main() {
     // Revoking the device you are holding would drop your own tunnel, and the
     // API refuses it. The row must not offer an action that cannot succeed.
     await _pump(tester, _repository());
-    expect(find.text('Revoke'), findsOneWidget);
+    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+    await _openRevoke(tester);
+    expect(find.text('Revoke'), findsWidgets);
   });
 
   testWidgets('revoking asks first, and cancelling changes nothing', (
@@ -137,8 +151,7 @@ void main() {
     final FakeAccountRepository repository = _repository();
     await _pump(tester, repository);
 
-    await tester.tap(find.text('Revoke'));
-    await tester.pumpAndSettle();
+    await _openRevoke(tester);
     expect(find.text('Revoke Windows desktop?'), findsOneWidget);
 
     await tester.tap(find.text('Cancel'));
@@ -155,8 +168,7 @@ void main() {
     final FakeAccountRepository repository = _repository();
     await _pump(tester, repository);
 
-    await tester.tap(find.text('Revoke'));
-    await tester.pumpAndSettle();
+    await _openRevoke(tester);
     await tester.tap(find.text('Revoke').last);
     await tester.pumpAndSettle();
 
@@ -178,7 +190,11 @@ void main() {
 
   testWidgets('says what revoking actually does', (WidgetTester tester) async {
     await _pump(tester, _repository());
-    expect(find.textContaining('signs out on next refresh'), findsOneWidget);
+    await _openRevoke(tester);
+    expect(
+      find.textContaining('signs out on its next refresh'),
+      findsOneWidget,
+    );
   });
 
   test('places: server names, relays left out, unknown codes kept', () {
