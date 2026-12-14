@@ -43,8 +43,10 @@ const Map<String, String> _ssMethods = <String, String>{
 ImportedProfile? parseLink(String text) {
   // Control characters, literal or percent-encoded, have no place in a
   // share link and were a way into the configs built from it (AUD-015).
+  // The `fm` value is JSON and is decoded and encoded again before it is
+  // used, so its line breaks (v2rayNG keeps a mask as typed) are let through.
   if (RegExp(r'[\x00-\x1f\x7f]|%(0[0-9a-fA-F]|1[0-9a-fA-F]|7[fF])')
-      .hasMatch(text.trim())) {
+      .hasMatch(text.trim().replaceAll(_maskParam, r'$1'))) {
     return null;
   }
   final String trimmed = text.trim();
@@ -61,6 +63,88 @@ ImportedProfile? parseLink(String text) {
     _ => null,
   };
 }
+
+/// A link's `fm` parameter, as v2rayNG writes Xray's `finalmask`.
+final RegExp _maskParam = RegExp(r'([?&])(fm|finalmask|finalMask)=[^&#]*');
+
+/// The mask types the bundled Xray-core (v26.11.9) builds, per direction.
+const Set<String> _tcpMasks = <String>{
+  'filter',
+  'header-custom',
+  'fragment',
+  'sudoku',
+  'xmc',
+};
+const Set<String> _udpMasks = <String>{
+  'filter',
+  'header-custom',
+  'mkcp-legacy',
+  'noise',
+  'salamander',
+  'sudoku',
+  'xdns',
+  'xicmp',
+  'realm',
+  'udphop',
+};
+
+/// The link's Xray `finalmask` (`fm`): null when the link has none, and
+/// `(ok: false)` when it has one the engine could not run -- not JSON, a
+/// key or mask type the bundled Xray does not know, or too large. Such a
+/// link is refused: connected without its mask, it would look connected and
+/// carry nothing.
+({bool ok, Map<String, dynamic>? mask}) _finalMask(Map<String, String> query) {
+  const ({bool ok, Map<String, dynamic>? mask}) refused = (
+    ok: false,
+    mask: null,
+  );
+  final String raw =
+      (query['fm'] ?? query['finalmask'] ?? query['finalMask'] ?? '').trim();
+  if (raw.isEmpty) {
+    return (ok: true, mask: null);
+  }
+  if (raw.length > 16384) {
+    return refused;
+  }
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(raw);
+  } on FormatException {
+    return refused;
+  }
+  if (decoded is! Map<String, dynamic> || decoded.isEmpty) {
+    return refused;
+  }
+  for (final MapEntry<String, dynamic> entry in decoded.entries) {
+    if (entry.key == 'quicParams') {
+      if (entry.value is! Map) {
+        return refused;
+      }
+      continue;
+    }
+    final Set<String>? known = switch (entry.key) {
+      'tcp' => _tcpMasks,
+      'udp' => _udpMasks,
+      _ => null,
+    };
+    final Object? masks = entry.value;
+    if (known == null ||
+        masks is! List ||
+        masks.any(
+          (Object? m) =>
+              m is! Map ||
+              !known.contains(m['type']) ||
+              (m['settings'] != null && m['settings'] is! Map),
+        )) {
+      return refused;
+    }
+  }
+  return (ok: true, mask: decoded);
+}
+
+/// [mask] as stored on the profile: compact JSON, or null.
+String? _maskJson(Map<String, dynamic>? mask) =>
+    mask == null ? null : jsonEncode(mask);
 
 /// The link's Encrypted Client Hello setting (Xray's `echConfigList`), as
 /// v2rayN and v2rayNG write it: `ech=cloudflare-ech.com+udp://1.1.1.1`.
@@ -119,6 +203,10 @@ ImportedProfile? parseVlessLink(String text) {
     return null;
   }
   final Map<String, String> query = link.queryParameters;
+  final ({bool ok, Map<String, dynamic>? mask}) mask = _finalMask(query);
+  if (!mask.ok) {
+    return null;
+  }
   final String? transport = _transports[(query['type'] ?? 'tcp').toLowerCase()];
   final String security = (query['security'] ?? '').toLowerCase();
   final String flow = query['flow'] ?? '';
@@ -164,6 +252,7 @@ ImportedProfile? parseVlessLink(String text) {
         realityPublicKey: publicKey,
         realityShortId: query['sid'] ?? '',
         fingerprint: query['fp'],
+        finalMask: _maskJson(mask.mask),
       ),
     );
   }
@@ -190,6 +279,7 @@ ImportedProfile? parseVlessLink(String text) {
       },
       serviceName: transport == 'grpc' ? (query['serviceName'] ?? '') : null,
       echConfigList: _ech(query),
+      finalMask: _maskJson(mask.mask),
     ),
   );
 }
@@ -224,6 +314,7 @@ ImportedProfile? _vlessEncryption(
       adBlock: false,
       encryption: encryption,
       flow: flow.isEmpty ? null : flow,
+      finalMask: _maskJson(_finalMask(query).mask),
     ),
   );
 }
@@ -240,7 +331,9 @@ ImportedProfile? _parseTrojan(String text) {
   final Map<String, String> query = link.queryParameters;
   final String? transport = _transports[(query['type'] ?? 'tcp').toLowerCase()];
   final String security = (query['security'] ?? 'tls').toLowerCase();
-  if (password.isEmpty ||
+  final ({bool ok, Map<String, dynamic>? mask}) mask = _finalMask(query);
+  if (!mask.ok ||
+      password.isEmpty ||
       address.isEmpty ||
       port == null ||
       transport == null ||
@@ -272,6 +365,7 @@ ImportedProfile? _parseTrojan(String text) {
       },
       serviceName: transport == 'grpc' ? (query['serviceName'] ?? '') : null,
       echConfigList: _ech(query),
+      finalMask: _maskJson(mask.mask),
     ),
   );
 }
@@ -318,7 +412,14 @@ ImportedProfile? _parseShadowsocks(String text) {
       : null;
   final String password = split > 0 ? userInfo.substring(split + 1) : '';
   final int? port = link.hasPort ? link.port : null;
-  if (method == null || password.isEmpty || link.host.isEmpty || port == null) {
+  final ({bool ok, Map<String, dynamic>? mask}) mask = _finalMask(
+    link.queryParameters,
+  );
+  if (!mask.ok ||
+      method == null ||
+      password.isEmpty ||
+      link.host.isEmpty ||
+      port == null) {
     return null;
   }
   return (
@@ -335,13 +436,16 @@ ImportedProfile? _parseShadowsocks(String text) {
       transport: 'raw',
       transportSecurity: 'none',
       adBlock: false,
+      finalMask: _maskJson(mask.mask),
     ),
   );
 }
 
 /// `hysteria2://auth@host:port/?sni=...&obfs=salamander&obfs-password=...`.
-/// Port hopping (`mport`) is kept; obfuscation other than Salamander is
-/// refused.
+/// Salamander or Gecko obfuscation and port hopping (`mport`) are kept, from
+/// the link's own parameters or from its `fm` mask as v2rayNG writes it.
+/// Hysteria2 runs on the reference client, so a mask it has no equivalent
+/// for is refused.
 ImportedProfile? _parseHysteria2(String text) {
   final Uri? link = Uri.tryParse(text);
   if (link == null) {
@@ -350,17 +454,60 @@ ImportedProfile? _parseHysteria2(String text) {
   final String auth = Uri.decodeComponent(link.userInfo);
   final int? port = _port(link, text);
   final Map<String, String> query = link.queryParameters;
-  final String obfs = (query['obfs'] ?? '').toLowerCase();
-  final String obfsPassword = query['obfs-password'] ?? '';
+  String obfs = (query['obfs'] ?? '').toLowerCase();
+  String obfsPassword = query['obfs-password'] ?? '';
+  String? packetSize;
   // Port hopping, as Nebula's own links and v2rayNG write it: "20000-50000"
   // or several, comma-separated.
-  final String? hop = query['mport'];
+  String? hop = query['mport'];
+  final ({bool ok, Map<String, dynamic>? mask}) mask = _finalMask(query);
+  if (!mask.ok) {
+    return null;
+  }
+  for (final MapEntry<String, dynamic> entry
+      in (mask.mask ?? const <String, dynamic>{}).entries) {
+    // QUIC tuning has no bearing on reaching the server; the reference
+    // client keeps its own.
+    if (entry.key == 'quicParams') {
+      continue;
+    }
+    if (entry.key != 'udp') {
+      return null;
+    }
+    for (final Object? item in entry.value as List<dynamic>) {
+      final Map<dynamic, dynamic> m = item! as Map<dynamic, dynamic>;
+      final Map<dynamic, dynamic> settings =
+          (m['settings'] as Map<dynamic, dynamic>?) ??
+          const <String, dynamic>{};
+      switch (m['type']) {
+        case 'salamander' when obfs.isEmpty:
+          obfsPassword = '${settings['password'] ?? ''}';
+          // Xray's Salamander with a packet size is Gecko.
+          final Object? size = settings['packetSize'];
+          obfs = size == null ? 'salamander' : 'gecko';
+          packetSize = size == null ? null : _range(size);
+          if (size != null && packetSize == null) {
+            return null;
+          }
+        case 'udphop' when hop == null:
+          final String? ports = _ports(settings['remotePorts']);
+          if (ports == null) {
+            return null;
+          }
+          hop = ports;
+        default:
+          return null;
+      }
+    }
+  }
   if (auth.isEmpty ||
       link.host.isEmpty ||
       port == null ||
       _insecure(query) ||
       (hop != null && !_portRanges.hasMatch(hop)) ||
-      (obfs.isNotEmpty && (obfs != 'salamander' || obfsPassword.isEmpty))) {
+      (obfs.isNotEmpty &&
+          (!<String>{'salamander', 'gecko'}.contains(obfs) ||
+              obfsPassword.isEmpty))) {
     return null;
   }
   final String sni = query['sni'] ?? query['peer'] ?? link.host;
@@ -376,9 +523,33 @@ ImportedProfile? _parseHysteria2(String text) {
       transportSecurity: 'tls',
       adBlock: false,
       obfsPassword: obfs.isEmpty ? null : obfsPassword,
+      obfsType: obfs == 'gecko' ? 'gecko' : null,
+      obfsPacketSize: packetSize,
       portHop: hop,
     ),
   );
+}
+
+/// Xray's range value (`1200`, `"1000-1400"`) as "min-max", or null.
+String? _range(Object? value) {
+  final RegExpMatch? m = RegExp(r'^(\d{1,4})(?:-(\d{1,4}))?$')
+      .firstMatch('$value'.trim());
+  if (m == null) {
+    return null;
+  }
+  final int from = int.parse(m.group(1)!);
+  final int to = int.parse(m.group(2) ?? m.group(1)!);
+  return from > 0 && from <= to && to <= 2048 ? '$from-$to' : null;
+}
+
+/// Xray's port list (`20000`, `"20000-50000"`, `[443, "2000-3000"]`) as the
+/// comma-separated ranges the reference client takes, or null.
+String? _ports(Object? value) {
+  final List<Object?> parts = value is List ? value : <Object?>[value];
+  final String joined = parts
+      .map((Object? p) => '$p'.trim().replaceAll(' ', ''))
+      .join(',');
+  return value != null && _portRanges.hasMatch(joined) ? joined : null;
 }
 
 final RegExp _portRanges = RegExp(
@@ -432,6 +603,14 @@ ImportedProfile? _parseVmess(String text) {
       <String>{'1', 'true'}.contains(field('allowInsecure').toLowerCase())) {
     return null;
   }
+  final ({bool ok, Map<String, dynamic>? mask}) mask = _finalMask(
+    <String, String>{
+      'fm': fields['fm'] is Map ? jsonEncode(fields['fm']) : field('fm'),
+    },
+  );
+  if (!mask.ok) {
+    return null;
+  }
   final String host = field('host');
   final bool tls = security == 'tls';
   final String? sni = tls
@@ -463,6 +642,7 @@ ImportedProfile? _parseVmess(String text) {
       serviceName: transport == 'grpc' ? path : null,
       fingerprint: field('fp').isEmpty ? null : field('fp'),
       httpDisguise: transport == 'raw' && header == 'http',
+      finalMask: _maskJson(mask.mask),
     ),
   );
 }

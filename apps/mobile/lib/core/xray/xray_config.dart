@@ -249,12 +249,7 @@ String renderXrayClientConfigJson(
       else
         _withWarpEntry(
           _withFragment(
-            _withMux(
-              result.transport == 'hysteria'
-                  ? _hysteriaOutbound(result)
-                  : _withDeadPeerTimeout(_vlessOutbound(result)),
-              settings,
-            ),
+            _withMux(_withDeadPeerTimeout(_vlessOutbound(result)), settings),
             settings,
           ),
           result,
@@ -641,7 +636,19 @@ String _hysteriaYaml(XrayClientResult result, LocalProxy localProxy) {
     // stopping an interceptor from impersonating it.
     ..writeln('  insecure: false');
   final String? obfsPassword = result.obfsPassword;
-  if (obfsPassword != null) {
+  if (obfsPassword != null && result.obfsType == 'gecko') {
+    final List<String>? size = result.obfsPacketSize?.split('-');
+    buffer
+      ..writeln('obfs:')
+      ..writeln('  type: gecko')
+      ..writeln('  gecko:')
+      ..writeln('    password: ${_yamlString(obfsPassword)}');
+    if (size != null && size.length == 2) {
+      buffer
+        ..writeln('    minPacketSize: ${int.parse(size[0])}')
+        ..writeln('    maxPacketSize: ${int.parse(size[1])}');
+    }
+  } else if (obfsPassword != null) {
     buffer
       ..writeln('obfs:')
       ..writeln('  type: salamander')
@@ -838,6 +845,10 @@ Map<String, dynamic> _vlessStreamSettings(XrayClientResult result) {
       },
     };
   }
+  // The link's own mask (its `fm`), as given; checked when it was read.
+  if (result.finalMask case final String mask) {
+    streamSettings['finalmask'] = jsonDecode(mask);
+  }
   return streamSettings;
 }
 
@@ -923,57 +934,6 @@ Map<String, dynamic> _vlessOutbound(XrayClientResult result) {
       },
     },
     'streamSettings': _vlessStreamSettings(result),
-  };
-}
-
-/// Hysteria2 runs over QUIC and always terminates TLS itself -- there is no
-/// unencrypted variant, and the handshake requires the `h3` ALPN token
-/// (matches services/vpn-agent's own server-side inbound rendering).
-Map<String, dynamic> _hysteriaOutbound(XrayClientResult result) {
-  return <String, dynamic>{
-    'protocol': 'hysteria',
-    'settings': <String, dynamic>{
-      'version': 2,
-      'address': result.serverAddress,
-      'port': result.port,
-      // `flutter_v2ray_client`'s own Java-side Utilities.parseV2rayJsonFile
-      // (used only to populate its connected-server notification text, not
-      // to configure the tunnel) unconditionally tries
-      // outbounds[0].settings.vnext[0] first, then falls back to
-      // outbounds[0].settings.servers[0] on any exception -- with neither
-      // present for Xray-core's real (flat address/port) Hysteria outbound
-      // schema, the fallback itself throws JSONException uncaught, aborting
-      // the whole start attempt before the tunnel ever comes up (confirmed
-      // live: "No value for servers" at Utilities.java:107). This redundant
-      // `servers` array exists purely to satisfy that parser -- Xray-core
-      // itself ignores the extra unrecognized field.
-      'servers': <Map<String, dynamic>>[
-        <String, dynamic>{'address': result.serverAddress, 'port': result.port},
-      ],
-    },
-    'streamSettings': <String, dynamic>{
-      'network': 'hysteria',
-      'security': 'tls',
-      'tlsSettings': <String, dynamic>{
-        'serverName': result.sni,
-        'alpn': <String>['h3'],
-      },
-      'hysteriaSettings': <String, dynamic>{'version': 2, 'auth': result.uuid},
-      // Salamander obfuscation (Xray-core's `udpmasks` finalmask, a
-      // top-level streamSettings field, NOT part of hysteriaSettings) --
-      // without this, plain QUIC/Hysteria2 handshakes are fingerprintable
-      // and get silently dropped by some ISPs (confirmed live: packets
-      // reached the server's firewall fine but the handshake never
-      // completed until this was added). Only set when the server actually
-      // configured an obfs password for this inbound.
-      if (result.obfsPassword != null)
-        'udpmasks': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'type': 'salamander',
-            'settings': <String, dynamic>{'password': result.obfsPassword},
-          },
-        ],
-    },
   };
 }
 
@@ -1226,12 +1186,20 @@ Map<String, dynamic> _withFragment(
   Map<String, dynamic> outbound,
   AdvancedSettings settings,
 ) {
-  if (!settings.fragment.enabled) {
-    return outbound;
-  }
   final Map<String, dynamic> streamSettings = <String, dynamic>{
     ...?(outbound['streamSettings'] as Map<String, dynamic>?),
   };
+  // A link that fragments its own hello (a `fragment` mask) is not
+  // fragmented a second time.
+  final Object? ownMasks = switch (streamSettings['finalmask']) {
+    {'tcp': final List<dynamic> tcp} => tcp,
+    _ => null,
+  };
+  if (!settings.fragment.enabled ||
+      (ownMasks is List &&
+          ownMasks.any((Object? m) => m is Map && m['type'] == 'fragment'))) {
+    return outbound;
+  }
   final Map<String, dynamic> sockopt = <String, dynamic>{
     ...?(streamSettings['sockopt'] as Map<String, dynamic>?),
     'dialerProxy': _fragmentTag,

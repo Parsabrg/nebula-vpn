@@ -140,6 +140,9 @@ class XrayClientResult {
     this.path,
     this.serviceName,
     this.obfsPassword,
+    this.obfsType,
+    this.obfsPacketSize,
+    this.finalMask,
     this.portHop,
     this.relayed = false,
     this.clientDns = const <String>[],
@@ -205,11 +208,25 @@ class XrayClientResult {
   /// inbound uses.
   final String? serviceName;
 
-  /// Set only for hysteria -- the Salamander obfuscation password
-  /// [renderXrayClientConfigJson] needs to render a matching `udpmasks`
-  /// block, without which plain QUIC/Hysteria2 handshakes get fingerprinted
-  /// and silently dropped by some ISPs (confirmed live).
+  /// Set only for hysteria -- the obfuscation password the reference
+  /// Hysteria2 client is given, without which plain QUIC/Hysteria2
+  /// handshakes get fingerprinted and silently dropped by some ISPs
+  /// (confirmed live).
   final String? obfsPassword;
+
+  /// Hysteria2 only: `gecko` for the Gecko obfuscation (Salamander with
+  /// padding); null for Salamander.
+  final String? obfsType;
+
+  /// Hysteria2 Gecko only: the padded packet size as "min-max", or null for
+  /// the client's default.
+  final String? obfsPacketSize;
+
+  /// A link's own Xray `finalmask` (its `fm` parameter, or the
+  /// `streamSettings.finalmask` of an imported Xray JSON config), as compact
+  /// JSON. Written into the outbound's `streamSettings` unchanged; checked
+  /// against the mask types the bundled Xray knows when the link was read.
+  final String? finalMask;
 
   /// Hysteria2 only: the UDP range ("20000-50000") the server also
   /// answers on; the client moves between its ports.

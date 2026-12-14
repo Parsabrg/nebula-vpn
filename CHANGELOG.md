@@ -23,6 +23,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   - The address-list reader refuses damaged data, and addresses and ports are parsed
     strictly.
   - A stopped scan's engine process is waited for and cleaned up.
+- Your links keeps a link's own Xray mask (`fm`, as v2rayNG shares `finalmask`, and the
+  `finalmask` of an Xray JSON config); before this the app connected without the mask, so the
+  link looked connected and carried nothing. A mask that Xray, or Hysteria2's client, cannot run
+  is refused. Hysteria2 links take Gecko obfuscation (`obfs=gecko`) and Salamander or port
+  hopping given as a mask. A link that fragments its own hello is not fragmented a second time.
 - Your links reads Xray JSON configs too: paste a config, a list of configs or bare outbounds,
   or add a subscription that serves them. Each proxy outbound becomes a link and passes the same
   checks as a pasted link; an outbound chained through another one is left out.
