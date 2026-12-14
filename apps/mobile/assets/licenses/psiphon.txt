@@ -1,5 +1,5 @@
 Psiphon tunnel core, which Aether runs for "Leave outside Iran" as a separate
-program (libpsiphon.so, psiphon-tunnel-core), as shipped in the Aether v2.4.0
+program (libpsiphon.so, psiphon-tunnel-core), as shipped in the Aether v2.5.2
 release. Source: https://github.com/Psiphon-Labs/psiphon-tunnel-core
 Licensed under the GNU General Public License, version 3:
 

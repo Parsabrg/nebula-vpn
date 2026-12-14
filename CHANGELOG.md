@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- WARP's local proxy, and Psiphon's behind it, now require a password that only Nebula has.
+  Before, any app on the device could reach them on 127.0.0.1, send traffic through WARP and
+  see that a tunnel was running. Aether is updated to 2.5.2, built with this lock.
 - A new layout replaces the old one on every platform. Connect has a round power control, and a tap
   on a location in the server picker connects to it. Panels use sheen-and-edge glass, and Account
   and Settings open on tiles that show each value. Liquid glass with the violet accent is the

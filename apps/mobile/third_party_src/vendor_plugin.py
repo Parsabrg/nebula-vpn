@@ -130,24 +130,26 @@ SOAR_BINARIES = {
     ),
 }
 
-# Aether, the Cloudflare WARP client (patterniha/Aether, AGPL-3.0): WARP mode
+# Aether, the Cloudflare WARP client (patterniha/Aether, AGPL-3.0), built from
+# Parsabrg/Aether: 2.5.2 plus --socks-auth (patterniha/Aether#1), so the
+# local proxy takes only Nebula. WARP mode
 # and the way in to our servers through WARP. Run as a child process like
 # Hysteria2; the `aether` binary of each release archive is taken, and its
 # Psiphon for "Leave outside Iran" (the archives also carry Tor's, unused). No x86
 # build is published, so 32-bit emulators have no WARP.
-AETHER_RELEASE = "https://github.com/patterniha/Aether/releases/download/v2.4.0/"
+AETHER_RELEASE = "https://github.com/Parsabrg/Aether/releases/download/v2.5.2-nebula.1/"
 AETHER_ARCHIVES = {
     "arm64-v8a": (
         "aether-android-arm64.tar.gz",
-        "2857c8ec11090bacb40c94dc1126af1abb59d8270e86992fc239affb61dd2f48",
+        "992b25ad038719c9254efa49c28dccc24368c88d4efa4317358da5153d223c95",
     ),
     "armeabi-v7a": (
         "aether-android-armv7.tar.gz",
-        "d3d37017151c482e04eab857f87e212ba39eb6f5694f31f6e307d1d2e987b75b",
+        "861ab01a3c7fa560e33f56d09583ec1a3765b4de18e0280c94940c9bb1093073",
     ),
     "x86_64": (
         "aether-android-x86_64.tar.gz",
-        "7ec197b85d157e4c38e68d181c28bd15d4f02e59f23fcf508d4b92e14e7d7bca",
+        "36eaf33b8094ab3d80f5b99584f8d0d93eae8ed6b7ea1870fda89da4ada34260",
     ),
 }
 
