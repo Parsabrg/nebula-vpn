@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { apiFetch } from "@/lib/api/client";
 
 export type AccountRequestState =
@@ -38,11 +39,12 @@ function toItem(body: AccountRequestItemBody): AccountRequestListItem {
   };
 }
 
-export async function listPendingAccountRequests(): Promise<
-  AccountRequestListItem[]
-> {
-  const body = await apiFetch<AccountRequestListResponseBody>(
-    "/v1/admin/account-requests/",
-  );
-  return body.items.map(toItem);
-}
+/** One fetch per render: the layout's badge and the page share it. */
+export const listPendingAccountRequests = cache(
+  async (): Promise<AccountRequestListItem[]> => {
+    const body = await apiFetch<AccountRequestListResponseBody>(
+      "/v1/admin/account-requests/",
+    );
+    return body.items.map(toItem);
+  },
+);

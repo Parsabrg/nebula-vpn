@@ -727,8 +727,8 @@ ssh_passwords_on() { [ "$(sshd -T 2>/dev/null | awk '/^passwordauthentication /{
 # This login came in with a key: sshd logged it against this client's port.
 login_used_key() {
   local port; port=$(awk '{print $2}' <<<"${SSH_CLIENT:-}")
-  [ -n "$port" ] && journalctl -q --no-pager -u ssh -u sshd --since "-7 days" 2>/dev/null \
-    | grep -q "Accepted publickey for root from .* port $port "
+  [ -n "$port" ] && grep -q "Accepted publickey for root from .* port $port " \
+    < <(journalctl -q --no-pager -u ssh -u sshd --since "-7 days" 2>/dev/null)
 }
 ssh_key_only() {
   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' \
@@ -1128,8 +1128,8 @@ fi
 # through Cloudflare, and a zone that will not pass it yet must not stop the
 # rest. Cloudflare checks this certificate for that name (the rule the
 # control plane makes), so the route waits for it.
-if [ -n "$CDN" ] && ! openssl x509 -in $CERT/fullchain.pem -noout -ext subjectAltName 2>/dev/null \
-    | tr ', ' '\n\n' | grep -qx "DNS:$CDN"; then
+if [ -n "$CDN" ] && ! grep -qx "DNS:$CDN" \
+    < <(openssl x509 -in $CERT/fullchain.pem -noout -ext subjectAltName 2>/dev/null | tr ', ' '\n\n'); then
   domains=(); for h in "${NAMES[@]}" "$CDN"; do domains+=(-d "$h"); done
   certbot certonly --webroot -w /var/www/nebula-acme --cert-name "$CERTNAME" "${domains[@]}" --expand \
     --email "$NEBULA_ADMIN_EMAIL" --agree-tos --no-eff-email --non-interactive -q \
@@ -1222,7 +1222,7 @@ systemctl enable --now "wg-quick@$WGIF" >/dev/null 2>&1
 DNS_UPSTREAMS_OLD='-u https://1.1.1.1/dns-query -u https://8.8.8.8/dns-query -u https://9.9.9.9/dns-query'
 DNS_UPSTREAMS=${NEBULA_DNS_UPSTREAMS:-"$DNS_UPSTREAMS_OLD -u tcp://1.1.1.1:53 -u tcp://8.8.8.8:53"}
 if [ -n "$JOIN_URL" ]; then
-  if ! /usr/local/bin/dnsproxy --version 2>/dev/null | grep -q "$DNSPROXY_VERSION"; then
+  if ! grep -q "$DNSPROXY_VERSION" <<<"$(/usr/local/bin/dnsproxy --version 2>/dev/null)"; then
     get $WORK/dnsproxy.tgz \
       "https://github.com/AdguardTeam/dnsproxy/releases/download/v$DNSPROXY_VERSION/dnsproxy-linux-$ARCH-v$DNSPROXY_VERSION.tar.gz"
     echo "${DNSPROXY_SHA[$ARCH]}  $WORK/dnsproxy.tgz" | sha256sum -c --quiet || die "dnsproxy download failed its checksum"
@@ -1751,10 +1751,8 @@ ok "12 protocol profiles on server $server"
 fi
 if [ -n "$CONFIGURE" ] && [ -z "$JOIN_URL" ]; then
   server=$(compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select code from vpn_servers where agent_host = '"'"'172.30.101.1'"'"' limit 1"' | tr -d '\r')
-  if printf '%s
-' "${ENABLE_CODES[@]}" | grep -q shadowsocks; then api seed-ss2022-protocol >/dev/null; fi
-  if printf '%s
-' "${ENABLE_CODES[@]}" | grep -qE 'vless-enc|vmess|reality'; then api seed-direct-protocols >/dev/null; fi
+  if grep -q shadowsocks <<<"${ENABLE_CODES[*]}"; then api seed-ss2022-protocol >/dev/null; fi
+  if grep -qE 'vless-enc|vmess|reality' <<<"${ENABLE_CODES[*]}"; then api seed-direct-protocols >/dev/null; fi
   for code in "${ENABLE_CODES[@]}"; do
     api enable-server-capability --server-code "$server" --protocol-profile-code "$code" >/dev/null
     api enable-server-capability --server-code "$server" --protocol-profile-code "$code-adblock" >/dev/null 2>&1 || true

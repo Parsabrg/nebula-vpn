@@ -102,7 +102,14 @@ class AccountController extends Notifier<AccountState> {
     }
   }
 
-  Future<void> load() async {
+  Future<void>? _loading;
+
+  /// One load at a time: two screens opening together share it instead of
+  /// sending the same requests twice.
+  Future<void> load() =>
+      _loading ??= _load().whenComplete(() => _loading = null);
+
+  Future<void> _load() async {
     state = state.copyWith(
       loadStatus: AccountLoadStatus.loading,
       loadErrorMessage: () => null,

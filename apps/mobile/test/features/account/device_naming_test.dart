@@ -64,6 +64,31 @@ void main() {
     expect(await readDeviceName(), repository.renamed.single.$2);
   });
 
+  test('two screens loading at once send one request, not two', () async {
+    final FakeAccountRepository repository = FakeAccountRepository()
+      ..account = const AccountSummary(
+        email: 'owner@example.org',
+        username: 'owner',
+        state: 'active',
+        deviceLimit: 5,
+        devicesInUse: 0,
+        usedBytes: 0,
+      );
+    final ProviderContainer container = ProviderContainer(
+      overrides: <Override>[
+        accountRepositoryProvider.overrideWithValue(repository),
+      ],
+    );
+    addTearDown(container.dispose);
+    final AccountController controller = container.read(
+      accountControllerProvider.notifier,
+    );
+    await Future.wait(<Future<void>>[controller.load(), controller.refresh()]);
+    expect(repository.fetchAccountCalls, 1);
+    await controller.load();
+    expect(repository.fetchAccountCalls, 2);
+  });
+
   test('a name the person chose is left alone', () async {
     final FakeAccountRepository repository = await _load(<AccountDevice>[
       _device('this', 'Work laptop', current: true),

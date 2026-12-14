@@ -46,7 +46,7 @@ cp -a "$SECRETS_DIR/." "$staging_dir/secrets/"
 # agent, and has orphaned every enrolled node (found in a restore drill,
 # 2026-10-26). Read through the API's image, which is already on the host.
 volume="$(compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["volumes"]["nebula-state"]["name"])')"
-api_image="$(compose config --images | grep -m1 -- '-api$' || true)"
+api_image="$(grep -m1 -- '-api$' <<<"$(compose config --images)" || true)"
 docker run --rm --user 0 --entrypoint tar -v "$volume:/state:ro" "${api_image:-nebula-production-api}" \
   -C /state -cf - . > "$staging_dir/state.tar"
 
