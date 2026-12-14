@@ -8,10 +8,8 @@ a DNS tunnel), and keep working when the server's own address is blocked.
 
 Website: [parsabrg.github.io/nebula-vpn](https://parsabrg.github.io/nebula-vpn/).
 
-Releases are on the [releases page](https://github.com/Parsabrg/nebula-vpn/releases).
-[`docs/ROADMAP.md`](docs/ROADMAP.md) says what comes next, and its status table is the
-record of what is done and how it was tested; the full target is in
-[`docs/roadmap-sections.md`](docs/roadmap-sections.md).
+Releases are on the [releases page](https://github.com/Parsabrg/nebula-vpn/releases),
+and [CHANGELOG.md](CHANGELOG.md) lists what changed in each.
 
 ## What it does
 
@@ -94,7 +92,6 @@ this repository was published from; plain "#N" is a pull request here.
   [environment variables](docs/environment.md)
 - [Client releases](docs/runbooks/client-release.md)
 - [Monitoring](docs/runbooks/monitoring.md)
-- [Going public](docs/runbooks/going-public.md)
 - [Development guide](docs/development.md): toolchain, quality gates and the
   loopback-only Compose stack
 

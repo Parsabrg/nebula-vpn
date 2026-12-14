@@ -2,7 +2,6 @@
 
 A Flutter 3.44 / Dart 3.12 app. It has the full account lifecycle and real
 tunnels on Android and Windows. This README describes what exists today.
-The repository-wide plan is `../../docs/plans/self-hosted-installation.md`.
 
 ## What exists
 
@@ -22,8 +21,7 @@ Minimum versions: Android 8.0 (API 26) and Windows 10.
 
 ### Proven, and how
 
-These were verified by hand on real devices against one deployment (see the
-status table in `../../docs/ROADMAP.md`):
+These were verified by hand on real devices against one deployment:
 
 - Android: WireGuard and every Xray transport carried real traffic. DNS and
   IPv6 leak protection were checked on a network that forges DNS.

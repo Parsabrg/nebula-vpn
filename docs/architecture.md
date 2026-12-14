@@ -125,8 +125,6 @@ allowed for the authenticated user. It never constructs a free-form combination.
 HTTP, SOCKS, TUN, dokodemo-door, DNS, Freedom, Blackhole, and Loopback remain
 internal Xray building blocks unless a later reviewed use case promotes one.
 
-The delivery order is in [`ROADMAP.md`](ROADMAP.md).
-
 ## Provisioning model
 
 All drivers implement six typed operations: `provision_device`, `revoke_device`,

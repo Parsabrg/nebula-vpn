@@ -2,7 +2,7 @@ name: macOS
 
 # The macOS build, on GitHub's hosted macOS runner (free for a public
 # repository): unsigned, as signing needs an Apple Developer Program
-# membership. See docs/plans/apple-platforms.md.
+# membership.
 on:
   pull_request:
     paths: ["apps/mobile/**", ".github/workflows/macos.yml"]

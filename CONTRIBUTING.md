@@ -21,7 +21,7 @@ Bug reports and pull requests are welcome. For a security problem, see
 - `install.sh` must stay safe to run again on an installed server. When a
   default changes, servers that already have a value keep it.
 - Update the docs the change affects in the same pull request (README,
-  `docs/runbooks`, the status table in `docs/ROADMAP.md`).
+  `docs/runbooks`, `CHANGELOG.md`).
 - A big change (a new protocol, a new server role, a new platform): open an
   issue or write an ADR in `docs/adr/` first.
 
