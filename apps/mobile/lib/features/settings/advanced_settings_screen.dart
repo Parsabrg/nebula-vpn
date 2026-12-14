@@ -161,26 +161,7 @@ class AdvancedSettingsScreen extends ConsumerWidget {
               ? text.fragmentOnExplain
               : text.fragmentOffExplain,
         ),
-        NebulaSectionLabel(text.sectionLogging),
-        NebulaSegmented<XrayLogLevel>(
-          semanticsLabel: text.logLevel,
-          segments: <(XrayLogLevel, String, IconData?)>[
-            (XrayLogLevel.none, text.logOff, null),
-            (XrayLogLevel.error, text.logErrors, null),
-            (XrayLogLevel.warning, text.logWarnings, null),
-            (XrayLogLevel.info, text.logEverything, null),
-          ],
-          selected: settings.logLevel,
-          onChanged: controller.setLogLevel,
-        ),
-        note(
-          settings.logLevel.recordsDestinations
-              ? text.logRecordsDestinations
-              : text.logFaultsOnly,
-          color: settings.logLevel.recordsDestinations
-              ? palette.amberText
-              : null,
-        ),
+        // Logging moved to the Connection log, beside what it records.
         const SizedBox(height: 8),
       ],
     );

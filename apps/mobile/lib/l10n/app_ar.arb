@@ -463,7 +463,7 @@
   "removeFailedTitle": "إزالة {count} من الروابط؟",
   "removeFailedBody": "فشلت هذه الروابط في الاختبار للتو. ستُزال من هذا الجهاز؛ يمكنك إضافتها مجددًا في أي وقت.",
   "on": "تشغيل",
-  "warpServerName": "Cloudflare WARP (مجاني)",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "VPN مجاني من Cloudflare وإعداداته",
   "warpIntro": "WARP هو VPN المجاني من Cloudflare. يشغّله Nebula عبر Aether الذي يجد عنوانًا من Cloudflare تسمح به شبكتك. اختر «Cloudflare WARP» في قائمة الخوادم، أو صِل خوادمك عبره من الأسفل.",
@@ -653,5 +653,38 @@
   "testDelay": "التأخير",
   "testSpeed": "السرعة",
   "testSpeedQuestion": "اختبار سرعة التنزيل؟",
-  "testSpeedBody": "يُنزّل كل بروتوكول لمدة تصل إلى 10 ثوانٍ. يستهلك هذا بيانات ويُحتسب من حصتك. اختبار التأخير لا يكاد يستهلك شيئًا."
+  "testSpeedBody": "يُنزّل كل بروتوكول لمدة تصل إلى 10 ثوانٍ. يستهلك هذا بيانات ويُحتسب من حصتك. اختبار التأخير لا يكاد يستهلك شيئًا.",
+  "legalDocuments": "الخصوصية والشروط والتراخيص",
+  "accountDetailsMeta": "البريد، كلمة المرور، حذف الحساب",
+
+  "ringTapToConnect": "انقر للاتصال",
+  "ringTapToDisconnect": "انقر لقطع الاتصال",
+
+  "serversFastestNow": "{place} الآن · {ms} ms",
+
+  "accountUseElsewhere": "استخدمه في مكان آخر",
+
+  "settingsMore": "المزيد",
+  "settingsMoreMeta": "التشغيل، DNS",
+
+  "rowRoundTrip": "زمن الذهاب والإياب",
+  "rowSpeed": "السرعة",
+  "rowData": "البيانات",
+
+  "linksPaste": "لصق",
+  "linksPasteMeta": "اشتراك أو رابط vless:// أو ss:// أو hy2:// أو إعداد Xray JSON",
+  "linksScan": "مسح",
+  "linksScanMeta": "رمز QR",
+  "linksNothing": "لم يُعثر على رابط لإضافته.",
+  "linksSingle": "إعدادات مفردة",
+  "linksRefreshAll": "تحديث الكل",
+
+  "placeVia": "عبر {hop}",
+  "ringFastestHint": "الأسرع يختار أفضل خادم عند الاتصال",
+
+  "devicesOther": "أجهزة أخرى",
+  "deviceOnNow": "متصل الآن",
+
+  "warpExitsVia": "يخرج في {country} · عبر Psiphon",
+  "warpViaPsiphon": "عبر Psiphon"
 }

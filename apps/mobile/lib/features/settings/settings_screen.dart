@@ -6,17 +6,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/network/dns_tunnel_resolvers.dart';
 import '../../core/routing/route_paths.dart';
+import '../../core/servers/server_place.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/settings/protection_controller.dart';
 import '../../core/storage/advanced_settings_store.dart';
 import '../../core/storage/protection_preference_store.dart';
 import '../../core/theme/appearance_controller.dart';
+import '../../core/theme/color_tokens.dart';
+import '../../core/theme/new_layout.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../../core/updates/update_check.dart';
 import '../../core/warp/warp_settings.dart';
+import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
+import '../../core/widgets/nebula/nebula_surface.dart';
 import '../../l10n/app_localizations.dart';
 import 'appearance_screen.dart';
 import 'legal_document_screen.dart';
@@ -183,7 +188,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const SizedBox(height: 16),
         NebulaField(
           label: text.searchSettings,
-          hint: text.searchHint,
+          // The field's icon and hint say what it is; the mock-up has no
+          // label over it.
+          labelVisible: !kNewLayout,
+          hint: kNewLayout ? text.searchSettings : text.searchHint,
           controller: _search,
           prefixIcon: Icons.search,
           autocorrect: false,
@@ -209,6 +217,106 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
               ],
             ),
+        ] else if (kNewLayout) ...<Widget>[
+          const SizedBox(height: 12),
+          // The four settings people change most, each with its value.
+          _TileGrid(
+            children: <Widget>[
+              _Tile(
+                icon: Icons.palette_outlined,
+                title: text.sectionAppearance,
+                value: lookName(text, ref.watch(appearanceProvider).look),
+                note:
+                    '${switch (mode) {
+                      ThemeMode.light => text.themeLight,
+                      ThemeMode.dark => text.themeDark,
+                      ThemeMode.system => text.themeSystem,
+                    }} · ${accentName(text, ref.watch(appearanceProvider).accent).toLowerCase()}',
+                onTap: () => go(RoutePaths.homeAppearance),
+              ),
+              _Tile(
+                icon: Icons.alt_route,
+                title: text.sectionRouting,
+                value: advanced.routingMode == RoutingMode.sanctionedOnly
+                    ? text.routingSanctionsOnly
+                    : text.routingEverything,
+                note: advanced.blockAds ? text.traitAdBlock : null,
+                onTap: () => go(RoutePaths.homeRouting),
+              ),
+              _Tile(
+                icon: Icons.shield_outlined,
+                title: text.sectionProtection,
+                value: text.killSwitch,
+                note: android
+                    ? androidKillSwitchMeta(text, killSwitch)
+                    : (protection.blockWhenVpnDrops ? text.on : text.off),
+                warn: android
+                    ? killSwitch?.lockdown != true
+                    : !protection.blockWhenVpnDrops,
+                onTap: () => go(RoutePaths.homeProtection),
+              ),
+              if (warpSupported)
+                _Tile(
+                  icon: Icons.cloud_outlined,
+                  title: text.warpTitle,
+                  // The exit country, with its flag, as chosen on its page.
+                  value: advanced.warp.psiphonRegion == null
+                      ? text.warpAutomatic
+                      : countryName(
+                              advanced.warp.psiphonRegion!,
+                              Localizations.localeOf(context).languageCode,
+                            ) ??
+                            advanced.warp.psiphonRegion!,
+                  flag: advanced.warp.psiphonRegion,
+                  onTap: () => go(RoutePaths.homeWarp),
+                )
+              else
+                _Tile(
+                  icon: Icons.power_settings_new,
+                  title: text.sectionStartup,
+                  value: protection.connectOnLaunch
+                      ? text.connectOnLaunch
+                      : text.off,
+                  onTap: () => go(RoutePaths.homeStartup),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          NebulaRowGroup(
+            children: <Widget>[
+              NebulaRow(
+                icon: Icons.monitor_heart_outlined,
+                title: text.sectionDiagnostics,
+                subtitle: text.diagnosticsMeta,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => go(RoutePaths.homeDiagnostics),
+              ),
+              NebulaRow(
+                icon: Icons.receipt_long_outlined,
+                title: text.connectionLog,
+                subtitle: text.connectionLogMeta,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => go(RoutePaths.homeConnectionLog),
+              ),
+              // On the first page: someone who landed in a language they
+              // cannot read looks for the way out here, not under "More".
+              const LanguageRow(),
+              // Startup, the tunnel's advanced options and About: one level
+              // deeper, as on the mock-up.
+              NebulaRow(
+                icon: Icons.tune,
+                title: text.settingsMore,
+                subtitle: text.settingsMoreMeta,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) =>
+                        _MorePage(onAbout: () => _openAbout(context)),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ] else ...<Widget>[
           NebulaSectionLabel(text.sectionAppearance),
           NebulaRowGroup(
@@ -348,6 +456,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  /// Privacy, terms and licenses as one choice, instead of three rows.
+  static Future<void> _openAbout(BuildContext context) async {
+    final AppText text = AppText.of(context);
+    final int? choice = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: context.palette.dialog,
+      builder: (BuildContext context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final (int i, IconData icon, String title)
+                in <(int, IconData, String)>[
+                  (0, Icons.privacy_tip_outlined, text.privacyPolicy),
+                  (1, Icons.description_outlined, text.termsOfUse),
+                  (2, Icons.gavel_outlined, text.openSourceLicenses),
+                ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(title),
+                onTap: () => Navigator.of(context).pop(i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || choice == null) {
+      return;
+    }
+    switch (choice) {
+      case 0:
+        _openLegal(context, text.privacyPolicy, true);
+      case 1:
+        _openLegal(context, text.termsOfUse, false);
+      default:
+        _openLicenses(context);
+    }
+  }
+
   static void _openLicenses(BuildContext context) => showLicensePage(
     context: context,
     applicationName: 'Nebula VPN',
@@ -365,4 +511,201 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       );
+}
+
+/// Tiles two by two, each pair as tall as its taller tile: sized to the
+/// words, so a long value wraps instead of being cut, and a short one
+/// leaves no gap.
+class _TileGrid extends StatelessWidget {
+  const _TileGrid({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: <Widget>[
+      for (int i = 0; i < children.length; i += 2) ...<Widget>[
+        if (i > 0) const SizedBox(height: 10),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(child: children[i]),
+              const SizedBox(width: 10),
+              Expanded(
+                child: i + 1 < children.length
+                    ? children[i + 1]
+                    : const SizedBox(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// One of the hub's four tiles: what it is, its current value, a note.
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onTap,
+    this.note,
+    this.warn = false,
+    this.flag,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+
+  /// A country's flag after [value] (the WARP exit country).
+  final String? flag;
+  final String? note;
+  final bool warn;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final NebulaPalette p = context.palette;
+    return Semantics(
+      button: true,
+      label: <String>[title, value, ?note].join(', '),
+      excludeSemantics: true,
+      child: NebulaPanel(
+        radius: p.radiusLg,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(p.radiusLg),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Icon(icon, size: 16, color: p.blue),
+                    const SizedBox(width: 7),
+                    // Two lines rather than cut ("Cloudflare WA…").
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, color: p.textMuted),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    Flexible(
+                      // Two lines before an ellipsis: "Sanctioned services
+                      // only" does not fit one at half the width.
+                      child: Text(
+                        value,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          height: 1.15,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: p.textMax,
+                        ),
+                      ),
+                    ),
+                    if (flag != null) ...<Widget>[
+                      const SizedBox(width: 6),
+                      CountryFlag(iso: flag, width: 20),
+                    ],
+                  ],
+                ),
+                if (note != null)
+                  Text(
+                    note!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: warn ? p.amberText : p.textMuted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings > More: startup, language and the tunnel's advanced options,
+/// then About.
+class _MorePage extends ConsumerWidget {
+  const _MorePage({required this.onAbout});
+
+  final VoidCallback onAbout;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppText text = AppText.of(context);
+    final AdvancedSettings advanced = ref.watch(
+      advancedSettingsControllerProvider,
+    );
+    final ProtectionPreferences protection = ref.watch(
+      protectionControllerProvider,
+    );
+    return NebulaPage(
+      title: text.settingsMore,
+      children: <Widget>[
+        const SizedBox(height: 12),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaRow(
+              icon: Icons.power_settings_new,
+              title: text.sectionStartup,
+              subtitle: protection.connectOnLaunch
+                  ? text.connectOnLaunch
+                  : text.off,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: () => context.push(RoutePaths.homeStartup),
+            ),
+            NebulaRow(
+              icon: Icons.tune,
+              title: text.sectionAdvanced,
+              subtitle: advanced.isDefault
+                  ? text.tunnelOptionsDefault
+                  : text.tunnelOptionsCustomised,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: () => context.push(RoutePaths.homeAdvancedGroup),
+            ),
+          ],
+        ),
+        NebulaSectionLabel(text.sectionAbout),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaSwitchRow(
+              icon: Icons.system_update_outlined,
+              title: text.checkForUpdates,
+              value: ref.watch(updateChecksProvider),
+              onChanged: (bool on) => ref
+                  .read(updateChecksProvider.notifier)
+                  .setEnabled(enabled: on),
+            ),
+            NebulaRow(
+              icon: Icons.description_outlined,
+              title: text.legalDocuments,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: onAbout,
+            ),
+            const VersionRow(),
+          ],
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
 }

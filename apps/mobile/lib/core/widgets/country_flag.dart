@@ -351,3 +351,42 @@ final Map<String, _Flag> _flags = <String, _Flag>{
     );
   },
 };
+
+/// A place's flags: the country traffic leaves from, and for a relay the
+/// country it enters through, smaller at the corner. Exit first, as the
+/// place is named.
+class PlaceFlags extends StatelessWidget {
+  const PlaceFlags({required this.exit, super.key, this.via, this.width = 28});
+
+  final String? exit;
+  final String? via;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    if (via == null || via == exit) {
+      return CountryFlag(iso: exit, width: width);
+    }
+    final double small = width * 0.6;
+    return SizedBox(
+      width: width + small * 0.4,
+      height: width * 2 / 3 + small * 2 / 3 * 0.45,
+      child: Stack(
+        children: <Widget>[
+          CountryFlag(iso: exit, width: width),
+          PositionedDirectional(
+            end: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: context.palette.canvas, width: 1.5),
+              ),
+              child: CountryFlag(iso: via, width: small),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

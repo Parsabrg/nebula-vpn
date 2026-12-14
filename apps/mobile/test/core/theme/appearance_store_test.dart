@@ -13,7 +13,8 @@ void main() {
           SharedPreferencesAppearanceStore(
             await SharedPreferences.getInstance(),
           );
-      expect(store.read().accent, NebulaAccent.lime);
+      // The baseline: violet (the new layout's default accent).
+      expect(store.read().accent, NebulaAccent.violet);
       expect(store.read().customAccent, isNull);
 
       await store.write(

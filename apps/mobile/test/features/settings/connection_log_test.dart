@@ -10,8 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/xray/xray_tunnel_controller.dart';
 import 'package:nebula_mobile/features/settings/connection_log_screen.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/localised_app.dart';
 import '../devices/fake_xray_tunnel_controller.dart';
@@ -24,9 +27,12 @@ Future<FakeXrayTunnelController> _pump(
   final FakeXrayTunnelController tunnel = FakeXrayTunnelController()
     ..logLines = lines
     ..logsError = error;
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  final SharedPreferences preferences = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
       overrides: <Override>[
+        sharedPreferencesProvider.overrideWithValue(preferences),
         xrayTunnelControllerProvider.overrideWithValue(tunnel),
       ],
       child: localisedApp(const ConnectionLogScreen()),
@@ -128,5 +134,13 @@ void main() {
     await _pump(tester, lines: <String>['failed to dial']);
 
     expect(find.byType(SelectableText), findsOneWidget);
+  });
+
+  testWidgets('the log level is set here, beside the log', (
+    WidgetTester tester,
+  ) async {
+    // It used to be a separate Logging setting under Advanced.
+    await _pump(tester);
+    expect(find.text('Warnings'), findsOneWidget);
   });
 }

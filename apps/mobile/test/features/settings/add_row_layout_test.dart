@@ -6,7 +6,6 @@ import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/free/subscriptions.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_surface.dart';
-import 'package:nebula_mobile/features/free/free_mode_screen.dart';
 import 'package:nebula_mobile/features/settings/bypass_domains_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -59,7 +58,5 @@ void main() {
     await expectRoom(tester, const BypassDomainsScreen());
   });
 
-  testWidgets('a relay of your own', (WidgetTester tester) async {
-    await expectRoom(tester, const FreeModeScreen());
-  });
+  // Your links has no field-and-Add rows: Paste and Scan take a link.
 }

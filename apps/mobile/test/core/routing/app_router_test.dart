@@ -20,6 +20,7 @@ import 'package:nebula_mobile/core/storage/secure_token_store.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/theme/look.dart';
 import 'package:nebula_mobile/core/theme/nebula_theme.dart';
+import 'package:nebula_mobile/core/theme/new_layout.dart';
 import 'package:nebula_mobile/core/wireguard/tunnel_controller.dart';
 import 'package:nebula_mobile/features/account_request/account_request_screen.dart';
 import 'package:nebula_mobile/features/auth/sign_in_screen.dart';
@@ -227,7 +228,8 @@ void main() {
       await tester.tap(find.byTooltip('Remove'));
       await tester.pumpAndSettle();
       expect(find.text('Mine'), findsNothing);
-    });
+      // The new layout pastes or scans a link; it has no link field.
+    }, skip: kNewLayout);
   });
 
   group('a generic build that has not been paired', () {

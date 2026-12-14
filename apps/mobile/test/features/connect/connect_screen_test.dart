@@ -6,11 +6,11 @@ import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/theme/color_tokens.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
 import 'package:nebula_mobile/core/widgets/country_flag.dart';
-import 'package:nebula_mobile/core/widgets/nebula/nebula_data.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
 import 'package:nebula_mobile/features/connect/connect_screen.dart';
 import 'package:nebula_mobile/features/connect/connect_view.dart';
 import 'package:nebula_mobile/features/connect/connection_details_screen.dart';
+import 'package:nebula_mobile/features/connect/power_ring.dart';
 import 'package:nebula_mobile/features/devices/devices_state.dart';
 
 import '../../support/localised_app.dart';
@@ -151,19 +151,16 @@ void main() {
     expect(find.text('Off'), findsOneWidget);
     // One status line: not "Disconnected" under "Off".
     expect(find.text('Disconnected'), findsNothing);
-    // One row: the place, its protocol, and "Change" to pick either.
+    // One row: the place, and a chevron that opens the picker for either.
     expect(find.text('Germany'), findsOneWidget);
-    expect(find.text('Change'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
   });
 
   testWidgets('off draws no warning: the dot is the neutral one', (
     WidgetTester tester,
   ) async {
     await _pump(tester, ConnectView.off, _state());
-    expect(
-      tester.widget<NebulaStatusHero>(find.byType(NebulaStatusHero)).dotColor,
-      NebulaPalette.dark.dotOff,
-    );
+    expect(tester.widget<PowerRing>(find.byType(PowerRing)).warn, isFalse);
   });
 
   testWidgets('protected uses textMax, the brightest token', (
@@ -192,9 +189,9 @@ void main() {
       WidgetTester tester,
     ) async {
       await _pump(tester, ConnectView.notProtected, _state(connected: true));
-      // The protocol under the server, and "Change" opens both.
-      expect(find.text('Choose'), findsOneWidget);
-      expect(find.text('Change'), findsOneWidget);
+      // The protocol under the server, and the row opens both.
+      expect(find.textContaining('Choose'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
     });
 
     testWidgets('offers the server, as "try another server" says', (
@@ -337,13 +334,12 @@ void _trafficTests() {
 
     // Down is what arrived on this device, and is the larger of the two for
     // anyone browsing. Reversed, this reads as a device that uploaded 340 MB.
-    // Two separate rows, so neither figure can crowd the other out of
-    // the one it shares -- which truncated the upload away on a phone.
-    expect(find.text('Downloaded'), findsOneWidget);
-    expect(find.text('340 MB'), findsOneWidget);
-    expect(find.text('Uploaded'), findsOneWidget);
-    expect(find.text('12 MB'), findsOneWidget);
-    expect(find.text('Session · 7:04'), findsOneWidget);
+    // One line under the ring, down first; the session clock in the ring.
+    expect(
+      find.textContaining('↓ 340 MB   ↑ 12 MB', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('7:04'), findsOneWidget);
   });
 
   testWidgets('no reading yet is an em dash, not a zero', (
@@ -356,10 +352,11 @@ void _trafficTests() {
       _state(connected: true, tunnel: true),
     );
 
-    expect(find.text('Downloaded'), findsOneWidget);
-    expect(find.text('Uploaded'), findsOneWidget);
-    expect(find.text('—'), findsWidgets);
-    expect(find.textContaining('0 B'), findsNothing);
+    expect(
+      find.textContaining('↓ —   ↑ —', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('0 B', findRichText: true), findsNothing);
   });
 
   testWidgets('a reading of zero is shown as zero, not as no reading', (
@@ -374,7 +371,10 @@ void _trafficTests() {
       traffic: const TunnelTraffic(rxBytes: 0, txBytes: 0),
     );
 
-    expect(find.text('0 B'), findsNWidgets(2));
+    expect(
+      find.textContaining('↓ 0 B   ↑ 0 B', findRichText: true),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an unknown session length is an em dash, not a clock at zero', (
@@ -389,9 +389,8 @@ void _trafficTests() {
       traffic: const TunnelTraffic(rxBytes: 5 * mib, txBytes: mib),
     );
 
-    expect(find.textContaining('Session'), findsNothing);
     expect(find.textContaining('0:00'), findsNothing);
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('tap to disconnect'), findsOneWidget);
   });
 
   testWidgets('traffic is not offered on a screen with no tunnel', (
@@ -470,7 +469,7 @@ void _trafficTests() {
         expect(find.textContaining('WARP'), findsNothing);
         expect(find.textContaining('direct'), findsNothing);
       } else {
-        expect(find.textContaining('· $expected'), findsOneWidget);
+        expect(find.textContaining(expected), findsOneWidget);
       }
     }
     // Not while it is not answering: the line says what is running, and
@@ -516,8 +515,11 @@ void _trafficTests() {
     await details(const TunnelTraffic(rxBytes: 5 * mib, txBytes: mib));
     expect(find.text('Session'), findsOneWidget);
     expect(find.text('0:00'), findsNothing);
-    expect(find.text(formatBytes(5 * mib)), findsOneWidget);
-    expect(find.text('fra.example.org'), findsOneWidget);
+    expect(find.text(formatBytes(6 * mib)), findsOneWidget);
+    expect(
+      find.text('↓ ${formatBytes(5 * mib)} · ↑ ${formatBytes(mib)}'),
+      findsOneWidget,
+    );
 
     await details(
       const TunnelTraffic(
@@ -527,7 +529,7 @@ void _trafficTests() {
       ),
     );
     expect(find.text('7:04'), findsOneWidget);
-    expect(find.text('0 B'), findsNWidgets(2));
+    expect(find.text('0 B'), findsOneWidget);
   });
 
   testWidgets('details: through WARP, the exit country and address', (
@@ -551,6 +553,7 @@ void _trafficTests() {
     );
     expect(find.text('Exit'), findsOneWidget);
     expect(find.text('Poland · 203.0.113.7'), findsOneWidget);
-    expect(find.byType(CountryFlag), findsOneWidget);
+    // The place card's flag, and the exit's.
+    expect(find.byType(CountryFlag), findsNWidgets(2));
   });
 }

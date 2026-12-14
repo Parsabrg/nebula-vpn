@@ -9,8 +9,10 @@ import '../../core/network/error_copy.dart';
 import '../../core/settings/locale_controller.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
+import '../../core/theme/new_layout.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
+import '../../core/widgets/nebula/nebula_surface.dart';
 import '../../core/widgets/panel/auth_scaffold.dart';
 import '../../core/widgets/panel/panel_cta.dart';
 import '../../core/widgets/password_field.dart';
@@ -40,8 +42,24 @@ class _Frame extends StatelessWidget {
   final Widget action;
 
   @override
-  Widget build(BuildContext context) =>
-      NebulaPage(title: title, footer: action, children: fields);
+  Widget build(BuildContext context) => NebulaPage(
+    title: title,
+    footer: action,
+    children: kNewLayout
+        ? <Widget>[
+            const SizedBox(height: 12),
+            // The new layout: the form as one card of the material.
+            NebulaPanel(
+              radius: context.palette.radiusLg,
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: fields,
+              ),
+            ),
+          ]
+        : fields,
+  );
 }
 
 /// The design's body text (15/22, muted) and small print (13/19).

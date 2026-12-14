@@ -463,7 +463,7 @@
   "removeFailedTitle": "{count} bağlantı kaldırılsın mı?",
   "removeFailedBody": "Bu bağlantılar az önce testi geçemedi. Bu cihazdan kaldırılırlar; istediğiniz zaman yeniden ekleyebilirsiniz.",
   "on": "Açık",
-  "warpServerName": "Cloudflare WARP (ücretsiz)",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "Cloudflare'ın ücretsiz VPN'i ve ayarları",
   "warpIntro": "WARP, Cloudflare'ın ücretsiz VPN'idir. Nebula onu, ağınızın geçirdiği bir Cloudflare adresi bulan Aether ile çalıştırır. Sunucu listesinden “Cloudflare WARP”ı seçin ya da aşağıdan sunucularınıza onun üzerinden bağlanın.",
@@ -653,5 +653,38 @@
   "testDelay": "Gecikme",
   "testSpeed": "Hız",
   "testSpeedQuestion": "İndirme hızı test edilsin mi?",
-  "testSpeedBody": "Her protokol 10 saniyeye kadar indirme yapar. Bu veri kullanır ve kotanızdan düşer. Gecikme testi neredeyse hiç veri kullanmaz."
+  "testSpeedBody": "Her protokol 10 saniyeye kadar indirme yapar. Bu veri kullanır ve kotanızdan düşer. Gecikme testi neredeyse hiç veri kullanmaz.",
+  "legalDocuments": "Gizlilik, koşullar ve lisanslar",
+  "accountDetailsMeta": "E-posta, parola, hesabı sil",
+
+  "ringTapToConnect": "bağlanmak için dokunun",
+  "ringTapToDisconnect": "bağlantıyı kesmek için dokunun",
+
+  "serversFastestNow": "Şu an {place} · {ms} ms",
+
+  "accountUseElsewhere": "Başka yerde kullan",
+
+  "settingsMore": "Daha fazla",
+  "settingsMoreMeta": "başlangıç, DNS",
+
+  "rowRoundTrip": "Gidiş-dönüş",
+  "rowSpeed": "Hız",
+  "rowData": "Veri",
+
+  "linksPaste": "Yapıştır",
+  "linksPasteMeta": "bir abonelik, vless://, ss://, hy2:// bağlantısı ya da Xray JSON yapılandırması",
+  "linksScan": "Tara",
+  "linksScanMeta": "bir QR kodu",
+  "linksNothing": "Eklenecek bağlantı bulunamadı.",
+  "linksSingle": "Tekli yapılandırmalar",
+  "linksRefreshAll": "Tümünü yenile",
+
+  "placeVia": "{hop} üzerinden",
+  "ringFastestHint": "En hızlı, bağlanırken en iyi sunucuyu seçer",
+
+  "devicesOther": "Diğer cihazlar",
+  "deviceOnNow": "şu an açık",
+
+  "warpExitsVia": "{country} çıkışlı · Psiphon üzerinden",
+  "warpViaPsiphon": "Psiphon üzerinden"
 }

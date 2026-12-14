@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nebula_mobile/core/servers/server_latency.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
+import 'package:nebula_mobile/core/storage/device_id_store.dart';
 import 'package:nebula_mobile/core/storage/selection_store.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/widgets/country_flag.dart';
-import 'package:nebula_mobile/core/widgets/nebula/nebula_rows.dart';
 import 'package:nebula_mobile/features/connect/servers_screen.dart';
 import 'package:nebula_mobile/features/devices/devices_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_state.dart';
@@ -73,6 +73,7 @@ Future<void> _pump(
   WidgetTester tester,
   List<AvailableServer> servers, {
   Map<String, ServerLatency>? latency,
+  String? selected,
 }) async {
   final FakeServerRepository repository = FakeServerRepository()
     ..servers = servers;
@@ -84,6 +85,8 @@ Future<void> _pump(
     ProviderScope(
       overrides: <Override>[
         serverRepositoryProvider.overrideWithValue(repository),
+        // A tap on a place connects: no device id here, so it only chooses.
+        deviceIdStoreProvider.overrideWithValue(InMemoryDeviceIdStore()),
         // The devices controller remembers the last choice, which reaches
         // SharedPreferences. Overriding the store keeps this a widget test.
         selectionStoreProvider.overrideWithValue(InMemorySelectionStore()),
@@ -102,8 +105,24 @@ Future<void> _pump(
   await ProviderScope.containerOf(tester.element(find.byType(ServersScreen)))
       .read(devicesControllerProvider.notifier)
       .load();
+  if (selected != null) {
+    _container(tester)
+        .read(devicesControllerProvider.notifier)
+        .choose(selected, automaticProfileCode);
+    // A chosen server's protocols test themselves, and a test in flight
+    // animates: settle on frames, not on silence.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    return;
+  }
   await tester.pumpAndSettle();
 }
+
+ProviderContainer _container(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(ServersScreen)));
+
+DevicesState _devices(WidgetTester tester) =>
+    _container(tester).read(devicesControllerProvider);
 
 void main() {
   test('tests are offered while connected where they still go direct', () {
@@ -192,31 +211,28 @@ void main() {
       tester.getTopLeft(find.text('Fastest')).dy,
       lessThan(tester.getTopLeft(find.text('Germany')).dy),
     );
-    await tester.tap(find.text('Germany'));
-    await tester.pumpAndSettle();
-    expect(find.text('Advanced'), findsOneWidget);
-
+    // A tap on Fastest uses it at once: no protocol to pick, no button.
     await tester.tap(find.text('Fastest'));
     await tester.pumpAndSettle();
-    expect(find.text('Use Fastest'), findsOneWidget);
-    expect(find.text('Advanced'), findsNothing);
+    expect(_devices(tester).autoServer, isTrue);
   });
 
   testWidgets('the protocols are folded under Advanced', (
     WidgetTester tester,
   ) async {
-    await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
+    await _pump(tester, <AvailableServer>[
+      _frankfurt,
+      _helsinki,
+    ], selected: 'de-fra-1');
 
-    await tester.tap(find.text('Germany'));
-    await tester.pumpAndSettle();
     expect(find.byType(Radio<String>), findsNothing);
-    expect(find.text('Use Germany'), findsOneWidget);
-
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
     expect(find.text('PROTOCOL · GERMANY'), findsOneWidget);
     // Automatic first, then the server's three.
     expect(find.byType(Radio<String>), findsNWidgets(4));
+    // A protocol picked by hand gets the button that uses it.
+    expect(find.text('Use Germany'), findsOneWidget);
   });
 
   testWidgets('switching servers clears a protocol the new one lacks', (
@@ -225,29 +241,24 @@ void main() {
     // The bug this prevents: pick vless-xhttp on Frankfurt, switch to
     // Helsinki which only offers wireguard, and connect with a profile that
     // server does not serve.
-    await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
-
-    await tester.tap(find.text('Germany'));
-    await tester.pumpAndSettle();
+    await _pump(tester, <AvailableServer>[
+      _frankfurt,
+      _helsinki,
+    ], selected: 'de-fra-1');
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('vless-xhttp'));
     await tester.pumpAndSettle();
-
-    bool chosen(String label) =>
-        tester
-            .widget<NebulaRow>(find.widgetWithText(NebulaRow, label).last)
-            .selected ??
-        false;
-    expect(chosen('vless-xhttp'), isTrue);
+    await tester.tap(find.text('Use Germany'));
+    await tester.pumpAndSettle();
+    expect(_devices(tester).selectedProfileCode, 'vless-xhttp');
 
     await tester.tap(find.text('Finland'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(Radio<String>), findsNWidgets(3));
-    expect(chosen('wireguard'), isFalse);
+    expect(_devices(tester).selectedServerCode, 'fi-hel-1');
     // The app chooses until the person does.
-    expect(chosen('Automatic'), isTrue);
+    expect(_devices(tester).selectedProfileCode, automaticProfileCode);
   });
 
   testWidgets('a server with one protocol offers no protocol choice', (
@@ -260,20 +271,20 @@ void main() {
       publicHost: 'sto.example.org',
       profiles: <AvailableProfile>[_profile('wireguard', 'wireguard')],
     );
-    await _pump(tester, <AvailableServer>[_frankfurt, single]);
-    await tester.tap(find.text('Sweden'));
-    await tester.pumpAndSettle();
+    await _pump(tester, <AvailableServer>[
+      _frankfurt,
+      single,
+    ], selected: 'se-sto-1');
 
     expect(find.text('Advanced'), findsNothing);
   });
 
-  testWidgets('the action names the location it will use', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('a tap on a location uses it', (WidgetTester tester) async {
     await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
     await tester.tap(find.text('Finland'));
     await tester.pumpAndSettle();
-    expect(find.text('Use Finland'), findsOneWidget);
+    expect(_devices(tester).selectedServerCode, 'fi-hel-1');
+    expect(_devices(tester).autoServer, isFalse);
   });
 
   testWidgets('a long list can be searched', (WidgetTester tester) async {

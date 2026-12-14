@@ -134,9 +134,14 @@ class NebulaRow extends StatelessWidget {
     this.toggled,
     this.titleColor,
     this.leading,
+    this.oneLine = false,
   });
 
   final String title;
+
+  /// Title and subtitle one line each, cut with an ellipsis: for names
+  /// (a device's) that would otherwise wrap mid-word.
+  final bool oneLine;
   final IconData? icon;
 
   /// In place of [icon]'s tile, for a picture of its own (an app's icon).
@@ -179,6 +184,8 @@ class NebulaRow extends StatelessWidget {
               children: <Widget>[
                 Text(
                   title,
+                  maxLines: oneLine ? 1 : null,
+                  overflow: oneLine ? TextOverflow.ellipsis : null,
                   style: TextStyle(
                     fontSize: 16,
                     height: 22 / 16,
@@ -191,6 +198,8 @@ class NebulaRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
+                    maxLines: oneLine ? 1 : null,
+                    overflow: oneLine ? TextOverflow.ellipsis : null,
                     style: TextStyle(
                       fontSize: 13,
                       height: 18 / 13,

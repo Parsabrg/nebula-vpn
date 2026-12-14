@@ -4,6 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/color_tokens.dart';
 import '../../theme/look.dart';
+import '../../theme/new_layout.dart';
+
+/// White light on dark glass, a deeper film on light glass.
+Color _sheen(NebulaPalette p, double alpha) => p.isDark
+    ? Colors.white.withValues(alpha: alpha)
+    : Colors.white.withValues(alpha: alpha * 6);
 
 /// [c] mixed into [base] at [percent] (CSS `color-mix(in srgb, c p%, base)`).
 Color nebulaMix(Color c, double percent, Color base) =>
@@ -77,18 +83,54 @@ class NebulaPanel extends StatelessWidget {
           child: inner,
         );
       case NebulaLook.glass:
+        final bool sheen = kNewLayout && !p.solidPanels && color == null;
         final BoxDecoration decoration = BoxDecoration(
-          color: color ?? p.surface,
+          // Never with the gradient: Flutter paints a gradient through a
+          // paint of this colour, so a 7% fill multiplied a 15% sheen down to
+          // about 1% and the glass all but vanished on the phone.
+          color: sheen ? null : color ?? p.surface,
           borderRadius: corners,
-          border: Border.all(color: p.solidPanels ? p.panelEdge : p.film),
+          // The new glass: a sheen falling off from the top edge, as light
+          // on a pane, over the panel's tint.
+          gradient: sheen
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const <double>[0, 0.42, 1],
+                  colors: <Color>[
+                    Color.alphaBlend(_sheen(p, 0.085), p.surface),
+                    Color.alphaBlend(_sheen(p, 0.018), p.surface),
+                    p.surface,
+                  ],
+                )
+              : null,
+          // Light glass: a dark hairline, as white on near-white had no
+          // edge at all.
+          border: Border.all(
+            color: p.solidPanels
+                ? p.panelEdge
+                : kNewLayout
+                ? (p.isDark ? _sheen(p, 0.10) : const Color(0x1A101014))
+                : p.film,
+          ),
           boxShadow: p.solidPanels
               ? null
               : <BoxShadow>[
-                  BoxShadow(
-                    color: p.raisedShadow,
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
+                  // The mock-up's lift: a deep, tight shadow that sets the
+                  // pane off the ground (0 18px 44px -14px).
+                  if (kNewLayout && p.isDark)
+                    const BoxShadow(
+                      color: Color(0x9E000000),
+                      blurRadius: 44,
+                      spreadRadius: -14,
+                      offset: Offset(0, 18),
+                    )
+                  else
+                    BoxShadow(
+                      color: p.raisedShadow,
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
                 ],
         );
         if (p.solidPanels) {
@@ -143,12 +185,15 @@ class _OuterShadow extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final RRect box = corners.toRRect(Offset.zero & size);
     canvas.save();
+    // Even-odd: the ring between a large rect and the panel. Path.combine's
+    // difference left the inside open on Impeller and in tests, so the 62%
+    // black shadow showed through the translucent pane and turned the glass
+    // into an outline on black.
     canvas.clipPath(
-      Path.combine(
-        PathOperation.difference,
-        Path()..addRect((Offset.zero & size).inflate(shadow.blurRadius * 3)),
-        Path()..addRRect(box),
-      ),
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect((Offset.zero & size).inflate(shadow.blurRadius * 3))
+        ..addRRect(box),
     );
     canvas.drawRRect(
       box.shift(shadow.offset).inflate(shadow.spreadRadius),

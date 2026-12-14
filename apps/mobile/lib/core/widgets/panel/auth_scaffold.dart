@@ -2,8 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/color_tokens.dart';
 import '../../theme/look.dart';
+import '../../theme/new_layout.dart';
 import '../nebula/nebula_controls.dart';
+import '../nebula/nebula_nav.dart';
 import '../nebula/nebula_page.dart';
+import '../nebula/nebula_surface.dart';
 
 /// The shape every auth screen shares.
 ///
@@ -88,6 +91,18 @@ class AuthScaffold extends StatelessWidget {
                   child: NebulaBackButton(),
                 ),
               )
+            else if (kNewLayout)
+              Padding(
+                padding: EdgeInsets.only(
+                  left: pad.left,
+                  top: nebulaCompact(context) ? 16 : 28,
+                  bottom: nebulaCompact(context) ? 16 : 28,
+                ),
+                child: const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: NebulaBrand(),
+                ),
+              )
             else
               SizedBox(height: nebulaCompact(context) ? 32 : 64),
             Expanded(
@@ -107,14 +122,18 @@ class AuthScaffold extends StatelessWidget {
                         child: Text(
                           title,
                           style: TextStyle(
-                            fontSize: compact ? 34 : 40,
-                            height: compact ? 40 / 34 : 46 / 40,
+                            fontSize: kNewLayout
+                                ? (compact ? 28 : 32)
+                                : (compact ? 34 : 40),
+                            height: kNewLayout
+                                ? 1.15
+                                : (compact ? 40 / 34 : 46 / 40),
                             fontWeight:
                                 palette.look == NebulaLook.glass ||
                                     palette.look == NebulaLook.soft
                                 ? FontWeight.w600
                                 : FontWeight.w500,
-                            letterSpacing: -1.4,
+                            letterSpacing: kNewLayout ? -0.8 : -1.4,
                             color: palette.textPrimary,
                           ),
                         ),
@@ -137,10 +156,27 @@ class AuthScaffold extends StatelessWidget {
                         ),
                       ),
                     ],
-                    for (final Widget field in fields) ...<Widget>[
-                      const SizedBox(height: 16),
-                      field,
-                    ],
+                    if (kNewLayout && fields.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 20),
+                      // The new layout: the form as one card of the material.
+                      NebulaPanel(
+                        radius: palette.radiusLg,
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            for (final Widget field in fields) ...<Widget>[
+                              const SizedBox(height: 16),
+                              field,
+                            ],
+                          ],
+                        ),
+                      ),
+                    ] else
+                      for (final Widget field in fields) ...<Widget>[
+                        const SizedBox(height: 16),
+                        field,
+                      ],
                     // A field's help note sits 6 under it, the button 24
                     // below; a link ("Forgot password") 4 under, the button 8.
                     if (aboveAction != null) ...<Widget>[

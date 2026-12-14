@@ -463,7 +463,7 @@
   "removeFailedTitle": "{count} Links entfernen?",
   "removeFailedBody": "Diese Links sind gerade im Test durchgefallen. Sie werden von diesem Gerät entfernt; du kannst sie jederzeit wieder hinzufügen.",
   "on": "Ein",
-  "warpServerName": "Cloudflare WARP (kostenlos)",
+  "warpServerName": "Cloudflare WARP",
   "warpTitle": "Cloudflare WARP",
   "warpRowMeta": "Kostenloses VPN von Cloudflare und seine Einstellungen",
   "warpIntro": "WARP ist das kostenlose VPN von Cloudflare. Nebula betreibt es mit Aether, das eine Cloudflare-Adresse findet, die dein Netz durchlässt. Wähle „Cloudflare WARP“ in der Serverliste oder erreiche unten deine Server darüber.",
@@ -653,5 +653,38 @@
   "testDelay": "Latenz",
   "testSpeed": "Tempo",
   "testSpeedQuestion": "Download-Tempo testen?",
-  "testSpeedBody": "Jedes Protokoll lädt bis zu 10 Sekunden lang herunter. Das verbraucht Daten und zählt zu deinem Kontingent. Der Latenztest verbraucht fast nichts."
+  "testSpeedBody": "Jedes Protokoll lädt bis zu 10 Sekunden lang herunter. Das verbraucht Daten und zählt zu deinem Kontingent. Der Latenztest verbraucht fast nichts.",
+  "legalDocuments": "Datenschutz, Bedingungen und Lizenzen",
+  "accountDetailsMeta": "E-Mail, Passwort, Konto löschen",
+
+  "ringTapToConnect": "Tippen zum Verbinden",
+  "ringTapToDisconnect": "Tippen zum Trennen",
+
+  "serversFastestNow": "{place} gerade · {ms} ms",
+
+  "accountUseElsewhere": "Auch anderswo nutzen",
+
+  "settingsMore": "Mehr",
+  "settingsMoreMeta": "Start, DNS",
+
+  "rowRoundTrip": "Laufzeit",
+  "rowSpeed": "Geschwindigkeit",
+  "rowData": "Daten",
+
+  "linksPaste": "Einfügen",
+  "linksPasteMeta": "ein Abo, ein vless://-, ss://-, hy2://-Link oder eine Xray-JSON-Konfiguration",
+  "linksScan": "Scannen",
+  "linksScanMeta": "einen QR-Code",
+  "linksNothing": "Kein Link zum Hinzufügen gefunden.",
+  "linksSingle": "Einzelne Konfigurationen",
+  "linksRefreshAll": "Alle aktualisieren",
+
+  "placeVia": "über {hop}",
+  "ringFastestHint": "„Schnellster“ wählt beim Verbinden den besten Server",
+
+  "devicesOther": "Andere Geräte",
+  "deviceOnNow": "gerade aktiv",
+
+  "warpExitsVia": "Ausgang in {country} · über Psiphon",
+  "warpViaPsiphon": "über Psiphon"
 }
