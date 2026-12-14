@@ -20,7 +20,6 @@ import 'package:nebula_mobile/core/storage/secure_token_store.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/theme/look.dart';
 import 'package:nebula_mobile/core/theme/nebula_theme.dart';
-import 'package:nebula_mobile/core/theme/new_layout.dart';
 import 'package:nebula_mobile/core/wireguard/tunnel_controller.dart';
 import 'package:nebula_mobile/features/account_request/account_request_screen.dart';
 import 'package:nebula_mobile/features/auth/sign_in_screen.dart';
@@ -172,64 +171,6 @@ void main() {
       expect(find.byType(PairingScreen), findsOneWidget);
       expect(container.read(freeModeProvider), isFalse);
     });
-
-    testWidgets('a relay of their own is added and removed', (
-      WidgetTester tester,
-    ) async {
-      final ProviderContainer container = await _containerWith(
-        const AuthUnauthenticated(),
-        unpaired: true,
-        tunnel: FakeTunnelController(),
-      );
-      addTearDown(container.dispose);
-      await container.read(freeModeProvider.notifier).enter();
-      // Tall enough for the whole Free screen: its fields sit below the fold.
-      tester.view.physicalSize = const Size(800, 2000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(_appFor(container));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Free'));
-      await tester.pumpAndSettle();
-      // This build was given no relay of its own.
-      expect(
-        find.text('This app came with no relay. Add your own below.'),
-        findsOneWidget,
-      );
-
-      // The link field is the first; the second is for subscriptions.
-      await tester.enterText(find.byType(TextField).first, 'vless://nonsense');
-      await tester.tap(find.text('Add').first);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('This link cannot be used'), findsOneWidget);
-
-      await tester.scrollUntilVisible(
-        find.byType(TextField).first,
-        200,
-        // The other tabs stay built, offstage: this tab's own list.
-        scrollable: find
-            .descendant(
-              of: find.byType(FreeModeScreen),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.enterText(
-        find.byType(TextField).first,
-        'vless://0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b@188.114.97.6:443'
-        '?security=tls&type=ws&sni=mine.example.workers.dev#Mine',
-      );
-      await tester.tap(find.text('Add').first);
-      await tester.pumpAndSettle();
-      expect(find.text('Mine'), findsOneWidget);
-      expect(find.text('added by you'), findsOneWidget);
-      expect(find.textContaining('This link cannot be used'), findsNothing);
-
-      await tester.tap(find.byTooltip('Remove'));
-      await tester.pumpAndSettle();
-      expect(find.text('Mine'), findsNothing);
-      // The new layout pastes or scans a link; it has no link field.
-    }, skip: kNewLayout);
   });
 
   group('a generic build that has not been paired', () {

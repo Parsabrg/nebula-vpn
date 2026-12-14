@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/color_tokens.dart';
-import '../../theme/new_layout.dart';
 import 'nebula_controls.dart';
 import 'nebula_surface.dart';
 
@@ -30,19 +29,15 @@ class NebulaDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final NebulaPalette p = context.palette;
     return Dialog(
-      backgroundColor: kNewLayout
-          ? Color.alphaBlend(
-              Colors.white.withValues(alpha: p.isDark ? 0.03 : 0),
-              p.dialog,
-            )
-          : p.dialog,
+      backgroundColor: Color.alphaBlend(
+        Colors.white.withValues(alpha: p.isDark ? 0.03 : 0),
+        p.dialog,
+      ),
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(p.radiusLg),
-        side: kNewLayout
-            ? BorderSide(color: Colors.white.withValues(alpha: 0.10))
-            : BorderSide.none,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 340),

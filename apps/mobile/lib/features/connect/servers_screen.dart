@@ -12,7 +12,6 @@ import '../../core/servers/server_repository.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
-import '../../core/theme/new_layout.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -81,14 +80,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     }
   }
 
-  void _pickServer(String code) => setState(() {
-    _fastest = false;
-    _serverCode = code;
-    // A protocol chosen on the previous server may not exist on this one;
-    // the app chooses until the person does.
-    _profileCode = automaticProfileCode;
-  });
-
   /// The new layout: a tap on a place uses it and connects at once, the
   /// way back to Connect shows it coming up.
   void _connectTo(String? code) {
@@ -106,11 +97,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     }
     Navigator.of(context).maybePop();
   }
-
-  void _pickFastest() => setState(() {
-    _fastest = true;
-    _profileCode = automaticProfileCode;
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -160,9 +146,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     // The new layout keeps each place's last protocol test on its row:
     // the fastest protocol that answered, and how fast.
     String? lastResult(AvailableServer candidate) {
-      if (!kNewLayout) {
-        return null;
-      }
       MapEntry<String, ProtocolDelay>? best;
       for (final MapEntry<String, ProtocolDelay> e
           in state.delaysFor(candidate.code).entries) {
@@ -206,11 +189,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
       label: labels[candidate.code]!,
       reading: latency.forServer(candidate.code),
       selected: !fastest && candidate.code == serverCode,
-      onTap: candidate.maintenance
-          ? null
-          : kNewLayout
-          ? () => _connectTo(candidate.code)
-          : () => _pickServer(candidate.code),
+      onTap: candidate.maintenance ? null : () => _connectTo(candidate.code),
     );
 
     final List<AvailableServer> shownPlaces = places.where(matches).toList();
@@ -236,37 +215,24 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
           : null,
       // The new layout connects on a tap; the button stays only for a
       // protocol picked by hand under Advanced.
-      footer: kNewLayout && !(advancedOpen && server != null && !fastest)
+      footer: !(advancedOpen && server != null && !fastest)
           ? null
           : NebulaButton(
-              label: fastest
-                  ? text.useFastest
-                  : server == null
-                  ? text.useServer
-                  : text.useNamedServer(labels[server.code]!.title),
-              onPressed: fastest
-                  ? () {
-                      ref
-                          .read(devicesControllerProvider.notifier)
-                          .chooseFastest();
-                      Navigator.of(context).maybePop();
-                    }
-                  : server == null
-                  ? null
-                  : () {
-                      ref
-                          .read(devicesControllerProvider.notifier)
-                          .choose(server.code, profileCode);
-                      Navigator.of(context).maybePop();
-                    },
+              label: text.useNamedServer(labels[server.code]!.title),
+              onPressed: () {
+                ref
+                    .read(devicesControllerProvider.notifier)
+                    .choose(server.code, profileCode);
+                Navigator.of(context).maybePop();
+              },
             ),
       children: <Widget>[
         if (fastestOffered) ...<Widget>[
           const SizedBox(height: 8),
           _FastestCard(
             selected: fastest,
-            onTap: kNewLayout ? () => _connectTo(null) : _pickFastest,
-            note: kNewLayout ? quickestNow() : null,
+            onTap: () => _connectTo(null),
+            note: quickestNow(),
           ),
         ],
         if (state.servers.length >= _searchFrom) ...<Widget>[
@@ -538,7 +504,7 @@ class _FastestCard extends StatelessWidget {
     final AppText text = AppText.of(context);
     final NebulaPalette p = context.palette;
     final BorderRadius radius = BorderRadius.circular(p.radiusMd);
-    final bool glass = kNewLayout && p.look == NebulaLook.glass;
+    final bool glass = p.look == NebulaLook.glass;
     return NebulaPressable(
       onTap: onTap,
       selected: selected,
@@ -660,73 +626,8 @@ class _PlaceRow extends StatelessWidget {
       onTap: onTap,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (reading != null)
-            kNewLayout ? _LatencyDot(reading!) : _Latency(reading!),
-          if (!kNewLayout) ...<Widget>[
-            const SizedBox(width: 12),
-            _Check(selected: selected),
-          ],
-        ],
+        children: <Widget>[if (reading != null) _LatencyDot(reading!)],
       ),
-    );
-  }
-}
-
-/// Signal bars and the figure. Bars alone are a guess; the figure is the
-/// reading, and the one a screen reader gets.
-class _Latency extends StatelessWidget {
-  const _Latency(this.reading);
-
-  final ServerLatency reading;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppText text = AppText.of(context);
-    final NebulaPalette p = context.palette;
-    final int? ms = reading.milliseconds;
-    final int bars = ms == null
-        ? 0
-        : ms < 150
-        ? 3
-        : ms < 400
-        ? 2
-        : 1;
-    final bool answered = reading.status == LatencyStatus.reachable;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        ExcludeSemantics(
-          child: SizedBox(
-            width: 14,
-            height: 12,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                for (int i = 0; i < 3; i++)
-                  Container(
-                    width: 3,
-                    height: 4.0 + 4 * i,
-                    decoration: BoxDecoration(
-                      color: i < bars ? p.textPrimary : p.border,
-                      borderRadius: BorderRadius.circular(1),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          reading.label(text),
-          style: TextStyle(
-            fontFamily: answered ? 'GeistMono' : null,
-            fontSize: 13,
-            color: answered ? p.textPrimary : p.textMuted,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -821,32 +722,23 @@ class _ProtocolRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final NebulaPalette p = context.palette;
-    if (kNewLayout) {
-      // The last test on the row, as on the mock-up: a dot that says
-      // whether it answered, and the figures.
-      // The figures go under the name: beside it they pushed the radio
-      // off a phone's edge.
-      return NebulaRow(
-        title: title,
-        subtitle: subtitle,
-        selected: selected,
-        onTap: onTap,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (subtitle != null)
-              _Dot(color: (delay?.milliseconds ?? -1) > 0 ? p.ok : p.red),
-            Radio<String>(value: code, activeColor: p.blue),
-          ],
-        ),
-      );
-    }
+    // The last test on the row, as on the mock-up: a dot that says
+    // whether it answered, and the figures.
+    // The figures go under the name: beside it they pushed the radio
+    // off a phone's edge.
     return NebulaRow(
       title: title,
       subtitle: subtitle,
       selected: selected,
       onTap: onTap,
-      trailing: Radio<String>(value: code, activeColor: p.blue),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (subtitle != null)
+            _Dot(color: (delay?.milliseconds ?? -1) > 0 ? p.ok : p.red),
+          Radio<String>(value: code, activeColor: p.blue),
+        ],
+      ),
     );
   }
 }

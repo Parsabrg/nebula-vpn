@@ -13,7 +13,6 @@ import '../../core/storage/advanced_settings_store.dart';
 import '../../core/storage/protection_preference_store.dart';
 import '../../core/theme/appearance_controller.dart';
 import '../../core/theme/color_tokens.dart';
-import '../../core/theme/new_layout.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../../core/updates/update_check.dart';
 import '../../core/warp/warp_settings.dart';
@@ -190,8 +189,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           label: text.searchSettings,
           // The field's icon and hint say what it is; the mock-up has no
           // label over it.
-          labelVisible: !kNewLayout,
-          hint: kNewLayout ? text.searchSettings : text.searchHint,
+          labelVisible: false,
+          hint: text.searchSettings,
           controller: _search,
           prefixIcon: Icons.search,
           autocorrect: false,
@@ -217,7 +216,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
               ],
             ),
-        ] else if (kNewLayout) ...<Widget>[
+        ] else ...<Widget>[
           const SizedBox(height: 12),
           // The four settings people change most, each with its value.
           _TileGrid(
@@ -315,140 +314,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
               ),
-            ],
-          ),
-        ] else ...<Widget>[
-          NebulaSectionLabel(text.sectionAppearance),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaRow(
-                icon: Icons.palette_outlined,
-                title: text.sectionAppearance,
-                subtitle:
-                    '${lookName(text, ref.watch(appearanceProvider).look)} · '
-                    '${switch (mode) {
-                      ThemeMode.light => text.themeLight,
-                      ThemeMode.dark => text.themeDark,
-                      ThemeMode.system => text.themeSystem,
-                    }}',
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeAppearance),
-              ),
-              const LanguageRow(),
-            ],
-          ),
-          NebulaSectionLabel(text.sectionConnection),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaRow(
-                icon: Icons.power_settings_new,
-                title: text.sectionStartup,
-                subtitle: protection.connectOnLaunch
-                    ? text.connectOnLaunch
-                    : text.off,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeStartup),
-              ),
-              NebulaRow(
-                icon: Icons.shield_outlined,
-                title: text.sectionProtection,
-                subtitle: android
-                    ? '${text.killSwitch}: '
-                          '${androidKillSwitchMeta(text, killSwitch)}'
-                    : '${text.killSwitch}: '
-                          '${protection.blockWhenVpnDrops ? text.on : text.off}',
-                // Amber until the kill switch really blocks.
-                tone: android
-                    ? (killSwitch?.lockdown == true
-                          ? NebulaTone.normal
-                          : NebulaTone.warn)
-                    : (protection.blockWhenVpnDrops
-                          ? NebulaTone.normal
-                          : NebulaTone.warn),
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeProtection),
-              ),
-              NebulaRow(
-                icon: Icons.alt_route,
-                title: text.sectionRouting,
-                subtitle: <String>[
-                  advanced.routingMode == RoutingMode.sanctionedOnly
-                      ? text.routingSanctionsOnly
-                      : text.routingEverything,
-                  if (advanced.blockAds) text.traitAdBlock,
-                ].join(' · '),
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeRouting),
-              ),
-            ],
-          ),
-          NebulaSectionLabel(text.sectionDiagnostics),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaRow(
-                icon: Icons.monitor_heart_outlined,
-                title: text.sectionDiagnostics,
-                subtitle: text.diagnosticsMeta,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeDiagnostics),
-              ),
-              NebulaRow(
-                icon: Icons.receipt_long_outlined,
-                title: text.connectionLog,
-                subtitle: text.connectionLogMeta,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeConnectionLog),
-              ),
-            ],
-          ),
-          NebulaSectionLabel(text.sectionAdvanced),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaRow(
-                icon: Icons.tune,
-                title: text.sectionAdvanced,
-                subtitle: advanced.isDefault
-                    ? text.tunnelOptionsDefault
-                    : text.tunnelOptionsCustomised,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeAdvancedGroup),
-              ),
-            ],
-          ),
-          NebulaSectionLabel(text.sectionAbout),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaSwitchRow(
-                icon: Icons.system_update_outlined,
-                title: text.checkForUpdates,
-                subtitle: text.checkForUpdatesMeta,
-                value: ref.watch(updateChecksProvider),
-                onChanged: (bool on) => ref
-                    .read(updateChecksProvider.notifier)
-                    .setEnabled(enabled: on),
-              ),
-              NebulaRow(
-                icon: Icons.gavel_outlined,
-                title: text.openSourceLicenses,
-                subtitle: text.openSourceLicensesMeta,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => _openLicenses(context),
-              ),
-              NebulaRow(
-                icon: Icons.privacy_tip_outlined,
-                title: text.privacyPolicy,
-                subtitle: text.privacyPolicyMeta,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => _openLegal(context, text.privacyPolicy, true),
-              ),
-              NebulaRow(
-                icon: Icons.description_outlined,
-                title: text.termsOfUse,
-                subtitle: text.termsOfUseMeta,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => _openLegal(context, text.termsOfUse, false),
-              ),
-              const VersionRow(),
             ],
           ),
         ],
