@@ -475,6 +475,8 @@
   "warpSetup": "设置方式",
   "warpManual": "手动",
   "warpSetupAutoExplain": "每次连接依次尝试 WARP 的各条路径，并保留第一条能传输数据的：先是基于 HTTP/2 的 Xray，然后是带有类似通话的起始数据包、基于 HTTP/3 的 Aether，最后是基于 HTTP/2 的 Aether。在此网络上，下次会先尝试上次成功的路径。选择“手动”可自行设置下面的所有选项。",
+  "errorWarpNoWay": "Cloudflare WARP 无法通过此网络传输数据。请几分钟后重试，或更改 WARP 的连接方式。",
+  "warpOpenSettings": "WARP 设置",
   "warpProtocol": "协议",
   "warpEngine": "引擎",
   "warpEngineXray": "Xray（更快）",

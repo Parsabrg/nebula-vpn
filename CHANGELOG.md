@@ -14,6 +14,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   that one is tried first next time. MASQUE over HTTP/2 on IPv4 carried nothing on some
   networks while HTTP/3 got through. Manual keeps every setting as before. Leaving through
   Psiphon and its exit country apply either way.
+- When Cloudflare WARP gets nothing through, the connect screen says so in WARP's own words
+  and offers WARP settings, instead of speaking of a server's protocols.
 - WARP's local proxy, and Psiphon's behind it, now require a password that only Nebula has.
   Before, any app on the device could reach them on 127.0.0.1, send traffic through WARP and
   see that a tunnel was running. Aether is updated to 2.5.2, built with this lock.

@@ -475,6 +475,8 @@
   "warpSetup": "Einrichtung",
   "warpManual": "Manuell",
   "warpSetupAutoExplain": "Jede Verbindung probiert die WARP-Wege nacheinander und behält den ersten, der Daten trägt: Xray über HTTP/2, dann Aether über HTTP/3 mit einem Eröffnungspaket wie bei einem Anruf, dann Aether über HTTP/2. In diesem Netz wird nächstes Mal zuerst der Weg probiert, der funktioniert hat. Mit „Manuell“ stellst du alles unten selbst ein.",
+  "errorWarpNoWay": "Cloudflare WARP hat in diesem Netz keine Daten durchgebracht. Versuch es in ein paar Minuten noch einmal oder ändere, wie WARP verbindet.",
+  "warpOpenSettings": "WARP-Einstellungen",
   "warpProtocol": "Protokoll",
   "warpEngine": "Engine",
   "warpEngineXray": "Xray (schneller)",
