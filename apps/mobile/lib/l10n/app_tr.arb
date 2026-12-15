@@ -34,7 +34,7 @@
   "bypassDomainsAdd": "Ekle",
   "bypassDomainsInvalid": "example.com gibi bir site ya da 203.0.113.0/24 gibi bir adres veya aralık girin.",
   "bypassDomainsRemove": "Kaldır",
-  "bypassDomainsNote": "Sonraki bağlantıdan itibaren VLESS protokollerine (XHTTP, WebSocket, gRPC ve diğerleri) uygulanır. WireGuard ve Hysteria2 tüm siteleri VPN üzerinden gönderir.",
+  "bypassDomainsNote": "Hemen uygulanır; tüm sitelerin VPN'den geçtiği WireGuard dışında her protokolde geçerlidir.",
   "splitTunnelingCount": "{count, plural, one{{count} uygulama dışarıda} other{{count} uygulama dışarıda}}",
   "killSwitch": "Kill switch",
   "killSwitchMeta": "Android ayarı · kapalı",

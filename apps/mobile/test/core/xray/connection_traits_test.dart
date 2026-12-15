@@ -42,15 +42,13 @@ void main() {
       ConnectionTrait.iranDirect,
       ConnectionTrait.mux,
     });
-    // Hysteria2 runs its own client: none of these reach it.
+    // Hysteria2 runs its own client behind Xray: the routing reaches it,
+    // the transport tuning does not.
     expect(
       connectionTraits(_client(transport: 'hysteria'), everything),
-      isEmpty,
+      <ConnectionTrait>{ConnectionTrait.iranDirect},
     );
-    expect(
-      routesBypassSites(_client(transport: 'hysteria'), everything),
-      false,
-    );
+    expect(routesBypassSites(_client(transport: 'hysteria'), everything), true);
     // Vision cannot be multiplexed; a relay in Iran is not reached through
     // WARP, so the hello is split instead.
     expect(

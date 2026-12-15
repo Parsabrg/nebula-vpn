@@ -37,3 +37,6 @@ apps/mobile/windows/flutter/generated_plugins.cmake text eol=lf
 docs/release-signers text eol=lf
 # Signed release files used as test fixtures: byte for byte, or the signature fails.
 apps/mobile/test/core/updates/fixtures/* -text
+
+# Xray routing data (apps/mobile/tool/iran_rules): protobuf, never text.
+*.dat binary

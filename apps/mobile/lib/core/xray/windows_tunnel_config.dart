@@ -17,21 +17,62 @@ String windowsHysteriaFullTunnelConfig(
   bool route = true,
   List<String> exclude = const <String>[],
 }) {
+  final String pinned = hysteriaPinnedConfig(
+    yaml,
+    upstreamIpv4,
+    platform: platform,
+  );
+  return '''$pinned
+tun:
+  name: $interfaceName
+  mtu: 1500
+  address:
+    ipv4: 100.100.100.101/30
+    ipv6: fd00:19::1/126
+${route ? '''  route:
+    ipv4: [0.0.0.0/0]
+    ipv6: ["::/0"]
+    ipv4Exclude: [${<String>['$upstreamIpv4/32', ...exclude].join(', ')}]
+''' : ''}''';
+}
+
+/// The server's host in a Hysteria2 client [yaml], as the renderer writes
+/// it (quoted, maybe with a hopping range); null if there is none.
+String? hysteriaServerHost(String yaml) {
+  final RegExpMatch? match = _serverLine.firstMatch(yaml);
+  if (match == null) {
+    return null;
+  }
+  final String value = _unquoted(match.group(1)!.trim());
+  final int colon = value.lastIndexOf(':');
+  return colon <= 0 ? null : value.substring(0, colon);
+}
+
+final RegExp _serverLine = RegExp(r'^server:\s*([^\r\n]+)', multiLine: true);
+
+String _unquoted(String value) =>
+    value.length >= 2 && value.startsWith('"') && value.endsWith('"')
+    ? value.substring(1, value.length - 1)
+    : value;
+
+/// [yaml] with its server named by [upstreamIpv4], the address the app
+/// resolved and keeps outside the tunnel; TLS keeps the name.
+String hysteriaPinnedConfig(
+  String yaml,
+  String upstreamIpv4, {
+  String platform = 'Windows',
+}) {
   final InternetAddress? address = InternetAddress.tryParse(upstreamIpv4);
   if (address == null || address.type != InternetAddressType.IPv4) {
     throw StateError('$platform could not resolve the VPN server address.');
   }
-  final RegExp serverLine = RegExp(r'^server:\s*([^\r\n]+)', multiLine: true);
-  final RegExpMatch? match = serverLine.firstMatch(yaml);
+  final RegExpMatch? match = _serverLine.firstMatch(yaml);
   if (match == null) {
     throw StateError('$platform received an invalid VPN server profile.');
   }
   // The renderer quotes the value (`"host:443"`), and port hopping adds a
   // range (`host:443,20000-50000`); both were read as a bad port before.
-  String value = match.group(1)!.trim();
-  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
-    value = value.substring(1, value.length - 1);
-  }
+  final String value = _unquoted(match.group(1)!.trim());
   final String ports = value.substring(value.lastIndexOf(':') + 1);
   bool valid(String p) {
     final int? n = int.tryParse(p);
@@ -47,23 +88,11 @@ String windowsHysteriaFullTunnelConfig(
           )) {
     throw StateError('$platform received an invalid VPN server port.');
   }
-  final String pinned = yaml.replaceFirst(
-    serverLine,
+  return yaml.replaceFirst(
+    _serverLine,
     // Unquoted: an address and digits, and the Linux helper reads this line.
     'server: $upstreamIpv4:$ports',
   );
-  return '''$pinned
-tun:
-  name: $interfaceName
-  mtu: 1500
-  address:
-    ipv4: 100.100.100.101/30
-    ipv6: fd00:19::1/126
-${route ? '''  route:
-    ipv4: [0.0.0.0/0]
-    ipv6: ["::/0"]
-    ipv4Exclude: [${<String>['$upstreamIpv4/32', ...exclude].join(', ')}]
-''' : ''}''';
 }
 
 /// Hands Xray the server address the app already resolved, as the Hysteria2

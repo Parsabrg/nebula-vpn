@@ -762,23 +762,20 @@ void main() {
       expect(_inbound(config)['sniffing'], isNotNull);
     });
 
-    test(
-      'Hysteria2 is not split, because its client cannot route by domain',
-      () {
-        const XrayClientResult hysteria = XrayClientResult(
-          clientId: 'client-h',
-          uuid: '22222222-2222-2222-2222-222222222222',
-          serverAddress: 'vpn.example.org',
-          port: 443,
-          sni: 'vpn.example.org',
-          transport: 'hysteria',
-          transportSecurity: 'tls',
-          adBlock: false,
-        );
-        expect(routesSanctionsOnly(hysteria, sanctions), isFalse);
-        expect(routesSanctionsOnly(_client(), sanctions), isTrue);
-      },
-    );
+    test('Hysteria2 is split too: Xray sits in front of its client', () {
+      const XrayClientResult hysteria = XrayClientResult(
+        clientId: 'client-h',
+        uuid: '22222222-2222-2222-2222-222222222222',
+        serverAddress: 'vpn.example.org',
+        port: 443,
+        sni: 'vpn.example.org',
+        transport: 'hysteria',
+        transportSecurity: 'tls',
+        adBlock: false,
+      );
+      expect(routesSanctionsOnly(hysteria, sanctions), isTrue);
+      expect(routesSanctionsOnly(_client(), sanctions), isTrue);
+    });
 
     test('Reset restores the tuning but keeps the routing choice', () async {
       final ProviderContainer container = _container();

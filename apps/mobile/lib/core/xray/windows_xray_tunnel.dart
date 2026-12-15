@@ -125,6 +125,13 @@ class WindowsXrayRuntime {
     try {
       final Map<String, dynamic> source =
           jsonDecode(encodedConfig) as Map<String, dynamic>;
+      // Hysteria2 with Xray in front of its client (routing to do): the
+      // client is started outside the tunnel on its own port and Xray's
+      // proxy outbound dials it, as the Android plugin does.
+      final int? hysteriaFront = source.remove('nebulaHysteriaFront') as int?;
+      final String? frontYaml = hysteriaFront == null
+          ? null
+          : source.remove('nebulaHysteriaConfig') as String?;
       final bool isHysteria = source.containsKey('nebulaHysteriaConfig');
       // The DNS tunnel's engine runs first, outside the VPN, on loopback;
       // Xray's outbound dials it. Its resolvers leave by the physical
@@ -176,7 +183,9 @@ class WindowsXrayRuntime {
 
       // Always resolve upstream server address to IPv4 first.
       // This is crucial to prevent the routing loop on Windows.
-      final String? upstreamAddress = _upstreamAddress(source, isHysteria);
+      final String? upstreamAddress = frontYaml != null
+          ? hysteriaServerHost(frontYaml)
+          : _upstreamAddress(source, isHysteria);
       // Over WARP no server address is dialled directly: the bridge leaves
       // by the real network whatever it reaches, so none is pinned ('').
       final String? upstreamIp = aether != null
@@ -244,6 +253,20 @@ class WindowsXrayRuntime {
         return;
       }
 
+      if (frontYaml != null) {
+        final File yaml = File('${state.path}\\hysteria.yaml');
+        // Its server pinned to the address the supervisor keeps outside
+        // the tunnel, so the client's own packets cannot loop into it.
+        await yaml.writeAsString(hysteriaPinnedConfig(frontYaml, upstreamIp));
+        _hysteriaPid = await _startHidden(
+          _runtimeBinary('hysteria.exe'),
+          <String>['client', '-c', yaml.path],
+        );
+        if (!await _listening(hysteriaFront!)) {
+          throw StateError('Windows Hysteria2 stopped before connecting.');
+        }
+      }
+
       final String xray = _runtimeBinary('xray.exe');
       final Map<String, dynamic> config = proxyOnly
           ? source
@@ -252,7 +275,7 @@ class WindowsXrayRuntime {
               _xrayTunConfig(source, proxyOnly, localNetworkDirect),
               bridge,
             )
-          : dnsTunnel != null
+          : dnsTunnel != null || frontYaml != null
           ? _xrayTunConfig(source, proxyOnly, localNetworkDirect)
           : windowsXrayPinnedUpstream(
               _xrayTunConfig(source, proxyOnly, localNetworkDirect),

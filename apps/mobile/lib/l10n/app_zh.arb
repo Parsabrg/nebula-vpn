@@ -34,7 +34,7 @@
   "bypassDomainsAdd": "添加",
   "bypassDomainsInvalid": "请输入网站（如 example.com），或地址/地址段（如 203.0.113.0/24）。",
   "bypassDomainsRemove": "移除",
-  "bypassDomainsNote": "从下次连接起对 VLESS 协议（XHTTP、WebSocket、gRPC 等）生效。WireGuard 和 Hysteria2 会让所有网站都经过 VPN。",
+  "bypassDomainsNote": "立即生效，适用于除 WireGuard 外的所有协议；WireGuard 会让所有网站都走 VPN。",
   "splitTunnelingCount": "{count, plural, other{{count} 个应用绕过}}",
   "killSwitch": "断网保护",
   "killSwitchMeta": "Android 设置 · 关闭",

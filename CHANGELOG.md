@@ -8,6 +8,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Hysteria2 now follows the routing settings: websites that skip the VPN, Iranian sites going
+  direct, sanctioned services and the ad block. Its client has no routing of its own, so with
+  any of these on, Xray runs in front of it on Android, Windows and Linux.
+- Iranian sites going direct uses a much longer list (Chocolate4U/Iran-v2ray-rules: thousands of
+  Iranian sites and the country's CDNs, refreshed from its release before each app release).
 - A connection that had stalled no longer hands "Reconnecting" to the next one: the stall ended
   with its tunnel only when a later check passed, so a new connection could open on that word.
   Off is now one definition in the app, and every change of the connection state is checked

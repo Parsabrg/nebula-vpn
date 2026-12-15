@@ -33,6 +33,7 @@ aggregate and each keeps its own terms.
 | Wintun (`wintun.dll`) | Windows | WireGuard LLC "Prebuilt Binaries License" | Redistributed unmodified, as that license allows; loaded by Xray, not linked into Nebula. Its terms ship beside it as `LICENSE-wintun.txt`. |
 | GeoIP database (`geoip.dat`) | Windows, Linux | CC-BY-SA-4.0 | v2fly/geoip, via the Xray release. Attribution: v2fly contributors. CC-BY-SA-4.0 is one-way compatible with GPL-3.0. |
 | Domain lists (`geosite.dat`) | Windows, Linux | MIT | v2fly/domain-list-community, via the Xray release. |
+| Iran routing data (`geoip:ir`, `geosite:category-ir` in `geoip.dat` and `geosite.dat`) | all | GPL-3.0 | Chocolate4U/Iran-v2ray-rules; the two entries cut from a release by `tool/trim_geodata.py --update-iran` into `apps/mobile/tool/iran_rules` (release named in `RELEASE`), in place of v2fly's. |
 | CameraX (`libimage_processing_util_jni.so`, `libsurface_util_jni.so`) | Android | Apache-2.0 | AndroidX camera libraries, used by the QR scanner. |
 | Flutter engine and Dart runtime | all | BSD-3-Clause | |
 

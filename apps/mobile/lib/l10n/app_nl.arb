@@ -34,7 +34,7 @@
   "bypassDomainsAdd": "Toevoegen",
   "bypassDomainsInvalid": "Voer een website in zoals example.com, of een adres of bereik zoals 203.0.113.0/24.",
   "bypassDomainsRemove": "Verwijderen",
-  "bypassDomainsNote": "Geldt vanaf de volgende verbinding voor VLESS-protocollen (XHTTP, WebSocket, gRPC en de rest). WireGuard en Hysteria2 sturen elke website via de VPN.",
+  "bypassDomainsNote": "Geldt meteen, voor elk protocol behalve WireGuard, dat elke website door de VPN stuurt.",
   "splitTunnelingCount": "{count, plural, one{{count} app gaat erlangs} other{{count} apps gaan erlangs}}",
   "killSwitch": "Kill switch",
   "killSwitchMeta": "Android-instelling · uit",

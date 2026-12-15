@@ -44,7 +44,7 @@
   "bypassDomainsAdd": "Add",
   "bypassDomainsInvalid": "Enter a website such as example.com, or an address or range such as 203.0.113.0/24.",
   "bypassDomainsRemove": "Remove",
-  "bypassDomainsNote": "Applies from the next connection, to VLESS protocols (XHTTP, WebSocket, gRPC and the rest). WireGuard and Hysteria2 send every website through the VPN.",
+  "bypassDomainsNote": "Applies right away, on every protocol except WireGuard, which sends every website through the VPN.",
   "splitTunnelingCount": "{count, plural, =1{1 app bypasses} other{{count} apps bypass}}",
   "@splitTunnelingCount": {
     "description": "How many apps are routed around the tunnel, shown under the Split tunneling row.",
