@@ -151,6 +151,48 @@ void main() {
     expect(config.containsKey('nebulaAether'), isTrue);
   });
 
+  test(
+    "Aether's proxy requires the local proxy's account, and Xray sends it",
+    () {
+      for (final bool psiphon in <bool>[false, true]) {
+        final Map<String, dynamic> config = jsonDecode(
+          renderXrayClientConfigJson(
+            warpClient,
+            localProxy: _localProxy,
+            settings: AdvancedSettings.defaults.copyWith(
+              warp: WarpSettings(
+                engine: WarpEngine.xray,
+                leaveOutsideIran: psiphon,
+              ),
+            ),
+          ),
+        ) as Map<String, dynamic>;
+        final List<dynamic> args =
+            (config['nebulaAether'] as Map<String, dynamic>)['args']
+                as List<dynamic>;
+        final int at = args.indexOf('--socks-auth');
+        expect(at, greaterThan(-1), reason: 'psiphon: $psiphon');
+        expect(args[at + 1], '${_localProxy.username}:${_localProxy.password}');
+        final Map<String, dynamic> proxy =
+            (config['outbounds'] as List<dynamic>).first
+                as Map<String, dynamic>;
+        expect(proxy['protocol'], 'socks');
+        final Map<String, dynamic> server =
+            ((proxy['settings'] as Map<String, dynamic>)['servers']
+                        as List<dynamic>)
+                    .single
+                as Map<String, dynamic>;
+        expect(server['port'], psiphon ? 20446 : 20444);
+        expect(server['users'], <Map<String, dynamic>>[
+          <String, dynamic>{
+            'user': _localProxy.username,
+            'pass': _localProxy.password,
+          },
+        ]);
+      }
+    },
+  );
+
   test('the engine choice is saved and read back', () {
     const WarpSettings xray = WarpSettings(engine: WarpEngine.xray);
     expect(

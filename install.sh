@@ -396,10 +396,10 @@ if [ "${1:-}" = --update ]; then
   # Ahead of it already (a checkout of main): nothing newer, not a failure,
   # or the daily update unit shows failed until the next release.
   ! g merge-base --is-ancestor "refs/tags/$tag" HEAD \
-    || { echo "Already past $tag ($(g describe --tags --always)): nothing newer"; exit 0; }
+    || { echo "Already past $tag ($(g describe --tags --match 'v*' --always)): nothing newer"; exit 0; }
   g merge-base --is-ancestor HEAD "refs/tags/$tag" \
-    || die "$tag is not newer than this checkout ($(g describe --tags --always)); wait for the next release"
-  step "Updating $(g describe --tags --always) to $tag"
+    || die "$tag is not newer than this checkout ($(g describe --tags --match 'v*' --always)); wait for the next release"
+  step "Updating $(g describe --tags --match 'v*' --always) to $tag"
   g log --oneline --no-decorate HEAD.."refs/tags/$tag" | awk 'NR <= 40'
   echo "Release notes: $REPO/CHANGELOG.md"
   g -c advice.detachedHead=false checkout -q "refs/tags/$tag"

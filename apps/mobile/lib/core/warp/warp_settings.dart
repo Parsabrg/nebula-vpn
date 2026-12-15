@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../xray/local_proxy.dart';
+
 /// Cloudflare WARP through Aether (patterniha/Aether, AGPL-3.0), run as a
 /// child process that serves a local SOCKS5 proxy. Two uses:
 ///
@@ -523,16 +525,23 @@ Duration aetherReadyWithin(List<String> args) {
 
 /// [psiphon]: leave through Psiphon (WARP mode with "Leave outside Iran");
 /// the binary is found next to Aether, or named by the Android plugin.
+/// [account]: the username and password Aether's listeners require, its own
+/// and Psiphon's; without one they take any app on the device.
 List<String> aetherArguments(
   WarpSettings settings,
   int port, {
   bool psiphon = false,
+  LocalProxy? account,
 }) {
   final WarpProtocol protocol = settings.protocol;
   final String keys = 'warp-${settings.identity}';
   return <String>[
     '--bind',
     '127.0.0.1:$port',
+    if (account != null) ...<String>[
+      '--socks-auth',
+      '${account.username}:${account.password}',
+    ],
     '--protocol',
     protocol.core,
     if (protocol == WarpProtocol.warpInWarp) '--gool-classic',

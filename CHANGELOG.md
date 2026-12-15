@@ -13,6 +13,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   any of these on, Xray runs in front of it on Android, Windows and Linux.
 - Iranian sites going direct uses a much longer list (Chocolate4U/Iran-v2ray-rules: thousands of
   Iranian sites and the country's CDNs, refreshed from its release before each app release).
+- WARP's local proxy, and Psiphon's behind it, now require a password that only Nebula has.
+  Before, any app on the device could reach them on 127.0.0.1, send traffic through WARP and
+  see that a tunnel was running. Aether is updated to 2.5.2, built with this lock.
 - A connection that had stalled no longer hands "Reconnecting" to the next one: the stall ended
   with its tunnel only when a later check passed, so a new connection could open on that word.
   Off is now one definition in the app, and every change of the connection state is checked
@@ -46,7 +49,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   checks as a pasted link; an outbound chained through another one is left out.
 - Android: the DNS tunnel has two more engines, StormDNS and Soar, beside CottenDNS. The server
   picker groups them under one "DNS tunnel" row that you open to choose an engine. On a network
-  where one engine fails, another may get through.
+  where one engine fails, another may get through. The engine list says so: if one does not connect,
+  try another.
 - Two screens opening together (Connect and Servers, Account and Devices) share one load of the
   server list or the account instead of each sending the same requests.
 - Automatic tests the server's protocols before the first connect on a fresh install too, so it
@@ -249,6 +253,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- `install.sh --update` names the installed version by its release tag; it could name a
+  component's tag (such as the Soar bridge) instead.
 - The weekly history prune no longer times out. Deleting an old agent operation made
   PostgreSQL scan every reconciliation record for a reference to it. The column now has an
   index, built without locking the table.

@@ -11,11 +11,11 @@ $hysteriaHash = '6EE18E99F826670A249AD20400C536900CB6FB5369237E30768DF9032AC92D8
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
 $cottenVersion = 'v2026.11.03.161534-be99443'
 $cottenHash = 'B62C43CA8E75890598F4FAEB4EBCFD3BB0D0709A98B25CD1F3E3A8440B342B43'
-# Cloudflare WARP (patterniha/Aether, AGPL-3.0): the release Android ships.
+# Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships.
 # aether.exe and its Psiphon ("Leave outside Iran"), found beside it;
 # the archive also carries Tor's, unused.
-$aetherVersion = 'v2.4.0'
-$aetherHash = '84ABF564B5549D4FEC2E6B8ECDE17A8309FFD4A829B3F96A412322CFB0E5E3BE'
+$aetherVersion = 'v2.5.2-nebula.2'
+$aetherHash = '2DE1ADF3BAC1B7B625CD3C927B4EF7CDD8694E13957B3110F324E279AA8B5833'
 
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
 
@@ -45,7 +45,7 @@ try {
     Expand-Archive -LiteralPath $cottenZip -DestinationPath $cottenFolder -Force
     Copy-Item -LiteralPath (Join-Path $cottenFolder "CottenDns_Client_Windows_AMD64_$cottenVersion.exe") -Destination (Join-Path $destination 'cottendns_client.exe') -Force
     Remove-Item -LiteralPath $cottenFolder -Recurse -Force
-    Get-VerifiedAsset "https://github.com/patterniha/Aether/releases/download/$aetherVersion/aether-windows-x86_64.zip" $aetherZip $aetherHash
+    Get-VerifiedAsset "https://github.com/Parsabrg/Aether/releases/download/$aetherVersion/aether-windows-x86_64.zip" $aetherZip $aetherHash
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($aetherZip)
     try {
