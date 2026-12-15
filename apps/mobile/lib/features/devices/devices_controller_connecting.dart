@@ -1133,12 +1133,13 @@ mixin _Connecting on _DevicesCore {
             .warp
             .masqueSni;
         final Set<String> carriedNothing = <String>{...sniCarriedNothing, sni};
-        // Automatic has tried its routes; there the carrier, not the name,
-        // is what a network cuts, and each connect checks the name first.
-        // Measured on home Wi-Fi: four names after HTTP/2 was cut added
-        // over three minutes.
+        // A name that passes the handshake and is cut after it: the next
+        // name. Automatic gets there only once its routes are spent, so
+        // HTTP/3 is not kept waiting behind names when a network cuts
+        // HTTP/2 itself; each further name gets one HTTP/2 try, through
+        // Aether, which also looks for a gateway.
         if (sniAuto &&
-            routes.isEmpty &&
+            routes.length <= 1 &&
             masqueSniCandidates.any(
               (String n) => !carriedNothing.contains(n),
             ) &&
@@ -1151,6 +1152,10 @@ mixin _Connecting on _DevicesCore {
             protocolProfileCode: protocolProfileCode,
             warpThroughAether: warpThroughAether,
             sniCarriedNothing: carriedNothing,
+            warpRoutes: routes.isEmpty
+                ? null
+                : const <WarpRoute>[WarpRoute.aetherHttp2],
+            xrayFailed: xrayFailed,
           );
           return;
         }
