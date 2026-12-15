@@ -81,14 +81,15 @@ def test_the_tunnels_reach_the_new_server_once_its_agent_answers(
 
     monkeypatch.setattr(dns_tunnels, "push", push)
     server_id = uuid4()
-    assert asyncio.run(dns_tunnels.push_when_up(object(), object(), server_id, every=0))
+    assert asyncio.run(dns_tunnels.push_when_up(_ANY, _ANY, server_id, every=0))
     assert asked == [server_id] * 3
 
     # An agent that never answers is left to the sweep.
     monkeypatch.setattr(dns_tunnels, "push", lambda *_: _false())
-    assert not asyncio.run(
-        dns_tunnels.push_when_up(object(), object(), server_id, tries=3, every=0)
-    )
+    assert not asyncio.run(dns_tunnels.push_when_up(_ANY, _ANY, server_id, tries=3, every=0))
+
+
+_ANY: Any = object()
 
 
 async def _false() -> bool:
