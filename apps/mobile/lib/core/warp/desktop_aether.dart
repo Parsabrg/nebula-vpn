@@ -118,6 +118,29 @@ Map<String, dynamic> withAetherBridge(
   };
 }
 
+/// Aether's settings that carry a password, as its environment instead of
+/// its command line: on a desktop any program of the same user can read
+/// another's command line. The rest of [args] stays as it is.
+(List<String>, Map<String, String>) aetherSecretsToEnvironment(
+  List<String> args,
+) {
+  const Map<String, String> secret = <String, String>{
+    '--socks-auth': 'AETHER_SOCKS_AUTH',
+    '--upstream': 'AETHER_UPSTREAM',
+  };
+  final List<String> kept = <String>[];
+  final Map<String, String> environment = <String, String>{};
+  for (int i = 0; i < args.length; i++) {
+    final String? name = secret[args[i]];
+    if (name != null && i + 1 < args.length) {
+      environment[name] = args[++i];
+    } else {
+      kept.add(args[i]);
+    }
+  }
+  return (kept, environment);
+}
+
 /// Registers the identity [args] name, unless it is there already (then
 /// Aether returns at once). Run before the tunnel: see the top of this file.
 Future<void> registerAether(
@@ -125,13 +148,16 @@ Future<void> registerAether(
   List<String> args,
   void Function(String line) log,
 ) async {
+  final (List<String> plain, Map<String, String> environment) =
+      aetherSecretsToEnvironment(args);
   final (String command, List<String> arguments) = ownedCommand(
     engine,
-    <String>[...args, '--register', aetherRegisterWord(args)],
+    <String>[...plain, '--register', aetherRegisterWord(args)],
   );
   final Process process = await Process.start(
     command,
     arguments,
+    environment: environment,
     workingDirectory: aetherHome().path,
     mode: ProcessStartMode.detachedWithStdio,
   );
@@ -170,16 +196,18 @@ Future<Process> startAether(
   void Function(String line) log, {
   String? upstream,
 }) async {
-  final (String command, List<String> arguments) = ownedCommand(
-    engine,
-    <String>[
-      ...args,
-      if (upstream != null) ...<String>['--upstream', upstream],
-    ],
-  );
+  final (
+    List<String> plain,
+    Map<String, String> environment,
+  ) = aetherSecretsToEnvironment(<String>[
+    ...args,
+    if (upstream != null) ...<String>['--upstream', upstream],
+  ]);
+  final (String command, List<String> arguments) = ownedCommand(engine, plain);
   final Process process = await Process.start(
     command,
     arguments,
+    environment: environment,
     workingDirectory: aetherHome().path,
     // No console window on Windows; its output is still read below, and
     // must be for as long as it runs, or a full pipe stalls it.
@@ -267,10 +295,14 @@ Future<int> startAetherHidden(
   void Function(String line) log, {
   String? upstream,
 }) async {
-  final List<String> all = <String>[
+  // Start-Process passes PowerShell's environment on to Aether.
+  final (
+    List<String> all,
+    Map<String, String> environment,
+  ) = aetherSecretsToEnvironment(<String>[
     ...args,
     if (upstream != null) ...<String>['--upstream', upstream],
-  ];
+  ]);
   if (all.any((String arg) => arg.contains('"') || arg.contains("'"))) {
     throw StateError('Cloudflare WARP got a setting it cannot take.');
   }
@@ -281,7 +313,10 @@ Future<int> startAetherHidden(
   // One command line, each argument in double quotes: Windows PowerShell
   // joins -ArgumentList items with bare spaces.
   final String commandLine = all.map((String a) => '"$a"').join(' ');
-  final Process launcher = await Process.start('powershell.exe', <String>[
+  final Process
+  launcher = await Process.start('powershell.exe', environment: environment, <
+    String
+  >[
     '-NoProfile',
     '-NonInteractive',
     '-WindowStyle',

@@ -245,6 +245,7 @@ String renderXrayClientConfigJson(
           leavesThroughPsiphon(result, settings)
               ? psiphonPortFor(warpPortFor(localProxy))
               : warpPortFor(localProxy),
+          localProxy,
         )
       else
         _withWarpEntry(
@@ -258,7 +259,11 @@ String renderXrayClientConfigJson(
       if (settings.fragment.enabled && result.transport != kWarpTransport)
         fragmentOutbound(settings.fragment),
       if (reachesServerThroughWarp(result, settings))
-        _aetherSocksOutbound(_warpEntryTag, warpPortFor(localProxy)),
+        _aetherSocksOutbound(
+          _warpEntryTag,
+          warpPortFor(localProxy),
+          localProxy,
+        ),
       if (blocksAds(result, settings))
         <String, dynamic>{'tag': 'ad-block', 'protocol': 'blackhole'},
       if (routesAnythingDirect(result, settings))
@@ -365,6 +370,7 @@ String renderXrayClientConfigJson(
         settings.warp,
         warpPortFor(localProxy),
         psiphon: psiphon,
+        account: localProxy,
       ),
       'port': warpPortFor(localProxy),
       'ready': aetherReadyLine(warpPortFor(localProxy), psiphon: psiphon),
@@ -1258,18 +1264,28 @@ bool reachesServerThroughWarp(
 bool leavesThroughPsiphon(XrayClientResult result, AdvancedSettings settings) =>
     result.transport == kWarpTransport && settings.warp.leaveOutsideIran;
 
-/// Aether serves SOCKS5 with no account: it binds loopback only, on a port
-/// chosen per connection.
-Map<String, dynamic> _aetherSocksOutbound(String tag, int port) =>
-    <String, dynamic>{
-      'tag': tag,
-      'protocol': 'socks',
-      'settings': <String, dynamic>{
-        'servers': <Map<String, dynamic>>[
-          <String, dynamic>{'address': '127.0.0.1', 'port': port},
+/// Aether's SOCKS5 on loopback (its own, or Psiphon's behind it), locked
+/// with the local proxy's account: any app on the device can reach a
+/// loopback port, and only this one has the password.
+Map<String, dynamic> _aetherSocksOutbound(
+  String tag,
+  int port,
+  LocalProxy account,
+) => <String, dynamic>{
+  'tag': tag,
+  'protocol': 'socks',
+  'settings': <String, dynamic>{
+    'servers': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'address': '127.0.0.1',
+        'port': port,
+        'users': <Map<String, dynamic>>[
+          <String, dynamic>{'user': account.username, 'pass': account.password},
         ],
       },
-    };
+    ],
+  },
+};
 
 /// Opens the server connection through WARP: the network sees Cloudflare
 /// only, and the server sees WARP's address. In place of the fragment hop,

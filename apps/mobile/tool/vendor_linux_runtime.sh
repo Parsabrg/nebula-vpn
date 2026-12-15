@@ -13,10 +13,10 @@ hysteria_hash='fc25edff9948708cb00a4ff01f3bccde677660aca050133bb1ad46c6860362d2'
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
 cotten_version='v2026.11.03.161534-be99443'
 cotten_hash='d40dbfb873236a772032dcaf52efde95839b38a9302e58085f7080fc760866a4'
-# Cloudflare WARP (patterniha/Aether, AGPL-3.0): the release Android ships,
+# Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships,
 # its static (musl) build, which runs on any distribution's C library.
-aether_version='v2.4.0'
-aether_hash='35d56f3a30976da825c5fc0725eb76817e430182925b194284912bbbec98aa06'
+aether_version='v2.5.2-nebula.2'
+aether_hash='7a28d09bbd048f77100d80c017c158fdda356a7aa2f632fdc4c3e0680677b302'
 
 mkdir -p "$destination"
 temporary="$(mktemp -d)"
@@ -45,7 +45,7 @@ fetch "https://github.com/WhiteDNS/CottenDNS/releases/download/$cotten_version/C
 tar -xzf "$temporary/cottendns.tar.gz" -C "$temporary" "CottenDns_Client_Linux_AMD64_$cotten_version"
 mv "$temporary/CottenDns_Client_Linux_AMD64_$cotten_version" "$destination/cottendns_client"
 
-fetch "https://github.com/patterniha/Aether/releases/download/$aether_version/aether-linux-x86_64-musl.tar.gz"   "$temporary/aether.tar.gz" "$aether_hash"
+fetch "https://github.com/Parsabrg/Aether/releases/download/$aether_version/aether-linux-x86_64-musl.tar.gz"   "$temporary/aether.tar.gz" "$aether_hash"
 # With its Psiphon ("Leave outside Iran"), which Aether finds beside it.
 tar -xzf "$temporary/aether.tar.gz" -C "$temporary" aether pt/psiphon-tunnel-core
 mv "$temporary/aether" "$destination/aether"

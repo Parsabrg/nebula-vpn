@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- WARP's local proxy, and Psiphon's behind it, now require a password that only Nebula has.
+  Before, any app on the device could reach them on 127.0.0.1, send traffic through WARP and
+  see that a tunnel was running. Aether is updated to 2.5.2, built with this lock.
 - A connection that had stalled no longer hands "Reconnecting" to the next one: the stall ended
   with its tunnel only when a later check passed, so a new connection could open on that word.
   Off is now one definition in the app, and every change of the connection state is checked
