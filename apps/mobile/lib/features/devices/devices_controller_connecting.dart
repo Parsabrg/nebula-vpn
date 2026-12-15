@@ -1120,6 +1120,39 @@ mixin _Connecting on _DevicesCore {
         // route). Shown as Off in between, every first connect after a
         // server change flashed Off for a second.
         await disconnect(deviceId, keepConnecting: true);
+        // Some MASQUE server names are cut only after the handshake: the
+        // check before the connect passed this one, the traffic did not.
+        final String sni = ref
+            .read(advancedSettingsControllerProvider)
+            .warp
+            .masqueSni;
+        final Set<String> carriedNothing = <String>{...sniCarriedNothing, sni};
+        final bool namesLeft = masqueSniCandidates.any(
+          (String n) => !carriedNothing.contains(n),
+        );
+        // Automatic WARP, answered and then stalled on data: the carrier gets
+        // through, the name is cut after it. The next name on this route,
+        // before another carrier. Measured on a new install over mobile data:
+        // HTTP/3 with www.cloudflare.com answered and stalled, with
+        // www.speedtest.net it carried 1 MB/s; moving on to HTTP/2, cut
+        // there, ended the first connect Off.
+        if (routes.isNotEmpty &&
+            sniAuto &&
+            _lastCheckAnsweredThenStalled &&
+            namesLeft &&
+            !_cancelled(attempt)) {
+          _mark('warp: $sni answered then stalled, next server name');
+          await _connectXray(
+            attempt: attempt,
+            deviceId: deviceId,
+            serverCode: serverCode,
+            protocolProfileCode: protocolProfileCode,
+            sniCarriedNothing: carriedNothing,
+            warpRoutes: routes,
+            xrayFailed: xrayFailed,
+          );
+          return;
+        }
         // Automatic WARP: the next route, with the same server name; the
         // carrier is what a network cuts most often.
         if (routes.length > 1 && !_cancelled(attempt)) {
@@ -1135,14 +1168,6 @@ mixin _Connecting on _DevicesCore {
           );
           return;
         }
-        // Some MASQUE server names are cut only after the handshake: the
-        // check before the connect passed this one, the traffic did not.
-        // The next name, before anything else is tried.
-        final String sni = ref
-            .read(advancedSettingsControllerProvider)
-            .warp
-            .masqueSni;
-        final Set<String> carriedNothing = <String>{...sniCarriedNothing, sni};
         // A name that passes the handshake and is cut after it: the next
         // name. Automatic gets there only once its routes are spent, so
         // HTTP/3 is not kept waiting behind names when a network cuts
@@ -1150,9 +1175,7 @@ mixin _Connecting on _DevicesCore {
         // Aether, which also looks for a gateway.
         if (sniAuto &&
             routes.length <= 1 &&
-            masqueSniCandidates.any(
-              (String n) => !carriedNothing.contains(n),
-            ) &&
+            namesLeft &&
             !_cancelled(attempt)) {
           _mark('warp: $sni carried nothing, next server name');
           await _connectXray(

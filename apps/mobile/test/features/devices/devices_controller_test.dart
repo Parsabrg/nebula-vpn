@@ -5647,6 +5647,7 @@ void _automaticWarpTests() {
     required bool Function(String carrier) carries,
     Map<String, Object> stored = const <String, Object>{},
     bool Function()? moveRoute,
+    bool Function(String config)? movesData,
   }) async {
     SharedPreferences.setMockInitialValues(stored);
     final SharedPreferences preferences = await SharedPreferences.getInstance();
@@ -5659,6 +5660,9 @@ void _automaticWarpTests() {
         offersWarp: () => 'Cloudflare WARP',
       ),
       moveRoute: moveRoute,
+      tunnelMovesData: movesData == null
+          ? null
+          : (_) async => movesData(xray.lastConnectConfig ?? ''),
       tunnelCarries: (_, {bool slow = false}) async {
         final String config = xray.lastConnectConfig ?? '';
         final String carrier = config.contains('"--h3"') ? 'h3' : 'h2';
@@ -5701,6 +5705,29 @@ void _automaticWarpTests() {
     expect(
       w.container.read(lastWarpRouteProvider).read(''),
       WarpRoute.aetherHttp2,
+    );
+  });
+
+  test('answered then stalled: the next name on the same carrier', () async {
+    // A new install over mobile data: HTTP/3 with www.cloudflare.com answered
+    // two small requests and stalled on data; with another name the same
+    // carrier moved 1 MB/s. Before, the stall moved on to HTTP/2, which that
+    // network cuts, and the first connect ended Off.
+    final w = await warp(
+      carries: (_) => true,
+      movesData: (String config) => !config.contains('"www.cloudflare.com"'),
+    );
+
+    await w.notifier.connect(freeDeviceId);
+
+    expect(w.ran, <String>['h3', 'h3']);
+    expect(
+      w.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+    expect(
+      w.container.read(lastWarpRouteProvider).read(''),
+      WarpRoute.aetherHttp3,
     );
   });
 
