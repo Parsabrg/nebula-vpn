@@ -12,8 +12,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   tries Xray over HTTP/2, then Aether over HTTP/3 (its opening packets look like a call's
   start), then Aether over HTTP/2, and keeps the first that carries data; on Wi-Fi, and on
   the same mobile operator, that one is tried first next time. A route that answers and then
-  stalls on data tries the next MASQUE server name before another route (a new install on
-  mobile data stalled with the default name and moved 1 MB/s with another); when no route
+  stalls on data tries the next MASQUE server name before another route, so a first connect
+  no longer ends Off where only one route gets through; when no route
   carries data, the other names get one HTTP/2 try each. MASQUE over HTTP/2 on IPv4 carried
   nothing on some networks while HTTP/3 got through. Manual keeps every setting as before.
   Leaving through Psiphon and its exit country apply either way. Settings from an earlier

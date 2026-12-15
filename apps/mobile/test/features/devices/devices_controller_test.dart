@@ -5648,6 +5648,7 @@ void _automaticWarpTests() {
     Map<String, Object> stored = const <String, Object>{},
     bool Function()? moveRoute,
     bool Function(String config)? movesData,
+    bool bulkMoves = false,
   }) async {
     SharedPreferences.setMockInitialValues(stored);
     final SharedPreferences preferences = await SharedPreferences.getInstance();
@@ -5663,6 +5664,7 @@ void _automaticWarpTests() {
       tunnelMovesData: movesData == null
           ? null
           : (_) async => movesData(xray.lastConnectConfig ?? ''),
+      tunnelMovesBulkData: (_) async => bulkMoves,
       tunnelCarries: (_, {bool slow = false}) async {
         final String config = xray.lastConnectConfig ?? '';
         final String carrier = config.contains('"--h3"') ? 'h3' : 'h2';
@@ -5709,10 +5711,9 @@ void _automaticWarpTests() {
   });
 
   test('answered then stalled: the next name on the same carrier', () async {
-    // A new install over mobile data: HTTP/3 with www.cloudflare.com answered
-    // two small requests and stalled on data; with another name the same
-    // carrier moved 1 MB/s. Before, the stall moved on to HTTP/2, which that
-    // network cuts, and the first connect ended Off.
+    // New installs over mobile data: HTTP/3 with www.cloudflare.com answered
+    // two small requests and then stalled on data. Before, that moved on to
+    // HTTP/2, which that network cuts, and the first connect ended Off.
     final w = await warp(
       carries: (_) => true,
       movesData: (String config) => !config.contains('"www.cloudflare.com"'),
@@ -5729,6 +5730,19 @@ void _automaticWarpTests() {
       w.container.read(lastWarpRouteProvider).read(''),
       WarpRoute.aetherHttp3,
     );
+  });
+
+  test('data that moves but for one site is not a cut name', () async {
+    final w = await warp(
+      carries: (_) => true,
+      movesData: (_) => false,
+      bulkMoves: true,
+    );
+
+    await w.notifier.connect(freeDeviceId);
+
+    // The next route, not the next name on the same one.
+    expect(w.ran.take(2), <String>['h3', 'h2']);
   });
 
   test(

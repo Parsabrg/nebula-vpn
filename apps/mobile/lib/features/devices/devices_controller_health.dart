@@ -600,6 +600,8 @@ mixin _HealthChecks on _DevicesCore {
               viaProxy ? _tunnelProxy : null,
             )) {
           _dataOnlyProfile = state.activeProfileCode;
+          // Data moved; only one site failed. Nothing is cut here.
+          _lastCheckAnsweredThenStalled = false;
           _mark('traffic data: bulk only ($_dataOnlyProfile kept)');
         }
         return moves;

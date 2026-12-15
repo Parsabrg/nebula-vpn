@@ -242,8 +242,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
 
   /// The last traffic check got answers and then failed on real data: the
   /// route gets through, something after the handshake is cut. For WARP
-  /// that is the server name (www.cloudflare.com on a new install), not
-  /// the carrier.
+  /// the server name is the likelier cause than the carrier.
   bool _lastCheckAnsweredThenStalled = false;
 
   /// The local proxy of the tunnel this app last started, which the traffic

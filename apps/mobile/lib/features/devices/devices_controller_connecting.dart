@@ -1131,11 +1131,10 @@ mixin _Connecting on _DevicesCore {
           (String n) => !carriedNothing.contains(n),
         );
         // Automatic WARP, answered and then stalled on data: the carrier gets
-        // through, the name is cut after it. The next name on this route,
-        // before another carrier. Measured on a new install over mobile data:
-        // HTTP/3 with www.cloudflare.com answered and stalled, with
-        // www.speedtest.net it carried 1 MB/s; moving on to HTTP/2, cut
-        // there, ended the first connect Off.
+        // through, so another name on this route comes before another
+        // carrier. Measured on new installs over mobile data: HTTP/3 with
+        // www.cloudflare.com stalled like this in two of three first
+        // connects, and moving on to HTTP/2, cut there, ended Off.
         if (routes.isNotEmpty &&
             sniAuto &&
             _lastCheckAnsweredThenStalled &&
