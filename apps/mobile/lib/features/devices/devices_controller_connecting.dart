@@ -717,6 +717,30 @@ mixin _Connecting on _DevicesCore {
     }
   }
 
+  /// The network this connect is on, as the DNS tunnel's resolver lists
+  /// name it; '' when it cannot be told.
+  Future<String> _networkKey() async {
+    try {
+      // Bounded: a platform that never answers must not hold the connect.
+      return await ref
+          .read(dnsTunnelResolversProvider)
+          .currentNetwork()
+          .timeout(const Duration(seconds: 2));
+    } on Object {
+      return '';
+    }
+  }
+
+  /// The WARP route that carried data last on [network], if the store can
+  /// say.
+  WarpRoute? _lastWarpRoute(String network) {
+    try {
+      return ref.read(lastWarpRouteProvider).read(network);
+    } on Object {
+      return null;
+    }
+  }
+
   /// The Cloudflare dial that carried traffic last, if the store can say.
   CdnDial? _lastCdnDial() {
     try {
@@ -778,6 +802,7 @@ mixin _Connecting on _DevicesCore {
     List<CdnDial>? cdnDials,
     bool warpThroughAether = false,
     Set<String> sniCarriedNothing = const <String>{},
+    List<WarpRoute>? warpRoutes,
   }) async {
     state = state.copyWith(isSubmitting: true, actionErrorMessage: () => null);
     try {
@@ -866,14 +891,44 @@ mixin _Connecting on _DevicesCore {
         activeProfileCode: () => protocolProfileCode,
       );
 
-      final bool sniAuto = await _chooseMasqueSni(result, sniCarriedNothing);
-
       // Read at connect time, not watched: the config is built once per
       // connection, and watching would rebuild the controller and drop a live
       // tunnel whenever a setting changed. Held here so the state can record
       // the routing this connection was actually built with.
-      final AdvancedSettings settings = ref.read(
-        advancedSettingsControllerProvider,
+      AdvancedSettings settings = ref.read(advancedSettingsControllerProvider);
+      // Automatic WARP: this connect runs the first route still to try, the
+      // one that carried data on this network last time first.
+      List<WarpRoute> routes = const <WarpRoute>[];
+      String warpNetwork = '';
+      if (settings.warp.auto &&
+          (result.transport == kWarpTransport ||
+              reachesServerThroughWarp(result, settings))) {
+        warpNetwork = await _networkKey();
+        routes =
+            warpRoutes ??
+            warpRouteOrder(
+              settings.warp,
+              hasKeys: await readWarpIdentity(settings.warp) != null,
+              lastWorked: _lastWarpRoute(warpNetwork),
+            );
+        settings = settings.copyWith(
+          warp: warpRouteSettings(settings.warp, routes.first),
+        );
+        _mark('warp: automatic, ${routes.first.name}');
+      }
+      final bool sniAuto = await _chooseMasqueSni(
+        result,
+        sniCarriedNothing,
+        settings.warp,
+      );
+      // The name it chose, saved: this connect uses it too.
+      settings = settings.copyWith(
+        warp: settings.warp.copyWith(
+          masqueSni: ref
+              .read(advancedSettingsControllerProvider)
+              .warp
+              .masqueSni,
+        ),
       );
       // Through Cloudflare, the dials still to try for this credential: the
       // one that carried traffic last first (see CdnDial).
@@ -1025,6 +1080,20 @@ mixin _Connecting on _DevicesCore {
         // route). Shown as Off in between, every first connect after a
         // server change flashed Off for a second.
         await disconnect(deviceId, keepConnecting: true);
+        // Automatic WARP: the next route, with the same server name; the
+        // carrier is what a network cuts most often.
+        if (routes.length > 1 && !_cancelled(attempt)) {
+          _mark('warp: ${routes.first.name} carried nothing, next route');
+          await _connectXray(
+            attempt: attempt,
+            deviceId: deviceId,
+            serverCode: serverCode,
+            protocolProfileCode: protocolProfileCode,
+            sniCarriedNothing: sniCarriedNothing,
+            warpRoutes: routes.sublist(1),
+          );
+          return;
+        }
         // Some MASQUE server names are cut only after the handshake: the
         // check before the connect passed this one, the traffic did not.
         // The next name, before anything else is tried.
@@ -1046,14 +1115,18 @@ mixin _Connecting on _DevicesCore {
             protocolProfileCode: protocolProfileCode,
             warpThroughAether: warpThroughAether,
             sniCarriedNothing: carriedNothing,
+            // Automatic: the next name on the last route only, not the
+            // whole list again for each name.
+            warpRoutes: routes.isEmpty ? null : routes,
           );
           return;
         }
         // WARP inside Xray dials the gateway Aether last used; one that has
         // since been blocked carries nothing. The same WARP once more through
         // Aether, which looks for a gateway that answers and records it for
-        // the next Xray connect.
-        if (!aetherCarriesWarp &&
+        // the next Xray connect. Automatic has tried Aether already.
+        if (routes.isEmpty &&
+            !aetherCarriesWarp &&
             result.transport == kWarpTransport &&
             !_cancelled(attempt)) {
           _mark('warp: xray carried nothing, aether looks for a gateway');
@@ -1159,6 +1232,15 @@ mixin _Connecting on _DevicesCore {
           tunnelStarted: tunnelUp,
         );
         return;
+      }
+      if (tunnelUp && routes.isNotEmpty) {
+        try {
+          await ref
+              .read(lastWarpRouteProvider)
+              .write(warpNetwork, routes.first);
+        } on Object {
+          // A hint for next time; the connection does not depend on it.
+        }
       }
       if (tunnelUp && isCloudflareRoute(result)) {
         try {
@@ -1383,11 +1465,11 @@ mixin _Connecting on _DevicesCore {
   Future<bool> _chooseMasqueSni(
     XrayClientResult result,
     Set<String> carriedNothing,
+    WarpSettings warp,
   ) async {
     final AdvancedSettings settings = ref.read(
       advancedSettingsControllerProvider,
     );
-    final WarpSettings warp = settings.warp;
     if (!warp.masqueSniAuto ||
         !warp.protocol.overMasque ||
         (result.transport != kWarpTransport &&
@@ -1413,7 +1495,12 @@ mixin _Connecting on _DevicesCore {
     if (sni != null && sni != warp.masqueSni && ref.mounted) {
       await ref
           .read(advancedSettingsControllerProvider.notifier)
-          .setWarp(warp.copyWith(masqueSni: sni));
+          .setWarp(
+            ref
+                .read(advancedSettingsControllerProvider)
+                .warp
+                .copyWith(masqueSni: sni),
+          );
     }
     return true;
   }

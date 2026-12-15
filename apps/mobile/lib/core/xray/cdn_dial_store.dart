@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../storage/storage_providers.dart';
+import '../warp/warp_settings.dart';
 import 'xray_config.dart';
 
 /// The Cloudflare dial that last carried traffic, tried first next time.
@@ -51,4 +52,26 @@ final deviceHasIpv6Provider = Provider<Future<bool> Function()>(
       return false;
     }
   },
+);
+
+/// The WARP route that last carried data, by network, tried first there
+/// when WARP is automatic.
+class LastWarpRoute {
+  LastWarpRoute(this._preferences);
+
+  final SharedPreferences _preferences;
+
+  static String _key(String network) => 'nebula.warp_route.$network';
+
+  WarpRoute? read(String network) {
+    final String? name = _preferences.getString(_key(network));
+    return WarpRoute.values.where((WarpRoute r) => r.name == name).firstOrNull;
+  }
+
+  Future<void> write(String network, WarpRoute route) =>
+      _preferences.setString(_key(network), route.name);
+}
+
+final lastWarpRouteProvider = Provider<LastWarpRoute>(
+  (Ref ref) => LastWarpRoute(ref.watch(sharedPreferencesProvider)),
 );

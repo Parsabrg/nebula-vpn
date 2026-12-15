@@ -269,6 +269,7 @@ class WarpSettings {
     this.psiphonRegion,
     this.identity = 0,
     this.engine = WarpEngine.aether,
+    this.auto = true,
   });
 
   final WarpProtocol protocol;
@@ -321,6 +322,13 @@ class WarpSettings {
   /// Aether, or Xray (Android, plain WARP over MASQUE): usesXrayWarp.
   final WarpEngine engine;
 
+  /// Automatic: each connect tries the [WarpRoute]s in turn, the one that
+  /// last carried data on this network first, with the defaults for the
+  /// rest (warpRouteSettings). Manual: exactly the settings above. "Leave
+  /// outside Iran", the exit country, the keys and "Reach servers through
+  /// WARP" apply either way.
+  final bool auto;
+
   static const WarpSettings defaults = WarpSettings();
 
   WarpSettings copyWith({
@@ -341,6 +349,7 @@ class WarpSettings {
     String? Function()? psiphonRegion,
     int? identity,
     WarpEngine? engine,
+    bool? auto,
   }) => WarpSettings(
     protocol: protocol ?? this.protocol,
     transport: transport ?? this.transport,
@@ -359,6 +368,7 @@ class WarpSettings {
     psiphonRegion: psiphonRegion == null ? this.psiphonRegion : psiphonRegion(),
     identity: identity ?? this.identity,
     engine: engine ?? this.engine,
+    auto: auto ?? this.auto,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -379,6 +389,7 @@ class WarpSettings {
     'psiphonRegion': psiphonRegion,
     'identity': identity,
     'engine': engine.name,
+    'auto': auto,
   };
 
   /// Never throws: a value from another build or edited by hand falls back
@@ -450,6 +461,8 @@ class WarpSettings {
           : null,
       identity: identity is int && identity >= 0 ? identity : 0,
       engine: pick(WarpEngine.values, decoded['engine'], defaults.engine),
+      // Saved before it existed: automatic, the manual choices kept.
+      auto: decoded['auto'] != false,
     );
   }
 
@@ -460,6 +473,67 @@ class WarpSettings {
 
   @override
   int get hashCode => jsonEncode(toJson()).hashCode;
+}
+
+/// What Automatic tries, in this order unless one carried data on this
+/// network before. On 2026-12-15 MASQUE over HTTP/2 on IPv4 carried nothing
+/// on MCI or a home line, while HTTP/3 with Aether's opener (a STUN packet
+/// ahead of the QUIC handshake) got through on both; which one passes
+/// changes, so each is tried rather than one chosen.
+enum WarpRoute {
+  /// Xray's own MASQUE client: connects in a second or two, but needs the
+  /// keys Aether registered and does plain WARP only.
+  xrayHttp2,
+
+  /// Aether over QUIC, its opener on (Aether's default).
+  aetherHttp3,
+
+  /// Aether over TCP, scanning for a gateway that answers.
+  aetherHttp2,
+}
+
+/// [settings] as [route] runs it: the route's engine and carrier, both IP
+/// versions (Aether keeps to IPv4 where there is no IPv6 route), the server
+/// name automatic, and the defaults for everything else.
+WarpSettings warpRouteSettings(WarpSettings settings, WarpRoute route) =>
+    WarpSettings.defaults.copyWith(
+      engine: route == WarpRoute.xrayHttp2
+          ? WarpEngine.xray
+          : WarpEngine.aether,
+      transport: route == WarpRoute.aetherHttp3
+          ? WarpTransport.http3
+          : WarpTransport.http2,
+      ipVersion: WarpIpVersion.both,
+      masqueSni: settings.masqueSni,
+      masqueSniAuto: true,
+      quickReconnect: settings.quickReconnect,
+      throughWarp: settings.throughWarp,
+      leaveOutsideIran: settings.leaveOutsideIran,
+      psiphonRegion: () => settings.psiphonRegion,
+      identity: settings.identity,
+      auto: true,
+    );
+
+/// The routes Automatic tries for [settings], [lastWorked] first. Xray's
+/// only with WARP keys already registered ([hasKeys]) and for plain WARP:
+/// Psiphon and WARP as the way to a server run in Aether.
+List<WarpRoute> warpRouteOrder(
+  WarpSettings settings, {
+  required bool hasKeys,
+  WarpRoute? lastWorked,
+}) {
+  final List<WarpRoute> routes = <WarpRoute>[
+    if (hasKeys && !settings.leaveOutsideIran && !settings.throughWarp)
+      WarpRoute.xrayHttp2,
+    WarpRoute.aetherHttp3,
+    WarpRoute.aetherHttp2,
+  ];
+  return routes.contains(lastWorked)
+      ? <WarpRoute>[
+          lastWorked!,
+          ...routes.where((WarpRoute r) => r != lastWorked),
+        ]
+      : routes;
 }
 
 /// Countries Psiphon can leave from (its AvailableEgressRegions), as ISO

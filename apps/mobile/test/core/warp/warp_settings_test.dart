@@ -356,4 +356,67 @@ void main() {
       );
     });
   });
+
+  group('automatic WARP', () {
+    test('is the default, and old saved settings load as automatic', () {
+      expect(WarpSettings.defaults.auto, isTrue);
+      expect(WarpSettings.fromJsonString('{"engine":"xray"}').auto, isTrue);
+      expect(WarpSettings.fromJsonString('{"auto":false}').auto, isFalse);
+      final WarpSettings manual = WarpSettings.defaults.copyWith(auto: false);
+      expect(WarpSettings.fromJsonString(jsonEncode(manual.toJson())), manual);
+    });
+
+    test('tries Xray only with keys, the last winner first', () {
+      const WarpSettings s = WarpSettings.defaults;
+      expect(warpRouteOrder(s, hasKeys: false), <WarpRoute>[
+        WarpRoute.aetherHttp3,
+        WarpRoute.aetherHttp2,
+      ]);
+      expect(warpRouteOrder(s, hasKeys: true), WarpRoute.values);
+      expect(
+        warpRouteOrder(s, hasKeys: true, lastWorked: WarpRoute.aetherHttp3),
+        <WarpRoute>[
+          WarpRoute.aetherHttp3,
+          WarpRoute.xrayHttp2,
+          WarpRoute.aetherHttp2,
+        ],
+      );
+      // Psiphon runs in Aether: a remembered Xray win does not apply.
+      expect(
+        warpRouteOrder(
+          s.copyWith(leaveOutsideIran: true),
+          hasKeys: true,
+          lastWorked: WarpRoute.xrayHttp2,
+        ),
+        <WarpRoute>[WarpRoute.aetherHttp3, WarpRoute.aetherHttp2],
+      );
+    });
+
+    test("a route keeps the person's exit and keys, not manual choices", () {
+      final WarpSettings manual = WarpSettings.defaults.copyWith(
+        transport: WarpTransport.http2,
+        fingerprint: WarpFingerprint.firefox,
+        scan: WarpScan.ironclad,
+        leaveOutsideIran: true,
+        psiphonRegion: () => 'DE',
+        identity: 3,
+        masqueSni: 'claude.ai',
+      );
+      final WarpSettings h3 = warpRouteSettings(manual, WarpRoute.aetherHttp3);
+      expect(h3.engine, WarpEngine.aether);
+      expect(h3.transport, WarpTransport.http3);
+      expect(h3.ipVersion, WarpIpVersion.both);
+      expect(h3.fingerprint, WarpSettings.defaults.fingerprint);
+      expect(h3.scan, WarpSettings.defaults.scan);
+      expect(h3.leaveOutsideIran, isTrue);
+      expect(h3.psiphonRegion, 'DE');
+      expect(h3.identity, 3);
+      expect(h3.masqueSni, 'claude.ai');
+      expect(h3.masqueSniAuto, isTrue);
+      expect(aetherArguments(h3, 1080), containsAllInOrder(<String>['--h3']));
+      final WarpSettings x = warpRouteSettings(manual, WarpRoute.xrayHttp2);
+      expect(x.engine, WarpEngine.xray);
+      expect(x.transport, WarpTransport.http2);
+    });
+  });
 }
