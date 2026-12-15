@@ -28,6 +28,7 @@ import '../../core/settings/protection_controller.dart';
 import '../../core/split_tunnel/split_tunnel_controller.dart';
 import '../../core/storage/advanced_settings_store.dart';
 import '../../core/storage/connection_record_store.dart';
+import '../../core/storage/protection_preference_store.dart';
 import '../../core/storage/protocol_history_store.dart';
 import '../../core/storage/selection_store.dart';
 import '../../core/storage/storage_providers.dart';
@@ -247,6 +248,15 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   void Function()? _stopResumeWatch;
 
   @override
+  bool updateShouldNotify(DevicesState previous, DevicesState next) {
+    assert(
+      next.brokenInvariant == null,
+      'DevicesState: ${next.brokenInvariant}',
+    );
+    return super.updateShouldNotify(previous, next);
+  }
+
+  @override
   DevicesState build() {
     _repository = ref.watch(serverRepositoryProvider);
     _keyStore = ref.watch(wireGuardKeyStoreProvider);
@@ -261,16 +271,32 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       AdvancedSettings next,
     ) {
       if (previous != null && routingChanged(previous, next)) {
-        // Queued, so flipping a switch twice ends on the last setting.
-        _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
-          (_) => _reconnectForRouting(),
-        );
+        _queueRoutingReconnect();
       }
     });
+    // "Allow local network" too: it lives with the protection settings, and
+    // switched while connected it did nothing until the next connect.
+    ref.listen<bool>(
+      protectionControllerProvider.select(
+        (ProtectionPreferences p) => p.bypassLocalNetwork,
+      ),
+      (bool? previous, bool next) {
+        if (previous != null && previous != next) {
+          _queueRoutingReconnect();
+        }
+      },
+    );
     return DevicesState.initial;
   }
 
   Future<void>? _routingReconnect;
+
+  /// Queued, so flipping a switch twice ends on the last setting.
+  void _queueRoutingReconnect() {
+    _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
+      (_) => _reconnectForRouting(),
+    );
+  }
 
   /// Set by a reconnect of the running connection (a setting changed, the
   /// network came back): the next connect stays on the server already in

@@ -2868,6 +2868,39 @@ void _selectionMemoryTests() {
       expect(state.sanctionsOnly, isTrue);
     });
 
+    test(
+      '"Allow local network" while connected reconnects to apply it',
+      () async {
+        // It lives with the protection settings, which nothing listened to:
+        // switched while connected, it did nothing until the next connect.
+        final harness = _harness();
+        addTearDown(harness.container.dispose);
+        harness.repository.servers = <AvailableServer>[_xrayOnlyServer];
+        await harness.container.read(devicesControllerProvider.notifier).load();
+        final DevicesController notifier = harness.container.read(
+          devicesControllerProvider.notifier,
+        );
+        notifier.selectServer('ams-2');
+        notifier.selectProfile('vless-xhttp-tls');
+        harness.repository.requestXrayClientResult = _xrayClientResult();
+        await notifier.connect(_deviceId);
+
+        await harness.container
+            .read(protectionControllerProvider.notifier)
+            .setBypassLocalNetwork(enabled: true);
+        for (int i = 0; i < 40 && harness.xrayTunnel.connectCalls < 2; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+
+        expect(harness.xrayTunnel.connectCalls, 2);
+        expect(harness.xrayTunnel.lastRoutes, isNot(contains('0.0.0.0/0')));
+        expect(
+          harness.container.read(devicesControllerProvider).isConnected,
+          isTrue,
+        );
+      },
+    );
+
     test('picking another protocol while connected moves to it', () async {
       // It was only stored: the old protocol kept running until the person
       // disconnected and connected again.
@@ -3168,9 +3201,10 @@ void _connectOnLaunchTests() {
       harness.container,
       harness.repository,
     );
-    await harness.protection.write(
-      ProtectionPreferences.defaults.copyWith(connectOnLaunch: false),
-    );
+    // Through the controller, as the Settings switch does.
+    await harness.container
+        .read(protectionControllerProvider.notifier)
+        .setConnectOnLaunch(enabled: false);
 
     await notifier.connectOnLaunchIfWanted(_deviceId);
 
@@ -3681,6 +3715,42 @@ void _tunnelHonestyTests() {
       expect(harness.xrayTunnel.connectCalls, 1);
     },
   );
+
+  test('a stall ends with its tunnel, not on the next one', () async {
+    bool carries = true;
+    final harness = _harness(
+      watchInterval: interval,
+      trafficInterval: interval,
+      trafficRecheck: interval,
+      deadWindow: const Duration(hours: 1),
+      tunnelCarries: (_, {bool slow = false}) async => carries,
+    );
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await xraySelected(
+      harness.container,
+      harness.repository,
+    );
+    harness.xrayTunnel.sharedVpn = harness.tunnel;
+    await notifier.connect(_deviceId);
+    carries = false;
+    await Future<void>.delayed(interval * 10);
+    expect(
+      harness.container.read(devicesControllerProvider).stall,
+      TunnelStall.recovering,
+    );
+
+    await notifier.disconnect(_deviceId);
+    expect(harness.container.read(devicesControllerProvider).stall, isNull);
+
+    // Connected again, before any check has run on the new tunnel.
+    carries = true;
+    await notifier.connect(_deviceId);
+    final DevicesState state = harness.container.read(
+      devicesControllerProvider,
+    );
+    expect(state.tunnelEstablished, isTrue);
+    expect(state.stall, isNull);
+  });
 
   test('with no network at all, a tunnel is not ended', () async {
     // Wi-Fi and mobile data both gone: not the protocol's fault. It waits,

@@ -247,6 +247,45 @@ class DevicesState {
 
   bool get isConnected => peer != null || xrayClient != null;
 
+  /// Off: no credential, no tunnel, and nothing said about one. The one
+  /// definition of it, so an end of a connection cannot leave a field of the
+  /// last one behind (a stall did: the next connection opened "recovering").
+  DevicesState withoutConnection({
+    required bool isSubmitting,
+    String? actionErrorMessage,
+  }) => copyWith(
+    isSubmitting: isSubmitting,
+    peer: () => null,
+    xrayClient: () => null,
+    connectedServerCode: () => null,
+    activeProtocolCode: () => null,
+    activeProfileCode: () => null,
+    tunnelEstablished: false,
+    tunnelEstablishedAt: () => null,
+    sanctionsOnly: false,
+    throughWarp: () => null,
+    stall: () => null,
+    traits: ConnectionTraits.none,
+    localProxy: () => null,
+    actionErrorMessage: () => actionErrorMessage,
+  );
+
+  /// What no state may be, whatever path led to it: a tunnel with no
+  /// credential behind it, a start time with no tunnel, a stall of a tunnel
+  /// that is not up. Null when it holds; else what broke.
+  String? get brokenInvariant {
+    if (tunnelEstablished && !isConnected) {
+      return 'a tunnel with no credential';
+    }
+    if (tunnelEstablishedAt != null && !tunnelEstablished) {
+      return 'a start time with no tunnel';
+    }
+    if (stall != null && !tunnelEstablished) {
+      return 'a stall with no tunnel';
+    }
+    return null;
+  }
+
   AvailableServer? get selectedServer {
     final String? code = selectedServerCode;
     if (code == null) {

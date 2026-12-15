@@ -156,6 +156,7 @@ Map<String, dynamic> windowsXrayTunConfig(
       (existingRouting['rules'] as List<dynamic>?) ?? <dynamic>[];
   final List<dynamic> existingOutbounds =
       (config['outbounds'] as List<dynamic>?) ?? <dynamic>[];
+  final Object? sniffing = tunSniffing(config);
   return <String, dynamic>{
     ...config,
     'dns': <String, dynamic>{
@@ -179,6 +180,7 @@ Map<String, dynamic> windowsXrayTunConfig(
           'autoSystemRoutingTable': <String>['0.0.0.0/0', '::/0'],
           'autoOutboundsInterface': 'auto',
         },
+        'sniffing': ?sniffing,
       },
     ],
     'outbounds': <dynamic>[
@@ -215,6 +217,17 @@ Map<String, dynamic> windowsXrayTunConfig(
 }
 
 const String _localDirectTag = 'local-direct';
+
+/// The rendered config's hostname reading, for the TUN inbound that takes
+/// its local inbound's place. Without it every domain rule -- websites that
+/// skip the VPN, Iranian sites, sanctioned services, the ad block -- matched
+/// nothing on the desktop, where connections arrive addressed by IP.
+Object? tunSniffing(Map<String, dynamic> config) {
+  final Object? inbounds = config['inbounds'];
+  return inbounds is List && inbounds.isNotEmpty && inbounds.first is Map
+      ? (inbounds.first as Map)['sniffing']
+      : null;
+}
 
 /// Reuse the profile's normal/ad-block/custom DNS selection on Windows.
 /// Passing these literal addresses to the elevated helper avoids any command

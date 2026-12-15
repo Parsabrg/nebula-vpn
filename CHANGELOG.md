@@ -11,6 +11,14 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - WARP's local proxy, and Psiphon's behind it, now require a password that only Nebula has.
   Before, any app on the device could reach them on 127.0.0.1, send traffic through WARP and
   see that a tunnel was running. Aether is updated to 2.5.2, built with this lock.
+- A connection that had stalled no longer hands "Reconnecting" to the next one: the stall ended
+  with its tunnel only when a later check passed, so a new connection could open on that word.
+  Off is now one definition in the app, and every change of the connection state is checked
+  against rules no state may break (a tunnel with no credential, a stall with no tunnel).
+- Windows and Linux: rules that match by website name now work: websites that skip the VPN,
+  Iranian sites going direct, sanctioned services, and the ad block. The desktop tunnel did not
+  read hostnames, so those rules matched nothing there. Switching "Allow local network" while
+  connected now takes effect at once instead of at the next connect.
 - A new layout replaces the old one on every platform. Connect has a round power control, and a tap
   on a location in the server picker connects to it. Panels use sheen-and-edge glass, and Account
   and Settings open on tiles that show each value. Liquid glass with the violet accent is the
@@ -36,7 +44,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   checks as a pasted link; an outbound chained through another one is left out.
 - Android: the DNS tunnel has two more engines, StormDNS and Soar, beside CottenDNS. The server
   picker groups them under one "DNS tunnel" row that you open to choose an engine. On a network
-  where one engine fails, another may get through.
+  where one engine fails, another may get through. The engine list says so: if one does not connect,
+  try another.
 - Two screens opening together (Connect and Servers, Account and Devices) share one load of the
   server list or the account instead of each sending the same requests.
 - Automatic tests the server's protocols before the first connect on a fresh install too, so it
@@ -239,6 +248,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- `install.sh --update` names the installed version by its release tag; it could name a
+  component's tag (such as the Soar bridge) instead.
 - The weekly history prune no longer times out. Deleting an old agent operation made
   PostgreSQL scan every reconciliation record for a reference to it. The column now has an
   index, built without locking the table.

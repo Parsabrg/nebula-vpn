@@ -432,21 +432,7 @@ mixin _Connecting on _DevicesCore {
       return;
     }
     _liveAttempt = 0;
-    state = state.copyWith(
-      isSubmitting: false,
-      peer: () => null,
-      xrayClient: () => null,
-      connectedServerCode: () => null,
-      activeProtocolCode: () => null,
-      activeProfileCode: () => null,
-      tunnelEstablished: false,
-      tunnelEstablishedAt: () => null,
-      sanctionsOnly: false,
-      throughWarp: () => null,
-      traits: ConnectionTraits.none,
-      localProxy: () => null,
-      actionErrorMessage: () => null,
-    );
+    state = state.withoutConnection(isSubmitting: false);
   }
 
   @override
@@ -1365,19 +1351,9 @@ mixin _Connecting on _DevicesCore {
     // Off on screen as soon as traffic has stopped. Waiting for the server
     // made a disconnect take as long as the link to the control plane, which
     // on a slow day was seconds: v2rayNG's is instant.
-    state = state.copyWith(
+    state = state.withoutConnection(
       isSubmitting: keepConnecting,
-      peer: () => null,
-      xrayClient: () => null,
-      connectedServerCode: () => null,
-      activeProtocolCode: () => null,
-      activeProfileCode: () => null,
-      tunnelEstablished: false,
-      tunnelEstablishedAt: () => null,
-      sanctionsOnly: false,
-      throughWarp: () => null,
-      traits: ConnectionTraits.none,
-      localProxy: () => null,
+      actionErrorMessage: state.actionErrorMessage,
     );
     _mark('disconnect: off');
     // Nothing is given back: an Xray credential and a WireGuard peer are
