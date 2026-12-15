@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- The password manager offers to update a saved password after signing in with a different
+  one, and after changing the password in the app. Before, the sign-in screen closed before
+  it was told, so a changed password was never offered.
 - WARP's local proxy, and Psiphon's behind it, now require a password that only Nebula has.
   Before, any app on the device could reach them on 127.0.0.1, send traffic through WARP and
   see that a tunnel was running. Aether is updated to 2.5.2, built with this lock.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -7,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nebula_mobile/core/auth/auth_notifier.dart';
 import 'package:nebula_mobile/core/auth/auth_repository.dart';
 import 'package:nebula_mobile/core/auth/auth_state.dart';
+import 'package:nebula_mobile/core/auth/token_pair.dart';
 import 'package:nebula_mobile/core/network/api_exception.dart';
 import 'package:nebula_mobile/core/routing/route_paths.dart';
 import 'package:nebula_mobile/core/storage/device_id_store.dart';
@@ -174,16 +177,27 @@ void main() {
         'a password',
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.pump();
+      // As in the app: signed in, the screen is gone while the account is
+      // still loading, and only then does login() return.
+      await tester.pumpWidget(const SizedBox());
+      notifier.account.complete();
       await tester.pumpAndSettle();
       return notifier;
     }
 
     // Flutter's test text input records what the screen sends the platform.
-    bool savedPassword(WidgetTester tester) => tester.testTextInput.log.any(
-      (MethodCall call) =>
-          call.method == 'TextInput.finishAutofillContext' &&
-          call.arguments == true,
-    );
+    // The first word decides: a cancel (the screen closing) before the save
+    // leaves the password manager with nothing to save.
+    bool savedPassword(WidgetTester tester) =>
+        tester.testTextInput.log
+            .where(
+              (MethodCall call) =>
+                  call.method == 'TextInput.finishAutofillContext',
+            )
+            .firstOrNull
+            ?.arguments ==
+        true;
 
     testWidgets('is asked to save after a successful sign-in', (
       WidgetTester tester,
@@ -219,6 +233,9 @@ class _SignInOnly extends AuthNotifier {
   final Object? refusal;
   int calls = 0;
 
+  /// What login() still waits for once the sign-in is accepted.
+  final Completer<void> account = Completer<void>();
+
   @override
   AuthState build() => const AuthUnauthenticated();
 
@@ -235,5 +252,13 @@ class _SignInOnly extends AuthNotifier {
     if (error != null) {
       throw error;
     }
+    state = const AuthAuthenticated(
+      tokens: TokenPair(
+        accessToken: 'a',
+        refreshToken: 'r',
+        expiresIn: Duration(minutes: 15),
+      ),
+    );
+    await account.future;
   }
 }
