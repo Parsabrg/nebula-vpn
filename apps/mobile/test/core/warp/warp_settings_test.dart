@@ -221,7 +221,10 @@ void main() {
     // Thorough sweeps for up to 300 s: a flat 150 s never let it finish
     // from scratch.
     Duration within(WarpScan scan) => aetherReadyWithin(
-      aetherArguments(WarpSettings.defaults.copyWith(scan: scan), 20443),
+      aetherArguments(
+        WarpSettings.defaults.copyWith(scan: scan, auto: false),
+        20443,
+      ),
     );
     expect(within(WarpScan.thorough), const Duration(seconds: 330));
     expect(within(WarpScan.ironclad), const Duration(seconds: 210));
@@ -390,6 +393,49 @@ void main() {
         ),
         <WarpRoute>[WarpRoute.aetherHttp3, WarpRoute.aetherHttp2],
       );
+    });
+
+    test('after an Aether HTTP/2 win, Xray goes first until it fails', () {
+      const WarpSettings s = WarpSettings.defaults;
+      expect(
+        warpRouteOrder(s, hasKeys: true, lastWorked: WarpRoute.aetherHttp2),
+        <WarpRoute>[
+          WarpRoute.xrayHttp2,
+          WarpRoute.aetherHttp2,
+          WarpRoute.aetherHttp3,
+        ],
+      );
+      expect(
+        warpRouteOrder(
+          s,
+          hasKeys: true,
+          lastWorked: WarpRoute.aetherHttp2,
+          xrayFailedAfter: true,
+        ),
+        <WarpRoute>[
+          WarpRoute.aetherHttp2,
+          WarpRoute.xrayHttp2,
+          WarpRoute.aetherHttp3,
+        ],
+      );
+    });
+
+    test('Automatic caps an Aether start, Psiphon and Manual do not', () {
+      final List<String> auto = aetherArguments(WarpSettings.defaults, 1080);
+      expect(auto, containsAllInOrder(<String>['--startup-secs', '30']));
+      expect(aetherReadyWithin(auto), const Duration(seconds: 45));
+      final List<String> psiphon = aetherArguments(
+        WarpSettings.defaults,
+        1080,
+        psiphon: true,
+      );
+      expect(psiphon, isNot(contains('--startup-secs')));
+      expect(aetherReadyWithin(psiphon), const Duration(seconds: 150));
+      final List<String> manual = aetherArguments(
+        WarpSettings.defaults.copyWith(auto: false),
+        1080,
+      );
+      expect(manual, isNot(contains('--startup-secs')));
     });
 
     test("a route keeps the person's exit and keys, not manual choices", () {

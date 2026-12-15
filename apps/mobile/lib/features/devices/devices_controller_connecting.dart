@@ -731,6 +731,14 @@ mixin _Connecting on _DevicesCore {
     }
   }
 
+  bool _xrayFailedAfter(String network) {
+    try {
+      return ref.read(lastWarpRouteProvider).xrayFailedAfter(network);
+    } on Object {
+      return false;
+    }
+  }
+
   /// The WARP route that carried data last on [network], if the store can
   /// say.
   WarpRoute? _lastWarpRoute(String network) {
@@ -803,6 +811,7 @@ mixin _Connecting on _DevicesCore {
     bool warpThroughAether = false,
     Set<String> sniCarriedNothing = const <String>{},
     List<WarpRoute>? warpRoutes,
+    bool xrayFailed = false,
   }) async {
     state = state.copyWith(isSubmitting: true, actionErrorMessage: () => null);
     try {
@@ -910,6 +919,7 @@ mixin _Connecting on _DevicesCore {
               settings.warp,
               hasKeys: await readWarpIdentity(settings.warp) != null,
               lastWorked: _lastWarpRoute(warpNetwork),
+              xrayFailedAfter: _xrayFailedAfter(warpNetwork),
             );
         settings = settings.copyWith(
           warp: warpRouteSettings(settings.warp, routes.first),
@@ -949,6 +959,7 @@ mixin _Connecting on _DevicesCore {
       // WARP client does not, so then the health check does it as for a
       // server.
       bool aetherCarriesWarp = result.transport == kWarpTransport;
+      bool engineFailed = false;
       try {
         await _stopLeftoverTunnel();
         // A local proxy needs no VPN consent, but it does need its port:
@@ -1029,9 +1040,28 @@ mixin _Connecting on _DevicesCore {
         }
       } catch (error) {
         tunnelError = userFacingErrorMessage(error, ref.read(appTextProvider));
+        engineFailed = true;
       }
 
       if (!ref.mounted) {
+        return;
+      }
+      // Automatic WARP: a route whose engine never came up (Aether found no
+      // gateway, Psiphon never served) is a route that failed: the next one.
+      if (engineFailed &&
+          !tunnelUp &&
+          routes.length > 1 &&
+          !_cancelled(attempt)) {
+        _mark('warp: ${routes.first.name} did not start, next route');
+        await _connectXray(
+          attempt: attempt,
+          deviceId: deviceId,
+          serverCode: serverCode,
+          protocolProfileCode: protocolProfileCode,
+          sniCarriedNothing: sniCarriedNothing,
+          warpRoutes: routes.sublist(1),
+          xrayFailed: xrayFailed || routes.first == WarpRoute.xrayHttp2,
+        );
         return;
       }
       // A saved credential the server has revoked can fail the start itself:
@@ -1091,6 +1121,7 @@ mixin _Connecting on _DevicesCore {
             protocolProfileCode: protocolProfileCode,
             sniCarriedNothing: sniCarriedNothing,
             warpRoutes: routes.sublist(1),
+            xrayFailed: xrayFailed || routes.first == WarpRoute.xrayHttp2,
           );
           return;
         }
@@ -1118,6 +1149,7 @@ mixin _Connecting on _DevicesCore {
             // Automatic: the next name on the last route only, not the
             // whole list again for each name.
             warpRoutes: routes.isEmpty ? null : routes,
+            xrayFailed: xrayFailed,
           );
           return;
         }
@@ -1237,7 +1269,7 @@ mixin _Connecting on _DevicesCore {
         try {
           await ref
               .read(lastWarpRouteProvider)
-              .write(warpNetwork, routes.first);
+              .write(warpNetwork, routes.first, xrayFailed: xrayFailed);
         } on Object {
           // A hint for next time; the connection does not depend on it.
         }

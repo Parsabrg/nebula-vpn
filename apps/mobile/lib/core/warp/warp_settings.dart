@@ -475,26 +475,34 @@ class WarpSettings {
   int get hashCode => jsonEncode(toJson()).hashCode;
 }
 
-/// What Automatic tries, in this order unless one carried data on this
+/// What Automatic tries, fastest first, unless one carried data on this
 /// network before. On 2026-12-15 MASQUE over HTTP/2 on IPv4 carried nothing
 /// on MCI or a home line, while HTTP/3 with Aether's opener (a STUN packet
 /// ahead of the QUIC handshake) got through on both; which one passes
-/// changes, so each is tried rather than one chosen.
+/// changes, so each is tried rather than one chosen. Only what a firewall
+/// tells apart is a route: the carrier and the engine. Aether varies the
+/// rest itself (gateways, ports, obfuscation profiles, IPv6 where there is
+/// one); fingerprints, fragmenting and the nested protocols stay in Manual.
 enum WarpRoute {
   /// Xray's own MASQUE client: connects in a second or two, but needs the
-  /// keys Aether registered and does plain WARP only.
+  /// keys Aether registered and does plain WARP over HTTP/2 only
+  /// (Cloudflare refuses Xray's HTTP/3).
   xrayHttp2,
 
   /// Aether over QUIC, its opener on (Aether's default).
   aetherHttp3,
 
-  /// Aether over TCP, scanning for a gateway that answers.
+  /// Aether over TCP.
   aetherHttp2,
 }
 
-/// [settings] as [route] runs it: the route's engine and carrier, both IP
-/// versions (Aether keeps to IPv4 where there is no IPv6 route), the server
-/// name automatic, and the defaults for everything else.
+/// Seconds an Aether route gets to come up in Automatic before the next one
+/// is tried; Psiphon behind it keeps the longer wait (aetherReadyWithin).
+const int warpRouteStartupSeconds = 30;
+
+/// [settings] as [route] runs it: the route's engine and carrier,
+/// both IP versions (Aether keeps to IPv4 where there is no IPv6 route), the
+/// server name automatic, and the defaults for everything else.
 WarpSettings warpRouteSettings(WarpSettings settings, WarpRoute route) =>
     WarpSettings.defaults.copyWith(
       engine: route == WarpRoute.xrayHttp2
@@ -514,26 +522,38 @@ WarpSettings warpRouteSettings(WarpSettings settings, WarpRoute route) =>
       auto: true,
     );
 
-/// The routes Automatic tries for [settings], [lastWorked] first. Xray's
-/// only with WARP keys already registered ([hasKeys]) and for plain WARP:
-/// Psiphon and WARP as the way to a server run in Aether.
+/// The routes Automatic tries for [settings], fastest first, [lastWorked]
+/// first of all. Xray's only with WARP keys already registered ([hasKeys])
+/// and for plain WARP: Psiphon and WARP as the way to a server run in
+/// Aether. After Aether over HTTP/2 won, Xray goes first: it dials the
+/// gateway Aether just found over the same carrier, in a second and a half
+/// -- unless it already failed there after that win ([xrayFailedAfter]).
 List<WarpRoute> warpRouteOrder(
   WarpSettings settings, {
   required bool hasKeys,
   WarpRoute? lastWorked,
+  bool xrayFailedAfter = false,
 }) {
   final List<WarpRoute> routes = <WarpRoute>[
-    if (hasKeys && !settings.leaveOutsideIran && !settings.throughWarp)
-      WarpRoute.xrayHttp2,
-    WarpRoute.aetherHttp3,
-    WarpRoute.aetherHttp2,
+    for (final WarpRoute r in WarpRoute.values)
+      if (r != WarpRoute.xrayHttp2 ||
+          (hasKeys && !settings.leaveOutsideIran && !settings.throughWarp))
+        r,
   ];
-  return routes.contains(lastWorked)
-      ? <WarpRoute>[
-          lastWorked!,
-          ...routes.where((WarpRoute r) => r != lastWorked),
-        ]
-      : routes;
+  if (!routes.contains(lastWorked)) {
+    return routes;
+  }
+  final List<WarpRoute> first = <WarpRoute>[
+    if (lastWorked == WarpRoute.aetherHttp2 &&
+        !xrayFailedAfter &&
+        routes.contains(WarpRoute.xrayHttp2))
+      WarpRoute.xrayHttp2,
+    lastWorked!,
+  ];
+  return <WarpRoute>[
+    ...first,
+    ...routes.where((WarpRoute r) => !first.contains(r)),
+  ];
 }
 
 /// Countries Psiphon can leave from (its AvailableEgressRegions), as ISO
@@ -587,6 +607,11 @@ String aetherReadyLine(int port, {bool psiphon = false}) => psiphon
 /// Ironclad 180 s (Aether 2.4.0's log): with a flat 150 s, Thorough from
 /// scratch could never finish.
 Duration aetherReadyWithin(List<String> args) {
+  final int capped = args.indexOf('--startup-secs');
+  if (capped >= 0 && capped + 1 < args.length) {
+    // Aether's own deadline, plus its scan's head start.
+    return Duration(seconds: (int.tryParse(args[capped + 1]) ?? 30) + 15);
+  }
   final int at = args.indexOf('--scan');
   final String mode = at < 0 || at + 1 >= args.length ? '' : args[at + 1];
   final int budget = switch (mode) {
@@ -654,6 +679,12 @@ List<String> aetherArguments(
         '--psiphon-region',
         settings.psiphonRegion!,
       ],
+    ],
+    // Automatic: a route that cannot come up gives way to the next one
+    // sooner. Psiphon behind it needs its own time to bootstrap.
+    if (settings.auto && !psiphon) ...<String>[
+      '--startup-secs',
+      '$warpRouteStartupSeconds',
     ],
     '--log-level',
     'info',

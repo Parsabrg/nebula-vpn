@@ -68,8 +68,19 @@ class LastWarpRoute {
     return WarpRoute.values.where((WarpRoute r) => r.name == name).firstOrNull;
   }
 
-  Future<void> write(String network, WarpRoute route) =>
-      _preferences.setString(_key(network), route.name);
+  /// Whether Xray carried nothing on [network] since Aether over HTTP/2
+  /// last won there, so it is not put first again (warpRouteOrder).
+  bool xrayFailedAfter(String network) =>
+      _preferences.getBool('${_key(network)}.xray_failed') ?? false;
+
+  Future<void> write(
+    String network,
+    WarpRoute route, {
+    bool xrayFailed = false,
+  }) async {
+    await _preferences.setString(_key(network), route.name);
+    await _preferences.setBool('${_key(network)}.xray_failed', xrayFailed);
+  }
 }
 
 final lastWarpRouteProvider = Provider<LastWarpRoute>(
