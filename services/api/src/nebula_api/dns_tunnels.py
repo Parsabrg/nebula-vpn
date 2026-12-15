@@ -281,6 +281,27 @@ async def push(
     return True
 
 
+async def push_when_up(
+    session_factory: SessionFactory,
+    builder: AgentClientBuilder,
+    server_id: UUID,
+    *,
+    tries: int = 40,
+    every: float = 15.0,
+) -> bool:
+    """A joining server's tunnels, told as soon as its agent answers: the
+    join comes before the agent runs, and the sweep would leave the new
+    server without them for up to fifteen minutes. Gives up after `tries`
+    (ten minutes by default); the sweep still catches up."""
+
+    for attempt in range(tries):
+        if await push(session_factory, builder, server_id):
+            return True
+        if attempt + 1 < tries:
+            await asyncio.sleep(every)
+    return False
+
+
 async def push_all(session_factory: SessionFactory, builder: AgentClientBuilder) -> list[str]:
     """Tell every server's agent its tunnel; the codes of those not reached."""
 

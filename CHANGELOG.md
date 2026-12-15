@@ -248,6 +248,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ask for the code. Needs a current browser.
 
 ### Servers
+- A server that joins gets its DNS tunnels as soon as its agent answers, instead of at the next
+  sweep up to fifteen minutes later.
 - `install.sh --update` names the installed version by its release tag; it could name a
   component's tag (such as the Soar bridge) instead.
 - The weekly history prune no longer times out. Deleting an old agent operation made

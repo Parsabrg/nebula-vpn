@@ -10,6 +10,7 @@ there is indistinguishable, tokens are single-use and short-lived, and the
 certificate's contents come from the token rather than from the request.
 """
 
+import asyncio
 import logging
 from typing import Annotated, cast
 from uuid import UUID
@@ -17,6 +18,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from nebula_api import dns_provider, dns_records, dns_tunnels
+from nebula_api.agent_client.client import AgentClientBuilder
 from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import authorize_admin_mutation
 from nebula_api.auth.http import apply_auth_response_headers
@@ -43,6 +45,9 @@ from nebula_api.settings import Settings
 router = APIRouter(prefix="/v1/nodes", tags=["nodes"])
 admin_router = APIRouter(prefix="/v1/admin/nodes", tags=["admin-nodes"])
 _LOGGER = logging.getLogger(__name__)
+# Pushes of a joining server's DNS tunnels still running; held so the event
+# loop does not drop them before they finish.
+_PUSHES: set["asyncio.Task[bool]"] = set()
 
 _GENERIC_DETAIL = "Enrollment was not accepted"
 
@@ -135,6 +140,13 @@ async def _give_dns_tunnel(
         return
     try:
         tunnels = await dns_tunnels.give_default(sessions, settings, server_id)
+        agents = cast(
+            AgentClientBuilder | None, getattr(request.app.state, "dns_tunnel_agents", None)
+        )
+        if tunnels and agents is not None:
+            task = asyncio.create_task(dns_tunnels.push_when_up(sessions, agents, server_id))
+            _PUSHES.add(task)
+            task.add_done_callback(_PUSHES.discard)
         secret = await current_token(settings, sessions)
         if not tunnels or secret is None or not dns_records.public_ip(address):
             return

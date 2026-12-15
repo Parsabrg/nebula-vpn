@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from nebula_api import dns_provider
+from nebula_api import dns_provider, dns_tunnels
 from nebula_api.dns_tunnels import TunnelEntry
 from nebula_api.enrollment import routes
 from nebula_api.settings import Settings
@@ -65,3 +65,67 @@ def test_a_failure_never_fails_the_enrollment(monkeypatch: pytest.MonkeyPatch) -
     asyncio.run(routes._give_dns_tunnel(_request(object()), SETTINGS, uuid4(), "203.0.113.7"))
     # And without the sessions the app normally has, nothing happens.
     asyncio.run(routes._give_dns_tunnel(_request(None), SETTINGS, uuid4(), "203.0.113.7"))
+
+
+def test_the_tunnels_reach_the_new_server_once_its_agent_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The join comes before the agent runs: the first pushes fail, and the
+    # tunnels go as soon as one gets through, not at the next sweep.
+    answers = iter([False, False, True])
+    asked: list[object] = []
+
+    async def push(_sessions: object, _builder: object, server_id: object) -> bool:
+        asked.append(server_id)
+        return next(answers)
+
+    monkeypatch.setattr(dns_tunnels, "push", push)
+    server_id = uuid4()
+    assert asyncio.run(dns_tunnels.push_when_up(object(), object(), server_id, every=0))
+    assert asked == [server_id] * 3
+
+    # An agent that never answers is left to the sweep.
+    monkeypatch.setattr(dns_tunnels, "push", lambda *_: _false())
+    assert not asyncio.run(
+        dns_tunnels.push_when_up(object(), object(), server_id, tries=3, every=0)
+    )
+
+
+async def _false() -> bool:
+    return False
+
+
+def test_a_join_starts_the_push_only_with_tunnels_and_agents(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server_id = uuid4()
+    pushed: list[object] = []
+
+    async def give(*_: object) -> list[TunnelEntry]:
+        return [TunnelEntry(server_id, "nl", "nl.example.org", ["t-nl.example.org"], "k")]
+
+    async def push_when_up(_sessions: object, _agents: object, wanted: object) -> bool:
+        pushed.append(wanted)
+        return True
+
+    async def no_token(*_: object) -> None:
+        return None
+
+    monkeypatch.setattr(dns_tunnels, "give_default", give)
+    monkeypatch.setattr(dns_tunnels, "push_when_up", push_when_up)
+    monkeypatch.setattr(routes, "current_token", no_token)
+
+    async def join(request: Any) -> None:
+        await routes._give_dns_tunnel(request, SETTINGS, server_id, "203.0.113.7")
+        await asyncio.gather(*routes._PUSHES)
+
+    with_agents = SimpleNamespace(
+        app=SimpleNamespace(
+            state=SimpleNamespace(dns_tunnel_sessions=object(), dns_tunnel_agents=object())
+        )
+    )
+    asyncio.run(join(with_agents))
+    assert pushed == [server_id]
+    # Without an agent client (no tunnels to tell anyone of), nothing starts.
+    asyncio.run(join(_request(object())))
+    assert pushed == [server_id]
