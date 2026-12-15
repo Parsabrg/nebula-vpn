@@ -28,12 +28,15 @@ import 'package:nebula_mobile/core/storage/wireguard_peer_store.dart';
 import 'package:nebula_mobile/core/storage/xray_credential_store.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
 import 'package:nebula_mobile/core/warp/warp_settings.dart';
+import 'package:nebula_mobile/core/warp/warp_xray.dart';
 import 'package:nebula_mobile/core/wireguard/tunnel_controller.dart';
+import 'package:nebula_mobile/core/xray/cdn_dial_store.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
 import 'package:nebula_mobile/core/xray/xray_tunnel_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_state.dart';
 import 'package:nebula_mobile/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/account/fake_account_repository.dart';
 import 'fake_server_repository.dart';
@@ -189,6 +192,7 @@ _harness({
   List<void Function()>? onResume,
   ServerRepository? servers,
   bool freeMode = false,
+  List<Override> extra = const <Override>[],
 }) {
   final FakeServerRepository repository = FakeServerRepository();
   final InMemoryWireGuardKeyStore keyStore = InMemoryWireGuardKeyStore();
@@ -321,6 +325,7 @@ _harness({
       serverReachProvider.overrideWithValue(
         reach ?? (XrayClientResult _) async => ServerReach.reachable,
       ),
+      ...extra,
     ],
   );
   return (
@@ -489,6 +494,8 @@ XrayClientResult _ir1Credential(String profile) => switch (profile) {
 };
 
 void main() {
+  group('automatic WARP', _automaticWarpTests);
+
   group('pingProtocols', () {
     Future<DevicesController> selectMixed(
       ({
@@ -5619,5 +5626,120 @@ void _fastestTests() {
       expect(container.read(devicesControllerProvider).autoServer, isFalse);
       expect(selections.readAutoServer(), isFalse);
     });
+  });
+}
+
+/// Automatic WARP through the controller: which routes a connect runs, what
+/// it remembers, and that a later retry does not run the ladder again.
+void _automaticWarpTests() {
+  /// A free-mode device on Cloudflare WARP with no keys yet (Aether's two
+  /// routes), every server name passing the handshake. [ran] gets each
+  /// connect's carrier, read from the Aether arguments in its config.
+  Future<
+    ({
+      ProviderContainer container,
+      DevicesController notifier,
+      FakeXrayTunnelController xray,
+      List<String> ran,
+    })
+  >
+  warp({
+    required bool Function(String carrier) carries,
+    Map<String, Object> stored = const <String, Object>{},
+    bool Function()? moveRoute,
+  }) async {
+    SharedPreferences.setMockInitialValues(stored);
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    final List<String> ran = <String>[];
+    late final FakeXrayTunnelController xray;
+    final harness = _harness(
+      freeMode: true,
+      servers: LocalServerRepository(
+        store: InMemoryFreeLinkStore(<String>[]),
+        offersWarp: () => 'Cloudflare WARP',
+      ),
+      moveRoute: moveRoute,
+      tunnelCarries: (_, {bool slow = false}) async {
+        final String config = xray.lastConnectConfig ?? '';
+        final String carrier = config.contains('"--h3"') ? 'h3' : 'h2';
+        if (ran.length < xray.connectCalls) {
+          ran.add(carrier);
+        }
+        return carries(carrier);
+      },
+      extra: <Override>[
+        warpIdentityReaderProvider.overrideWithValue((_) async => null),
+        masqueSniKnockProvider.overrideWithValue((_, _, _) async => true),
+        lastWarpRouteProvider.overrideWithValue(LastWarpRoute(preferences)),
+      ],
+    );
+    xray = harness.xrayTunnel;
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = harness.container.read(
+      devicesControllerProvider.notifier,
+    );
+    await notifier.load();
+    notifier.selectServer(kWarpServerCode);
+    return (
+      container: harness.container,
+      notifier: notifier,
+      xray: xray,
+      ran: ran,
+    );
+  }
+
+  test('the next route when one carries nothing; the winner is kept', () async {
+    final w = await warp(carries: (String carrier) => carrier == 'h2');
+
+    await w.notifier.connect(freeDeviceId);
+
+    expect(w.ran, <String>['h3', 'h2']);
+    expect(
+      w.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+    expect(
+      w.container.read(lastWarpRouteProvider).read(''),
+      WarpRoute.aetherHttp2,
+    );
+  });
+
+  test(
+    'a win without Xray keeps what the last connect found of Xray',
+    () async {
+      // Before: an HTTP/2 win cleared the mark, so every other connect
+      // tried Xray first again on a network where it carries nothing.
+      final w = await warp(
+        carries: (_) => true,
+        stored: <String, Object>{
+          'nebula.warp_route.': 'aetherHttp2',
+          'nebula.warp_route..xray_failed': true,
+        },
+      );
+
+      await w.notifier.connect(freeDeviceId);
+
+      expect(w.ran, <String>['h2']);
+      expect(
+        w.container.read(lastWarpRouteProvider).xrayFailedAfter(''),
+        isTrue,
+      );
+    },
+  );
+
+  test('a later retry runs the last route, not the ladder again', () async {
+    // Nothing carries: both routes, the three other names over HTTP/2,
+    // then one retry over the next API route. Before, that retry started
+    // the whole ladder and every name again.
+    int moves = 0;
+    final w = await warp(carries: (_) => false, moveRoute: () => moves++ == 0);
+
+    await w.notifier.connect(freeDeviceId);
+
+    expect(w.ran, <String>['h3', 'h2', 'h2', 'h2', 'h2', 'h2']);
+    expect(
+      w.container.read(devicesControllerProvider).tunnelEstablished,
+      isFalse,
+    );
   });
 }

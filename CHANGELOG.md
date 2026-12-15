@@ -10,10 +10,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - WARP connects by itself: "Setup" in WARP settings is Automatic by default. Each connect
   tries Xray over HTTP/2, then Aether over HTTP/3 (its opening packets look like a call's
-  start), then Aether over HTTP/2, and keeps the first that carries data; on the same network
-  that one is tried first next time. MASQUE over HTTP/2 on IPv4 carried nothing on some
-  networks while HTTP/3 got through. Manual keeps every setting as before. Leaving through
-  Psiphon and its exit country apply either way.
+  start), then Aether over HTTP/2, and keeps the first that carries data; on Wi-Fi, and on
+  the same mobile operator, that one is tried first next time. When none carries data, the
+  other MASQUE server names get one HTTP/2 try each. MASQUE over HTTP/2 on IPv4 carried
+  nothing on some networks while HTTP/3 got through. Manual keeps every setting as before.
+  Leaving through Psiphon and its exit country apply either way. Settings from an earlier
+  version stay Manual where something about how WARP connects was changed, and a server
+  name typed in is kept in both.
 - When Cloudflare WARP gets nothing through, the connect screen says so in WARP's own words
   and offers WARP settings, instead of speaking of a server's protocols.
 - WARP's local proxy, and Psiphon's behind it, now require a password that only Nebula has.

@@ -361,9 +361,26 @@ void main() {
   });
 
   group('automatic WARP', () {
-    test('is the default, and old saved settings load as automatic', () {
+    test('is the default; old settings load as automatic unless tuned', () {
       expect(WarpSettings.defaults.auto, isTrue);
-      expect(WarpSettings.fromJsonString('{"engine":"xray"}').auto, isTrue);
+      // What the app changes by itself, and the exit, are not tuning.
+      expect(
+        WarpSettings.fromJsonString(
+          '{"masqueSni":"chatgpt.com","masqueSniAuto":true,'
+          '"leaveOutsideIran":true,"identity":2}',
+        ).auto,
+        isTrue,
+      );
+      // A choice about how WARP connects stays in Manual.
+      for (final String tuned in <String>[
+        '{"engine":"xray"}',
+        '{"endpoint":"162.159.192.1:443"}',
+        '{"fragment":true}',
+        '{"transport":"http3"}',
+        '{"masqueSni":"my.front.example"}',
+      ]) {
+        expect(WarpSettings.fromJsonString(tuned).auto, isFalse, reason: tuned);
+      }
       expect(WarpSettings.fromJsonString('{"auto":false}').auto, isFalse);
       final WarpSettings manual = WarpSettings.defaults.copyWith(auto: false);
       expect(WarpSettings.fromJsonString(jsonEncode(manual.toJson())), manual);
@@ -420,22 +437,17 @@ void main() {
       );
     });
 
-    test('Automatic caps an Aether start, Psiphon and Manual do not', () {
+    test('an Automatic route waits for the whole scan, as Manual does', () {
+      // Aether's MASQUE deadline counts only after the scan; a shorter wait
+      // here ended a slow first scan that would have connected.
       final List<String> auto = aetherArguments(WarpSettings.defaults, 1080);
-      expect(auto, containsAllInOrder(<String>['--startup-secs', '30']));
-      expect(aetherReadyWithin(auto), const Duration(seconds: 45));
-      final List<String> psiphon = aetherArguments(
-        WarpSettings.defaults,
-        1080,
-        psiphon: true,
+      expect(aetherReadyWithin(auto), const Duration(seconds: 150));
+      expect(
+        aetherReadyWithin(auto),
+        aetherReadyWithin(
+          aetherArguments(WarpSettings.defaults.copyWith(auto: false), 1080),
+        ),
       );
-      expect(psiphon, isNot(contains('--startup-secs')));
-      expect(aetherReadyWithin(psiphon), const Duration(seconds: 150));
-      final List<String> manual = aetherArguments(
-        WarpSettings.defaults.copyWith(auto: false),
-        1080,
-      );
-      expect(manual, isNot(contains('--startup-secs')));
     });
 
     test("a route keeps the person's exit and keys, not manual choices", () {
@@ -459,6 +471,14 @@ void main() {
       expect(h3.identity, 3);
       expect(h3.masqueSni, 'claude.ai');
       expect(h3.masqueSniAuto, isTrue);
+      // A name typed in is used as it is, never replaced by a found one.
+      expect(
+        warpRouteSettings(
+          manual.copyWith(masqueSniAuto: false),
+          WarpRoute.aetherHttp3,
+        ).masqueSniAuto,
+        isFalse,
+      );
       expect(aetherArguments(h3, 1080), containsAllInOrder(<String>['--h3']));
       final WarpSettings x = warpRouteSettings(manual, WarpRoute.xrayHttp2);
       expect(x.engine, WarpEngine.xray);

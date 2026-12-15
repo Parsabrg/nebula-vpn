@@ -474,7 +474,7 @@
   "warpSectionConnection": "Cómo se conecta WARP",
   "warpSetup": "Configuración",
   "warpManual": "Manual",
-  "warpSetupAutoExplain": "Cada conexión prueba las rutas de WARP por turno y se queda con la primera que transporta datos: Xray por HTTP/2, luego Aether por HTTP/3 con un paquete inicial como el de una llamada, luego Aether por HTTP/2. En esta red, la próxima vez se prueba primero la que funcionó. Elige Manual para ajustar tú mismo todo lo de abajo.",
+  "warpSetupAutoExplain": "Cada conexión prueba las rutas de WARP por turno y se queda con la primera que transporta datos: Xray por HTTP/2, luego Aether por HTTP/3 con un paquete inicial como el de una llamada, luego Aether por HTTP/2. La próxima vez se prueba primero la que funcionó: en Wi-Fi y con el mismo operador móvil. Elige Manual para ajustar tú mismo todo lo de abajo.",
   "errorWarpNoWay": "Cloudflare WARP no pasó datos por esta red. Vuelve a intentarlo en unos minutos o cambia cómo se conecta WARP.",
   "warpOpenSettings": "Ajustes de WARP",
   "warpProtocol": "Protocolo",

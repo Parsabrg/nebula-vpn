@@ -917,7 +917,9 @@ mixin _Connecting on _DevicesCore {
             warpRoutes ??
             warpRouteOrder(
               settings.warp,
-              hasKeys: await readWarpIdentity(settings.warp) != null,
+              hasKeys:
+                  await ref.read(warpIdentityReaderProvider)(settings.warp) !=
+                  null,
               lastWorked: _lastWarpRoute(warpNetwork),
               xrayFailedAfter: _xrayFailedAfter(warpNetwork),
             );
@@ -989,7 +991,7 @@ mixin _Connecting on _DevicesCore {
               result.transport == kWarpTransport &&
                   !warpThroughAether &&
                   usesXrayWarp(settings.warp)
-              ? await readWarpIdentity(settings.warp)
+              ? await ref.read(warpIdentityReaderProvider)(settings.warp)
               : null;
           // Of Aether's recent gateways, the newest that still answers; a
           // pinned endpoint is the person's choice and is dialled as is.
@@ -1048,8 +1050,12 @@ mixin _Connecting on _DevicesCore {
       }
       // Automatic WARP: a route whose engine never came up (Aether found no
       // gateway, Psiphon never served) is a route that failed: the next one.
+      // Not when the cause is not the route (no VPN permission, the proxy
+      // port taken, offline): every route would fail the same way and the
+      // reason would be lost.
       if (engineFailed &&
           !tunnelUp &&
+          !_endsEveryTry(tunnelError) &&
           routes.length > 1 &&
           !_cancelled(attempt)) {
         _mark('warp: ${routes.first.name} did not start, next route');
@@ -1083,6 +1089,10 @@ mixin _Connecting on _DevicesCore {
           deviceId: deviceId,
           serverCode: serverCode,
           protocolProfileCode: protocolProfileCode,
+          // Automatic: the route just tried, not the whole ladder again.
+          warpRoutes: routes.isEmpty ? null : routes,
+          xrayFailed: xrayFailed,
+          sniCarriedNothing: sniCarriedNothing,
         );
         return;
       }
@@ -1186,6 +1196,11 @@ mixin _Connecting on _DevicesCore {
             serverCode: serverCode,
             protocolProfileCode: protocolProfileCode,
             cdnDials: dials.sublist(1),
+            warpRoutes: routes.isEmpty ? null : routes,
+            xrayFailed: xrayFailed,
+            sniCarriedNothing: routes.isEmpty
+                ? const <String>{}
+                : carriedNothing,
           );
           return;
         }
@@ -1207,6 +1222,11 @@ mixin _Connecting on _DevicesCore {
             deviceId: deviceId,
             serverCode: serverCode,
             protocolProfileCode: protocolProfileCode,
+            warpRoutes: routes.isEmpty ? null : routes,
+            xrayFailed: xrayFailed,
+            sniCarriedNothing: routes.isEmpty
+                ? const <String>{}
+                : carriedNothing,
           );
           return;
         }
@@ -1235,6 +1255,11 @@ mixin _Connecting on _DevicesCore {
             deviceId: deviceId,
             serverCode: serverCode,
             protocolProfileCode: protocolProfileCode,
+            warpRoutes: routes.isEmpty ? null : routes,
+            xrayFailed: xrayFailed,
+            sniCarriedNothing: routes.isEmpty
+                ? const <String>{}
+                : carriedNothing,
           );
           return;
         }
@@ -1275,7 +1300,15 @@ mixin _Connecting on _DevicesCore {
         try {
           await ref
               .read(lastWarpRouteProvider)
-              .write(warpNetwork, routes.first, xrayFailed: xrayFailed);
+              .write(
+                warpNetwork,
+                routes.first,
+                // Not tried on this connect: what the last one found stands.
+                xrayFailed:
+                    xrayFailed ||
+                    (routes.first != WarpRoute.xrayHttp2 &&
+                        _xrayFailedAfter(warpNetwork)),
+              );
         } on Object {
           // A hint for next time; the connection does not depend on it.
         }
@@ -1515,7 +1548,9 @@ mixin _Connecting on _DevicesCore {
                 reachesServerThroughWarp(result, settings)))) {
       return false;
     }
-    final WarpIdentity? identity = await readWarpIdentity(warp);
+    final WarpIdentity? identity = await ref.read(warpIdentityReaderProvider)(
+      warp,
+    );
     final String gateway = identity == null
         ? (warp.endpoint ?? defaultWarpGateway)
         : warpGatewayFor(warp, identity);
@@ -1523,6 +1558,7 @@ mixin _Connecting on _DevicesCore {
       gateway,
       warp.masqueSni,
       skip: carriedNothing,
+      knock: ref.read(masqueSniKnockProvider),
     );
     _mark('warp: server name ${sni ?? 'none passed'}');
     if (sni == null && carriedNothing.contains(warp.masqueSni)) {

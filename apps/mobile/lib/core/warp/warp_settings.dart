@@ -413,7 +413,7 @@ class WarpSettings {
     final Object? endpoint = decoded['endpoint'];
     final Object? identity = decoded['identity'];
     final Object? region = decoded['psiphonRegion'];
-    return WarpSettings(
+    final WarpSettings read = WarpSettings(
       protocol: pick(
         WarpProtocol.values,
         decoded['protocol'],
@@ -461,8 +461,26 @@ class WarpSettings {
           : null,
       identity: identity is int && identity >= 0 ? identity : 0,
       engine: pick(WarpEngine.values, decoded['engine'], defaults.engine),
-      // Saved before it existed: automatic, the manual choices kept.
-      auto: decoded['auto'] != false,
+    );
+    return read.copyWith(
+      auto: switch (decoded['auto']) {
+        final bool auto => auto,
+        // Saved before it existed: automatic only where nothing about how
+        // WARP connects was changed. Someone who pinned an address or
+        // turned on fragment did it because only that worked for them.
+        _ =>
+          read.protocol == defaults.protocol &&
+              read.transport == defaults.transport &&
+              read.scan == defaults.scan &&
+              read.obfuscation == defaults.obfuscation &&
+              read.fingerprint == defaults.fingerprint &&
+              !read.fragment &&
+              !read.ech &&
+              read.ipVersion == defaults.ipVersion &&
+              read.endpoint == null &&
+              read.engine == defaults.engine &&
+              read.masqueSniAuto,
+      },
     );
   }
 
@@ -496,13 +514,10 @@ enum WarpRoute {
   aetherHttp2,
 }
 
-/// Seconds an Aether route gets to come up in Automatic before the next one
-/// is tried; Psiphon behind it keeps the longer wait (aetherReadyWithin).
-const int warpRouteStartupSeconds = 30;
-
 /// [settings] as [route] runs it: the route's engine and carrier,
 /// both IP versions (Aether keeps to IPv4 where there is no IPv6 route), the
-/// server name automatic, and the defaults for everything else.
+/// server name as set (a name typed in is kept, never replaced), and the
+/// defaults for everything else.
 WarpSettings warpRouteSettings(WarpSettings settings, WarpRoute route) =>
     WarpSettings.defaults.copyWith(
       engine: route == WarpRoute.xrayHttp2
@@ -513,7 +528,7 @@ WarpSettings warpRouteSettings(WarpSettings settings, WarpRoute route) =>
           : WarpTransport.http2,
       ipVersion: WarpIpVersion.both,
       masqueSni: settings.masqueSni,
-      masqueSniAuto: true,
+      masqueSniAuto: settings.masqueSniAuto,
       quickReconnect: settings.quickReconnect,
       throughWarp: settings.throughWarp,
       leaveOutsideIran: settings.leaveOutsideIran,
@@ -607,11 +622,6 @@ String aetherReadyLine(int port, {bool psiphon = false}) => psiphon
 /// Ironclad 180 s (Aether 2.4.0's log): with a flat 150 s, Thorough from
 /// scratch could never finish.
 Duration aetherReadyWithin(List<String> args) {
-  final int capped = args.indexOf('--startup-secs');
-  if (capped >= 0 && capped + 1 < args.length) {
-    // Aether's own deadline, plus its scan's head start.
-    return Duration(seconds: (int.tryParse(args[capped + 1]) ?? 30) + 15);
-  }
   final int at = args.indexOf('--scan');
   final String mode = at < 0 || at + 1 >= args.length ? '' : args[at + 1];
   final int budget = switch (mode) {
@@ -679,12 +689,6 @@ List<String> aetherArguments(
         '--psiphon-region',
         settings.psiphonRegion!,
       ],
-    ],
-    // Automatic: a route that cannot come up gives way to the next one
-    // sooner. Psiphon behind it needs its own time to bootstrap.
-    if (settings.auto && !psiphon) ...<String>[
-      '--startup-secs',
-      '$warpRouteStartupSeconds',
     ],
     '--log-level',
     'info',
