@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -117,6 +118,9 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             currentPassword: _current.text,
             newPassword: _next.text,
           );
+      // The password manager offers to update the saved password; leaving
+      // the screen any other way saves nothing.
+      TextInput.finishAutofillContext();
       if (!mounted) {
         return;
       }
@@ -137,43 +141,47 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final AppText text = AppText.of(context);
-    return Form(
-      key: _formKey,
-      child: _Frame(
-        title: text.changePasswordTitle,
-        fields: <Widget>[
-          _text(context, text.changePasswordIntro),
-          const SizedBox(height: 16),
-          PasswordField(
-            controller: _current,
-            labelText: text.fieldCurrentPassword,
-            autofillHints: const <String>[AutofillHints.password],
-            validator: (String? value) =>
-                (value == null || value.isEmpty) ? text.validatePassword : null,
-          ),
-          const SizedBox(height: 16),
-          PasswordField(
-            controller: _next,
-            labelText: text.fieldNewPassword,
-            autofillHints: const <String>[AutofillHints.newPassword],
-            onChanged: (_) => setState(() {}),
-            validator: (String? value) => (value == null || value.length < 12)
-                ? text.validateNewPassword
-                : null,
-          ),
-          const SizedBox(height: 6),
-          PasswordRequirementNote(
-            satisfied: _next.text.length >= 12,
-            text: text.passwordMinimum,
-          ),
-          if (_error != null) ...<Widget>[
+    return AutofillGroup(
+      onDisposeAction: AutofillContextAction.cancel,
+      child: Form(
+        key: _formKey,
+        child: _Frame(
+          title: text.changePasswordTitle,
+          fields: <Widget>[
+            _text(context, text.changePasswordIntro),
             const SizedBox(height: 16),
-            NebulaNotice(text: _error!, kind: NebulaNoticeKind.error),
+            PasswordField(
+              controller: _current,
+              labelText: text.fieldCurrentPassword,
+              autofillHints: const <String>[AutofillHints.password],
+              validator: (String? value) => (value == null || value.isEmpty)
+                  ? text.validatePassword
+                  : null,
+            ),
+            const SizedBox(height: 16),
+            PasswordField(
+              controller: _next,
+              labelText: text.fieldNewPassword,
+              autofillHints: const <String>[AutofillHints.newPassword],
+              onChanged: (_) => setState(() {}),
+              validator: (String? value) => (value == null || value.length < 12)
+                  ? text.validateNewPassword
+                  : null,
+            ),
+            const SizedBox(height: 6),
+            PasswordRequirementNote(
+              satisfied: _next.text.length >= 12,
+              text: text.passwordMinimum,
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 16),
+              NebulaNotice(text: _error!, kind: NebulaNoticeKind.error),
+            ],
           ],
-        ],
-        action: PanelCta(
-          label: _busy ? text.changingPassword : text.changePasswordAction,
-          onPressed: _busy ? null : _submit,
+          action: PanelCta(
+            label: _busy ? text.changingPassword : text.changePasswordAction,
+            onPressed: _busy ? null : _submit,
+          ),
         ),
       ),
     );

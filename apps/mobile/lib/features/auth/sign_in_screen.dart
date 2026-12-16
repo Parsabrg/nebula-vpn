@@ -60,10 +60,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             platform: currentDevicePlatform,
             clientVersion: kClientVersion,
           );
-      // Tells the password manager the sign-in worked: it offers to save the
-      // password, or to update a saved one that differs. Without this it was
-      // never asked, and saved once only by chance.
-      TextInput.finishAutofillContext();
     } catch (error) {
       if (mounted) {
         setState(
@@ -86,6 +82,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final AuthState authState = ref.watch(authNotifierProvider);
     final bool sessionExpired = authState is AuthSessionExpired;
     final Pairing? pairing = ref.watch(pairingProvider);
+    // The moment this sign-in is accepted, tell the password manager, so it
+    // offers to save the password or to update a saved one that differs.
+    // Not after login() returns: it then still waits for the account, the
+    // app has already moved on, and this screen's group, closed on the way,
+    // had cancelled the save. A changed password was never offered.
+    ref.listen<AuthState>(authNotifierProvider, (_, AuthState now) {
+      if (_submitting && now is AuthAuthenticated) {
+        TextInput.finishAutofillContext();
+      }
+    });
 
     // One form for the password manager, so it pairs the username with the
     // password. Leaving the screen any other way saves nothing: a wrong
