@@ -11,6 +11,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
   stop answering WARP's shared addresses for minutes at a time: new sites did not open and the
   connection was turned off.
+- WARP over HTTP/3 notices a connection that went silent in about 35 seconds instead of two
+  minutes, and reconnects.
 - A working connection is no longer turned off on returning to the app. One unanswered check
   before leaving and one on return counted as a whole minute without an answer.
 - Android: Back on the first screen keeps the app running in the background. It used to close
