@@ -80,6 +80,7 @@ class LinuxXrayRuntime {
   Directory? _state;
   int? _localXrayPid;
   int? _dnsTunnelPid;
+  int? _hysteriaFrontPid;
   Process? _aether;
   final List<String> _logs = <String>[];
 
@@ -111,10 +112,34 @@ class LinuxXrayRuntime {
     await stop();
     final Map<String, dynamic> source =
         jsonDecode(encodedConfig) as Map<String, dynamic>;
+    // Hysteria2 with Xray in front of its client (routing to do): the client
+    // runs as the person, outside the tunnel, on its own port.
+    final int? hysteriaFront = source.remove('nebulaHysteriaFront') as int?;
+    final String? frontYaml = hysteriaFront == null
+        ? null
+        : source.remove('nebulaHysteriaConfig') as String?;
     final String? hysteriaYaml = source['nebulaHysteriaConfig'] as String?;
     final Directory state = await linuxPrivateTemp('nebula-tun-');
     _state = state;
     try {
+      String? frontIp;
+      if (frontYaml != null) {
+        frontIp = await _resolveIpv4(hysteriaServerHost(frontYaml));
+        if (frontIp == null) {
+          throw StateError('Linux could not resolve the VPN server address.');
+        }
+        final File yaml = File('${state.path}/hysteria-front.yaml');
+        await yaml.writeAsString(
+          hysteriaPinnedConfig(frontYaml, frontIp, platform: 'Linux'),
+        );
+        _hysteriaFrontPid = await _startQuiet(
+          await _runtimeBinary('hysteria'),
+          <String>['client', '-c', yaml.path],
+        );
+        if (!await _listening(hysteriaFront!)) {
+          throw StateError('Linux Hysteria2 stopped before connecting.');
+        }
+      }
       if (hysteriaYaml != null) {
         await _startHysteria(
           source,
@@ -135,8 +160,10 @@ class LinuxXrayRuntime {
           dnsTunnel['resolvers'] as String? ?? '',
         );
       }
+      // The Hysteria2 client cannot mark its sockets either: its server
+      // leaves around the tunnel like the DNS tunnel's resolvers.
       final List<String> bypass = dnsTunnel == null
-          ? const <String>[]
+          ? <String>[?frontIp]
           : dnsTunnelResolverIpv4s(dnsTunnel['resolvers'] as String? ?? '');
       if (dnsTunnel != null) {
         if (!proxyOnly && bypass.isEmpty) {
@@ -186,7 +213,7 @@ class LinuxXrayRuntime {
       }
       final List<String> resolvers = windowsTunnelDnsServers(source);
       final Map<String, dynamic> routed;
-      if (dnsTunnel != null || aether != null) {
+      if (dnsTunnel != null || aether != null || frontIp != null) {
         routed = source;
       } else {
         final String? host = _upstreamAddress(source);
@@ -216,7 +243,7 @@ class LinuxXrayRuntime {
         // its engine runs as the person and cannot mark its sockets. WARP
         // needs nothing: Aether's traffic is marked.
         killSwitch: killSwitch,
-        killSwitchAllows: dnsTunnel == null ? const <String>[] : bypass,
+        killSwitchAllows: bypass,
         // "Allow local network": private networks keep the normal routes.
         // Only the subnet the machine sits on did before, by its own route.
         bypass: <String>[
@@ -292,11 +319,13 @@ class LinuxXrayRuntime {
     if (local != null) {
       Process.killPid(local);
     }
-    final int? dnsTunnelPid = _dnsTunnelPid;
-    _dnsTunnelPid = null;
-    if (dnsTunnelPid != null) {
-      Process.killPid(dnsTunnelPid);
+    for (final int? child in <int?>[_dnsTunnelPid, _hysteriaFrontPid]) {
+      if (child != null) {
+        Process.killPid(child);
+      }
     }
+    _dnsTunnelPid = null;
+    _hysteriaFrontPid = null;
     if (_aether != null) {
       _aether!.kill(ProcessSignal.sigkill);
       killStrayPsiphon('linux_runtime/psiphon-tunnel-core');

@@ -6,7 +6,16 @@ routing names only geoip:ir, geoip:private and geosite:category-ir
 was carried in every build for nothing.
 
     python tool/trim_geodata.py <dir or .aar> ...   # trims in place
+    python tool/trim_geodata.py --update-iran       # refreshes tool/iran_rules
     python tool/trim_geodata.py --selftest
+
+Iran's entries (geoip:ir, geosite:category-ir) come from
+Chocolate4U/Iran-v2ray-rules (GPL-3.0), not from Xray's own files: its
+category-ir lists Iranian sites by the thousand, inactive ones pruned daily,
+where v2fly's held a few hundred; its geoip:ir adds Iran's CDNs (ArvanCloud,
+Derak, IranServer, ParsPack) and messengers. It publishes daily and keeps a
+week of releases, so the cut entries are kept in tool/iran_rules and
+refreshed with --update-iran (checked against the release's own SHA-256).
 
 Both files are protobuf lists: field 1 repeated, each entry a message whose
 field 1 is its code (GeoIPList/GeoIP, GeoSiteList/GeoSite). A code the app
@@ -15,14 +24,25 @@ needs and the file lacks stops the build.
 
 from __future__ import annotations
 
+import hashlib
 import io
+import json
 import sys
+import urllib.request
 import zipfile
 from pathlib import Path
 
 KEEP = {
     "geoip.dat": {"IR", "PRIVATE"},
     "geosite.dat": {"CATEGORY-IR"},
+}
+
+IRAN_RULES = Path(__file__).resolve().parent / "iran_rules"
+IRAN_REPO = "Chocolate4U/Iran-v2ray-rules"
+# Our file: (their file, the codes taken from it).
+IRAN_FILES = {
+    "geoip.dat": ("geoip-lite.dat", {"IR"}),
+    "geosite.dat": ("geosite-lite.dat", {"CATEGORY-IR"}),
 }
 
 
@@ -56,9 +76,11 @@ def _entries(data: bytes):
         yield code, data[start:at]
 
 
-def trim(name: str, data: bytes) -> bytes:
+def trim(name: str, data: bytes, iran: bytes = b"") -> bytes:
+    """[data] cut to KEEP, with [iran]'s entries in place of Xray's own."""
     keep = KEEP[name]
     kept = {code: raw for code, raw in _entries(data) if code in keep}
+    kept.update({code: raw for code, raw in _entries(iran) if code in keep})
     missing = keep - kept.keys()
     if missing:
         raise SystemExit(f"{name} has no {', '.join(sorted(missing))}")
@@ -75,7 +97,7 @@ def trim_path(path: Path) -> None:
                 name = info.filename.rsplit("/", 1)[-1]
                 if info.filename.startswith("assets/") and name in KEEP:
                     before = len(data)
-                    data = trim(name, data)
+                    data = trim(name, data, _iran(name))
                     print(f"  {path.name}:{info.filename} {before} -> {len(data)} bytes")
                 dst.writestr(info, data)
         path.write_bytes(out.getvalue())
@@ -83,8 +105,35 @@ def trim_path(path: Path) -> None:
     for name in KEEP:
         file = path / name
         before = file.stat().st_size
-        file.write_bytes(trim(name, file.read_bytes()))
+        file.write_bytes(trim(name, file.read_bytes(), _iran(name)))
         print(f"  {file} {before} -> {file.stat().st_size} bytes")
+
+
+def _iran(name: str) -> bytes:
+    return (IRAN_RULES / name).read_bytes()
+
+
+def update_iran() -> None:
+    """Takes the Iran entries from the latest release, digest checked."""
+    def get(url: str) -> bytes:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            return response.read()
+
+    tag = json.loads(get(f"https://api.github.com/repos/{IRAN_REPO}/releases/latest"))["tag_name"]
+    base = f"https://github.com/{IRAN_REPO}/releases/download/{tag}"
+    IRAN_RULES.mkdir(exist_ok=True)
+    for name, (theirs, codes) in IRAN_FILES.items():
+        data = get(f"{base}/{theirs}")
+        expected = get(f"{base}/{theirs}.sha256sum").split()[0].decode()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise SystemExit(f"{theirs} of {tag} does not match its SHA-256")
+        cut = b"".join(raw for code, raw in _entries(data) if code in codes)
+        missing = codes - {code for code, _ in _entries(cut)}
+        if missing:
+            raise SystemExit(f"{theirs} of {tag} has no {', '.join(sorted(missing))}")
+        (IRAN_RULES / name).write_bytes(cut)
+        print(f"  {name}: {', '.join(sorted(codes))} from {theirs} ({len(cut)} bytes)")
+    (IRAN_RULES / "RELEASE").write_text(f"{IRAN_REPO} {tag}\n", encoding="ascii")
 
 
 def _selftest() -> None:
@@ -94,6 +143,9 @@ def _selftest() -> None:
 
     data = entry("CN", b"\x12\x02xy") + entry("ir", b"\x12\x01z") + entry("PRIVATE", b"")
     assert trim("geoip.dat", data) == entry("ir", b"\x12\x01z") + entry("PRIVATE", b"")
+    # Iran's entries replace Xray's own; nothing else is taken from them.
+    iran = entry("IR", b"\x12\x01w") + entry("CN", b"")
+    assert trim("geoip.dat", data, iran) == entry("IR", b"\x12\x01w") + entry("PRIVATE", b"")
     try:
         trim("geosite.dat", data)
     except SystemExit as missing:
@@ -106,6 +158,8 @@ def _selftest() -> None:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         _selftest()
+    elif sys.argv[1:] == ["--update-iran"]:
+        update_iran()
     else:
         for argument in sys.argv[1:]:
             trim_path(Path(argument))

@@ -169,16 +169,57 @@ void main() {
     }
   });
 
-  test('Hysteria2 has no routing, so it keeps everything in the tunnel', () {
+  test('Hysteria2 routes through Xray in front of its client', () {
+    // Its reference client has no routing: sites that skip the VPN and
+    // Iranian sites did nothing on Hysteria2.
     final AdvancedSettings settings = AdvancedSettings.defaults.copyWith(
       iranDirect: true,
       bypassDomains: <String>['bank.example'],
     );
+    final Map<String, dynamic> config = jsonDecode(
+      renderXrayClientConfigJson(
+        _client(transport: 'hysteria'),
+        localProxy: _proxy,
+        settings: settings,
+      ),
+    ) as Map<String, dynamic>;
+    final int front = _proxy.port + 4;
+    expect(config['nebulaHysteriaFront'], front);
     expect(
-      routesAnythingDirect(_client(transport: 'hysteria'), settings),
-      isFalse,
+      config['nebulaHysteriaConfig'],
+      contains('listen: 127.0.0.1:$front'),
     );
-    expect(routesIranDirect(_client(transport: 'hysteria'), settings), isFalse);
+    final Map<String, dynamic> proxy =
+        (config['outbounds'] as List<dynamic>).first as Map<String, dynamic>;
+    expect(proxy['tag'], 'proxy');
+    expect(proxy['protocol'], 'socks');
+    expect(jsonEncode(proxy), contains('"port":$front'));
+    final List<Map<String, dynamic>> rules = _rules(config);
+    expect(jsonEncode(rules), contains('geosite:category-ir'));
+    expect(jsonEncode(rules), contains('domain:bank.example'));
+    // The tunnel's own inbound stays where tun2socks dials.
+    expect(jsonEncode(config['inbounds']), contains('"port":${_proxy.port}'));
+
+    // Nothing to route (no settings, not an ad-block profile): the client
+    // alone, as before.
+    const XrayClientResult plainClient = XrayClientResult(
+      clientId: 'c',
+      uuid: '6f1c2a7e-3b9d-4c55-9a0e-2d1f00e2e2e2',
+      serverAddress: 'vpn.example.org',
+      port: 443,
+      sni: 'vpn.example.org',
+      transport: 'hysteria',
+      transportSecurity: 'tls',
+      adBlock: false,
+    );
+    final Map<String, dynamic> plain = jsonDecode(
+      renderXrayClientConfigJson(plainClient, localProxy: _proxy),
+    ) as Map<String, dynamic>;
+    expect(plain.containsKey('nebulaHysteriaFront'), isFalse);
+    expect(
+      plain['nebulaHysteriaConfig'],
+      contains('listen: 127.0.0.1:${_proxy.port}'),
+    );
   });
 
   group("the app's own API goes through the server", () {

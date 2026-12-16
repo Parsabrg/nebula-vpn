@@ -154,7 +154,15 @@ String renderXrayClientConfigJson(
   // does as before.
   final bool xrayWarp =
       result.transport == kWarpTransport && warpIdentity != null;
-  if (result.transport == 'hysteria') {
+  final bool hysteria = result.transport == 'hysteria';
+  // Hysteria2 runs on its reference client, which has no routing. With
+  // routing to do, Xray sits in front of it, as the protocol test already
+  // measures through it: the client listens on a port of its own and Xray's
+  // proxy outbound dials it. Before, websites that skip the VPN, Iranian
+  // sites, sanctioned services and the ad block did nothing on Hysteria2.
+  if (hysteria &&
+      !blocksAds(result, settings) &&
+      !routesAnythingDirect(result, settings)) {
     return _renderHysteriaClientConfigJson(
       result,
       localProxy: localProxy,
@@ -237,7 +245,9 @@ String renderXrayClientConfigJson(
     'outbounds': <Map<String, dynamic>>[
       // First outbound is Xray's default route, so the real one stays first
       // and the blackhole is only ever reached by an explicit rule below.
-      if (xrayWarp)
+      if (hysteria)
+        _socksOutbound('proxy', hysteriaFrontPortFor(localProxy), localProxy)
+      else if (xrayWarp)
         xrayWarpOutbound('proxy', settings.warp, warpIdentity)
       else if (result.transport == kWarpTransport)
         _aetherSocksOutbound(
@@ -256,7 +266,9 @@ String renderXrayClientConfigJson(
           result,
           settings,
         ),
-      if (settings.fragment.enabled && result.transport != kWarpTransport)
+      if (settings.fragment.enabled &&
+          result.transport != kWarpTransport &&
+          !hysteria)
         fragmentOutbound(settings.fragment),
       if (reachesServerThroughWarp(result, settings))
         _aetherSocksOutbound(
@@ -292,8 +304,7 @@ String renderXrayClientConfigJson(
             },
           // After the ad block, so an ad served from a bypassed site is
           // still dropped; before everything else, so they win.
-          if (result.transport != 'hysteria' &&
-              settings.bypassDomains.any((String d) => !isBypassAddress(d)))
+          if (settings.bypassDomains.any((String d) => !isBypassAddress(d)))
             <String, dynamic>{
               'type': 'field',
               'outboundTag': 'direct',
@@ -304,8 +315,7 @@ String renderXrayClientConfigJson(
             },
           // Addresses and ranges: matched on the destination address, so
           // they need no hostname read out of the connection.
-          if (result.transport != 'hysteria' &&
-              settings.bypassDomains.any(isBypassAddress))
+          if (settings.bypassDomains.any(isBypassAddress))
             <String, dynamic>{
               'type': 'field',
               'outboundTag': 'direct',
@@ -353,6 +363,19 @@ String renderXrayClientConfigJson(
         ],
       },
   };
+  if (hysteria) {
+    // Read by the plugin and the desktop runtimes: the client is started
+    // first, on its own port, and Xray once that port accepts.
+    config['nebulaHysteriaConfig'] = _hysteriaYaml(
+      result,
+      LocalProxy(
+        port: hysteriaFrontPortFor(localProxy),
+        username: localProxy.username,
+        password: localProxy.password,
+      ),
+    );
+    config['nebulaHysteriaFront'] = hysteriaFrontPortFor(localProxy);
+  }
   if ((result.transport == kWarpTransport && !xrayWarp) ||
       reachesServerThroughWarp(result, settings)) {
     final bool psiphon = leavesThroughPsiphon(result, settings);
@@ -609,11 +632,6 @@ String _renderHysteriaClientConfigJson(
   return jsonEncode(envelope);
 }
 
-/// Ad blocking is not applied here. On the Xray path it is two layers, a DNS
-/// module and a routing rule to a blackhole; the reference Hysteria2 client
-/// has no equivalent routing engine, so only the DNS layer above survives.
-/// Stated rather than left implicit because an ad-block profile on this
-/// transport really does filter less than the same profile on the others.
 /// [value] as a quoted YAML scalar. These fields can come from a pasted link
 /// or a subscription: a newline in one added keys of its author's choosing,
 /// such as `insecure: true` or another listener (audit AUD-015).
@@ -1015,11 +1033,12 @@ bool sniffingEnabledFor(XrayClientResult result, AdvancedSettings settings) {
 
 /// Whether any traffic of this connection leaves directly rather than
 /// through the server: sanctions-only routing, websites that skip the VPN,
-/// or Iranian addresses. Xray profiles only -- Hysteria2 has no routing.
+/// or Iranian addresses. Every Xray-routed profile; Hysteria2 gets Xray in
+/// front of its client for it.
 bool routesAnythingDirect(XrayClientResult result, AdvancedSettings settings) {
   return routesSanctionsOnly(result, settings) ||
-      (result.transport != 'hysteria' &&
-          (settings.bypassDomains.isNotEmpty || settings.iranDirect));
+      settings.bypassDomains.isNotEmpty ||
+      settings.iranDirect;
 }
 
 /// Whether a settings change alters which traffic goes through the server,
@@ -1085,21 +1104,19 @@ Set<ConnectionTrait> connectionTraits(
 
 /// Whether websites the person listed leave directly.
 bool routesBypassSites(XrayClientResult result, AdvancedSettings settings) =>
-    result.transport != 'hysteria' && settings.bypassDomains.isNotEmpty;
+    settings.bypassDomains.isNotEmpty;
 
 /// Whether Iranian addresses and websites leave directly.
 bool routesIranDirect(XrayClientResult result, AdvancedSettings settings) {
-  return settings.iranDirect && result.transport != 'hysteria';
+  return settings.iranDirect;
 }
 
 /// Whether this connection sends only sanctioned services to the server.
 ///
-/// Xray profiles only. Hysteria2 runs on a different client with no domain
-/// routing, so on it the mode does not apply and everything is tunnelled --
-/// the safe direction to fail in, since it is still a working VPN.
+/// On every Xray-routed profile, Hysteria2 included (Xray in front of its
+/// client); the fallback rule sends everything else out directly.
 bool routesSanctionsOnly(XrayClientResult result, AdvancedSettings settings) {
-  return settings.routingMode == RoutingMode.sanctionedOnly &&
-      result.transport != 'hysteria';
+  return settings.routingMode == RoutingMode.sanctionedOnly;
 }
 
 /// Adds multiplexing to an outbound, or leaves it exactly as it was.
@@ -1250,6 +1267,10 @@ const String _warpEntryTag = 'warp-entry';
 /// free for each connection.
 int warpPortFor(LocalProxy localProxy) => localProxy.port + 1;
 
+/// Where the Hysteria2 client listens when Xray sits in front of it: clear
+/// of WARP's ports (+1 to +3).
+int hysteriaFrontPortFor(LocalProxy localProxy) => localProxy.port + 4;
+
 /// Whether this connection reaches its server through WARP: switched on in
 /// WARP's settings, for the Xray transports (Hysteria2 runs its own client,
 /// and WARP mode is WARP already), and not to a relay in Iran, which Iran
@@ -1285,6 +1306,31 @@ Map<String, dynamic> _aetherSocksOutbound(
         'port': port,
         'users': <Map<String, dynamic>>[
           <String, dynamic>{'user': account.username, 'pass': account.password},
+        ],
+      },
+    ],
+  },
+};
+
+/// The Hysteria2 client in front mode: its SOCKS5 on [port], locked with the
+/// same credentials as the tunnel's own inbound.
+Map<String, dynamic> _socksOutbound(
+  String tag,
+  int port,
+  LocalProxy localProxy,
+) => <String, dynamic>{
+  'tag': tag,
+  'protocol': 'socks',
+  'settings': <String, dynamic>{
+    'servers': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'address': '127.0.0.1',
+        'port': port,
+        'users': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'user': localProxy.username,
+            'pass': localProxy.password,
+          },
         ],
       },
     ],

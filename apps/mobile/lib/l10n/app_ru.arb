@@ -34,7 +34,7 @@
   "bypassDomainsAdd": "Добавить",
   "bypassDomainsInvalid": "Введите сайт, например example.com, или адрес либо диапазон, например 203.0.113.0/24.",
   "bypassDomainsRemove": "Удалить",
-  "bypassDomainsNote": "Действует со следующего подключения для протоколов VLESS (XHTTP, WebSocket, gRPC и остальных). WireGuard и Hysteria2 пропускают все сайты через VPN.",
+  "bypassDomainsNote": "Действует сразу, на всех протоколах, кроме WireGuard, который пускает все сайты через VPN.",
   "splitTunnelingCount": "{count, plural, one{{count} приложение в обход} few{{count} приложения в обход} many{{count} приложений в обход} other{{count} приложения в обход}}",
   "killSwitch": "Kill switch",
   "killSwitchMeta": "настройка Android · выкл",

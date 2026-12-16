@@ -34,7 +34,7 @@
   "bypassDomainsAdd": "إضافة",
   "bypassDomainsInvalid": "أدخل موقعًا مثل example.com، أو عنوانًا أو نطاقًا مثل 203.0.113.0/24.",
   "bypassDomainsRemove": "إزالة",
-  "bypassDomainsNote": "يُطبق من الاتصال التالي على بروتوكولات VLESS (XHTTP وWebSocket وgRPC وغيرها). يرسل WireGuard وHysteria2 كل المواقع عبر VPN.",
+  "bypassDomainsNote": "يُطبَّق فورًا على كل البروتوكولات ما عدا WireGuard، الذي يرسل كل المواقع عبر VPN.",
   "splitTunnelingCount": "{count, plural, one{تطبيق واحد يتجاوزه} two{تطبيقان يتجاوزانه} few{{count} تطبيقات تتجاوزه} many{{count} تطبيقًا يتجاوزه} other{{count} تطبيق يتجاوزه}}",
   "killSwitch": "مفتاح القطع",
   "killSwitchMeta": "إعداد Android · متوقف",

@@ -37,7 +37,7 @@
   "bypassDomainsAdd": "افزودن",
   "bypassDomainsInvalid": "نشانی یک سایت مثل example.com یا یک آدرس یا محدوده مثل 203.0.113.0/24 را وارد کنید.",
   "bypassDomainsRemove": "حذف",
-  "bypassDomainsNote": "از اتصال بعدی و برای پروتکل‌های VLESS (XHTTP، WebSocket، gRPC و بقیه) اعمال می‌شود. WireGuard و Hysteria2 همهٔ سایت‌ها را از VPN عبور می‌دهند.",
+  "bypassDomainsNote": "بی‌درنگ اعمال می‌شود، روی همهٔ پروتکل‌ها جز WireGuard که همهٔ وب‌سایت‌ها را از VPN می‌فرستد.",
   "splitTunnelingCount": "{count, plural, =1{۱ برنامه خارج از تونل} other{{count} برنامه خارج از تونل}}",
 
   "killSwitch": "قطع اضطراری",

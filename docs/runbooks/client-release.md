@@ -29,6 +29,13 @@ A pull request named "Release X" changes exactly two things:
 - `apps/mobile/pubspec.yaml`: `version: X+N`, N one more than the last.
 - `apps/mobile/lib/core/app_info.dart`: `kClientVersion = 'X'`.
 
+Before it, refresh the Iran routing data in its own pull request:
+`python apps/mobile/tool/trim_geodata.py --update-iran` takes `geoip:ir` and
+`geosite:category-ir` from the latest Chocolate4U/Iran-v2ray-rules release
+(checked against its SHA-256) into `apps/mobile/tool/iran_rules`. That project
+keeps a week of releases, so the data lives in the repository and is only as
+fresh as the last refresh.
+
 Run the local Flutter gate (`dart format --set-exit-if-changed lib test`,
 `flutter analyze --fatal-infos`, `flutter test`), then merge once the runner
 checks pass.
