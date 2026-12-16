@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_notifier.dart';
@@ -7,6 +8,7 @@ import '../../core/format/bytes.dart';
 import '../../core/free/free_mode.dart';
 import '../../core/network/dns_tunnel_engine.dart';
 import '../../core/network/dns_tunnel_resolvers.dart';
+import '../../core/routing/route_paths.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/settings/advanced_settings_controller.dart';
@@ -294,8 +296,17 @@ class ConnectStateBlock extends StatelessWidget {
     }
 
     final String? server = placeTitle(context, state);
+    // WARP has no protocols of a server to blame: its own words, and the
+    // way to its settings under them.
+    final bool warpFailed =
+        view != ConnectView.protected &&
+        state.selectedServer?.code == kWarpServerCode &&
+        (state.actionErrorMessage == text.errorNoProtocolWorked ||
+            state.actionErrorMessage == text.errorTunnelStopped);
     final String? error = view == ConnectView.protected
         ? null
+        : warpFailed && state.actionErrorMessage == text.errorNoProtocolWorked
+        ? text.errorWarpNoWay
         : state.actionErrorMessage;
 
     final (
@@ -433,6 +444,14 @@ class ConnectStateBlock extends StatelessWidget {
                   height: 20 / 14,
                   color: error != null ? p.redText : p.textMuted,
                 ),
+              ),
+            ),
+          if (warpFailed)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: NebulaButton.text(
+                label: text.warpOpenSettings,
+                onPressed: () => context.push(RoutePaths.homeWarp),
               ),
             ),
           if (view == ConnectView.protected)

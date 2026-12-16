@@ -3,17 +3,19 @@ import 'package:nebula_mobile/core/warp/desktop_aether.dart';
 
 void main() {
   test('passwords go to the environment, not the command line', () {
-    final (List<String> args, Map<String, String> environment) =
-        aetherSecretsToEnvironment(<String>[
-          '--bind',
-          '127.0.0.1:20444',
-          '--socks-auth',
-          'n00:secret',
-          '--scan',
-          'quick',
-          '--upstream',
-          'socks5://u:p@127.0.0.1:20445',
-        ]);
+    final (
+      List<String> args,
+      Map<String, String> environment,
+    ) = aetherSecretsToEnvironment(<String>[
+      '--bind',
+      '127.0.0.1:20444',
+      '--socks-auth',
+      'n00:secret',
+      '--scan',
+      'quick',
+      '--upstream',
+      'socks5://u:p@127.0.0.1:20445',
+    ]);
     expect(args, <String>['--bind', '127.0.0.1:20444', '--scan', 'quick']);
     expect(environment, <String, String>{
       'AETHER_SOCKS_AUTH': 'n00:secret',

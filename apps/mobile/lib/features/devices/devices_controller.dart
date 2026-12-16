@@ -240,6 +240,11 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// is the one Automatic settles on then, instead of "nothing worked".
   String? _dataOnlyProfile;
 
+  /// The last traffic check got answers and then failed on real data: the
+  /// route gets through, something after the handshake is cut. For WARP
+  /// the server name is the likelier cause than the carrier.
+  bool _lastCheckAnsweredThenStalled = false;
+
   /// The local proxy of the tunnel this app last started, which the traffic
   /// check asks through. Null for one picked back up after a restart.
   LocalProxy? _tunnelProxy;
