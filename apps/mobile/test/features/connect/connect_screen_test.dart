@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nebula_mobile/core/format/bytes.dart';
+import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
+import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/theme/color_tokens.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
 import 'package:nebula_mobile/core/widgets/country_flag.dart';
@@ -12,6 +14,8 @@ import 'package:nebula_mobile/features/connect/connect_view.dart';
 import 'package:nebula_mobile/features/connect/connection_details_screen.dart';
 import 'package:nebula_mobile/features/connect/power_ring.dart';
 import 'package:nebula_mobile/features/devices/devices_state.dart';
+import 'package:nebula_mobile/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/localised_app.dart';
 
@@ -27,9 +31,13 @@ Future<void> _pump(
   ConnectView view,
   DevicesState state, {
   TunnelTraffic? traffic,
+  SharedPreferences? preferences,
 }) {
   return tester.pumpWidget(
     ProviderScope(
+      overrides: preferences == null
+          ? const []
+          : [sharedPreferencesProvider.overrideWithValue(preferences)],
       child: localisedApp(
         Scaffold(
           body: ListView(
@@ -128,6 +136,47 @@ void main() {
       expect(rendered.overflow, isNot(TextOverflow.ellipsis));
       expect(rendered.maxLines, isNull);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('WARP says so in its own words, with its settings', (
+      WidgetTester tester,
+    ) async {
+      // "None of this server's protocols" means nothing for WARP, and what
+      // helps there is how WARP connects.
+      final AppText en = lookupAppText(const Locale('en'));
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      const AvailableServer warp = AvailableServer(
+        code: kWarpServerCode,
+        displayName: 'Cloudflare WARP',
+        publicHost: '',
+        profiles: <AvailableProfile>[],
+      );
+      await _pump(
+        tester,
+        ConnectView.off,
+        DevicesState(
+          loadStatus: DevicesLoadStatus.loaded,
+          servers: const <AvailableServer>[warp],
+          selectedServerCode: kWarpServerCode,
+          actionErrorMessage: en.errorNoProtocolWorked,
+        ),
+        preferences: preferences,
+      );
+      expect(find.text(en.errorWarpNoWay), findsOneWidget);
+      expect(find.text(en.errorNoProtocolWorked), findsNothing);
+      expect(find.text(en.warpOpenSettings), findsOneWidget);
+
+      // A server of ours keeps its own sentence, and no WARP button.
+      await _pump(
+        tester,
+        ConnectView.off,
+        _state(actionError: en.errorNoProtocolWorked),
+        preferences: preferences,
+      );
+      expect(find.text(en.errorNoProtocolWorked), findsOneWidget);
+      expect(find.text(en.warpOpenSettings), findsNothing);
     });
 
     testWidgets('a failure while connected is still reported', (

@@ -376,7 +376,11 @@ String renderXrayClientConfigJson(
       'ready': aetherReadyLine(warpPortFor(localProxy), psiphon: psiphon),
       // Seconds to wait for it to serve (Android reads this).
       'readyWithin': aetherReadyWithin(
-        aetherArguments(settings.warp, warpPortFor(localProxy)),
+        aetherArguments(
+          settings.warp,
+          warpPortFor(localProxy),
+          psiphon: psiphon,
+        ),
       ).inSeconds,
     };
   }
