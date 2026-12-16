@@ -251,6 +251,18 @@ mixin _HealthChecks on _DevicesCore {
         _checkTrafficSoon();
         return;
       }
+      // Unanswered readings come seconds apart. After a longer gap nobody
+      // was asking -- the app off screen, a computer asleep -- and one
+      // missed then plus one on return is not a minute without an answer:
+      // it ended a working tunnel the moment the app was opened again.
+      final DateTime? lastFailed = _lastFailedAt;
+      _lastFailedAt = now;
+      if (lastFailed == null ||
+          now.difference(lastFailed) >
+              ref.read(readingGapProvider) * (_slowTunnel ? 3 : 1)) {
+        _failingSince = null;
+        _trafficFailedReadings = 1;
+      }
       _failingSince ??= now;
       if (now.difference(_failingSince!) < _deadWindow) {
         // One unanswered request is often just that; the screen says so
@@ -289,12 +301,17 @@ mixin _HealthChecks on _DevicesCore {
           slow: _slowTunnel,
         ) ||
         !ref.mounted) {
+      _mark('traffic check: the request went unanswered');
       return false;
     }
     final InternetAddress? resolver = _tunnelResolver();
-    return proxy == null ||
+    if (proxy == null ||
         resolver == null ||
-        await ref.read(tunnelResolvesProvider)(proxy, resolver);
+        await ref.read(tunnelResolvesProvider)(proxy, resolver)) {
+      return true;
+    }
+    _mark('traffic check: DNS over UDP went unanswered');
+    return false;
   }
 
   /// Where this app's own measurements -- the diagnostics -- must go to

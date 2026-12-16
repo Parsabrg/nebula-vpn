@@ -230,6 +230,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// _checkTraffic.
   DateTime? _failingSince;
 
+  /// When a traffic reading last went unanswered.
+  DateTime? _lastFailedAt;
+
   /// While Automatic is choosing a protocol: only then does a connect wait
   /// for real data to move before it counts (see _tunnelCarriesTraffic).
   bool _choosingAutomatically = false;
@@ -1055,6 +1058,12 @@ final stillSignedInProvider = Provider<bool Function()>(
 /// nature, each of its requests may take 30 s.
 final deadTunnelWindowProvider = Provider<Duration>(
   (Ref ref) => const Duration(minutes: 1),
+);
+
+/// The longest pause between two unanswered readings that still count as one
+/// spell: they come some twelve seconds apart while anybody is asking.
+final readingGapProvider = Provider<Duration>(
+  (Ref ref) => const Duration(seconds: 30),
 );
 
 /// Whether the device has a network to tunnel over at all. Android

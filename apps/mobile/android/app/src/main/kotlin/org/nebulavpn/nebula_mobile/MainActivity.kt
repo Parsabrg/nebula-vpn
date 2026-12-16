@@ -195,6 +195,15 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * Back on the first screen leaves the app running, as Home does.
+     *
+     * Closing it ended the Dart side while the VPN service ran on: pressed
+     * during a connect, the tunnel still came up with nothing on record of
+     * it, and the reopened app said "Off" over a running VPN.
+     */
+    override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (noteDisconnectRequest(intent)) {

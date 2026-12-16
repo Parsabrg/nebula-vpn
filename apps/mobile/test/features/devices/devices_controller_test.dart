@@ -3661,6 +3661,40 @@ void _tunnelHonestyTests() {
     },
   );
 
+  test('one miss before leaving the app and one on return is no minute '
+      'without an answer', () async {
+    // It ended a working tunnel the moment the app was opened again.
+    int asked = 0;
+    final List<void Function()> onResume = <void Function()>[];
+    const Duration window = Duration(milliseconds: 100);
+    final harness = _harness(
+      trafficInterval: const Duration(hours: 1),
+      deadWindow: window,
+      onResume: onResume,
+      tunnelResolves: (_, _) async => asked++ == 0,
+      extra: <Override>[readingGapProvider.overrideWithValue(window)],
+    );
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await xraySelected(
+      harness.container,
+      harness.repository,
+    );
+    harness.xrayTunnel.sharedVpn = harness.tunnel;
+    await notifier.connect(_deviceId);
+    asked = 1;
+
+    onResume.single();
+    await Future<void>.delayed(window * 3);
+    onResume.single();
+    await Future<void>.delayed(window ~/ 2);
+
+    expect(asked, 3, reason: 'both readings went unanswered');
+    expect(
+      harness.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+  });
+
   test('a route that answers but is slow stays connected', () async {
     // Slow is not dead: the watch asks for
     // an answer, not for speed, which only the connect checks.
