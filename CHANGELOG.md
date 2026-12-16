@@ -8,6 +8,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
+  stop answering WARP's shared addresses for minutes at a time: new sites did not open and the
+  connection was turned off.
+- A working connection is no longer turned off on returning to the app. One unanswered check
+  before leaving and one on return counted as a whole minute without an answer.
+- Android: Back on the first screen keeps the app running in the background. It used to close
+  it: during a connect the VPN still came up, and the reopened app said "Off" over it.
 - Hysteria2 now follows the routing settings: websites that skip the VPN, Iranian sites going
   direct, sanctioned services and the ad block. Its client has no routing of its own, so with
   any of these on, Xray runs in front of it on Android, Windows and Linux.

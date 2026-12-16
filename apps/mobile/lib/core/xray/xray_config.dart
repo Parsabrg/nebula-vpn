@@ -794,6 +794,17 @@ const Map<String, dynamic> _plainDnsModule = <String, dynamic>{
   'servers': <String>['94.140.14.140'],
 };
 
+/// For Cloudflare WARP: Cloudflare's own resolver.
+///
+/// AdGuard's, both of them, stop answering WARP's shared exit addresses for
+/// minutes at a time (measured on a phone: nothing for over a minute while
+/// 1.1.1.1, 8.8.8.8 and 9.9.9.9 answered every question), and a tunnel whose
+/// only resolver is silent opens nothing new and is turned off. With the ad
+/// block on, its routing rules still apply.
+const Map<String, dynamic> _warpDnsModule = <String, dynamic>{
+  'servers': <String>['1.1.1.1'],
+};
+
 Map<String, dynamic> _vlessStreamSettings(XrayClientResult result) {
   final Map<String, dynamic> streamSettings = <String, dynamic>{
     'network': result.transport,
@@ -970,7 +981,7 @@ Map<String, dynamic> _vlessOutbound(XrayClientResult result) {
 /// A chosen list wins over the profile's own, because somebody who typed a
 /// resolver in did so to override exactly this. With nothing chosen the
 /// shipped behaviour stands: AdGuard's filtering resolver for an ad-block
-/// profile, its non-filtering one otherwise.
+/// profile, its non-filtering one otherwise, and Cloudflare's over WARP.
 ///
 /// Never empty either way. `flutter_v2ray_client` turns this block into the
 /// tunnel's own DNS servers, and an absent one does not mean "no DNS" -- it
@@ -991,6 +1002,11 @@ Map<String, dynamic> dnsModuleFor(
   // network's own, which on the networks this app exists for both observes
   // and forges it. That is the worse outcome of the two, so a list that was
   // entirely IPv6 is treated as no choice rather than as a choice of nothing.
+  // Through Psiphon the exit is Psiphon's, not Cloudflare's.
+  if (result.transport == kWarpTransport &&
+      !leavesThroughPsiphon(result, settings)) {
+    return _warpDnsModule;
+  }
   if (blocksAds(result, settings)) {
     return _adBlockDnsModule;
   }

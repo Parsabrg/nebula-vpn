@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/settings/advanced_settings_controller.dart';
 import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
@@ -193,6 +194,25 @@ void main() {
       expect(_dnsServers(_config(_client(adBlock: true))), <String>[
         '94.140.14.14',
       ]);
+    });
+
+    test("WARP asks Cloudflare's resolver, unless one was chosen", () {
+      // AdGuard's go silent for WARP's shared exit addresses.
+      List<String> servers(AdvancedSettings settings) =>
+          (dnsModuleFor(warpClient, settings)['servers'] as List<Object?>)
+              .cast<String>();
+      const AdvancedSettings d = AdvancedSettings.defaults;
+
+      expect(servers(d), <String>['1.1.1.1']);
+      expect(servers(d.copyWith(blockAds: true)), <String>['1.1.1.1']);
+      expect(servers(d.copyWith(dnsServers: <String>['9.9.9.9'])), <String>[
+        '9.9.9.9',
+      ]);
+      // Psiphon's exit is not Cloudflare's.
+      expect(
+        servers(d.copyWith(warp: d.warp.copyWith(leaveOutsideIran: true))),
+        <String>['94.140.14.140'],
+      );
     });
 
     test('sniffing still follows the profile', () {
