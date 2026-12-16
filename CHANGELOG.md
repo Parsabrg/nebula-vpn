@@ -15,6 +15,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   before leaving and one on return counted as a whole minute without an answer.
 - Android: Back on the first screen keeps the app running in the background. It used to close
   it: during a connect the VPN still came up, and the reopened app said "Off" over it.
+- Android: the keyboard no longer closes after the first letter when a password the password
+  manager filled in is cleared and typed again.
+- Changing the password in the app tells the password manager whose password it is. Without
+  the account's name it had nothing to update.
 - Hysteria2 now follows the routing settings: websites that skip the VPN, Iranian sites going
   direct, sanctioned services and the ad block. Its client has no routing of its own, so with
   any of these on, Xray runs in front of it on Android, Windows and Linux.

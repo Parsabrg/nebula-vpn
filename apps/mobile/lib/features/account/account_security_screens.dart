@@ -18,6 +18,7 @@ import '../../core/widgets/panel/panel_cta.dart';
 import '../../core/widgets/password_field.dart';
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
+import 'account_controller.dart';
 
 /// What to show for a refused password change or deletion. The server
 /// answers 403 for a wrong password -- not 401, which would sign out.
@@ -90,6 +91,9 @@ class ChangePasswordScreen extends ConsumerStatefulWidget {
 
 class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _email = TextEditingController(
+    text: ref.read(accountControllerProvider).account?.email,
+  );
   final TextEditingController _current = TextEditingController();
   final TextEditingController _next = TextEditingController();
   bool _busy = false;
@@ -97,6 +101,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
 
   @override
   void dispose() {
+    _email.dispose();
     _current.dispose();
     _next.dispose();
     super.dispose();
@@ -149,6 +154,18 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           title: text.changePasswordTitle,
           fields: <Widget>[
             _text(context, text.changePasswordIntro),
+            // Not shown: tells the password manager whose password this is.
+            // Without it, it saved nothing ("Form is missing username").
+            Offstage(
+              child: TextField(
+                controller: _email,
+                enabled: false,
+                autofillHints: const <String>[
+                  AutofillHints.username,
+                  AutofillHints.email,
+                ],
+              ),
+            ),
             const SizedBox(height: 16),
             PasswordField(
               controller: _current,

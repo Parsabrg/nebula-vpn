@@ -94,6 +94,30 @@ void main() {
       ]);
     });
 
+    testWidgets('tells the password manager whose password it is', (
+      WidgetTester tester,
+    ) async {
+      // Without a username it offered to save nothing after a change.
+      await _pump(
+        tester,
+        const ChangePasswordScreen(),
+        repository: FakeAccountRepository(),
+      );
+      await tester.showKeyboard(_passwordBox(0));
+
+      final List<Object?> hints = <Object?>[
+        for (final Object? field
+            in tester.testTextInput.setClientArgs!['fields'] as List<Object?>)
+          ...((field! as Map<String, Object?>)['autofill']!
+                  as Map<String, Object?>)['hints']!
+              as List<Object?>,
+      ];
+      expect(
+        hints,
+        containsAll(<String>['username', 'password', 'newPassword']),
+      );
+    });
+
     testWidgets('a short new password is not sent', (
       WidgetTester tester,
     ) async {
