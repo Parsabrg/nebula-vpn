@@ -13,6 +13,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   any of these on, Xray runs in front of it on Android, Windows and Linux.
 - Iranian sites going direct uses a much longer list (Chocolate4U/Iran-v2ray-rules: thousands of
   Iranian sites and the country's CDNs, refreshed from its release before each app release).
+- The password manager offers to update a saved password after signing in with a different
+  one, and after changing the password in the app. Before, the sign-in screen closed before
+  it was told, so a changed password was never offered.
 - WARP connects by itself: "Setup" in WARP settings is Automatic by default. Each connect
   tries Xray over HTTP/2, then Aether over HTTP/3 (its opening packets look like a call's
   start), then Aether over HTTP/2, and keeps the first that carries data; on Wi-Fi, and on
