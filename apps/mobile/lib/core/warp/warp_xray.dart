@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../wireguard/native_tunnel_channel.dart';
 import 'desktop_aether.dart';
 import 'warp_settings.dart';
@@ -297,3 +299,14 @@ Future<String?> firstPassingSni(
   }
   return null;
 }
+
+/// The WARP keys Aether registered, as a connect reads them; replaced in
+/// tests, where the real folder is this machine's own.
+final warpIdentityReaderProvider =
+    Provider<Future<WarpIdentity?> Function(WarpSettings)>(
+      (Ref ref) => readWarpIdentity,
+    );
+
+/// How a connect knocks a MASQUE server name; replaced in tests, which
+/// open no connections.
+final masqueSniKnockProvider = Provider<SniKnock>((Ref ref) => knockTls);

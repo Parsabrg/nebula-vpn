@@ -221,7 +221,10 @@ void main() {
     // Thorough sweeps for up to 300 s: a flat 150 s never let it finish
     // from scratch.
     Duration within(WarpScan scan) => aetherReadyWithin(
-      aetherArguments(WarpSettings.defaults.copyWith(scan: scan), 20443),
+      aetherArguments(
+        WarpSettings.defaults.copyWith(scan: scan, auto: false),
+        20443,
+      ),
     );
     expect(within(WarpScan.thorough), const Duration(seconds: 330));
     expect(within(WarpScan.ironclad), const Duration(seconds: 210));
@@ -354,6 +357,132 @@ void main() {
         ).psiphonRegion,
         isNull,
       );
+    });
+  });
+
+  group('automatic WARP', () {
+    test('is the default; old settings load as automatic unless tuned', () {
+      expect(WarpSettings.defaults.auto, isTrue);
+      // What the app changes by itself, and the exit, are not tuning.
+      expect(
+        WarpSettings.fromJsonString(
+          '{"masqueSni":"chatgpt.com","masqueSniAuto":true,'
+          '"leaveOutsideIran":true,"identity":2}',
+        ).auto,
+        isTrue,
+      );
+      // A choice about how WARP connects stays in Manual.
+      for (final String tuned in <String>[
+        '{"engine":"xray"}',
+        '{"endpoint":"162.159.192.1:443"}',
+        '{"fragment":true}',
+        '{"transport":"http3"}',
+        '{"masqueSni":"my.front.example"}',
+      ]) {
+        expect(WarpSettings.fromJsonString(tuned).auto, isFalse, reason: tuned);
+      }
+      expect(WarpSettings.fromJsonString('{"auto":false}').auto, isFalse);
+      final WarpSettings manual = WarpSettings.defaults.copyWith(auto: false);
+      expect(WarpSettings.fromJsonString(jsonEncode(manual.toJson())), manual);
+    });
+
+    test('tries Xray only with keys, the last winner first', () {
+      const WarpSettings s = WarpSettings.defaults;
+      expect(warpRouteOrder(s, hasKeys: false), <WarpRoute>[
+        WarpRoute.aetherHttp3,
+        WarpRoute.aetherHttp2,
+      ]);
+      expect(warpRouteOrder(s, hasKeys: true), WarpRoute.values);
+      expect(
+        warpRouteOrder(s, hasKeys: true, lastWorked: WarpRoute.aetherHttp3),
+        <WarpRoute>[
+          WarpRoute.aetherHttp3,
+          WarpRoute.xrayHttp2,
+          WarpRoute.aetherHttp2,
+        ],
+      );
+      // Psiphon runs in Aether: a remembered Xray win does not apply.
+      expect(
+        warpRouteOrder(
+          s.copyWith(leaveOutsideIran: true),
+          hasKeys: true,
+          lastWorked: WarpRoute.xrayHttp2,
+        ),
+        <WarpRoute>[WarpRoute.aetherHttp3, WarpRoute.aetherHttp2],
+      );
+    });
+
+    test('after an Aether HTTP/2 win, Xray goes first until it fails', () {
+      const WarpSettings s = WarpSettings.defaults;
+      expect(
+        warpRouteOrder(s, hasKeys: true, lastWorked: WarpRoute.aetherHttp2),
+        <WarpRoute>[
+          WarpRoute.xrayHttp2,
+          WarpRoute.aetherHttp2,
+          WarpRoute.aetherHttp3,
+        ],
+      );
+      expect(
+        warpRouteOrder(
+          s,
+          hasKeys: true,
+          lastWorked: WarpRoute.aetherHttp2,
+          xrayFailedAfter: true,
+        ),
+        <WarpRoute>[
+          WarpRoute.aetherHttp2,
+          WarpRoute.xrayHttp2,
+          WarpRoute.aetherHttp3,
+        ],
+      );
+    });
+
+    test('an Automatic route waits for the whole scan, as Manual does', () {
+      // Aether's MASQUE deadline counts only after the scan; a shorter wait
+      // here ended a slow first scan that would have connected.
+      final List<String> auto = aetherArguments(WarpSettings.defaults, 1080);
+      expect(aetherReadyWithin(auto), const Duration(seconds: 150));
+      expect(
+        aetherReadyWithin(auto),
+        aetherReadyWithin(
+          aetherArguments(WarpSettings.defaults.copyWith(auto: false), 1080),
+        ),
+      );
+    });
+
+    test("a route keeps the person's exit and keys, not manual choices", () {
+      final WarpSettings manual = WarpSettings.defaults.copyWith(
+        transport: WarpTransport.http2,
+        fingerprint: WarpFingerprint.firefox,
+        scan: WarpScan.ironclad,
+        leaveOutsideIran: true,
+        psiphonRegion: () => 'DE',
+        identity: 3,
+        masqueSni: 'claude.ai',
+      );
+      final WarpSettings h3 = warpRouteSettings(manual, WarpRoute.aetherHttp3);
+      expect(h3.engine, WarpEngine.aether);
+      expect(h3.transport, WarpTransport.http3);
+      expect(h3.ipVersion, WarpIpVersion.both);
+      expect(h3.fingerprint, WarpSettings.defaults.fingerprint);
+      expect(h3.scan, WarpSettings.defaults.scan);
+      expect(h3.leaveOutsideIran, isTrue);
+      expect(h3.psiphonRegion, 'DE');
+      expect(h3.identity, 3);
+      expect(h3.masqueSni, 'claude.ai');
+      expect(h3.masqueSniAuto, isTrue);
+      // A name typed in is used as it is, never replaced by a found one.
+      expect(
+        warpRouteSettings(
+          manual.copyWith(masqueSniAuto: false),
+          WarpRoute.aetherHttp3,
+        ).masqueSniAuto,
+        isFalse,
+      );
+      expect(aetherArguments(h3, 1080), containsAllInOrder(<String>['--h3']));
+      final WarpSettings x = warpRouteSettings(manual, WarpRoute.xrayHttp2);
+      expect(x.engine, WarpEngine.xray);
+      expect(x.transport, WarpTransport.http2);
     });
   });
 }

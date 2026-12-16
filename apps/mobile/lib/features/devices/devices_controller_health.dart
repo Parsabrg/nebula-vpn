@@ -519,6 +519,7 @@ mixin _HealthChecks on _DevicesCore {
       tunnelCarriesTrafficProvider,
     );
     Future<bool> probe() => carries(viaProxy ? _tunnelProxy : null, slow: slow);
+    _lastCheckAnsweredThenStalled = false;
     for (int tried = 0; tried < 3; tried++) {
       if (!ref.mounted || _cancelled(attempt)) {
         return false;
@@ -592,12 +593,15 @@ mixin _HealthChecks on _DevicesCore {
         }
         final bool moves = await moving;
         _mark('traffic data: ${moves ? 'moved' : 'stalled'}');
+        _lastCheckAnsweredThenStalled = !moves;
         if (!moves &&
             _dataOnlyProfile == null &&
             await ref.read(tunnelMovesBulkDataProvider)(
               viaProxy ? _tunnelProxy : null,
             )) {
           _dataOnlyProfile = state.activeProfileCode;
+          // Data moved; only one site failed. Nothing is cut here.
+          _lastCheckAnsweredThenStalled = false;
           _mark('traffic data: bulk only ($_dataOnlyProfile kept)');
         }
         return moves;

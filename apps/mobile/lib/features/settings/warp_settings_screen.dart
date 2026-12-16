@@ -226,162 +226,186 @@ class WarpSettingsScreen extends ConsumerWidget {
         NebulaSectionLabel(text.warpSectionConnection),
         NebulaRowGroup(
           children: <Widget>[
-            if (warpSupported)
-              pick(
-                text.warpEngine,
-                label(engines, warp.engine),
-                () => choose(
+            pick(
+              text.warpSetup,
+              warp.auto ? text.warpAutomatic : text.warpManual,
+              () => choose(
+                text.warpSetup,
+                <(bool, String)>[
+                  (true, text.warpAutomatic),
+                  (false, text.warpManual),
+                ],
+                warp.auto,
+                (bool v) => save(warp.copyWith(auto: v)),
+              ),
+            ),
+          ],
+        ),
+        if (warp.auto) explain(text.warpSetupAutoExplain),
+        // Manual: every choice, as it was before Automatic existed.
+        if (!warp.auto) ...<Widget>[
+          const SizedBox(height: 12),
+          NebulaRowGroup(
+            children: <Widget>[
+              if (warpSupported)
+                pick(
                   text.warpEngine,
-                  engines,
-                  warp.engine,
-                  (WarpEngine v) => save(warp.copyWith(engine: v)),
+                  label(engines, warp.engine),
+                  () => choose(
+                    text.warpEngine,
+                    engines,
+                    warp.engine,
+                    (WarpEngine v) => save(warp.copyWith(engine: v)),
+                  ),
                 ),
-              ),
-            pick(
-              text.warpProtocol,
-              label(protocols, warp.protocol),
-              () => choose(
+              pick(
                 text.warpProtocol,
-                protocols,
-                warp.protocol,
-                (WarpProtocol v) => save(warp.copyWith(protocol: v)),
-              ),
-            ),
-            if (warp.protocol.overMasque)
-              pick(
-                text.warpTransport,
-                label(transports, warp.transport),
+                label(protocols, warp.protocol),
                 () => choose(
+                  text.warpProtocol,
+                  protocols,
+                  warp.protocol,
+                  (WarpProtocol v) => save(warp.copyWith(protocol: v)),
+                ),
+              ),
+              if (warp.protocol.overMasque)
+                pick(
                   text.warpTransport,
-                  transports,
-                  warp.transport,
-                  (WarpTransport v) => save(warp.copyWith(transport: v)),
+                  label(transports, warp.transport),
+                  () => choose(
+                    text.warpTransport,
+                    transports,
+                    warp.transport,
+                    (WarpTransport v) => save(warp.copyWith(transport: v)),
+                  ),
                 ),
-              ),
-            pick(
-              text.warpScan,
-              label(scans, warp.scan),
-              () => choose(
-                text.warpScan,
-                scans,
-                warp.scan,
-                (WarpScan v) => save(warp.copyWith(scan: v)),
-              ),
-            ),
-            pick(
-              text.warpObfuscation,
-              label(noises, warp.obfuscation),
-              () => choose(
-                text.warpObfuscation,
-                noises,
-                warp.obfuscation,
-                (WarpObfuscation v) => save(warp.copyWith(obfuscation: v)),
-              ),
-            ),
-            pick(
-              text.warpFingerprint,
-              label(fingerprints, warp.fingerprint),
-              () => choose(
-                text.warpFingerprint,
-                fingerprints,
-                warp.fingerprint,
-                (WarpFingerprint v) => save(warp.copyWith(fingerprint: v)),
-              ),
-            ),
-          ],
-        ),
-        if (warpSupported && warp.engine == WarpEngine.xray)
-          explain(text.warpEngineXrayExplain),
-        explain(text.warpConnectionExplain),
-        NebulaSectionLabel(text.warpSectionMore),
-        NebulaRowGroup(
-          children: <Widget>[
-            pick(
-              text.warpEndpoint,
-              warp.endpoint ?? text.warpAutomatic,
-              () async {
-                final String? value = await _edit(
-                  context,
-                  title: text.warpEndpoint,
-                  hint: '162.159.192.1:443',
-                  initial: warp.endpoint ?? '',
-                  invalid: text.warpEndpointInvalid,
-                  allowEmpty: true,
-                  valid: isValidWarpEndpoint,
-                );
-                if (value != null) {
-                  save(
-                    warp.copyWith(endpoint: () => value.isEmpty ? null : value),
-                  );
-                }
-              },
-            ),
-            if (warp.protocol.overMasque)
               pick(
-                text.warpSni,
-                warp.masqueSniAuto
-                    ? text.warpSniAutoValue(warp.masqueSni)
-                    : warp.masqueSni,
+                text.warpScan,
+                label(scans, warp.scan),
                 () => choose(
-                  text.warpSni,
-                  <(bool, String)>[
-                    (true, text.warpSniAutoOption),
-                    (false, text.warpSniOwnOption),
-                  ],
-                  warp.masqueSniAuto,
-                  (bool auto) async {
-                    if (auto) {
-                      save(warp.copyWith(masqueSniAuto: true));
-                      return;
-                    }
-                    final String? value = await _edit(
-                      context,
-                      title: text.warpSni,
-                      hint: defaultMasqueSni,
-                      initial: warp.masqueSni,
-                      invalid: text.warpSniInvalid,
-                      allowEmpty: false,
-                      valid: isValidMasqueSni,
-                    );
-                    if (value != null) {
-                      save(
-                        warp.copyWith(masqueSni: value, masqueSniAuto: false),
-                      );
-                    }
-                  },
+                  text.warpScan,
+                  scans,
+                  warp.scan,
+                  (WarpScan v) => save(warp.copyWith(scan: v)),
                 ),
               ),
-            pick(
-              text.warpIpVersion,
-              label(ipVersions, warp.ipVersion),
-              () => choose(
-                text.warpIpVersion,
-                ipVersions,
-                warp.ipVersion,
-                (WarpIpVersion v) => save(warp.copyWith(ipVersion: v)),
+              pick(
+                text.warpObfuscation,
+                label(noises, warp.obfuscation),
+                () => choose(
+                  text.warpObfuscation,
+                  noises,
+                  warp.obfuscation,
+                  (WarpObfuscation v) => save(warp.copyWith(obfuscation: v)),
+                ),
               ),
-            ),
-            toggle(
-              text.warpFragment,
-              warp.fragment ? text.on : text.off,
-              warp.fragment,
-              (bool on) => save(warp.copyWith(fragment: on)),
-            ),
-            toggle(
-              text.warpEch,
-              warp.ech ? text.on : text.off,
-              warp.ech,
-              (bool on) => save(warp.copyWith(ech: on)),
-            ),
-            toggle(
-              text.warpQuickReconnect,
-              warp.quickReconnect ? text.on : text.off,
-              warp.quickReconnect,
-              (bool on) => save(warp.copyWith(quickReconnect: on)),
-            ),
-          ],
-        ),
-        explain(text.warpMoreExplain),
+              pick(
+                text.warpFingerprint,
+                label(fingerprints, warp.fingerprint),
+                () => choose(
+                  text.warpFingerprint,
+                  fingerprints,
+                  warp.fingerprint,
+                  (WarpFingerprint v) => save(warp.copyWith(fingerprint: v)),
+                ),
+              ),
+            ],
+          ),
+          if (warpSupported && warp.engine == WarpEngine.xray)
+            explain(text.warpEngineXrayExplain),
+          explain(text.warpConnectionExplain),
+          NebulaSectionLabel(text.warpSectionMore),
+          NebulaRowGroup(
+            children: <Widget>[
+              pick(
+                text.warpEndpoint,
+                warp.endpoint ?? text.warpAutomatic,
+                () async {
+                  final String? value = await _edit(
+                    context,
+                    title: text.warpEndpoint,
+                    hint: '162.159.192.1:443',
+                    initial: warp.endpoint ?? '',
+                    invalid: text.warpEndpointInvalid,
+                    allowEmpty: true,
+                    valid: isValidWarpEndpoint,
+                  );
+                  if (value != null) {
+                    save(
+                      warp.copyWith(
+                        endpoint: () => value.isEmpty ? null : value,
+                      ),
+                    );
+                  }
+                },
+              ),
+              if (warp.protocol.overMasque)
+                pick(
+                  text.warpSni,
+                  warp.masqueSniAuto
+                      ? text.warpSniAutoValue(warp.masqueSni)
+                      : warp.masqueSni,
+                  () => choose(
+                    text.warpSni,
+                    <(bool, String)>[
+                      (true, text.warpSniAutoOption),
+                      (false, text.warpSniOwnOption),
+                    ],
+                    warp.masqueSniAuto,
+                    (bool auto) async {
+                      if (auto) {
+                        save(warp.copyWith(masqueSniAuto: true));
+                        return;
+                      }
+                      final String? value = await _edit(
+                        context,
+                        title: text.warpSni,
+                        hint: defaultMasqueSni,
+                        initial: warp.masqueSni,
+                        invalid: text.warpSniInvalid,
+                        allowEmpty: false,
+                        valid: isValidMasqueSni,
+                      );
+                      if (value != null) {
+                        save(
+                          warp.copyWith(masqueSni: value, masqueSniAuto: false),
+                        );
+                      }
+                    },
+                  ),
+                ),
+              pick(
+                text.warpIpVersion,
+                label(ipVersions, warp.ipVersion),
+                () => choose(
+                  text.warpIpVersion,
+                  ipVersions,
+                  warp.ipVersion,
+                  (WarpIpVersion v) => save(warp.copyWith(ipVersion: v)),
+                ),
+              ),
+              toggle(
+                text.warpFragment,
+                warp.fragment ? text.on : text.off,
+                warp.fragment,
+                (bool on) => save(warp.copyWith(fragment: on)),
+              ),
+              toggle(
+                text.warpEch,
+                warp.ech ? text.on : text.off,
+                warp.ech,
+                (bool on) => save(warp.copyWith(ech: on)),
+              ),
+              toggle(
+                text.warpQuickReconnect,
+                warp.quickReconnect ? text.on : text.off,
+                warp.quickReconnect,
+                (bool on) => save(warp.copyWith(quickReconnect: on)),
+              ),
+            ],
+          ),
+          explain(text.warpMoreExplain),
+        ],
         NebulaSectionLabel(text.warpSectionKeys),
         NebulaRowGroup(
           children: <Widget>[
