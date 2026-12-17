@@ -230,7 +230,49 @@ void main() {
     expect(await controller.setDecoyHops('12'), isTrue);
     expect(read().decoySni.site, 'www.example.org');
     expect(read().decoySni.hops, 12);
-    expect(read().isDefault, isFalse);
+    // Typed in, the site stops being automatic.
+    expect(read().decoySni.auto, isFalse);
+    await controller.setDecoySiteAuto(auto: true);
+    await controller.setFoundDecoySite('www.bing.com');
+    expect(
+      (read().decoySni.site, read().decoySni.auto),
+      ('www.bing.com', true),
+    );
+    // Its own menu: Tunnel options' reset and "customised" leave it alone.
+    await controller.restoreDefaults();
+    expect(read().isDefault, isTrue);
+    await controller.setDecoySniEnabled(enabled: true);
+    expect(read().isDefault, isTrue);
+    await controller.restoreDefaults();
+    expect(read().decoySni.enabled, isTrue);
+  });
+
+  test('the dial key moves with the decoy, not with an automatic site', () {
+    const AdvancedSettings off = AdvancedSettings.defaults;
+    final AdvancedSettings on = off.copyWith(
+      decoySni: off.decoySni.copyWith(enabled: true),
+    );
+    expect(dialSettingsKey(off), dialSettingsKey(AdvancedSettings.defaults));
+    expect(dialSettingsKey(on), isNot(dialSettingsKey(off)));
+    final AdvancedSettings found = on.copyWith(
+      decoySni: on.decoySni.copyWith(site: 'www.bing.com'),
+    );
+    expect(dialSettingsKey(found), dialSettingsKey(on));
+    final AdvancedSettings typed = found.copyWith(
+      decoySni: found.decoySni.copyWith(auto: false),
+    );
+    expect(
+      dialSettingsKey(
+        typed.copyWith(
+          decoySni: typed.decoySni.copyWith(site: 'www.apple.com'),
+        ),
+      ),
+      isNot(dialSettingsKey(typed)),
+    );
+    expect(
+      dialSettingsKey(off.copyWith(muxEnabled: !off.muxEnabled)),
+      isNot(dialSettingsKey(off)),
+    );
   });
 
   test('survives a restart; a value edited by hand falls back', () async {
@@ -244,6 +286,7 @@ void main() {
       enabled: true,
       site: 'www.example.org',
       hops: 9,
+      auto: false,
     );
     await store.write(AdvancedSettings.defaults.copyWith(decoySni: chosen));
     expect(store.read().decoySni, chosen);

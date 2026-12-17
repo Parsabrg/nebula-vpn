@@ -281,6 +281,19 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       if (previous != null && routingChanged(previous, next)) {
         _queueRoutingReconnect();
       }
+      // Tested or failed with another dial: shown as untested, and not held
+      // back, so turning on the decoy (say) gives a blocked protocol a
+      // fresh chance.
+      if (previous != null &&
+          dialSettingsKey(previous) != dialSettingsKey(next)) {
+        state = state.copyWith(
+          protocolDelays: const <String, ProtocolDelay>{},
+          protocolDelaysServer: () => null,
+        );
+        unawaited(
+          ref.read(protocolHistoryStoreProvider).forgetRecentFailures(),
+        );
+      }
     });
     // "Allow local network" too: it lives with the protection settings, and
     // switched while connected it did nothing until the next connect.

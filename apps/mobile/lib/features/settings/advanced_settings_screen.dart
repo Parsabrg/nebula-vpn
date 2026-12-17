@@ -11,8 +11,7 @@ import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
-import '../../core/xray/xray_config.dart'
-    show decoySniPlatform, kernelTooOldForDecoy;
+import '../../core/xray/xray_config.dart' show kernelTooOldForDecoy;
 import '../../l10n/app_localizations.dart';
 
 /// The knobs that change what the tunnel core is told to do.
@@ -165,49 +164,8 @@ class AdvancedSettingsScreen extends ConsumerWidget {
               ? text.fragmentOnExplain
               : text.fragmentOffExplain,
         ),
-        // Only where the engine can send it: elsewhere it refuses the config.
-        if (decoySniPlatform) ...<Widget>[
-          const SizedBox(height: 12),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaSwitchRow(
-                title: text.decoySni,
-                subtitle: settings.decoySni.enabled
-                    ? settings.decoySni.site
-                    : text.off,
-                value: settings.decoySni.enabled,
-                onChanged: (bool enabled) =>
-                    controller.setDecoySniEnabled(enabled: enabled),
-              ),
-            ],
-          ),
-          if (settings.decoySni.enabled) ...<Widget>[
-            const SizedBox(height: 12),
-            _RangeField(
-              label: text.decoySite,
-              value: settings.decoySni.site,
-              invalidText: text.decoySiteInvalid,
-              keyboardType: TextInputType.url,
-              onSubmitted: controller.setDecoySite,
-            ),
-            _RangeField(
-              label: text.decoyHops,
-              value: settings.decoySni.hops == DecoySniSettings.autoHops
-                  ? 'auto'
-                  : '${settings.decoySni.hops}',
-              invalidText: text.decoyHopsInvalid,
-              onSubmitted: controller.setDecoyHops,
-            ),
-          ],
-          note(
-            settings.decoySni.enabled
-                ? text.decoyOnExplain
-                : text.decoyOffExplain,
-          ),
-          if (kernelTooOldForDecoy(Platform.operatingSystemVersion)
-              case final String kernel)
-            note(text.decoyOldKernel(kernel)),
-        ],
+        // The decoy lives on its own screen; the two cannot run together.
+        if (settings.decoySni.enabled) note(text.fragmentDecoyNote),
         // Logging moved to the Connection log, beside what it records.
         const SizedBox(height: 8),
       ],
@@ -220,6 +178,93 @@ class AdvancedSettingsScreen extends ConsumerWidget {
       SniffingMode.always => text.sniffAlwaysExplain,
       SniffingMode.never => text.sniffNeverExplain,
     };
+  }
+}
+
+/// The decoy hello, a screen of its own like WARP and the DNS tunnel: on or
+/// off, the site it names (found by the protocol test, or typed in), its hop
+/// count, and which protocols it changes.
+class DecoySniScreen extends ConsumerWidget {
+  const DecoySniScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final NebulaPalette palette = context.palette;
+    final DecoySniSettings decoy = ref.watch(
+      advancedSettingsControllerProvider.select(
+        (AdvancedSettings s) => s.decoySni,
+      ),
+    );
+    final AdvancedSettingsController controller = ref.read(
+      advancedSettingsControllerProvider.notifier,
+    );
+    final AppText text = AppText.of(context);
+
+    Widget note(String line) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Text(
+        line,
+        style: TextStyle(color: palette.textMuted, fontSize: 12, height: 1.4),
+      ),
+    );
+
+    return NebulaPage(
+      title: text.decoySni,
+      children: <Widget>[
+        const SizedBox(height: 16),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaSwitchRow(
+              title: text.decoySni,
+              subtitle: decoy.enabled ? decoy.site : text.off,
+              value: decoy.enabled,
+              onChanged: (bool enabled) =>
+                  controller.setDecoySniEnabled(enabled: enabled),
+            ),
+          ],
+        ),
+        note(decoy.enabled ? text.decoyOnExplain : text.decoyOffExplain),
+        if (kernelTooOldForDecoy(Platform.operatingSystemVersion)
+            case final String kernel)
+          note(text.decoyOldKernel(kernel)),
+        if (decoy.enabled) ...<Widget>[
+          NebulaSectionLabel(text.decoySite),
+          NebulaSegmented<bool>(
+            semanticsLabel: text.decoySite,
+            segments: <(bool, String, IconData?)>[
+              (true, text.protocolAutomatic, null),
+              (false, text.decoySiteManual, null),
+            ],
+            selected: decoy.auto,
+            onChanged: (bool auto) => controller.setDecoySiteAuto(auto: auto),
+          ),
+          const SizedBox(height: 12),
+          if (decoy.auto)
+            note(text.decoySiteAutoNote(decoy.site))
+          else
+            _RangeField(
+              label: text.decoySite,
+              value: decoy.site,
+              invalidText: text.decoySiteInvalid,
+              keyboardType: TextInputType.url,
+              onSubmitted: controller.setDecoySite,
+            ),
+          const SizedBox(height: 12),
+          _RangeField(
+            label: text.decoyHops,
+            value: decoy.hops == DecoySniSettings.autoHops
+                ? 'auto'
+                : '${decoy.hops}',
+            invalidText: text.decoyHopsInvalid,
+            onSubmitted: controller.setDecoyHops,
+          ),
+        ],
+        NebulaSectionLabel(text.decoyAppliesTitle),
+        note(text.decoyAppliesTo),
+        note(text.decoyFragmentNote),
+        const SizedBox(height: 8),
+      ],
+    );
   }
 }
 

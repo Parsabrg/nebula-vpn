@@ -62,7 +62,19 @@ abstract interface class ProtocolHistoryStore {
     ProtocolOutcome outcome, {
     DateTime? at,
   });
+
+  /// Lifts the hold-back from recent failures and drops on every server,
+  /// keeping the counts: the dial changed, so they no longer say whether a
+  /// protocol works now.
+  Future<void> forgetRecentFailures();
 }
+
+ProtocolHistory _forgiven(ProtocolHistory h) => ProtocolHistory(
+  successes: h.successes,
+  failures: h.failures,
+  drops: h.drops,
+  lastSuccessAt: h.lastSuccessAt,
+);
 
 /// Counts are halved past this, so a protocol that failed a hundred times
 /// last month is not buried forever once the network changes.
@@ -154,6 +166,21 @@ class SharedPreferencesProtocolHistoryStore implements ProtocolHistoryStore {
     all[serverCode] = server;
     await _preferences.setString(_key, jsonEncode(all));
   }
+
+  @override
+  Future<void> forgetRecentFailures() async {
+    final Map<String, dynamic> all = _all();
+    for (final MapEntry<String, dynamic> server in all.entries) {
+      final Map<String, dynamic> profiles =
+          server.value as Map<String, dynamic>;
+      for (final String profile in profiles.keys.toList()) {
+        profiles[profile] = _forgiven(
+          ProtocolHistory.fromJson(profiles[profile] as Map<String, dynamic>),
+        ).toJson();
+      }
+    }
+    await _preferences.setString(_key, jsonEncode(all));
+  }
 }
 
 /// In-memory, for tests.
@@ -183,5 +210,12 @@ class InMemoryProtocolHistoryStore implements ProtocolHistoryStore {
       outcome,
       at ?? DateTime.now().toUtc(),
     );
+  }
+
+  @override
+  Future<void> forgetRecentFailures() async {
+    for (final Map<String, ProtocolHistory> server in _histories.values) {
+      server.updateAll((_, ProtocolHistory h) => _forgiven(h));
+    }
   }
 }

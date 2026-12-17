@@ -74,9 +74,10 @@ mixin _SpeedTests on _DevicesCore {
       // Offline or the server unreachable: test what is already listed.
     }
     final AvailableServer tested = fresh ?? server;
-    final AdvancedSettings settings = ref.read(
-      advancedSettingsControllerProvider,
-    );
+    AdvancedSettings settings = ref.read(advancedSettingsControllerProvider);
+    // The automatic decoy site is looked for once, on the first protocol
+    // it applies to, before that protocol is measured with it.
+    bool lookForDecoySite = settings.decoySni.enabled && settings.decoySni.auto;
     void record(AvailableProfile profile, ProtocolDelay delay) {
       if (!ref.mounted) {
         return;
@@ -147,6 +148,20 @@ mixin _SpeedTests on _DevicesCore {
         record(profile, const ProtocolDelay.failed());
         continue;
       }
+      if (lookForDecoySite && decoySniApplies(credential, settings)) {
+        lookForDecoySite = false;
+        final String? site = await _findDecoySite(credential, settings);
+        if (!ref.mounted) {
+          return;
+        }
+        if (site != null && site != settings.decoySni.site) {
+          await ref
+              .read(advancedSettingsControllerProvider.notifier)
+              .setFoundDecoySite(site);
+          settings = ref.read(advancedSettingsControllerProvider);
+        }
+      }
+      final AdvancedSettings measuredWith = settings;
       measuring.add(() async {
         await slot();
         try {
@@ -155,7 +170,7 @@ mixin _SpeedTests on _DevicesCore {
             tested,
             profile,
             credential,
-            settings,
+            measuredWith,
             record,
             answered,
           );
@@ -322,6 +337,33 @@ mixin _SpeedTests on _DevicesCore {
     } catch (_) {
       return null;
     }
+  }
+
+  /// The automatic decoy site: the current one, then
+  /// [decoySiteCandidates], each through the real test of [credential], one
+  /// after another so the extra engines do not slow the test into false
+  /// failures; the first that answers, or null if none does. Usually the
+  /// current one answers and this is a single measurement.
+  Future<String?> _findDecoySite(
+    XrayClientResult credential,
+    AdvancedSettings settings,
+  ) async {
+    for (final String site in <String>[
+      settings.decoySni.site,
+      ...decoySiteCandidates.where((String s) => s != settings.decoySni.site),
+    ]) {
+      final ProtocolDelay delay = await _measureXray(
+        credential,
+        settings.copyWith(decoySni: settings.decoySni.copyWith(site: site)),
+      );
+      if (delay.outcome == DelayOutcome.measured) {
+        return site;
+      }
+      if (!ref.mounted) {
+        return null;
+      }
+    }
+    return null;
   }
 
   Future<ProtocolDelay> _measureXray(

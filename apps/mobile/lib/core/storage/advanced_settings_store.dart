@@ -209,8 +209,7 @@ class AdvancedSettings {
       testConcurrency == defaults.testConcurrency &&
       sniffing == defaults.sniffing &&
       logLevel == defaults.logLevel &&
-      fragment == defaults.fragment &&
-      decoySni == defaults.decoySni;
+      fragment == defaults.fragment;
 
   @override
   bool operator ==(Object other) {
@@ -337,9 +336,15 @@ class DecoySniSettings {
     required this.enabled,
     required this.site,
     required this.hops,
+    this.auto = true,
   });
 
   final bool enabled;
+
+  /// The site is found by the app: the protocol test tries [site] (the last
+  /// that carried data) and then [decoySiteCandidates], and keeps the first
+  /// that does. Off once a site is typed in by hand.
+  final bool auto;
 
   /// The allowed site the decoy names, as [normalizeDecoySite] keeps it.
   final String site;
@@ -357,11 +362,17 @@ class DecoySniSettings {
     hops: autoHops,
   );
 
-  DecoySniSettings copyWith({bool? enabled, String? site, int? hops}) {
+  DecoySniSettings copyWith({
+    bool? enabled,
+    String? site,
+    int? hops,
+    bool? auto,
+  }) {
     return DecoySniSettings(
       enabled: enabled ?? this.enabled,
       site: site ?? this.site,
       hops: hops ?? this.hops,
+      auto: auto ?? this.auto,
     );
   }
 
@@ -370,12 +381,24 @@ class DecoySniSettings {
     return other is DecoySniSettings &&
         other.enabled == enabled &&
         other.site == site &&
-        other.hops == hops;
+        other.hops == hops &&
+        other.auto == auto;
   }
 
   @override
-  int get hashCode => Object.hash(enabled, site, hops);
+  int get hashCode => Object.hash(enabled, site, hops, auto);
 }
+
+/// Sites the automatic decoy tries after the last one that worked, in this
+/// order. Large sites a filter rarely blocks; a network that allows only a
+/// few sites needs one typed in by hand.
+const List<String> decoySiteCandidates = <String>[
+  'www.google.com',
+  'www.microsoft.com',
+  'www.apple.com',
+  'www.bing.com',
+  'www.speedtest.net',
+];
 
 /// A decoy site as the core takes it: a host name with a dot, lower-case,
 /// without scheme, path or port, and not an address (TLS sends no name for
@@ -525,6 +548,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
   static const String _decoySniKey = 'nebula.decoy_sni_enabled';
   static const String _decoySiteKey = 'nebula.decoy_sni_site';
   static const String _decoyHopsKey = 'nebula.decoy_sni_hops';
+  static const String _decoyAutoKey = 'nebula.decoy_sni_auto';
 
   final SharedPreferences _preferences;
 
@@ -594,6 +618,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
           final int hops when hops >= 0 && hops <= 255 => hops,
           _ => fallback.decoySni.hops,
         },
+        auto: _preferences.getBool(_decoyAutoKey) ?? fallback.decoySni.auto,
       ),
       fragment: FragmentSettings(
         enabled:
@@ -701,6 +726,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
     await _preferences.setBool(_decoySniKey, settings.decoySni.enabled);
     await _preferences.setString(_decoySiteKey, settings.decoySni.site);
     await _preferences.setInt(_decoyHopsKey, settings.decoySni.hops);
+    await _preferences.setBool(_decoyAutoKey, settings.decoySni.auto);
     await _preferences.setBool(_fragmentKey, settings.fragment.enabled);
     await _preferences.setString(
       _fragmentPacketsKey,

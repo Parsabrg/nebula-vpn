@@ -244,6 +244,11 @@ final routerProvider = Provider<GoRouter>((Ref ref) {
             buildNebulaPage(context, state, const AdvancedSettingsScreen()),
       ),
       GoRoute(
+        path: RoutePaths.homeDecoySni,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            buildNebulaPage(context, state, const DecoySniScreen()),
+      ),
+      GoRoute(
         path: RoutePaths.homeWarp,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             buildNebulaPage(context, state, const WarpSettingsScreen()),

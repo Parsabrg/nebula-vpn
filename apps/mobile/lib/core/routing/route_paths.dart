@@ -35,6 +35,7 @@ abstract final class RoutePaths {
   /// Pushed from Settings: the knobs that change what the core is told to do.
   static const String homeAdvanced = '/home/settings/advanced';
   static const String homeWarp = '/home/settings/warp';
+  static const String homeDecoySni = '/home/settings/decoy-sni';
   static const String homeAppearance = '/home/settings/appearance';
   static const String homeStartup = '/home/settings/startup';
   static const String homeProtection = '/home/settings/protection';

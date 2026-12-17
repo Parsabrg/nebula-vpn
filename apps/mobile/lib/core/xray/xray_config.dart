@@ -1288,6 +1288,23 @@ String? kernelTooOldForDecoy(String osVersion) {
   return major < 4 || (major == 4 && minor < 19) ? m[0] : null;
 }
 
+/// The settings that change how a protocol is dialled, as one value: when it
+/// changes, earlier test results and recent failures say nothing about the
+/// dial a connect would make now. An automatic decoy site is the app's own
+/// choice, made by the test itself, so it is left out.
+Object dialSettingsKey(AdvancedSettings s) => (
+  s.muxEnabled,
+  s.muxConcurrency,
+  s.fragment,
+  s.decoySni.enabled,
+  s.decoySni.hops,
+  s.decoySni.auto,
+  s.decoySni.auto ? null : s.decoySni.site,
+  s.cleanIp,
+  s.cleanIpHost,
+  s.warp.throughWarp,
+);
+
 /// Whether the decoy hello goes ahead of this connection's own: switched on,
 /// on a platform that can send it, for a TLS handshake the app's dial opens
 /// itself. Not for REALITY (its name is an allowed site's already) or no

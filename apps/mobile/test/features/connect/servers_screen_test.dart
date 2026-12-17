@@ -5,16 +5,25 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nebula_mobile/core/servers/server_latency.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/device_id_store.dart';
+import 'package:nebula_mobile/core/storage/protocol_history_store.dart';
 import 'package:nebula_mobile/core/storage/selection_store.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
+import 'package:nebula_mobile/core/storage/wireguard_key_store.dart';
+import 'package:nebula_mobile/core/storage/xray_credential_store.dart';
 import 'package:nebula_mobile/core/widgets/country_flag.dart';
+import 'package:nebula_mobile/core/wireguard/tunnel_controller.dart';
+import 'package:nebula_mobile/core/xray/xray_tunnel_controller.dart';
 import 'package:nebula_mobile/features/connect/servers_screen.dart';
 import 'package:nebula_mobile/features/devices/devices_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_state.dart';
 import 'package:nebula_mobile/features/devices/profile_order.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 
 import '../../support/localised_app.dart';
 import '../devices/fake_server_repository.dart';
+import '../devices/fake_tunnel_controller.dart';
+import '../devices/fake_xray_tunnel_controller.dart';
 
 AvailableProfile _profile(
   String code,
@@ -81,6 +90,8 @@ Future<void> _pump(
   tester.view.physicalSize = const Size(800, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  final SharedPreferences preferences = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
       overrides: <Override>[
@@ -90,6 +101,24 @@ Future<void> _pump(
         // The devices controller remembers the last choice, which reaches
         // SharedPreferences. Overriding the store keeps this a widget test.
         selectionStoreProvider.overrideWithValue(InMemorySelectionStore()),
+        // The screen reads the advanced settings (the decoy's marks), and a
+        // chosen server's protocols test themselves: through a fake engine,
+        // as the real one never answers here.
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        xrayTunnelControllerProvider.overrideWithValue(
+          FakeXrayTunnelController(),
+        ),
+        echServerRefreshProvider.overrideWithValue((String? _) async {}),
+        xrayCredentialStoreProvider.overrideWithValue(
+          InMemoryXrayCredentialStore(),
+        ),
+        wireGuardKeyStoreProvider.overrideWithValue(
+          InMemoryWireGuardKeyStore(),
+        ),
+        tunnelControllerProvider.overrideWithValue(FakeTunnelController()),
+        protocolHistoryStoreProvider.overrideWithValue(
+          InMemoryProtocolHistoryStore(),
+        ),
         if (latency != null)
           serverLatencyProvider.overrideWith(
             () => _SeededLatency(ServerLatencyState(results: latency)),
