@@ -8,9 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
-- Android: after a sign-in or a password change, the app asks the password manager directly to
-  save the password or update the saved one. Google's autofill could take the form without ever
-  offering to save it.
+- Android: after a password change, the sign-in screen fills in the new password. The app saved
+  it through a second path that, on a phone with two Google accounts, could store it in the
+  account the phone does not fill from. Saving is now left to autofill alone, which also asks
+  only when a password is new or changed instead of at every sign-in.
 - Android: a VPN that came up after the app was closed in the middle of connecting is stopped
   when the app is opened again. The app showed "Off" while that VPN carried all traffic.
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's

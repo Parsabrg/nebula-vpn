@@ -50,24 +50,6 @@ class NativeTunnelChannel {
     });
   }
 
-  /// Android only: whether a credential manager can save passwords here.
-  /// See PasswordSaver.
-  Future<bool> canSavePassword() async =>
-      await _channel.invokeMethod<bool>('canSavePassword') ?? false;
-
-  /// Android only: asks the credential manager to save [password] for
-  /// [username]; it offers to update a saved one that differs. Answers
-  /// saved, cancelled, unavailable or failed.
-  Future<String> savePassword({
-    required String username,
-    required String password,
-  }) async =>
-      await _channel.invokeMethod<String>('savePassword', <String, String>{
-        'username': username,
-        'password': password,
-      }) ??
-      'failed';
-
   /// Android only: blocks screenshots and the recent-apps preview while
   /// [secure]. See SecureScreen.
   Future<void> setSecure({required bool secure}) {

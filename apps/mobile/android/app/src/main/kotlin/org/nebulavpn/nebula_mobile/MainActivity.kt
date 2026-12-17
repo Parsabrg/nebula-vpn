@@ -18,14 +18,6 @@ import android.os.Bundle
 import android.os.PersistableBundle
 import android.view.WindowManager
 import android.provider.Settings
-import androidx.credentials.CreateCredentialResponse
-import androidx.credentials.CreatePasswordRequest
-import androidx.credentials.CredentialManager
-import androidx.credentials.CredentialManagerCallback
-import androidx.credentials.exceptions.CreateCredentialCancellationException
-import androidx.credentials.exceptions.CreateCredentialException
-import androidx.credentials.exceptions.CreateCredentialNoCreateOptionException
-import androidx.credentials.exceptions.CreateCredentialProviderConfigurationException
 import com.wireguard.android.backend.Backend
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
@@ -124,12 +116,6 @@ class MainActivity : FlutterActivity() {
                         packageManager.getPackageInfo(packageName, 0).versionName,
                     )
                     "openUrl" -> openUrl(call.argument("url"), result)
-                    "canSavePassword" -> result.success(canSavePassword())
-                    "savePassword" -> savePassword(
-                        call.argument("username"),
-                        call.argument("password"),
-                        result,
-                    )
                     "primaryAbi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull())
                     "updateDirectory" -> result.success(
                         java.io.File(cacheDir, "updates").also { it.mkdirs() }.absolutePath,
@@ -302,53 +288,6 @@ class MainActivity : FlutterActivity() {
         } catch (error: Exception) {
             result.success(false)
         }
-    }
-
-    /**
-     * Android 14 and later have a credential manager for every password
-     * manager; before that only Google Play services provides one.
-     */
-    private fun canSavePassword(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-            try {
-                packageManager.getPackageInfo("com.google.android.gms", 0)
-                true
-            } catch (_: PackageManager.NameNotFoundException) {
-                false
-            }
-
-    /**
-     * Hands a password the server just accepted to the password manager,
-     * which offers to save it or to update a saved one that differs. Never
-     * logs the values.
-     */
-    private fun savePassword(username: String?, password: String?, result: MethodChannel.Result) {
-        if (username.isNullOrEmpty() || password.isNullOrEmpty()) {
-            result.success("failed")
-            return
-        }
-        CredentialManager.create(this).createCredentialAsync(
-            this,
-            CreatePasswordRequest(username, password),
-            null,
-            mainExecutor,
-            object : CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException> {
-                override fun onResult(response: CreateCredentialResponse) {
-                    result.success("saved")
-                }
-
-                override fun onError(e: CreateCredentialException) {
-                    result.success(
-                        when (e) {
-                            is CreateCredentialCancellationException -> "cancelled"
-                            is CreateCredentialNoCreateOptionException,
-                            is CreateCredentialProviderConfigurationException -> "unavailable"
-                            else -> "failed"
-                        },
-                    )
-                }
-            },
-        )
     }
 
     private fun openUrl(url: String?, result: MethodChannel.Result) {

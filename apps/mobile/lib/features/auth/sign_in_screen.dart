@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,12 +34,6 @@ class SignInScreen extends ConsumerStatefulWidget {
 class _SignInScreenState extends ConsumerState<SignInScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _identifierController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    PasswordSaver.prepare();
-  }
 
   final TextEditingController _passwordController = TextEditingController();
 
@@ -100,10 +95,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     ref.listen<AuthState>(authNotifierProvider, (_, AuthState now) {
       if (_submitting && now is AuthAuthenticated) {
         final String username = _identifierController.text.trim();
-        PasswordSaver.accepted(
-          username: username,
-          password: _passwordController.text,
-        );
+        // Autofill, not the credential manager: autofill asks only when the
+        // password is new or differs from the saved one, while the
+        // credential manager put up its sheet on every sign-in.
+        TextInput.finishAutofillContext();
         unawaited(
           ref
               .read(sharedPreferencesProvider)
