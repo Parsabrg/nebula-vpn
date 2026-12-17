@@ -49,7 +49,9 @@ def _setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> NativeXrayDriver:
 
 
 def _inbound(driver: NativeXrayDriver, tag: str) -> dict[str, object]:
-    served = json.loads(driver._config_store.xray_config_path.read_text())
+    served: dict[str, list[dict[str, object]]] = json.loads(
+        driver._config_store.xray_config_path.read_text()
+    )
     return next(i for i in served["inbounds"] if i["tag"] == tag)
 
 

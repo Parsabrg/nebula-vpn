@@ -19,8 +19,8 @@ How to build, run and check Nebula from a checkout. What each part does is in
 | Tool    | Version |
 | ------- | ------- |
 | Python  | 3.14.6  |
-| Node.js | 24.18.0 |
-| npm     | 11.18.0 |
+| Node.js | 24.24.0 |
+| npm     | 11.21.3 |
 | Flutter | 3.44.0  |
 | Dart    | 3.12.0  |
 

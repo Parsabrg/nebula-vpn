@@ -92,29 +92,29 @@ STATE=$ETC/install.conf
 COMPOSE_FILE=$REPO/infrastructure/compose/production.yaml
 PROJECT=nebula-production
 XRAY_VERSION=26.11.9
-HYSTERIA_VERSION=2.14.0
-# From the publishers' own.dgst / hashes.txt, checked 2026-11-21.
+HYSTERIA_VERSION=2.14.1
+# From the publishers' own.dgst / hashes.txt, checked 2026-12-17.
 declare -A XRAY_SHA=(
   [amd64]=b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82
   [arm64]=64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be
 )
 declare -A HYSTERIA_SHA=(
-  [amd64]=fc25edff9948708cb00a4ff01f3bccde677660aca050133bb1ad46c6860362d2
-  [arm64]=e7c52241299fe85aba11e9d36e85d8d88ddbb5799ac0e33d272219d20e313bab
+  [amd64]=365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115
+  [arm64]=01dc94b66fbe0b59e8ccfcc9884bf86436f705aa85d5ad91b41e4392edc2ac18
 )
 # A joined server's resolver for the tunnels (the control plane runs AdGuard
-# Home in its stack). Hashes of the release files, 2026-11-04.
-DNSPROXY_VERSION=0.86.0
+# Home in its stack). Hashes of the release files, 2026-12-17.
+DNSPROXY_VERSION=0.87.1
 declare -A DNSPROXY_SHA=(
-  [amd64]=17ac43f76ebfcedf547c663f6f31aa70e68b8eb6fc41d2fc37d3bfe21a2ced66
-  [arm64]=eda840d39da0c2777ea2431d3d73407e813e3fc0e411bfe256a9fb4b97d08247
+  [amd64]=44dbf6dd02085f669829072abb8af9c4bcc6a3db4f079e4c102a4b3439b6a1bc
+  [arm64]=d4243c1095fc9149037de910c6a2a6a528ae87351d392298d8d96e34c6f5e0ac
 )
 # The DNS tunnel's server (plan 10), only where a delegated name is given:
 # CottenDNS's own release, pinned; hashes from its SHA256SUMS.txt.
-COTTENDNS_VERSION=2026.11.03.161534-be99443
+COTTENDNS_VERSION=2026.11.04.181141-ac8e86e
 declare -A COTTENDNS_SHA=(
-  [amd64]=9581e16d31e1bbaf19323c8b1ac671b4f3b0a5622d70e7a373272b5ba6bdf17a
-  [arm64]=40fca520905f3dab9e3eaa60f907e5358dccbc19074b571e26cd536c2dc003e9
+  [amd64]=29bc5ac8c381916bd74d09124e5b12b6f02f8ebcbca45f16e5605338c2ba89b8
+  [arm64]=9a914821c75781f8c70b67c77e624327afd09ffdc2e3842c7ac2e8bf4b20dfa9
 )
 # The DNS tunnel's other engines and the router on port 53 that sends each
 # name to its engine. StormDNS's own release (MIT), hashes from its

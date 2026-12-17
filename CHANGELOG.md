@@ -7,10 +7,22 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 
 ## Unreleased
 
+### Servers
+- Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
+  of showing "could not be loaded".
+- Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
+  while developing, never in the shipped panel).
+- Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
+  2026.11.04. Base images: Python 3.14.11, Node.js 24.24.0, PostgreSQL 17.12, Redis 8.12.2.
+- Updated server libraries, among them FastAPI 0.168, Uvicorn 0.58 and Next.js 16.5.3, and
+  their indirect dependencies.
+
 ### Apps
 - Automatic WARP also tries WireGuard, after MASQUE over HTTP/3 and HTTP/2: some networks hold
   back MASQUE and let WireGuard through. The server names it tries include www.chess.com, which
   gets MASQUE over HTTP/2 on IPv6 through where others are cut.
+- Android: Psiphon ("Leave outside Iran") is built for phones with 16 KB memory pages, which
+  Android 15 devices can use and which refuse a library built only for 4 KB pages.
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
   stop answering WARP's shared addresses for minutes at a time: new sites did not open and the
   connection was turned off.

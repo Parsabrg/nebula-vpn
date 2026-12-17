@@ -1,5 +1,5 @@
-FROM node:24.23.0-alpine3.24 AS toolchain
-RUN npm install --global npm@11.18.0
+FROM node:24.24.0-alpine3.25 AS toolchain
+RUN npm install --global npm@11.21.3
 
 FROM toolchain AS dependencies
 WORKDIR /app
@@ -26,7 +26,7 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
-FROM node:24.23.0-alpine3.24 AS runner
+FROM node:24.24.0-alpine3.25 AS runner
 WORKDIR /app
 ENV HOSTNAME=0.0.0.0
 ENV NODE_ENV=production
