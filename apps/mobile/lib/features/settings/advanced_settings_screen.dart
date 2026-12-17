@@ -167,6 +167,7 @@ class AdvancedSettingsScreen extends ConsumerWidget {
         ),
         // Only where the engine can send it: elsewhere it refuses the config.
         if (decoySniPlatform) ...<Widget>[
+          const SizedBox(height: 12),
           NebulaRowGroup(
             children: <Widget>[
               NebulaSwitchRow(
