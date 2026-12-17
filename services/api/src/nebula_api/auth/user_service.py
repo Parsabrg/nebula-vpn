@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Protocol, cast
+from typing import Protocol
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, or_, select, tuple_, update
@@ -860,7 +860,7 @@ class UserAuthService:
         )
         if for_update:
             statement = statement.with_for_update()
-        return cast(User | None, await session.scalar(statement))
+        return await session.scalar(statement)
 
     async def _resolve_device(
         self,
