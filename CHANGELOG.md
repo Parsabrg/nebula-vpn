@@ -31,6 +31,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Changing a setting that changes how protocols are dialled forgets the protocols that failed
   the last test and lets protocols that failed recently be tried again; the ones that answered
   keep their results.
+- Android: after a password change, the sign-in screen fills in the new password. The app saved
+  it through a second path that, on a phone with two Google accounts, could store it in the
+  account the phone does not fill from. Saving is now left to autofill alone, which also asks
+  only when a password is new or changed instead of at every sign-in.
+- Android: a VPN that came up after the app was closed in the middle of connecting is stopped
+  when the app is opened again. The app showed "Off" while that VPN carried all traffic.
 - Android: Psiphon ("Leave outside Iran") is built for phones with 16 KB memory pages, which
   Android 15 devices can use and which refuse a library built only for 4 KB pages.
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
@@ -44,6 +50,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   it: during a connect the VPN still came up, and the reopened app said "Off" over it.
 - Android: the keyboard no longer closes after the first letter when a password the password
   manager filled in is cleared and typed again.
+- Android: the keyboard stays open while you type when the password manager's suggestion
+  box opens and closes, also with a phone's secure password keyboard. The apps build with
+  Flutter 3.52, which tells Android its text fields are text editors.
+- Changing the password saves it under the name you signed in with, a username or an email,
+  so the password manager updates that entry instead of adding a second one.
 - Changing the password in the app tells the password manager whose password it is. Without
   the account's name it had nothing to update.
 - Hysteria2 now follows the routing settings: websites that skip the VPN, Iranian sites going

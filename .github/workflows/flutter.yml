@@ -52,8 +52,8 @@ jobs:
       # (its tags stop at 3.44.0); the runner carries the Android SDK and JDK.
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
-          flutter-version: "3.50.1"
-          channel: stable
+          flutter-version: "3.52.0-0.1.pre"
+          channel: beta
       # `third_party/` is generated and gitignored, and pubspec_overrides.yaml
       # points at it, so `flutter pub get` cannot resolve until it exists --
       # which is why every run of this workflow failed at the first step and

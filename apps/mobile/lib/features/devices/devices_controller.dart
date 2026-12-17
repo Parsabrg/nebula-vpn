@@ -506,6 +506,16 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         return;
       }
       final ConnectionRecord? record = await _records.read();
+      if (record == null && ownVpn) {
+        // A connect the app was closed in the middle of: Android brought
+        // the tunnel up after the app was gone, before anything recorded
+        // what it runs on. Nothing can be shown or revoked for it, so it is
+        // stopped rather than left carrying traffic under "Off".
+        if (ref.mounted && !state.isConnected && !state.isSubmitting) {
+          await _stopLeftoverTunnel();
+        }
+        return;
+      }
       final int? proxyPort = record?.localProxyPort;
       final bool up = proxyPort != null
           ? await ref.read(loopbackPortProbeProvider)(proxyPort)
