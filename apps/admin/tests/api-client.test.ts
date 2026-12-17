@@ -49,7 +49,10 @@ afterEach(() => {
 
 describe("apiFetch", () => {
   it("sends a page whose session ended to sign-in", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => respond(401, {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respond(401, {})),
+    );
     const { apiFetch } = await import("@/lib/api/client");
 
     await expect(apiFetch("/v1/admin/vpn-servers/health")).rejects.toThrow(
@@ -58,7 +61,10 @@ describe("apiFetch", () => {
   });
 
   it("lets the session check see a signed-out answer", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => respond(401, {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respond(401, {})),
+    );
     const { apiFetch } = await import("@/lib/api/client");
     const { ApiError } = await import("@/lib/api/http-error");
 
