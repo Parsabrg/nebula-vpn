@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +14,7 @@ import '../../core/pairing/pairing_providers.dart';
 import '../../core/platform/password_saver.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/settings/locale_controller.dart';
+import '../../core/storage/storage_providers.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
@@ -96,9 +99,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     // had cancelled the save. A changed password was never offered.
     ref.listen<AuthState>(authNotifierProvider, (_, AuthState now) {
       if (_submitting && now is AuthAuthenticated) {
+        final String username = _identifierController.text.trim();
         PasswordSaver.accepted(
-          username: _identifierController.text.trim(),
+          username: username,
           password: _passwordController.text,
+        );
+        unawaited(
+          ref
+              .read(sharedPreferencesProvider)
+              .setString(PasswordSaver.usernameKey, username),
         );
       }
     });

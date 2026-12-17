@@ -17,6 +17,12 @@ import '../wireguard/native_tunnel_channel.dart';
 class PasswordSaver {
   const PasswordSaver._();
 
+  /// Preferences key: the name the password was last saved under (what was
+  /// typed at sign-in, a username or an email). Changing the password saves
+  /// under the same name, so the password manager updates that entry; under
+  /// another name it kept the old password and added a second entry.
+  static const String usernameKey = 'password_manager_username';
+
   static bool? _direct;
 
   @visibleForTesting

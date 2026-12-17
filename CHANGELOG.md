@@ -27,6 +27,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Android: the keyboard stays open while you type when the password manager's suggestion
   box opens and closes, also with a phone's secure password keyboard. The apps build with
   Flutter 3.52, which tells Android its text fields are text editors.
+- Changing the password saves it under the name you signed in with, a username or an email,
+  so the password manager updates that entry instead of adding a second one.
 - Changing the password in the app tells the password manager whose password it is. Without
   the account's name it had nothing to update.
 - Hysteria2 now follows the routing settings: websites that skip the VPN, Iranian sites going
