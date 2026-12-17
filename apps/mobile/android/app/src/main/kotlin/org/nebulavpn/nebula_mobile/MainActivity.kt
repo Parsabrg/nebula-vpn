@@ -18,10 +18,7 @@ import android.os.Bundle
 import android.os.PersistableBundle
 import android.view.View
 import android.view.WindowManager
-import android.view.autofill.AutofillManager
-import android.view.inputmethod.InputMethodManager
 import android.provider.Settings
-import androidx.core.view.ViewCompat
 import androidx.credentials.CreateCredentialResponse
 import androidx.credentials.CreatePasswordRequest
 import androidx.credentials.CredentialManager
@@ -30,7 +27,6 @@ import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.CreateCredentialNoCreateOptionException
 import androidx.credentials.exceptions.CreateCredentialProviderConfigurationException
-import androidx.core.view.WindowInsetsCompat
 import com.wireguard.android.backend.Backend
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
@@ -207,7 +203,6 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        getSystemService(AutofillManager::class.java)?.registerCallback(autofillEvents)
         // A recreated activity is handed its original intent again; only a
         // fresh launch can be a tap.
         if (savedInstanceState == null) {
@@ -223,79 +218,6 @@ class MainActivity : FlutterActivity() {
      * it, and the reopened app said "Off" over a running VPN.
      */
     override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
-
-    /** The password manager's popup is up (not its sheet, after which the
-     * keyboard stays away so it does not cover the button). */
-    private var autofillPopupUp = false
-
-    private val autofillEvents = object : AutofillManager.AutofillCallback() {
-        override fun onAutofillEvent(view: View, event: Int) = track(event)
-
-        override fun onAutofillEvent(view: View, virtualId: Int, event: Int) = track(event)
-
-        private fun track(event: Int) {
-            autofillPopupUp = event == EVENT_INPUT_SHOWN
-            // The focus can move before this event arrives: on some phones
-            // the window hears it lost focus first.
-            if (autofillPopupUp && !hasWindowFocus()) popupWhileAway = true
-        }
-    }
-
-    /** The keyboard was open when this window last lost focus. */
-    private var keyboardWasOpen = false
-
-    /** That popup was up while this window had no focus. */
-    private var popupWhileAway = false
-
-    /**
-     * Keeps the keyboard open when the password manager's popup closes.
-     *
-     * The popup (shown again when a filled field is emptied) takes the
-     * window's focus. Android hides the keyboard when focus comes back to a
-     * view that is not a text editor, and Flutter's view never says it is
-     * one: after the first letter the keyboard went away.
-     */
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) {
-            keyboardWasOpen = keyboardIsOpen()
-            popupWhileAway = autofillPopupUp
-        } else {
-            val reopen = keyboardWasOpen && popupWhileAway
-            keyboardWasOpen = false
-            popupWhileAway = false
-            if (reopen) reopenKeyboard()
-        }
-    }
-
-    private fun keyboardIsOpen(): Boolean =
-        ViewCompat.getRootWindowInsets(window.decorView)
-            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-
-    /** Android hides it a moment after focus is back (50 ms on a fast
-     * phone), and showing it any earlier is undone: wait for that. */
-    private fun reopenKeyboard(checksLeft: Int = 10) {
-        window.decorView.postDelayed({
-            val keyboard = getSystemService(InputMethodManager::class.java)
-            if (!hasWindowFocus() || !keyboard.isAcceptingText) return@postDelayed
-            if (!keyboardIsOpen()) {
-                currentFocus?.let { keyboard.showSoftInput(it, 0) }
-            } else if (checksLeft > 0) {
-                reopenKeyboard(checksLeft - 1)
-            }
-        }, 50)
-    }
-
-    override fun onStop() {
-        keyboardWasOpen = false
-        popupWhileAway = false
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        getSystemService(AutofillManager::class.java)?.unregisterCallback(autofillEvents)
-        super.onDestroy()
-    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
