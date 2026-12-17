@@ -4267,6 +4267,28 @@ void _adoptionTests() {
     expect(harness.xrayTunnel.disconnectCalls, 0);
   });
 
+  test(
+    'a VPN of its own with no record is stopped, not left under Off',
+    () async {
+      // Closed in the middle of a connect: Android brings the tunnel up after
+      // the app is gone, before anything records what it runs on. Reopened,
+      // the app showed Off over a tunnel that carried everything.
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      harness.tunnel.vpnOwner = VpnOwner.own;
+      harness.repository.servers = <AvailableServer>[_xrayOnlyServer];
+
+      await harness.container.read(devicesControllerProvider.notifier).load();
+
+      expect(
+        harness.container.read(devicesControllerProvider).isConnected,
+        isFalse,
+      );
+      expect(harness.xrayTunnel.disconnectCalls, 1);
+      expect(harness.tunnel.disconnectCalls, 1);
+    },
+  );
+
   test('a record without a VPN up is not a connection', () async {
     final harness = _harness(records: await recordedXray());
     addTearDown(harness.container.dispose);

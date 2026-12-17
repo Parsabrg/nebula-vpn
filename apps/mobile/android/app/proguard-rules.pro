@@ -6,3 +6,10 @@
 -keep class dev.amirzr.flutter_v2ray_client.v2ray.services.TProxyService {
     native <methods>;
 }
+
+# The credential manager finds its Google Play services provider by
+# reflection (androidx.credentials setup notes).
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+  *;
+}
