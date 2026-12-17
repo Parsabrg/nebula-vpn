@@ -21,6 +21,11 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
 
+const redirect = vi.fn((to: string) => {
+  throw new Error(`redirect ${to}`);
+});
+vi.mock("next/navigation", () => ({ redirect }));
+
 vi.mock("@/lib/api/config", () => ({
   apiBaseUrl: () => "http://api.internal:8000",
   adminOrigin: () => "https://panel.example.org",
@@ -43,6 +48,26 @@ afterEach(() => {
 });
 
 describe("apiFetch", () => {
+  it("sends a page whose session ended to sign-in", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => respond(401, {})));
+    const { apiFetch } = await import("@/lib/api/client");
+
+    await expect(apiFetch("/v1/admin/vpn-servers/health")).rejects.toThrow(
+      "redirect /login?reason=expired",
+    );
+  });
+
+  it("lets the session check see a signed-out answer", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => respond(401, {})));
+    const { apiFetch } = await import("@/lib/api/client");
+    const { ApiError } = await import("@/lib/api/http-error");
+
+    await expect(
+      apiFetch("/v1/admin/auth/session", { signInWhenSignedOut: false }),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
   it("hands the browser the token a refused mutation issued", async () => {
     vi.stubGlobal(
       "fetch",
