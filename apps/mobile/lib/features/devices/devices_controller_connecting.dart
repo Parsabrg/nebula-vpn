@@ -1172,7 +1172,17 @@ mixin _Connecting on _DevicesCore {
         // HTTP/3 is not kept waiting behind names when a network cuts
         // HTTP/2 itself; each further name gets one HTTP/2 try, through
         // Aether, which also looks for a gateway.
-        if (sniAuto &&
+        // WireGuard has no server name, so after it, the names left are
+        // tried over HTTP/2 all the same.
+        final bool namesApply =
+            sniAuto ||
+            (routes.isNotEmpty &&
+                routes.first == WarpRoute.aetherWireguard &&
+                ref
+                    .read(advancedSettingsControllerProvider)
+                    .warp
+                    .masqueSniAuto);
+        if (namesApply &&
             routes.length <= 1 &&
             namesLeft &&
             !_cancelled(attempt)) {

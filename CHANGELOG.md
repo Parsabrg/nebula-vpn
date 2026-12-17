@@ -31,6 +31,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Changing a setting that changes how protocols are dialled forgets the protocols that failed
   the last test and lets protocols that failed recently be tried again; the ones that answered
   keep their results.
+- Automatic WARP also tries WireGuard, after MASQUE over HTTP/3 and HTTP/2: some networks hold
+  back MASQUE and let WireGuard through. The server names it tries include www.chess.com, which
+  gets MASQUE over HTTP/2 on IPv6 through where others are cut.
 - Android: after a password change, the sign-in screen fills in the new password. The app saved
   it through a second path that, on a phone with two Google accounts, could store it in the
   account the phone does not fill from. Saving is now left to autofill alone, which also asks

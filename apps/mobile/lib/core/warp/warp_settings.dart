@@ -243,6 +243,8 @@ const List<String> masqueSniCandidates = <String>[
   'www.cloudflare.com',
   'claude.ai',
   'www.speedtest.net',
+  // Reported to pass MCI's firewall for MASQUE over HTTP/2 on IPv6.
+  'www.chess.com',
 ];
 
 /// Where the app carries Aether: Android, and the Windows and Linux
@@ -512,6 +514,10 @@ enum WarpRoute {
 
   /// Aether over TCP.
   aetherHttp2,
+
+  /// Aether's WireGuard (UDP), no MASQUE at all: reported to pass on
+  /// Irancell, where MASQUE is the one held back.
+  aetherWireguard,
 }
 
 /// [settings] as [route] runs it: the route's engine and carrier,
@@ -526,6 +532,9 @@ WarpSettings warpRouteSettings(WarpSettings settings, WarpRoute route) =>
       transport: route == WarpRoute.aetherHttp3
           ? WarpTransport.http3
           : WarpTransport.http2,
+      protocol: route == WarpRoute.aetherWireguard
+          ? WarpProtocol.wireguard
+          : WarpProtocol.masque,
       ipVersion: WarpIpVersion.both,
       masqueSni: settings.masqueSni,
       masqueSniAuto: settings.masqueSniAuto,
