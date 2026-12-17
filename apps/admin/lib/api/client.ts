@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies, headers as requestHeaders } from "next/headers";
+import { redirect } from "next/navigation";
 import { adminOrigin, apiBaseUrl } from "./config";
 import { forwardedClient } from "./forwarded-client";
 import { readCsrfToken } from "./csrf";
@@ -14,6 +15,13 @@ interface ApiRequestOptions {
   // JSON string and was refused (422).
   body?: object;
   searchParams?: Record<string, string | number | boolean | undefined>;
+  /**
+   * A GET refused as signed out goes to sign-in, as the protected layout
+   * does: a page renders alongside its layout, so an expired session reached
+   * the page's own request first and showed "could not be loaded". The
+   * session check itself passes false, to answer null.
+   */
+  signInWhenSignedOut?: boolean;
 }
 
 /**
@@ -122,6 +130,18 @@ export async function apiFetch<T>(
       detail = extractDetail(await response.json());
     } catch {
       // Non-JSON error body; fall through to the generic message.
+    }
+    if (
+      response.status === 401 &&
+      method === "GET" &&
+      options.signInWhenSignedOut !== false
+    ) {
+      const path = (await requestHeaders()).get("x-nebula-path");
+      redirect(
+        path
+          ? `/login?reason=expired&next=${encodeURIComponent(path)}`
+          : "/login?reason=expired",
+      );
     }
     if (response.status === 403 && detail === "step_up_required") {
       throw new StepUpRequiredError();

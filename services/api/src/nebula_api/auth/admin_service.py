@@ -5,7 +5,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Literal, cast
+from typing import Literal
 from urllib.parse import quote, urlencode, urlsplit
 from uuid import UUID, uuid4
 
@@ -1325,7 +1325,7 @@ class AdminAuthService:
         )
         if for_update:
             statement = statement.with_for_update()
-        return cast(AdminUser | None, await session.scalar(statement))
+        return await session.scalar(statement)
 
     async def _active_admin(
         self, session: AsyncSession, admin_id: UUID, *, for_update: bool
@@ -1336,7 +1336,7 @@ class AdminAuthService:
         )
         if for_update:
             statement = statement.with_for_update()
-        return cast(AdminUser | None, await session.scalar(statement))
+        return await session.scalar(statement)
 
     async def _active_credential(
         self, session: AsyncSession, admin_id: UUID, *, for_update: bool
@@ -1347,7 +1347,7 @@ class AdminAuthService:
         )
         if for_update:
             statement = statement.with_for_update()
-        return cast(AdminTotpCredential | None, await session.scalar(statement))
+        return await session.scalar(statement)
 
     def _now(self) -> datetime:
         value = self._clock()

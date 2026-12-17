@@ -89,7 +89,7 @@ jobs:
       - name: Set up Go (Hysteria2 is built from source)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
           cache: false
       - name: Vendor the patched flutter_v2ray_client
         working-directory: apps/mobile
@@ -147,6 +147,11 @@ jobs:
     steps:
       # actions/checkout v7.0.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # The windows-latest image no longer ships unzip, which
+      # flutter-action's setup script calls (as in windows.yml).
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip --no-progress -y
       # subosito/flutter-action v2.21.0
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
@@ -161,7 +166,7 @@ jobs:
       - name: Set up Go (Hysteria2 is built from source)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
           cache: false
       - name: Vendor the pinned Android tunnel dependency
         working-directory: apps/mobile
@@ -214,7 +219,7 @@ jobs:
       - name: Set up Go (Hysteria2 is built from source)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
           cache: false
       - name: Vendor the pinned Android tunnel dependency
         working-directory: apps/mobile
