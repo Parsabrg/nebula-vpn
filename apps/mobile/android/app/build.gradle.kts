@@ -204,6 +204,11 @@ dependencies {
     // wireguard.exe rather than reimplementing it there either.
     implementation("com.wireguard.android:tunnel:1.0.20260102")
 
+    // Saves or updates the password after a sign-in or password change
+    // (PasswordSaver); the play-services part serves Android 13 and older.
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+
     // Plain JVM tests of the native checks (GuardedInputsTest; review Q-07).
     testImplementation("junit:junit:4.13.2")
 }

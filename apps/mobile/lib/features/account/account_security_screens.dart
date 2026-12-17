@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +6,7 @@ import '../../core/account/account_repository.dart';
 import '../../core/auth/auth_notifier.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/error_copy.dart';
+import '../../core/platform/password_saver.dart';
 import '../../core/settings/locale_controller.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
@@ -100,6 +100,12 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    PasswordSaver.prepare();
+  }
+
+  @override
   void dispose() {
     _email.dispose();
     _current.dispose();
@@ -125,7 +131,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           );
       // The password manager offers to update the saved password; leaving
       // the screen any other way saves nothing.
-      TextInput.finishAutofillContext();
+      PasswordSaver.accepted(username: _email.text, password: _next.text);
       if (!mounted) {
         return;
       }

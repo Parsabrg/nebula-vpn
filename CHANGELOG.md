@@ -8,6 +8,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Android: after a sign-in or a password change, the app asks the password manager directly to
+  save the password or update the saved one. Google's autofill could take the form without ever
+  offering to save it.
+- Android: a VPN that came up after the app was closed in the middle of connecting is stopped
+  when the app is opened again. The app showed "Off" while that VPN carried all traffic.
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
   stop answering WARP's shared addresses for minutes at a time: new sites did not open and the
   connection was turned off.

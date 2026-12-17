@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +9,7 @@ import '../../core/free/free_mode.dart';
 import '../../core/network/error_copy.dart';
 import '../../core/pairing/pairing.dart';
 import '../../core/pairing/pairing_providers.dart';
+import '../../core/platform/password_saver.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/settings/locale_controller.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
@@ -30,6 +30,13 @@ class SignInScreen extends ConsumerStatefulWidget {
 class _SignInScreenState extends ConsumerState<SignInScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _identifierController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    PasswordSaver.prepare();
+  }
+
   final TextEditingController _passwordController = TextEditingController();
 
   bool _submitting = false;
@@ -89,7 +96,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     // had cancelled the save. A changed password was never offered.
     ref.listen<AuthState>(authNotifierProvider, (_, AuthState now) {
       if (_submitting && now is AuthAuthenticated) {
-        TextInput.finishAutofillContext();
+        PasswordSaver.accepted(
+          username: _identifierController.text.trim(),
+          password: _passwordController.text,
+        );
       }
     });
 
