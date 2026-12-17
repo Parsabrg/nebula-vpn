@@ -235,11 +235,17 @@ class MainActivity : FlutterActivity() {
 
         private fun track(event: Int) {
             autofillPopupUp = event == EVENT_INPUT_SHOWN
+            // The focus can move before this event arrives: on some phones
+            // the window hears it lost focus first.
+            if (autofillPopupUp && !hasWindowFocus()) popupWhileAway = true
         }
     }
 
-    /** The keyboard was open when that popup took this window's focus. */
+    /** The keyboard was open when this window last lost focus. */
     private var keyboardWasOpen = false
+
+    /** That popup was up while this window had no focus. */
+    private var popupWhileAway = false
 
     /**
      * Keeps the keyboard open when the password manager's popup closes.
@@ -252,10 +258,13 @@ class MainActivity : FlutterActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
-            keyboardWasOpen = autofillPopupUp && keyboardIsOpen()
-        } else if (keyboardWasOpen) {
+            keyboardWasOpen = keyboardIsOpen()
+            popupWhileAway = autofillPopupUp
+        } else {
+            val reopen = keyboardWasOpen && popupWhileAway
             keyboardWasOpen = false
-            reopenKeyboard()
+            popupWhileAway = false
+            if (reopen) reopenKeyboard()
         }
     }
 
@@ -279,6 +288,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onStop() {
         keyboardWasOpen = false
+        popupWhileAway = false
         super.onStop()
     }
 
