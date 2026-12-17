@@ -38,7 +38,7 @@ jobs:
       # astral-sh/setup-uv v10.3.3
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: "0.13.5"
+          version: "0.13.17"
       - name: Hashed locks match pyproject.toml
         run: |
           make locks
@@ -48,10 +48,10 @@ jobs:
     # GitHub-hosted: the repository is public, so these are free, and no job
     # ever runs on the project's own servers.
     runs-on: ubuntu-latest
-    container: python:3.14.8-slim-trixie
+    container: python:3.14.11-slim-trixie
     services:
       postgres:
-        image: postgres:17.11
+        image: postgres:17.12
         env:
           POSTGRES_DB: nebula
           POSTGRES_USER: postgres
@@ -62,7 +62,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       redis:
-        image: redis:8.10.2-alpine3.23
+        image: redis:8.12.2-alpine3.23
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s

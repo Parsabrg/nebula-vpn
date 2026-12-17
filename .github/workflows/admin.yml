@@ -24,7 +24,7 @@ jobs:
       # actions/checkout v7.0.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Activate pinned npm
-        run: npm install --global npm@11.18.0 && npm --version
+        run: npm install --global npm@11.21.3 && npm --version
       - name: Install locked dependencies
         working-directory: apps/admin
         run: npm ci

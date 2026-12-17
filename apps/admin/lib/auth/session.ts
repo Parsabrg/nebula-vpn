@@ -15,6 +15,7 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   try {
     const body = await apiFetch<AdminSessionResponseBody>(
       "/v1/admin/auth/session",
+      { signInWhenSignedOut: false },
     );
     return { adminId: body.admin_id, role: body.role, stepUp: body.step_up };
   } catch (error) {

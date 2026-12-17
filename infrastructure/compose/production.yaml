@@ -41,7 +41,7 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: postgres:17.11
+    image: postgres:17.12
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set}
       POSTGRES_USER: ${POSTGRES_SUPERUSER:?POSTGRES_SUPERUSER must be set}
@@ -69,7 +69,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:8.10.2-alpine3.23
+    image: redis:8.12.2-alpine3.23
     # The password reaches redis-server through a config file, not its
     # command line, which any process on the host can read with ps (audit
     # AUD-020); redis-cli takes it from REDISCLI_AUTH.
