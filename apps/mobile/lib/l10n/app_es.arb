@@ -323,6 +323,7 @@
   "decoyHopsInvalid": "Usa auto o un número del 1 al 255",
   "decoyOnExplain": "Antes de cada conexión sale un handshake falso y breve con el nombre de este sitio, que caduca por el camino antes de llegar al servidor. La inspección que juzga una conexión por su primer handshake la deja pasar. Solo conexiones TLS que abre la propia app: no a través de un relé ni de WARP. Si no ayuda, prueba un número fijo de saltos, como 8.",
   "decoyOffExplain": "Pruébalo cuando la conexión se atasca en una red que bloquea por nombre de servidor. Sustituye a dividir el handshake.",
+  "decoyOldKernel": "El kernel de este dispositivo es {kernel}, anterior a 4.19: puede que el señuelo no funcione en él.",
   "sectionLogging": "Registro",
   "logLevel": "Nivel de registro",
   "logOff": "Desactivado",

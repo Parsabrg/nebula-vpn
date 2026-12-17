@@ -323,6 +323,7 @@
   "decoyHopsInvalid": "Gebruik auto, of een getal van 1 tot 255",
   "decoyOnExplain": "Voor elke verbinding gaat er een korte nep-handshake met de naam van deze site uit, die onderweg verloopt voordat hij de server bereikt. Inspectie die een verbinding op haar eerste handshake beoordeelt, laat haar door. Alleen TLS-verbindingen die de app zelf opent: niet via een relay of WARP. Helpt het niet, probeer dan een vast aantal hops, zoals 8.",
   "decoyOffExplain": "Probeer dit als verbinden blijft hangen op een netwerk dat op servernaam blokkeert. Vervangt het splitsen van de handshake.",
+  "decoyOldKernel": "De kernel van dit apparaat is {kernel}, ouder dan 4.19: het lokaas werkt er mogelijk niet op.",
   "sectionLogging": "Logboek",
   "logLevel": "Logniveau",
   "logOff": "Uit",

@@ -323,6 +323,7 @@
   "decoyHopsInvalid": "Indiquez auto, ou un nombre de 1 à 255",
   "decoyOnExplain": "Avant chaque connexion, un faux handshake court portant le nom de ce site part et expire en chemin, avant d’atteindre le serveur. Une inspection qui juge une connexion sur son premier handshake la laisse passer. Uniquement les connexions TLS que l’app ouvre elle-même : pas via un relais ni WARP. Si cela n’aide pas, essayez un nombre fixe de sauts, par exemple 8.",
   "decoyOffExplain": "À essayer quand la connexion bloque sur un réseau qui filtre par nom de serveur. Remplace le handshake fragmenté.",
+  "decoyOldKernel": "Le noyau de cet appareil est {kernel}, antérieur à 4.19 : le leurre risque de ne pas y fonctionner.",
   "sectionLogging": "Journalisation",
   "logLevel": "Niveau de journal",
   "logOff": "Désactivé",

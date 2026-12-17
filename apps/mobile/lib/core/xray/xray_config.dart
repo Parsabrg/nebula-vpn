@@ -1273,6 +1273,21 @@ bool get decoySniPlatform =>
     defaultTargetPlatform == TargetPlatform.android ||
     defaultTargetPlatform == TargetPlatform.linux;
 
+/// The kernel release in [osVersion] (Dart's `Platform.operatingSystemVersion`,
+/// "Linux 4.14.190-perf #1 ...") when it is older than 4.19, else null. The
+/// decoy reads 4.19's retransmission counters (`tcpi_bytes_retrans`) to tell
+/// whether it died before the server; an older kernel may still send it, but
+/// that is not known to work.
+String? kernelTooOldForDecoy(String osVersion) {
+  final RegExpMatch? m = RegExp(r'(\d+)\.(\d+)[^\s]*').firstMatch(osVersion);
+  if (m == null) {
+    return null;
+  }
+  final int major = int.parse(m[1]!);
+  final int minor = int.parse(m[2]!);
+  return major < 4 || (major == 4 && minor < 19) ? m[0] : null;
+}
+
 /// Whether the decoy hello goes ahead of this connection's own: switched on,
 /// on a platform that can send it, for a TLS handshake the app's dial opens
 /// itself. Not for REALITY (its name is an allowed site's already) or no

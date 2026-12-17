@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,7 +11,8 @@ import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
-import '../../core/xray/xray_config.dart' show decoySniPlatform;
+import '../../core/xray/xray_config.dart'
+    show decoySniPlatform, kernelTooOldForDecoy;
 import '../../l10n/app_localizations.dart';
 
 /// The knobs that change what the tunnel core is told to do.
@@ -200,6 +203,9 @@ class AdvancedSettingsScreen extends ConsumerWidget {
                 ? text.decoyOnExplain
                 : text.decoyOffExplain,
           ),
+          if (kernelTooOldForDecoy(Platform.operatingSystemVersion)
+              case final String kernel)
+            note(text.decoyOldKernel(kernel)),
         ],
         // Logging moved to the Connection log, beside what it records.
         const SizedBox(height: 8),

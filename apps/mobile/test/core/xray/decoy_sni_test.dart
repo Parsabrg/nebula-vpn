@@ -178,6 +178,20 @@ void main() {
     }
   });
 
+  test('a kernel older than 4.19 is named, a newer one is not', () {
+    expect(
+      kernelTooOldForDecoy('Linux 4.14.190-perf+ #1 SMP PREEMPT'),
+      '4.14.190-perf+',
+    );
+    expect(kernelTooOldForDecoy('Linux 3.18.71 #1'), '3.18.71');
+    expect(kernelTooOldForDecoy('Linux 4.19.157-perf #1 SMP'), isNull);
+    expect(
+      kernelTooOldForDecoy('Linux 6.12.69-android16-6-g5fd39602326e #1'),
+      isNull,
+    );
+    expect(kernelTooOldForDecoy('unknown'), isNull);
+  });
+
   test('hops: auto, 1..255, in any digits', () {
     expect(parseDecoyHops('auto'), DecoySniSettings.autoHops);
     expect(parseDecoyHops(' '), DecoySniSettings.autoHops);

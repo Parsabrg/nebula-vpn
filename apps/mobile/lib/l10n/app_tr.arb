@@ -323,6 +323,7 @@
   "decoyHopsInvalid": "auto ya da 1 ile 255 arasında bir sayı girin",
   "decoyOnExplain": "Her bağlantıdan önce bu sitenin adını taşıyan kısa, sahte bir el sıkışma gönderilir ve sunucuya ulaşmadan yolda sona erer. Bir bağlantıyı ilk el sıkışmasına göre değerlendiren denetim onu geçirir. Yalnızca uygulamanın kendisinin açtığı TLS bağlantıları: aktarıcı veya WARP üzerinden değil. İşe yaramazsa sabit bir atlama sayısı deneyin, örneğin 8.",
   "decoyOffExplain": "Sunucu adına göre engelleyen bir ağda bağlanma takılıyorsa bunu deneyin. El sıkışmayı bölmenin yerini alır.",
+  "decoyOldKernel": "Bu cihazın çekirdeği {kernel}, 4.19'dan eski: yem bu cihazda çalışmayabilir.",
   "sectionLogging": "Günlük kaydı",
   "logLevel": "Günlük düzeyi",
   "logOff": "Kapalı",

@@ -432,6 +432,8 @@
   "@decoyOnExplain": {"description": "Note under the decoy switch while it is on."},
   "decoyOffExplain": "Try this when connecting stalls on a network that blocks by server name. It replaces splitting the handshake.",
   "@decoyOffExplain": {"description": "Note under the decoy switch while it is off."},
+  "decoyOldKernel": "This device's kernel is {kernel}, older than 4.19: the decoy may not work on it.",
+  "@decoyOldKernel": {"description": "Note under the decoy switch on a device whose Linux kernel is older than 4.19.", "placeholders": {"kernel": {"type": "String", "example": "4.14.190"}}},
   "sectionLogging": "Logging",
   "logLevel": "Log level",
   "@logLevel": {"description": "Screen-reader label for the control. Never drawn."},
