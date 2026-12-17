@@ -9,6 +9,7 @@ import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
+import '../../core/xray/xray_config.dart' show decoySniPlatform;
 import '../../l10n/app_localizations.dart';
 
 /// The knobs that change what the tunnel core is told to do.
@@ -161,6 +162,45 @@ class AdvancedSettingsScreen extends ConsumerWidget {
               ? text.fragmentOnExplain
               : text.fragmentOffExplain,
         ),
+        // Only where the engine can send it: elsewhere it refuses the config.
+        if (decoySniPlatform) ...<Widget>[
+          NebulaRowGroup(
+            children: <Widget>[
+              NebulaSwitchRow(
+                title: text.decoySni,
+                subtitle: settings.decoySni.enabled
+                    ? settings.decoySni.site
+                    : text.off,
+                value: settings.decoySni.enabled,
+                onChanged: (bool enabled) =>
+                    controller.setDecoySniEnabled(enabled: enabled),
+              ),
+            ],
+          ),
+          if (settings.decoySni.enabled) ...<Widget>[
+            const SizedBox(height: 12),
+            _RangeField(
+              label: text.decoySite,
+              value: settings.decoySni.site,
+              invalidText: text.decoySiteInvalid,
+              keyboardType: TextInputType.url,
+              onSubmitted: controller.setDecoySite,
+            ),
+            _RangeField(
+              label: text.decoyHops,
+              value: settings.decoySni.hops == DecoySniSettings.autoHops
+                  ? 'auto'
+                  : '${settings.decoySni.hops}',
+              invalidText: text.decoyHopsInvalid,
+              onSubmitted: controller.setDecoyHops,
+            ),
+          ],
+          note(
+            settings.decoySni.enabled
+                ? text.decoyOnExplain
+                : text.decoyOffExplain,
+          ),
+        ],
         // Logging moved to the Connection log, beside what it records.
         const SizedBox(height: 8),
       ],
@@ -288,7 +328,8 @@ class _ConcurrencyRow extends StatelessWidget {
   }
 }
 
-/// One of the two fragment ranges, typed rather than chosen.
+/// A typed value: one of the two fragment ranges, or the decoy's site or
+/// hops.
 ///
 /// What works varies by network and changes over time, so a fixed set of
 /// presets would go stale. Validated on submit and refused rather than stored
@@ -300,11 +341,17 @@ class _RangeField extends StatefulWidget {
     required this.label,
     required this.value,
     required this.onSubmitted,
+    this.invalidText,
+    this.keyboardType = TextInputType.text,
   });
 
   final String label;
   final String value;
   final Future<bool> Function(String) onSubmitted;
+
+  /// Shown when a value is refused; the fragment range's message by default.
+  final String? invalidText;
+  final TextInputType keyboardType;
 
   @override
   State<_RangeField> createState() => _RangeFieldState();
@@ -330,7 +377,9 @@ class _RangeFieldState extends State<_RangeField> {
     setState(() {
       // Put back what was actually kept, so the box never shows a value the
       // tunnel is not using.
-      _error = accepted ? null : AppText.of(context).rangeInvalid;
+      _error = accepted
+          ? null
+          : widget.invalidText ?? AppText.of(context).rangeInvalid;
       if (!accepted) {
         _field.text = widget.value;
       }
@@ -345,7 +394,7 @@ class _RangeFieldState extends State<_RangeField> {
         // Not a credential: no password manager offering one here.
         autofillHints: null,
         controller: _field,
-        keyboardType: TextInputType.text,
+        keyboardType: widget.keyboardType,
         decoration: InputDecoration(
           isDense: true,
           labelText: widget.label,

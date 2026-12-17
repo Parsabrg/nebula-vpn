@@ -894,6 +894,7 @@ List<String> traitLabels(AppText text, ConnectionTraits traits) => <String>[
   if (traits.bypassSites > 0) text.traitSitesSkip(traits.bypassSites),
   if (traits.bypassApps > 0) text.splitTunnelingCount(traits.bypassApps),
   if (traits.on.contains(ConnectionTrait.fragment)) text.traitSplitHandshake,
+  if (traits.on.contains(ConnectionTrait.decoySni)) text.traitDecoySite,
   if (traits.on.contains(ConnectionTrait.mux)) text.traitMux,
   if (traits.on.contains(ConnectionTrait.adBlock)) text.traitAdBlock,
 ];

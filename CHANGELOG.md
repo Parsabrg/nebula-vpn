@@ -8,6 +8,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Android and Linux: Advanced settings > "Show the filter an allowed site". Before each connection
+  a short fake TLS handshake naming an allowed site goes out and expires on the way, before the
+  server; a filter that judges a connection by its first handshake lets it through. No root. Off
+  by default; for TLS connections the app opens itself (not through a relay or WARP), and not
+  together with splitting the handshake. The site and the decoy's hop count (auto, or 1-255) are
+  settings. Both platforms' engine is now Xray v26.11.9 with this one addition.
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
   stop answering WARP's shared addresses for minutes at a time: new sites did not open and the
   connection was turned off.

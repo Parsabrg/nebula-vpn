@@ -57,10 +57,13 @@ ANDROID_ABIS = {
 
 # The Xray engine itself. The plugin ships one (26.6.1 with 3.4.1); this is
 # the release the desktop runtimes pin, for its newer TLS options (the fragment
-# lists, Encrypted Client Hello lookups), from 2dust's AndroidLibXrayLite.
+# lists, Encrypted Client Hello lookups), plus the decoy hello (sockopt
+# dialMode "Decoy222"): 2dust's AndroidLibXrayLite v26.11.9 built unchanged
+# from Parsabrg/AndroidLibXrayLite, with xray-core replaced by
+# Parsabrg/Xray-core v26.11.9-nebula.1 (v26.11.9 plus that one feature).
 XRAY_AAR = (
-    "https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.11.9/libv2ray.aar",
-    "cdfef146218233a31a8b52c8b1016557730d3b63fc121d4c84cacea50e669155",
+    "https://github.com/Parsabrg/AndroidLibXrayLite/releases/download/v26.11.9-nebula.1/libv2ray.aar",
+    "db66b3082848a949970ec7deaefe4bad86d96f40908f714bc4b1b36718a53324",
 )
 
 # hev-socks5-tunnel, the bridge from the VPN interface to the engine's local

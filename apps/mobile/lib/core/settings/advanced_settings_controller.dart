@@ -56,10 +56,52 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
     return _write(state.copyWith(logLevel: level));
   }
 
+  /// Turning it on turns the decoy off: the decoy needs the greeting whole.
   Future<void> setFragmentEnabled({required bool enabled}) {
     return _write(
-      state.copyWith(fragment: state.fragment.copyWith(enabled: enabled)),
+      state.copyWith(
+        fragment: state.fragment.copyWith(enabled: enabled),
+        decoySni: enabled
+            ? state.decoySni.copyWith(enabled: false)
+            : state.decoySni,
+      ),
     );
+  }
+
+  /// Turning it on turns splitting the handshake off, as above.
+  Future<void> setDecoySniEnabled({required bool enabled}) {
+    return _write(
+      state.copyWith(
+        decoySni: state.decoySni.copyWith(enabled: enabled),
+        fragment: enabled
+            ? state.fragment.copyWith(enabled: false)
+            : state.fragment,
+      ),
+    );
+  }
+
+  /// Rejected rather than stored when it is not a site name the core takes.
+  Future<bool> setDecoySite(String site) async {
+    final String? normalized = normalizeDecoySite(site);
+    if (normalized == null) {
+      return false;
+    }
+    await _write(
+      state.copyWith(decoySni: state.decoySni.copyWith(site: normalized)),
+    );
+    return true;
+  }
+
+  /// "auto" or 1..255; anything else is refused.
+  Future<bool> setDecoyHops(String hops) async {
+    final int? parsed = parseDecoyHops(hops);
+    if (parsed == null) {
+      return false;
+    }
+    await _write(
+      state.copyWith(decoySni: state.decoySni.copyWith(hops: parsed)),
+    );
+    return true;
   }
 
   Future<void> setFragmentPackets(String packets) {
