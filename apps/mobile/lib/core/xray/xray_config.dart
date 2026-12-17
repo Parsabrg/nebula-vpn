@@ -31,7 +31,11 @@ String renderXrayDelayProbeConfigJson(
     // Read by the Android plugin: Hysteria2 and tun2socks log verbosely too.
     if (kDebugLogs) 'nebulaDebugLogs': true,
     'outbounds': <Map<String, dynamic>>[
-      _withFragment(_withMux(_vlessOutbound(result), settings), settings),
+      _withDecoySni(
+        _withFragment(_withMux(_vlessOutbound(result), settings), settings),
+        result,
+        settings,
+      ),
       if (settings.fragment.enabled) fragmentOutbound(settings.fragment),
     ],
   });
@@ -259,8 +263,12 @@ String renderXrayClientConfigJson(
         )
       else
         _withWarpEntry(
-          _withFragment(
-            _withMux(_withDeadPeerTimeout(_vlessOutbound(result)), settings),
+          _withDecoySni(
+            _withFragment(
+              _withMux(_withDeadPeerTimeout(_vlessOutbound(result)), settings),
+              settings,
+            ),
+            result,
             settings,
           ),
           result,
@@ -1079,6 +1087,9 @@ enum ConnectionTrait {
   /// The TLS hello is written in pieces.
   fragment,
 
+  /// A decoy hello naming an allowed site goes ahead of the real one.
+  decoySni,
+
   /// TCP connections share one connection to the server.
   mux,
 
@@ -1107,6 +1118,7 @@ Set<ConnectionTrait> connectionTraits(
     // WARP carries the hello in place of the fragment hop.
     if (settings.fragment.enabled && !warpMode && !hysteria && !throughWarp)
       ConnectionTrait.fragment,
+    if (decoySniApplies(result, settings)) ConnectionTrait.decoySni,
     if (settings.muxEnabled &&
         !warpMode &&
         !hysteria &&
@@ -1252,6 +1264,110 @@ Map<String, dynamic> _withFragment(
 }
 
 const String _fragmentTag = 'fragment';
+
+/// Whether this build's engine can send the decoy hello: it needs the
+/// kernel to resend a socket's queued bytes from pages it can still change,
+/// which Linux and Android allow without root. Not Windows or macOS, where
+/// the engine refuses the whole config.
+bool get decoySniPlatform =>
+    defaultTargetPlatform == TargetPlatform.android ||
+    defaultTargetPlatform == TargetPlatform.linux;
+
+/// The kernel release in [osVersion] (Dart's `Platform.operatingSystemVersion`,
+/// "Linux 4.14.190-perf #1 ...") when it is older than 4.19, else null. The
+/// decoy reads 4.19's retransmission counters (`tcpi_bytes_retrans`) to tell
+/// whether it died before the server; an older kernel may still send it, but
+/// that is not known to work.
+String? kernelTooOldForDecoy(String osVersion) {
+  final RegExpMatch? m = RegExp(r'(\d+)\.(\d+)[^\s]*').firstMatch(osVersion);
+  if (m == null) {
+    return null;
+  }
+  final int major = int.parse(m[1]!);
+  final int minor = int.parse(m[2]!);
+  return major < 4 || (major == 4 && minor < 19) ? m[0] : null;
+}
+
+/// The settings that change how a protocol is dialled, as one value: when it
+/// changes, earlier test results and recent failures say nothing about the
+/// dial a connect would make now. An automatic decoy site is the app's own
+/// choice, made by the test itself, so it is left out.
+Object dialSettingsKey(AdvancedSettings s) => (
+  s.muxEnabled,
+  s.muxConcurrency,
+  s.fragment,
+  s.decoySni.enabled,
+  s.decoySni.hops,
+  s.decoySni.auto,
+  s.decoySni.auto ? null : s.decoySni.site,
+  s.cleanIp,
+  s.cleanIpHost,
+  s.warp.throughWarp,
+);
+
+/// Whether the decoy hello goes ahead of this connection's own: switched on,
+/// on a platform that can send it, for a TLS handshake the app's dial opens
+/// itself. Not for REALITY (its name is an allowed site's already) or no
+/// encryption (no hello to precede), not on Hysteria2 or WARP (no TCP hello
+/// of the server's), not through a relay (the decoy would die before the
+/// relay, inside the filtered network, and the relay's own leg carries no
+/// decoy), not through WARP's entry or with the hello split (the dial is
+/// another outbound's, and the decoy needs the hello whole), and not with
+/// a link's own TCP mask (it rewrites the first write).
+bool decoySniApplies(XrayClientResult result, AdvancedSettings settings) =>
+    settings.decoySni.enabled &&
+    decoySniPlatform &&
+    !settings.fragment.enabled &&
+    result.transportSecurity == 'tls' &&
+    result.transport != 'hysteria' &&
+    result.transport != kWarpTransport &&
+    !result.relayed &&
+    !reachesServerThroughWarp(result, settings) &&
+    !_hasOwnTcpMask(result);
+
+bool _hasOwnTcpMask(XrayClientResult result) {
+  final String? mask = result.finalMask;
+  if (mask == null) {
+    return false;
+  }
+  return switch (jsonDecode(mask)) {
+    {'tcp': final List<dynamic> tcp} => tcp.isNotEmpty,
+    _ => false,
+  };
+}
+
+/// The core's `dialMode` for the decoy: measured hops ("auto") or a fixed
+/// count, then the site.
+String decoySniDialMode(DecoySniSettings decoy) {
+  final String hops = decoy.hops == DecoySniSettings.autoHops
+      ? 'auto'
+      : '${decoy.hops}';
+  return 'Decoy222.$hops.${decoy.site}';
+}
+
+/// Sends a decoy hello naming an allowed site ahead of the real one, on the
+/// socket the outbound dials itself (see [decoySniApplies]). The decoy dies
+/// before the server; the kernel's resend carries the real hello.
+///
+/// Untouched when off, so a default install generates byte for byte the
+/// config it generated before this setting existed.
+Map<String, dynamic> _withDecoySni(
+  Map<String, dynamic> outbound,
+  XrayClientResult result,
+  AdvancedSettings settings,
+) {
+  if (!decoySniApplies(result, settings)) {
+    return outbound;
+  }
+  final Map<String, dynamic> streamSettings = <String, dynamic>{
+    ...?(outbound['streamSettings'] as Map<String, dynamic>?),
+  };
+  streamSettings['sockopt'] = <String, dynamic>{
+    ...?(streamSettings['sockopt'] as Map<String, dynamic>?),
+    'dialMode': decoySniDialMode(settings.decoySni),
+  };
+  return <String, dynamic>{...outbound, 'streamSettings': streamSettings};
+}
 
 /// How long data sent to the server may go unacknowledged before Xray drops
 /// the connection and dials a fresh one (TCP_USER_TIMEOUT; TCP only, so

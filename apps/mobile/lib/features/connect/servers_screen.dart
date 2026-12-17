@@ -9,6 +9,8 @@ import '../../core/network/dns_tunnel_engine.dart';
 import '../../core/servers/server_latency.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
+import '../../core/settings/advanced_settings_controller.dart';
+import '../../core/storage/advanced_settings_store.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
@@ -19,6 +21,7 @@ import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../core/widgets/nebula/nebula_surface.dart';
+import '../../core/xray/xray_config.dart' show decoySniApplies, dialSettingsKey;
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../devices/devices_state.dart';
@@ -63,6 +66,37 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
   bool? _dnsTunnelOpen;
   bool _refreshing = false;
   String _query = '';
+
+  /// While the decoy is on, whether it goes ahead of each protocol of the
+  /// open server: true or false by profile code, worked out from the
+  /// credential on the phone the way a connect renders it. A protocol
+  /// without one yet is left unmarked.
+  Map<String, bool> _decoyMarks = const <String, bool>{};
+  Object? _decoyMarksFor;
+
+  void _loadDecoyMarks(AvailableServer server, AdvancedSettings settings) {
+    final Object key = (server.code, dialSettingsKey(settings));
+    if (key == _decoyMarksFor) {
+      return;
+    }
+    _decoyMarksFor = key;
+    unawaited(() async {
+      final Map<String, bool> marks = <String, bool>{};
+      for (final AvailableProfile profile in server.profiles) {
+        final XrayClientResult? credential = await ref
+            .read(xrayCredentialStoreProvider)
+            .read(serverCode: server.code, profileCode: profile.code);
+        if (credential != null) {
+          marks[profile.code] = decoySniApplies(credential, settings);
+        } else if (profile.requiresUdp) {
+          marks[profile.code] = false;
+        }
+      }
+      if (mounted && _decoyMarksFor == key) {
+        setState(() => _decoyMarks = marks);
+      }
+    }());
+  }
 
   /// Fetches every subscription again, now, and reloads the list -- here,
   /// where their servers are picked, not only under Your links.
@@ -137,6 +171,13 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     final bool advancedOpen =
         _advancedOpen ??
         (profileCode != null && profileCode != automaticProfileCode);
+    final AdvancedSettings advanced = ref.watch(
+      advancedSettingsControllerProvider,
+    );
+    final bool decoyOn = advanced.decoySni.enabled;
+    if (decoyOn && advancedOpen && server != null) {
+      _loadDecoyMarks(server, advanced);
+    }
 
     final bool pinging =
         server != null &&
@@ -407,6 +448,13 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                           state.delaysFor(server.code)[profile.code],
                         ),
                         delay: state.delaysFor(server.code)[profile.code],
+                        mark: !decoyOn
+                            ? null
+                            : switch (_decoyMarks[profile.code]) {
+                                true => text.traitDecoySite,
+                                false => text.decoyNotApplied,
+                                null => null,
+                              },
                         selected: profile.code == profileCode,
                         onTap: () =>
                             setState(() => _profileCode = profile.code),
@@ -708,11 +756,15 @@ class _ProtocolRow extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.delay,
+    this.mark,
   });
 
   final String code;
   final String title;
   final String? subtitle;
+
+  /// Whether the decoy goes ahead of this protocol, while it is on.
+  final String? mark;
 
   /// The last test, for the dot's colour.
   final ProtocolDelay? delay;
@@ -728,7 +780,12 @@ class _ProtocolRow extends StatelessWidget {
     // off a phone's edge.
     return NebulaRow(
       title: title,
-      subtitle: subtitle,
+      subtitle: switch ((subtitle, mark)) {
+        (final String s, final String m) => '$s · $m',
+        (final String s, null) => s,
+        (null, final String m) => m,
+        (null, null) => null,
+      },
       selected: selected,
       onTap: onTap,
       trailing: Row(

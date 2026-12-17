@@ -524,6 +524,99 @@ void main() {
       return notifier;
     }
 
+    test(
+      'finds a decoy site that gets through, then measures with it',
+      () async {
+        // The filter here lets nothing naming www.google.com through.
+        {
+          final harness = _harness();
+          addTearDown(harness.container.dispose);
+          final DevicesController notifier = await selectMixed(harness);
+          await harness.container
+              .read(advancedSettingsControllerProvider.notifier)
+              .setDecoySniEnabled(enabled: true);
+          final List<String> tried = <String>[];
+          harness.xrayTunnel.delayFor = (String config) {
+            final String? mode = RegExp(r'Decoy222\.auto\.([a-z.]+)')
+                .firstMatch(config)
+                ?.group(1);
+            if (mode != null) {
+              tried.add(mode);
+            }
+            return mode == 'www.google.com' ? -1 : 80;
+          };
+
+          await notifier.pingProtocols(_deviceId, measureSpeed: false);
+
+          final AdvancedSettings after = harness.container.read(
+            advancedSettingsControllerProvider,
+          );
+          expect(after.decoySni.site, decoySiteCandidates[1]);
+          expect(after.decoySni.auto, isTrue);
+          // The current site first; only after it failed, the next one,
+          // and no further once one answers.
+          expect(tried.first, decoySiteCandidates[0]);
+          expect(tried, contains(decoySiteCandidates[1]));
+          expect(tried, isNot(contains(decoySiteCandidates[2])));
+          expect(
+            harness.container
+                .read(devicesControllerProvider)
+                .protocolDelays['vless-ws-tls']
+                ?.milliseconds,
+            80,
+          );
+        }
+      },
+    );
+
+    test(
+      'a changed dial forgets failures and the hold-back, keeps answers',
+      () async {
+        final harness = _harness();
+        addTearDown(harness.container.dispose);
+        final DevicesController notifier = await selectMixed(harness);
+        harness.xrayTunnel.delayFor = (String _) => -1;
+        await notifier.pingProtocols(_deviceId, measureSpeed: false);
+        await harness.container
+            .read(protocolHistoryStoreProvider)
+            .record('ams-9', 'vless-ws-tls', ProtocolOutcome.failure);
+        expect(
+          harness.container.read(devicesControllerProvider).delaysFor('ams-9'),
+          isNotEmpty,
+        );
+
+        await harness.container
+            .read(advancedSettingsControllerProvider.notifier)
+            .setDecoySniEnabled(enabled: true);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          harness.container.read(devicesControllerProvider).delaysFor('ams-9'),
+          isEmpty,
+        );
+        final ProtocolHistory? history = harness.container
+            .read(protocolHistoryStoreProvider)
+            .forServer('ams-9')['vless-ws-tls'];
+        expect(history?.failures, 1);
+        expect(history?.lastFailureAt, isNull);
+
+        // What answered is kept, so an Automatic connect need not re-test.
+        harness.xrayTunnel.delayFor = (String _) => 80;
+        await notifier.pingProtocols(_deviceId, measureSpeed: false);
+        await harness.container
+            .read(advancedSettingsControllerProvider.notifier)
+            .setDecoySniEnabled(enabled: false);
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          harness.container
+              .read(devicesControllerProvider)
+              .delaysFor('ams-9')['vless-ws-tls']
+              ?.milliseconds,
+          80,
+        );
+      },
+    );
+
     test('reads the server list again before testing', () async {
       // A route the server changed after launch is tested as it is now.
       final harness = _harness();
@@ -5723,7 +5816,11 @@ void _automaticWarpTests() {
       tunnelMovesBulkData: (_) async => bulkMoves,
       tunnelCarries: (_, {bool slow = false}) async {
         final String config = xray.lastConnectConfig ?? '';
-        final String carrier = config.contains('"--h3"') ? 'h3' : 'h2';
+        final String carrier = config.contains('"--h3"')
+            ? 'h3'
+            : config.contains('"wg"')
+            ? 'wg'
+            : 'h2';
         if (ran.length < xray.connectCalls) {
           ran.add(carrier);
         }
@@ -5825,15 +5922,15 @@ void _automaticWarpTests() {
   );
 
   test('a later retry runs the last route, not the ladder again', () async {
-    // Nothing carries: both routes, the three other names over HTTP/2,
-    // then one retry over the next API route. Before, that retry started
+    // Nothing carries: the three routes, the four other names over
+    // HTTP/2, then one retry over the next API route. Before, that retry started
     // the whole ladder and every name again.
     int moves = 0;
     final w = await warp(carries: (_) => false, moveRoute: () => moves++ == 0);
 
     await w.notifier.connect(freeDeviceId);
 
-    expect(w.ran, <String>['h3', 'h2', 'h2', 'h2', 'h2', 'h2']);
+    expect(w.ran, <String>['h3', 'h2', 'wg', 'h2', 'h2', 'h2', 'h2', 'h2']);
     expect(
       w.container.read(devicesControllerProvider).tunnelEstablished,
       isFalse,

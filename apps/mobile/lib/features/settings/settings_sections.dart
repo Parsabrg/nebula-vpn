@@ -22,6 +22,7 @@ import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../core/window/login_item.dart';
 import '../../core/wireguard/native_tunnel_channel.dart';
+import '../../core/xray/xray_config.dart' show decoySniPlatform;
 import '../../l10n/app_localizations.dart';
 
 bool get _android => defaultTargetPlatform == TargetPlatform.android;
@@ -226,7 +227,8 @@ class RoutingSettingsScreen extends ConsumerWidget {
   }
 }
 
-/// Settings, Advanced: Cloudflare WARP, tunnel options, Cloudflare address,
+/// Settings, Advanced: Cloudflare WARP, the decoy site, tunnel options,
+/// Cloudflare address,
 /// DNS tunnel resolvers, and the local proxy with its port.
 class AdvancedGroupScreen extends ConsumerWidget {
   const AdvancedGroupScreen({super.key});
@@ -256,6 +258,16 @@ class AdvancedGroupScreen extends ConsumerWidget {
                 },
                 trailing: NebulaRowTrailing.chevron(context),
                 onTap: () => context.push(RoutePaths.homeWarp),
+              ),
+            if (decoySniPlatform)
+              NebulaRow(
+                icon: Icons.masks_outlined,
+                title: text.decoySni,
+                subtitle: advanced.decoySni.enabled
+                    ? advanced.decoySni.site
+                    : text.off,
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => context.push(RoutePaths.homeDecoySni),
               ),
             NebulaRow(
               icon: Icons.tune,

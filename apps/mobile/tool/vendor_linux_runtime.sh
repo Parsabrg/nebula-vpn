@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # Fetches the engines the Linux build bundles, from their official releases,
 # each checked against a pinned SHA-256: the same versions the Windows build
-# ships (tool/vendor_windows_runtime.ps1). A mismatch stops the build.
+# ships (tool/vendor_windows_runtime.ps1), except Xray. A mismatch stops the
+# build.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 destination="$root/assets/linux_runtime"
-xray_version='v26.11.9'
-xray_hash='b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82'
+# Xray v26.11.9 plus the decoy hello (sockopt dialMode "Decoy222"), which
+# needs Linux: built from Parsabrg/Xray-core, its release zip the v26.11.9 one
+# with only the xray binary rebuilt. The Android engine is the same source.
+xray_version='v26.11.9-nebula.1'
+xray_hash='bf2bca0e259c906ab7b837e7137876ff5af4d8ccf6910a2f94c77c3733021f7d'
 hysteria_version='v2.14.0'
 hysteria_hash='fc25edff9948708cb00a4ff01f3bccde677660aca050133bb1ad46c6860362d2'
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
@@ -32,7 +36,7 @@ fetch() { # url, file, expected sha256
   fi
 }
 
-fetch "https://github.com/XTLS/Xray-core/releases/download/$xray_version/Xray-linux-64.zip" \
+fetch "https://github.com/Parsabrg/Xray-core/releases/download/$xray_version/Xray-linux-64.zip" \
   "$temporary/xray.zip" "$xray_hash"
 unzip -qo "$temporary/xray.zip" xray geoip.dat geosite.dat LICENSE -d "$destination"
 # Its routing data, cut to what the app names (26 MB of every country).

@@ -391,6 +391,7 @@ void main() {
       expect(warpRouteOrder(s, hasKeys: false), <WarpRoute>[
         WarpRoute.aetherHttp3,
         WarpRoute.aetherHttp2,
+        WarpRoute.aetherWireguard,
       ]);
       expect(warpRouteOrder(s, hasKeys: true), WarpRoute.values);
       expect(
@@ -399,6 +400,7 @@ void main() {
           WarpRoute.aetherHttp3,
           WarpRoute.xrayHttp2,
           WarpRoute.aetherHttp2,
+          WarpRoute.aetherWireguard,
         ],
       );
       // Psiphon runs in Aether: a remembered Xray win does not apply.
@@ -408,8 +410,25 @@ void main() {
           hasKeys: true,
           lastWorked: WarpRoute.xrayHttp2,
         ),
-        <WarpRoute>[WarpRoute.aetherHttp3, WarpRoute.aetherHttp2],
+        <WarpRoute>[
+          WarpRoute.aetherHttp3,
+          WarpRoute.aetherHttp2,
+          WarpRoute.aetherWireguard,
+        ],
       );
+    });
+
+    test('the WireGuard route runs Aether over WireGuard, the rest MASQUE', () {
+      const WarpSettings s = WarpSettings.defaults;
+      expect(
+        warpRouteSettings(s, WarpRoute.aetherWireguard).protocol,
+        WarpProtocol.wireguard,
+      );
+      expect(
+        warpRouteSettings(s, WarpRoute.aetherHttp3).protocol,
+        WarpProtocol.masque,
+      );
+      expect(masqueSniCandidates, contains('www.chess.com'));
     });
 
     test('after an Aether HTTP/2 win, Xray goes first until it fails', () {
@@ -420,6 +439,7 @@ void main() {
           WarpRoute.xrayHttp2,
           WarpRoute.aetherHttp2,
           WarpRoute.aetherHttp3,
+          WarpRoute.aetherWireguard,
         ],
       );
       expect(
@@ -433,6 +453,7 @@ void main() {
           WarpRoute.aetherHttp2,
           WarpRoute.xrayHttp2,
           WarpRoute.aetherHttp3,
+          WarpRoute.aetherWireguard,
         ],
       );
     });
