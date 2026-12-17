@@ -7,7 +7,9 @@ import '../../core/account/account_repository.dart';
 import '../../core/auth/auth_notifier.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/error_copy.dart';
+import '../../core/platform/password_saver.dart';
 import '../../core/settings/locale_controller.dart';
+import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
@@ -91,8 +93,14 @@ class ChangePasswordScreen extends ConsumerStatefulWidget {
 
 class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  // The name the saved password is filed under: what was typed at sign-in,
+  // else the account's email.
   late final TextEditingController _email = TextEditingController(
-    text: ref.read(accountControllerProvider).account?.email,
+    text:
+        ref
+            .read(sharedPreferencesProvider)
+            .getString(PasswordSaver.usernameKey) ??
+        ref.read(accountControllerProvider).account?.email,
   );
   final TextEditingController _current = TextEditingController();
   final TextEditingController _next = TextEditingController();

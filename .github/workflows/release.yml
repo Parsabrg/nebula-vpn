@@ -82,8 +82,8 @@ jobs:
       # (its tags stop at 3.44.0); the runner carries the Android SDK and JDK.
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
-          flutter-version: "3.50.1"
-          channel: stable
+          flutter-version: "3.52.0-0.1.pre"
+          channel: beta
       - name: Install the Android NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" > /dev/null
       - name: Set up Go (Hysteria2 is built from source)
@@ -155,8 +155,8 @@ jobs:
       # subosito/flutter-action v2.21.0
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
-          flutter-version: "3.50.1"
-          channel: stable
+          flutter-version: "3.52.0-0.1.pre"
+          channel: beta
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -209,8 +209,8 @@ jobs:
       # subosito/flutter-action v2.21.0
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
-          flutter-version: "3.50.1"
-          channel: stable
+          flutter-version: "3.52.0-0.1.pre"
+          channel: beta
       - name: Build tools and libraries
         run: |
           sudo apt-get update -q

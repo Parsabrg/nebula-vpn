@@ -6,6 +6,7 @@ import 'package:nebula_mobile/core/account/account_repository.dart';
 import 'package:nebula_mobile/core/auth/auth_notifier.dart';
 import 'package:nebula_mobile/core/auth/auth_state.dart';
 import 'package:nebula_mobile/core/network/api_exception.dart';
+import 'package:nebula_mobile/core/platform/password_saver.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/widgets/password_field.dart';
 import 'package:nebula_mobile/features/account/account_security_screens.dart';
@@ -49,8 +50,9 @@ Future<void> _pump(
   required FakeAccountRepository repository,
   _Devices? devices,
   _Auth? auth,
+  Map<String, Object> stored = const <String, Object>{},
 }) async {
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+  SharedPreferences.setMockInitialValues(stored);
   final SharedPreferences preferences = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
@@ -115,6 +117,27 @@ void main() {
       expect(
         hints,
         containsAll(<String>['username', 'password', 'newPassword']),
+      );
+    });
+
+    testWidgets('saves under the name the password was signed in with', (
+      WidgetTester tester,
+    ) async {
+      // Under the account's email instead, Google kept the old password and
+      // filed the new one as a second entry.
+      await _pump(
+        tester,
+        const ChangePasswordScreen(),
+        repository: FakeAccountRepository(),
+        stored: <String, Object>{PasswordSaver.usernameKey: 'ana'},
+      );
+
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) => w is TextField && w.controller?.text == 'ana',
+          skipOffstage: false,
+        ),
+        findsOneWidget,
       );
     });
 
