@@ -15,8 +15,8 @@ cotten_version='v2026.11.03.161534-be99443'
 cotten_hash='d40dbfb873236a772032dcaf52efde95839b38a9302e58085f7080fc760866a4'
 # Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships,
 # its static (musl) build, which runs on any distribution's C library.
-aether_version='v2.5.2-nebula.3'
-aether_hash='fe6869b077aecb0c6913d8377a90fa59db0fb80793875051ded0bcdc0e2dcf3b'
+aether_version='v2.5.2-nebula.4'
+aether_hash='5e9db50ed7528d4fad7d97150700af1beca8dcdcb3bca602fefdf8f355cc0feb'
 
 mkdir -p "$destination"
 temporary="$(mktemp -d)"

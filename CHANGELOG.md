@@ -16,6 +16,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Android: Psiphon ("Leave outside Iran") is built for phones with 16 KB memory pages, which
+  Android 15 devices can use and which refuse a library built only for 4 KB pages.
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
   stop answering WARP's shared addresses for minutes at a time: new sites did not open and the
   connection was turned off.
