@@ -7,6 +7,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 
 ## Unreleased
 
+### Servers
+- Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
+  2026.11.04. Base images: Python 3.14.11, Node.js 24.24.0, PostgreSQL 17.12, Redis 8.12.2.
+- Updated server libraries, among them FastAPI 0.168, Uvicorn 0.58 and Next.js 16.5.3, and
+  their indirect dependencies.
+
 ### Apps
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
   stop answering WARP's shared addresses for minutes at a time: new sites did not open and the

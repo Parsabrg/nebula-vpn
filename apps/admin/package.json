@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "packageManager": "npm@11.18.0",
+  "packageManager": "npm@11.21.3",
   "engines": {
     "node": ">=24.13.0 <25",
-    "npm": "11.18.0"
+    "npm": "11.21.3"
   },
   "scripts": {
     "dev": "next dev",
@@ -21,7 +21,7 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
-    "next": "16.5.1",
+    "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -38,15 +38,15 @@
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.15",
     "@types/node": "26.6.12",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.3",
     "eslint-plugin-jsx-a11y": "6.10.2",
-    "jsdom": "31.1.0",
-    "prettier": "3.10.2",
+    "jsdom": "31.3.0",
+    "prettier": "3.10.3",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },

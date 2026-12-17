@@ -89,7 +89,7 @@ jobs:
       - name: Set up Go (Hysteria2 is built from source)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
           cache: false
       - name: Vendor the patched flutter_v2ray_client
         working-directory: apps/mobile
@@ -161,7 +161,7 @@ jobs:
       - name: Set up Go (Hysteria2 is built from source)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
           cache: false
       - name: Vendor the pinned Android tunnel dependency
         working-directory: apps/mobile
@@ -214,7 +214,7 @@ jobs:
       - name: Set up Go (Hysteria2 is built from source)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
           cache: false
       - name: Vendor the pinned Android tunnel dependency
         working-directory: apps/mobile

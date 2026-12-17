@@ -299,7 +299,7 @@ jobs:
             echo "0.0.0.0 $h" | sudo tee -a /etc/hosts >/dev/null
           done
           docker image rm -f nebula-production-api nebula-production-worker nebula-production-admin \
-            postgres:17.11 redis:8.10.2-alpine3.23 adguard/adguardhome:nebula-bundle >/dev/null
+            postgres:17.12 redis:8.12.2-alpine3.23 adguard/adguardhome:nebula-bundle >/dev/null
           ! curl -sS -m 10 -o /dev/null https://pypi.org/
       - name: A bundle the signed list does not vouch for is refused
         run: |
