@@ -75,9 +75,12 @@ mixin _SpeedTests on _DevicesCore {
     }
     final AvailableServer tested = fresh ?? server;
     AdvancedSettings settings = ref.read(advancedSettingsControllerProvider);
-    // The automatic decoy site is looked for once, on the first protocol
-    // it applies to, before that protocol is measured with it.
-    bool lookForDecoySite = settings.decoySni.enabled && settings.decoySni.auto;
+    // The protocols the SNI spoof goes ahead of: if every one of them fails
+    // with the current site, another site is looked for afterwards. Not
+    // before: a site that works cost every test, and every Automatic
+    // connect, a measurement of its own.
+    final Map<AvailableProfile, XrayClientResult> spoofed =
+        <AvailableProfile, XrayClientResult>{};
     void record(AvailableProfile profile, ProtocolDelay delay) {
       if (!ref.mounted) {
         return;
@@ -148,20 +151,9 @@ mixin _SpeedTests on _DevicesCore {
         record(profile, const ProtocolDelay.failed());
         continue;
       }
-      if (lookForDecoySite && decoySniApplies(credential, settings)) {
-        lookForDecoySite = false;
-        final String? site = await _findDecoySite(credential, settings);
-        if (!ref.mounted) {
-          return;
-        }
-        if (site != null && site != settings.decoySni.site) {
-          await ref
-              .read(advancedSettingsControllerProvider.notifier)
-              .setFoundDecoySite(site);
-          settings = ref.read(advancedSettingsControllerProvider);
-        }
+      if (decoySniApplies(credential, settings)) {
+        spoofed[profile] = credential;
       }
-      final AdvancedSettings measuredWith = settings;
       measuring.add(() async {
         await slot();
         try {
@@ -170,7 +162,7 @@ mixin _SpeedTests on _DevicesCore {
             tested,
             profile,
             credential,
-            measuredWith,
+            settings,
             record,
             answered,
           );
@@ -190,6 +182,31 @@ mixin _SpeedTests on _DevicesCore {
       );
     }
     await Future.wait(measuring);
+    if (settings.decoySni.auto &&
+        spoofed.isNotEmpty &&
+        spoofed.keys.every(
+          (AvailableProfile p) =>
+              state.protocolDelays[p.code]?.outcome == DelayOutcome.failed,
+        )) {
+      final String? site = await _findDecoySite(spoofed.values.first, settings);
+      if (!ref.mounted) {
+        return;
+      }
+      if (site != null) {
+        await ref
+            .read(advancedSettingsControllerProvider.notifier)
+            .setFoundDecoySite(site);
+        settings = ref.read(advancedSettingsControllerProvider);
+        for (final MapEntry<AvailableProfile, XrayClientResult> entry
+            in spoofed.entries) {
+          final ProtocolDelay delay = await _measureXray(entry.value, settings);
+          record(entry.key, delay);
+          if (delay.outcome == DelayOutcome.measured) {
+            answered[entry.key] = entry.value;
+          }
+        }
+      }
+    }
     if (!measureSpeed) {
       if (ref.mounted) {
         state = state.copyWith(pinging: false);
@@ -339,19 +356,17 @@ mixin _SpeedTests on _DevicesCore {
     }
   }
 
-  /// The automatic decoy site: the current one, then
+  /// Another site for the SNI spoof, once the current one failed:
   /// [decoySiteCandidates], each through the real test of [credential], one
   /// after another so the extra engines do not slow the test into false
-  /// failures; the first that answers, or null if none does. Usually the
-  /// current one answers and this is a single measurement.
+  /// failures; the first that answers, or null if none does.
   Future<String?> _findDecoySite(
     XrayClientResult credential,
     AdvancedSettings settings,
   ) async {
-    for (final String site in <String>[
-      settings.decoySni.site,
-      ...decoySiteCandidates.where((String s) => s != settings.decoySni.site),
-    ]) {
+    for (final String site in decoySiteCandidates.where(
+      (String s) => s != settings.decoySni.site,
+    )) {
       final ProtocolDelay delay = await _measureXray(
         credential,
         settings.copyWith(decoySni: settings.decoySni.copyWith(site: site)),

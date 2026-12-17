@@ -19,7 +19,6 @@ import 'package:nebula_mobile/features/devices/devices_state.dart';
 import 'package:nebula_mobile/features/devices/profile_order.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-
 import '../../support/localised_app.dart';
 import '../devices/fake_server_repository.dart';
 import '../devices/fake_tunnel_controller.dart';

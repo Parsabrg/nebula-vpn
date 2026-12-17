@@ -281,14 +281,20 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       if (previous != null && routingChanged(previous, next)) {
         _queueRoutingReconnect();
       }
-      // Tested or failed with another dial: shown as untested, and not held
-      // back, so turning on the decoy (say) gives a blocked protocol a
-      // fresh chance.
+      // Failed with another dial: shown as untested and not held back, so
+      // turning on the SNI spoof (say) gives a blocked protocol a fresh
+      // chance. What answered is kept: with no results at all, the next
+      // Automatic connect tested every protocol first and took seconds.
       if (previous != null &&
           dialSettingsKey(previous) != dialSettingsKey(next)) {
         state = state.copyWith(
-          protocolDelays: const <String, ProtocolDelay>{},
-          protocolDelaysServer: () => null,
+          protocolDelays: <String, ProtocolDelay>{
+            for (final MapEntry<String, ProtocolDelay> e
+                in state.protocolDelays.entries)
+              if (e.value.outcome == DelayOutcome.measured &&
+                  (e.value.megabits ?? 1) > 0)
+                e.key: e.value,
+          },
         );
         unawaited(
           ref.read(protocolHistoryStoreProvider).forgetRecentFailures(),

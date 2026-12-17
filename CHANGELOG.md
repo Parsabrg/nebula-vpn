@@ -8,17 +8,19 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
-- Android and Linux: Settings > Advanced > "Show the filter an allowed site". Before each
+- Android and Linux: Settings > Advanced > "SNI spoofing". Before each
   connection a short fake TLS handshake naming an allowed site goes out and expires on the way,
   before the server; a filter that judges a connection by its first handshake lets it through. No
   root; a device with a Linux kernel older than 4.19 is told it may not work. Off by default; for
   VLESS with TLS over TCP the app opens itself (not through a relay or WARP), and not together
-  with splitting the handshake. The site is found by the protocol test (the first of a few large
-  sites that gets through) or typed in; the decoy's hop count is auto or 1-255. While it is on,
-  Servers > Advanced marks which protocols it applies to. Both platforms' engine is now Xray
+  with splitting the handshake; links and subscriptions added by hand get it too. The site is
+  automatic (when it stops getting through, the protocol test tries a few other large sites and
+  keeps the first that works) or typed in; the decoy's hop count is auto or 1-255. While it is
+  on, Servers > Advanced marks which protocols it applies to. Both platforms' engine is now Xray
   v26.11.9 with this one addition.
-- Changing a setting that changes how protocols are dialled clears the last protocol test's
-  results and lets protocols that failed recently be tried again.
+- Changing a setting that changes how protocols are dialled forgets the protocols that failed
+  the last test and lets protocols that failed recently be tried again; the ones that answered
+  keep their results.
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
   stop answering WARP's shared addresses for minutes at a time: new sites did not open and the
   connection was turned off.
