@@ -24,9 +24,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   it: during a connect the VPN still came up, and the reopened app said "Off" over it.
 - Android: the keyboard no longer closes after the first letter when a password the password
   manager filled in is cleared and typed again.
-- Android: on phones whose secure password keyboard hides itself each time the password
-  manager's suggestion box closes, the app opens the keyboard again. It still blinks once;
-  turning that phone's secure keyboard off stops it.
+- Android: the keyboard stays open while you type when the password manager's suggestion
+  box opens and closes, also with a phone's secure password keyboard. The apps build with
+  Flutter 3.52, which tells Android its text fields are text editors.
 - Changing the password in the app tells the password manager whose password it is. Without
   the account's name it had nothing to update.
 - Hysteria2 now follows the routing settings: websites that skip the VPN, Iranian sites going
