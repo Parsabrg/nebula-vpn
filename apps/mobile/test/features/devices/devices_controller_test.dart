@@ -5701,7 +5701,11 @@ void _automaticWarpTests() {
       tunnelMovesBulkData: (_) async => bulkMoves,
       tunnelCarries: (_, {bool slow = false}) async {
         final String config = xray.lastConnectConfig ?? '';
-        final String carrier = config.contains('"--h3"') ? 'h3' : 'h2';
+        final String carrier = config.contains('"--h3"')
+            ? 'h3'
+            : config.contains('"wg"')
+            ? 'wg'
+            : 'h2';
         if (ran.length < xray.connectCalls) {
           ran.add(carrier);
         }
@@ -5803,15 +5807,15 @@ void _automaticWarpTests() {
   );
 
   test('a later retry runs the last route, not the ladder again', () async {
-    // Nothing carries: both routes, the three other names over HTTP/2,
-    // then one retry over the next API route. Before, that retry started
+    // Nothing carries: the three routes, the four other names over
+    // HTTP/2, then one retry over the next API route. Before, that retry started
     // the whole ladder and every name again.
     int moves = 0;
     final w = await warp(carries: (_) => false, moveRoute: () => moves++ == 0);
 
     await w.notifier.connect(freeDeviceId);
 
-    expect(w.ran, <String>['h3', 'h2', 'h2', 'h2', 'h2', 'h2']);
+    expect(w.ran, <String>['h3', 'h2', 'wg', 'h2', 'h2', 'h2', 'h2', 'h2']);
     expect(
       w.container.read(devicesControllerProvider).tunnelEstablished,
       isFalse,

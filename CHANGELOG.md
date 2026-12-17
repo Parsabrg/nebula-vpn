@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Apps
+- Automatic WARP also tries WireGuard, after MASQUE over HTTP/3 and HTTP/2: some networks hold
+  back MASQUE and let WireGuard through. The server names it tries include www.chess.com, which
+  gets MASQUE over HTTP/2 on IPv6 through where others are cut.
 - Cloudflare WARP uses Cloudflare's resolver, 1.1.1.1, unless DNS servers are set. AdGuard's
   stop answering WARP's shared addresses for minutes at a time: new sites did not open and the
   connection was turned off.
