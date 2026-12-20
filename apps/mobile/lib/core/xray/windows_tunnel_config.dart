@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'xray_config.dart' show iranDnsFallbacks;
+
 /// The native engine receives a numeric endpoint so the address excluded from
 /// the tunnel is exactly the address used for its transport. TLS SNI stays in
 /// the original profile and certificate verification remains enabled.
@@ -189,7 +191,10 @@ Map<String, dynamic> windowsXrayTunConfig(
   return <String, dynamic>{
     ...config,
     'dns': <String, dynamic>{
-      'servers': <String>[for (final String ip in resolvers) 'tcp://$ip'],
+      'servers': <Object>[
+        for (final String ip in resolvers) 'tcp://$ip',
+        ...iranDnsFallbacks(config),
+      ],
       'tag': 'nebula-dns',
       // IPv4 only where the route out has no IPv6 (WARP through Psiphon).
       if ((config['dns'] as Map<String, dynamic>?)?['queryStrategy']
@@ -213,7 +218,9 @@ Map<String, dynamic> windowsXrayTunConfig(
       },
     ],
     'outbounds': <dynamic>[
-      ...existingOutbounds,
+      // The config may carry its own (Iranian sites direct): one tag, once.
+      for (final dynamic outbound in existingOutbounds)
+        if (!(outbound is Map && outbound['tag'] == 'dns-out')) outbound,
       <String, dynamic>{'tag': 'dns-out', 'protocol': 'dns'},
       if (localNetworkDirect)
         <String, dynamic>{'tag': _localDirectTag, 'protocol': 'freedom'},
@@ -227,6 +234,18 @@ Map<String, dynamic> windowsXrayTunConfig(
           'port': '53',
           'outboundTag': 'dns-out',
         },
+        // Asked in Iran over the real network, before the rule below sends
+        // every other question through the proxy.
+        if (iranDnsFallbacks(config).isNotEmpty)
+          <String, dynamic>{
+            'type': 'field',
+            'inboundTag': <String>['nebula-dns'],
+            'ip': <String>[
+              for (final Map<String, dynamic> f in iranDnsFallbacks(config))
+                f['address'] as String,
+            ],
+            'outboundTag': 'direct',
+          },
         <String, dynamic>{
           'type': 'field',
           'inboundTag': <String>['nebula-dns'],
@@ -267,6 +286,11 @@ List<String> windowsTunnelDnsServers(Map<String, dynamic> source) {
   final List<String> servers = <String>[];
   if (configured is List) {
     for (final dynamic value in configured) {
+      // Iranian fallbacks (see iranDnsFallbacks): Xray's alone, never the
+      // tunnel's resolvers.
+      if (value is Map) {
+        continue;
+      }
       if (value is! String || InternetAddress.tryParse(value) == null) {
         throw StateError('Windows VPN DNS servers must be IP addresses.');
       }

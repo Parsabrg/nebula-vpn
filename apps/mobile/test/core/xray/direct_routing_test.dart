@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
+import 'package:nebula_mobile/core/xray/linux_tunnel_config.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
+import 'package:nebula_mobile/core/xray/windows_tunnel_config.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
 
 const LocalProxy _proxy = LocalProxy(port: 10902, username: 'u', password: 'p');
@@ -94,20 +96,89 @@ void main() {
     // site down on a slow route.
     expect(routing.containsKey('domainStrategy'), isFalse);
     final List<Map<String, dynamic>> rules = _rules(config);
-    // The ad block still comes first.
-    expect(rules.first['outboundTag'], 'ad-block');
-    expect(rules[1], <String, dynamic>{
+    // The DNS hand-off first (see the test below), then the ad block.
+    expect(rules[0]['outboundTag'], 'dns-out');
+    expect(rules[1]['ip'], iranFallbackResolvers);
+    expect(rules[2]['outboundTag'], 'ad-block');
+    expect(rules[3], <String, dynamic>{
       'type': 'field',
       'outboundTag': 'direct',
       'domain': <String>['domain:ir', 'geosite:category-ir'],
     });
-    expect(rules[2], <String, dynamic>{
+    expect(rules[4], <String, dynamic>{
       'type': 'field',
       'outboundTag': 'direct',
       'ip': <String>['geoip:ir'],
     });
     expect(_tags(config), contains('direct'));
     expect(_sniffingEnabled(config), isTrue);
+  });
+
+  group('a name that exists only in Iran', () {
+    // www.varzesh3.com is NXDOMAIN abroad: through the tunnel it never
+    // resolved, so "Iranian sites skip the VPN" could not send it direct.
+    final Map<String, dynamic> config = _render(
+      AdvancedSettings.defaults.copyWith(iranDirect: true),
+    );
+
+    test('is asked of an Iranian resolver after the usual one', () {
+      final List<dynamic> servers =
+          (config['dns'] as Map<String, dynamic>)['servers'] as List<dynamic>;
+      expect(servers.first, isA<String>());
+      expect(
+        servers.whereType<Map<String, dynamic>>().map((m) => m['address']),
+        iranFallbackResolvers,
+      );
+      expect(iranDnsFallbacks(config), hasLength(2));
+      // Off, nothing changes: no fallback, no DNS hand-off.
+      final Map<String, dynamic> off = _render(AdvancedSettings.defaults);
+      expect(iranDnsFallbacks(off), isEmpty);
+      expect(_tags(off), isNot(contains('dns-out')));
+    });
+
+    test('Android: the device\'s lookups go to Xray, Iranian ones direct', () {
+      final List<Map<String, dynamic>> rules = _rules(config);
+      expect(rules[0], <String, dynamic>{
+        'type': 'field',
+        'inboundTag': <String>['socks-in'],
+        'port': '53',
+        'outboundTag': 'dns-out',
+      });
+      expect(rules[1]['outboundTag'], 'direct');
+      expect(_tags(config), contains('dns-out'));
+    });
+
+    test('Windows and Linux: the fallback leaves directly, not by proxy', () {
+      // Not the tunnel's own resolvers: those the system asks.
+      expect(
+        windowsTunnelDnsServers(config),
+        isNot(anyElement(isIn(iranFallbackResolvers))),
+      );
+      for (final Map<String, dynamic> tun in <Map<String, dynamic>>[
+        windowsXrayTunConfig(config),
+        linuxXrayTunConfig(config, windowsTunnelDnsServers(config)),
+      ]) {
+        final List<dynamic> servers =
+            (tun['dns'] as Map<String, dynamic>)['servers'] as List<dynamic>;
+        expect(servers.whereType<String>(), everyElement(startsWith('tcp://')));
+        expect(servers.whereType<Map<String, dynamic>>(), hasLength(2));
+        final List<Map<String, dynamic>> rules = _rules(tun);
+        final int direct = rules.indexWhere(
+          (r) =>
+              (r['inboundTag'] as List?)?.contains('nebula-dns') == true &&
+              r['outboundTag'] == 'direct',
+        );
+        final int proxied = rules.indexWhere(
+          (r) =>
+              (r['inboundTag'] as List?)?.contains('nebula-dns') == true &&
+              r['outboundTag'] == 'proxy',
+        );
+        expect(direct, greaterThanOrEqualTo(0));
+        expect(direct, lessThan(proxied));
+        expect(rules[direct]['ip'], iranFallbackResolvers);
+        expect(_tags(tun).where((Object? t) => t == 'dns-out'), hasLength(1));
+      }
+    });
   });
 
   test('websites that skip the VPN go direct, after the ad block', () {
