@@ -130,6 +130,11 @@ void main() {
         iranFallbackResolvers,
       );
       expect(iranDnsFallbacks(config), hasLength(2));
+      for (final Map<String, dynamic> f in iranDnsFallbacks(config)) {
+        // Iranian answers only, and no AAAA questions over the open network.
+        expect(f['expectIPs'], <String>['geoip:ir']);
+        expect(f['queryStrategy'], 'UseIPv4');
+      }
       // Off, nothing changes: no fallback, no DNS hand-off.
       final Map<String, dynamic> off = _render(AdvancedSettings.defaults);
       expect(iranDnsFallbacks(off), isEmpty);

@@ -1030,7 +1030,16 @@ Map<String, dynamic> dnsModuleFor(
     'servers': <Object>[
       ...(module['servers'] as List<dynamic>).cast<Object>(),
       for (final String ip in iranFallbackResolvers)
-        <String, dynamic>{'address': ip, 'port': 53},
+        <String, dynamic>{
+          'address': ip,
+          'port': 53,
+          // Only Iranian answers count: a foreign or forged one (a
+          // blockpage) is dropped, never cached. Measured with 26.11.9.
+          'expectIPs': <String>['geoip:ir'],
+          // No AAAA questions: without this every foreign name with no IPv6
+          // address was also asked here, over the open network.
+          'queryStrategy': 'UseIPv4',
+        },
     ],
   };
 }
@@ -1044,9 +1053,11 @@ Map<String, dynamic> dnsModuleFor(
 /// tunnel it never resolved, and the rule that sends Iranian addresses
 /// direct never got an address to match. Xray moves to the next server on
 /// NXDOMAIN (measured with the shipped 26.11.9), so a name is asked here
-/// only after it failed abroad. These two answered such names from inside
-/// Iran where other public Iranian resolvers did not (measured 2026-12-20).
-/// Map entries, which the Android plugin does not make system resolvers.
+/// only after it failed abroad -- or got no answer at all, when the tunnel
+/// is not working anyway. These two answered such names from inside Iran
+/// where other public Iranian resolvers did not (measured 2026-12-20).
+/// Entries with `expectIPs`, which the Android plugin never makes system
+/// resolvers.
 const List<String> iranFallbackResolvers = <String>[
   '78.157.42.100',
   '78.157.42.101',
@@ -1059,7 +1070,8 @@ List<Map<String, dynamic>> iranDnsFallbacks(Map<String, dynamic> config) {
   return <Map<String, dynamic>>[
     if (servers is List)
       for (final Object? server in servers)
-        if (server is Map<String, dynamic>) server,
+        if (server is Map<String, dynamic> && server.containsKey('expectIPs'))
+          server,
   ];
 }
 
