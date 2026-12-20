@@ -18,12 +18,20 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+<<<<<<< HEAD
 - With Iranian sites skipping the VPN, sites whose names exist only in Iran's DNS (such as
   www.varzesh3.com) now open: a name the usual resolver says does not exist is asked of an
   Iranian resolver over the device's own connection, which answers only with Iranian addresses
   and only for IPv4. Android, Windows, Linux and macOS, every protocol.
 - Android: updating the app and opening it could leave two copies running, each with its own
   connection. The app now runs as a single window.
+=======
+- Windows and Linux: new versions are offered again. The app read its own version through a call
+  only Android answers, so on the desktop it never knew a release was newer. Settings > About >
+  Version now checks on a tap and offers the update, or says there is none.
+- Windows: the installer always asks where to install. It skipped that page whenever an earlier
+  install was found.
+>>>>>>> 2157eb12 (fix(app): desktop update offer, manual check, install folder choice)
 - Android and Linux: Settings > Advanced > "SNI spoofing". Before each
   connection a short fake TLS handshake naming an allowed site goes out and expires on the way,
   before the server; a filter that judges a connection by its first handshake lets it through. No
