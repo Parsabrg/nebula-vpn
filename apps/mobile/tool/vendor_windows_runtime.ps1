@@ -7,8 +7,8 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $destination = Join-Path $root 'assets\windows_runtime'
 # Xray v26.11.9 plus the decoy hello (sockopt dialMode "Decoy222"), built from
 # Parsabrg/Xray-core: the v26.11.9 release zip with only xray.exe rebuilt.
-$xrayVersion = 'v26.11.9-nebula.2'
-$xrayHash = '1370EEA6F1B3C7BF178EAD479065464051EFF77CCF800C32D4F955E3F8DD8260'
+$xrayVersion = 'v26.11.9-nebula.3'
+$xrayHash = 'B8F1BE6E0B9807D93124846B9D011C40251452C0B1C4F670768D636670CEF740'
 $hysteriaHash = '6EE18E99F826670A249AD20400C536900CB6FB5369237E30768DF9032AC92D80'
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
 $cottenVersion = 'v2026.11.03.161534-be99443'
