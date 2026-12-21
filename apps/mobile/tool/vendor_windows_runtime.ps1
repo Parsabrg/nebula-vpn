@@ -7,7 +7,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $destination = Join-Path $root 'assets\windows_runtime'
 $xrayVersion = 'v26.11.9'
 $xrayHash = '1262522266337B824F07BEB8E1375786B437683B3890105469088F8E17E0A69D'
-$hysteriaHash = '6EE18E99F826670A249AD20400C536900CB6FB5369237E30768DF9032AC92D80'
+$hysteriaHash = 'E7548E893A8AF8E50126595795641201433BA820907BA63E8FD931899B39B84A'
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
 $cottenVersion = 'v2026.11.03.161534-be99443'
 $cottenHash = 'B62C43CA8E75890598F4FAEB4EBCFD3BB0D0709A98B25CD1F3E3A8440B342B43'
@@ -46,7 +46,7 @@ try {
     # Its routing data, cut to what the app names (26 MB of every country).
     python (Join-Path $root 'tool\trim_geodata.py') $destination
     if ($LASTEXITCODE -ne 0) { throw 'Trimming the Xray routing data failed.' }
-    Get-VerifiedAsset 'https://github.com/HyNetworks/hysteria/releases/download/app/v2.14.0/hysteria-windows-amd64.exe' (Join-Path $destination 'hysteria.exe') $hysteriaHash
+    Get-VerifiedAsset 'https://github.com/HyNetworks/hysteria/releases/download/app/v2.14.1/hysteria-windows-amd64.exe' (Join-Path $destination 'hysteria.exe') $hysteriaHash
     Get-VerifiedAsset "https://github.com/WhiteDNS/CottenDNS/releases/download/$cottenVersion/CottenDns_Client_Windows_AMD64.zip" $cottenZip $cottenHash
     $cottenFolder = Join-Path $env:TEMP 'nebula-cottendns-windows'
     Expand-Archive -LiteralPath $cottenZip -DestinationPath $cottenFolder -Force

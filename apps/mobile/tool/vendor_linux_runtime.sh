@@ -12,8 +12,8 @@ destination="$root/assets/linux_runtime"
 # with only the xray binary rebuilt. The Android engine is the same source.
 xray_version='v26.11.9-nebula.1'
 xray_hash='bf2bca0e259c906ab7b837e7137876ff5af4d8ccf6910a2f94c77c3733021f7d'
-hysteria_version='v2.14.0'
-hysteria_hash='fc25edff9948708cb00a4ff01f3bccde677660aca050133bb1ad46c6860362d2'
+hysteria_version='v2.14.1'
+hysteria_hash='365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115'
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
 cotten_version='v2026.11.03.161534-be99443'
 cotten_hash='d40dbfb873236a772032dcaf52efde95839b38a9302e58085f7080fc760866a4'

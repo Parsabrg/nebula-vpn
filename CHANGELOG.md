@@ -18,6 +18,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
+  no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
+  (less memory for idle connections, unanswered UDP released sooner).
 - Windows and Linux: the DNS tunnel has StormDNS and Soar beside CottenDNS, as on Android.
   The server picker offers each engine the app carries.
 - Windows and Linux: the app keeps a small log of its connections (when it connected, its checks,
