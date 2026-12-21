@@ -273,6 +273,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   "-1 ms".
 
 ### Admin panel
+- The menu is in groups (People, Servers, Activity, Settings) and lists the Servers pages (Relays, DNS records, Subscription links, CDN and web hosts) that were reached only from a row of buttons on the Servers page; "Server health" is called Servers everywhere.
 - Tables fit their page at every width: a table too wide for its box shows each row as a block of labelled lines instead of running past the edge (as the Servers, audit-log and email tables did on laptops). The Overview numbers sit two across on a phone and four on a laptop; on touch screens menu links and buttons are at least 44 px tall, and a tapped row or button no longer stays highlighted.
 - The Servers page loads again: since the DNS tunnel gained StormDNS and Soar, it showed "Server health could not be loaded" whenever a server existed.
 - The panel opens in Liquid glass with the violet accent, as the website does. Its background

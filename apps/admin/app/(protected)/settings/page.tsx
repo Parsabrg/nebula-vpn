@@ -93,7 +93,7 @@ export default async function SettingsPage() {
         ) : (
           <p>
             The first server did not answer, so who may open the panel cannot be
-            read now. Check it under Server health.
+            read now. Check it under Servers.
           </p>
         )}
       </SettingCard>

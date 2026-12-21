@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 const UNAVAILABLE: Record<string, string> = {
   server_unreachable:
-    "The server did not answer, so its protocols cannot be read now. Check it under Server health.",
+    "The server did not answer, so its protocols cannot be read now. Check it under Servers.",
   agent_too_old:
     "This server's agent is older than this panel. Update the server (sudo ./install.sh --update) to change its protocols here.",
 };
@@ -26,7 +26,7 @@ export default async function ProtocolsPage({
 }) {
   const { server } = await searchParams;
   let state: ServerProtocols | null = null;
-  let problem = "Choose a server under Server health.";
+  let problem = "Choose a server under Servers.";
   if (server) {
     try {
       state = await getServerProtocols(server);
@@ -45,7 +45,7 @@ export default async function ProtocolsPage({
           Which protocols this server offers and on which ports, and where its
           resolver asks, as the installer asks them. Owners only; the server
           applies a change itself in a few minutes.{" "}
-          <Link href="/server-health">Back to Server health</Link>
+          <Link href="/server-health">Back to Servers</Link>
         </p>
       </section>
       {state && server ? (

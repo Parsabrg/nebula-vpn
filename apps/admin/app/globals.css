@@ -1659,6 +1659,21 @@ textarea:focus-visible,
   backdrop-filter: var(--card-blur);
 }
 
+/* The menu in groups: a quiet label over each, a gap between them. */
+.nav-group + .nav-group {
+  margin-top: 10px;
+}
+
+.nav-group__label {
+  margin: 0 0 2px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 .admin-nav .nav-list {
   flex-direction: column;
   margin: 0;
@@ -3173,5 +3188,18 @@ h2 {
   .field input,
   .field select {
     min-height: 44px;
+  }
+}
+
+/* With a mouse, the eighteen entries fit a laptop screen without scrolling;
+   a finger keeps 44 px links (pointer: coarse, above). */
+@media (pointer: fine) {
+  .admin-nav {
+    padding-block: 12px;
+  }
+
+  .admin-nav .nav-list a {
+    min-height: 34px;
+    padding-block: 5px;
   }
 }
