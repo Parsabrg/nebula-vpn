@@ -87,4 +87,9 @@ regexes = [
   # apps/mobile/tool/build_linux_packages.sh.
   '''46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1''',
   '''2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d''',
+  # Xray v26.11.9-nebula.2 for Windows (the decoy hello), pinned in
+  # apps/mobile/tool/vendor_windows_runtime.ps1 on a feature branch. The scan
+  # reads every ref with this branch's config, so every pull request fails
+  # without it while that branch exists.
+  '''1370EEA6F1B3C7BF178EAD479065464051EFF77CCF800C32D4F955E3F8DD8260''',
 ]
