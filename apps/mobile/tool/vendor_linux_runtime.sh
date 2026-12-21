@@ -25,8 +25,8 @@ soar_version='soar-bridge-v0.2.7'
 soar_hash='300450172c760759a0264c5ee1d59420a4a61f15daf268e9cdc6a85f74b24c17'
 # Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships,
 # its static (musl) build, which runs on any distribution's C library.
-aether_version='v2.5.2-nebula.4'
-aether_hash='5e9db50ed7528d4fad7d97150700af1beca8dcdcb3bca602fefdf8f355cc0feb'
+aether_version='v2.5.4-nebula.1'
+aether_hash='8c4695fe121adf4c479d85f991d3500a5f29a1ba03e5aabc0518e864aa8b96dd'
 
 mkdir -p "$destination"
 temporary="$(mktemp -d)"
