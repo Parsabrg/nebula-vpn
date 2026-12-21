@@ -71,13 +71,7 @@ void main() {
       expect(reality['publicKey'], 'public-key-canary');
       expect(reality['shortId'], '0123abcd');
       final Map<String, dynamic> user =
-          ((((proxy['settings'] as Map<String, dynamic>)['vnext']
-                                  as List<dynamic>)
-                              .first
-                          as Map<String, dynamic>)['users']
-                      as List<dynamic>)
-                  .first
-              as Map<String, dynamic>;
+          proxy['settings'] as Map<String, dynamic>;
       expect(user['flow'], 'xtls-rprx-vision');
     },
   );
