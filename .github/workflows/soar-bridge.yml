@@ -39,6 +39,11 @@ jobs:
             GOOS=linux GOARCH="$target" GOARM=7 \
               go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o "../../dist/nebula-soar-linux-$name" .
           done
+          # The Windows app's engine (amd64; 386 for older systems).
+          for target in amd64 386; do
+            GOOS=windows GOARCH="$target" \
+              go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o "../../dist/nebula-soar-windows-$target.exe" .
+          done
           cd ../../dist && sha256sum nebula-soar-* | tee SHA256SUMS
           # Soar's licence (Apache-2.0) travels with the binaries.
           cp "$(go env GOMODCACHE)/github.com/getlantern/soar@v0.2.6/LICENSE" LICENSE-soar
@@ -48,13 +53,17 @@ jobs:
         run: |
           (cd dist && sha256sum -c ../services/soar-bridge/SHA256SUMS)
           sums=services/soar-bridge/SHA256SUMS
-          for f in install.sh apps/mobile/third_party_src/vendor_plugin.py; do
+          for f in install.sh apps/mobile/third_party_src/vendor_plugin.py apps/mobile/tool/vendor_linux_runtime.sh apps/mobile/tool/vendor_windows_runtime.ps1; do
             grep -q "nebula-soar" "$f" || continue
-            arches="amd64 arm64"
-            case "$f" in *vendor_plugin.py) arches="amd64 arm64 armv7 386";; esac
+            case "$f" in
+              *vendor_plugin.py) arches="linux-amd64 linux-arm64 linux-armv7 linux-386";;
+              *vendor_linux_runtime.sh) arches="linux-amd64";;
+              *vendor_windows_runtime.ps1) arches="windows-amd64.exe";;
+              *) arches="linux-amd64 linux-arm64";;
+            esac
             for a in $arches; do
-              want=$(grep " nebula-soar-linux-$a\$" "$sums" | cut -d' ' -f1)
-              grep -q "$want" "$f" || { echo "$f does not pin nebula-soar-linux-$a $want"; exit 1; }
+              want=$(grep " nebula-soar-$a\$" "$sums" | cut -d' ' -f1)
+              grep -qi "$want" "$f" || { echo "$f does not pin nebula-soar-$a $want"; exit 1; }
             done
           done
       - name: Publish
