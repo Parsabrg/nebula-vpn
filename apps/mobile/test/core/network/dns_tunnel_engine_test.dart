@@ -107,11 +107,7 @@ void main() {
       jsonEncode(<String, Object>{
         'outbounds': <Object>[
           <String, Object>{
-            'settings': <String, Object>{
-              'vnext': <Object>[
-                <String, Object>{'address': '91.107.170.215', 'port': 8453},
-              ],
-            },
+            'settings': <String, Object>{'address': '192.0.2.10', 'port': 8453},
           },
         ],
       }),
@@ -123,7 +119,7 @@ void main() {
         jsonDecode(wrapped) as Map<String, dynamic>;
     final Map<String, dynamic> next =
         // ignore: avoid_dynamic_calls
-        config['outbounds'][0]['settings']['vnext'][0] as Map<String, dynamic>;
+        config['outbounds'][0]['settings'] as Map<String, dynamic>;
     expect(next['address'], '127.0.0.1');
     expect(next['port'], 40000);
     final Map<String, dynamic> tunnel =

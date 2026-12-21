@@ -70,10 +70,7 @@ void main() {
         .cast<Map<String, dynamic>>()
         .firstWhere((Map<String, dynamic> o) => o['tag'] == 'proxy');
     final Map<String, dynamic> server =
-        ((outbound['settings'] as Map<String, dynamic>)['vnext']
-                    as List<dynamic>)
-                .first
-            as Map<String, dynamic>;
+        outbound['settings'] as Map<String, dynamic>;
     final Map<String, dynamic> stream =
         outbound['streamSettings'] as Map<String, dynamic>;
     expect(server['address'], '188.114.97.6');
@@ -173,10 +170,7 @@ void main() {
       final Map<String, dynamic> out = outbound(profile);
       expect(out['protocol'], 'trojan');
       final Map<String, dynamic> server =
-          ((out['settings'] as Map<String, dynamic>)['servers']
-                      as List<dynamic>)
-                  .first
-              as Map<String, dynamic>;
+          out['settings'] as Map<String, dynamic>;
       expect(server['password'], 's3cret@pw');
       final Map<String, dynamic> stream =
           out['streamSettings'] as Map<String, dynamic>;
@@ -200,11 +194,7 @@ void main() {
         final ImportedProfile? profile = parseLink(link);
         expect(profile, isNotNull, reason: link);
         final Map<String, dynamic> server =
-            (((outbound(profile!)['settings']
-                            as Map<String, dynamic>)['servers'])
-                        as List<dynamic>)
-                    .first
-                as Map<String, dynamic>;
+            outbound(profile!)['settings'] as Map<String, dynamic>;
         expect(server['password'], 'pw-123', reason: link);
         expect(<String>[
           'chacha20-poly1305',
