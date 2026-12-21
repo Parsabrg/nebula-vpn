@@ -14,6 +14,7 @@ import '../../core/split_tunnel/split_tunnel_controller.dart';
 import '../../core/storage/advanced_settings_store.dart';
 import '../../core/storage/protection_preference_store.dart';
 import '../../core/theme/color_tokens.dart';
+import '../../core/updates/update_check.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -24,6 +25,7 @@ import '../../core/window/login_item.dart';
 import '../../core/wireguard/native_tunnel_channel.dart';
 import '../../core/xray/xray_config.dart' show decoySniPlatform;
 import '../../l10n/app_localizations.dart';
+import '../account/update_dialog.dart';
 
 bool get _android => defaultTargetPlatform == TargetPlatform.android;
 
@@ -564,13 +566,41 @@ class LocalProxyPortRow extends ConsumerWidget {
 
 /// The app's version, read from the build: a written-down one is wrong
 /// within a release.
-class VersionRow extends StatelessWidget {
+/// The installed version. A tap checks for a newer one now and offers it,
+/// or says there is none.
+class VersionRow extends ConsumerStatefulWidget {
   const VersionRow({super.key});
 
   @override
-  Widget build(BuildContext context) => NebulaRow(
-    icon: Icons.info_outline,
-    title: AppText.of(context).version,
-    trailing: NebulaRowTrailing.value(context, kClientVersion),
-  );
+  ConsumerState<VersionRow> createState() => _VersionRowState();
+}
+
+class _VersionRowState extends ConsumerState<VersionRow> {
+  bool _checking = false;
+
+  Future<void> _check() async {
+    setState(() => _checking = true);
+    final AvailableUpdate? update = await checkForUpdateNow(ref);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _checking = false);
+    if (update == null) {
+      showNebulaSnackbar(context, AppText.of(context).updateNoneFound);
+      return;
+    }
+    await offerUpdate(context, ref, update);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppText text = AppText.of(context);
+    return NebulaRow(
+      icon: Icons.info_outline,
+      title: text.version,
+      subtitle: _checking ? text.updateCheckingNow : text.updateTapToCheck,
+      trailing: NebulaRowTrailing.value(context, kClientVersion),
+      onTap: _checking ? null : _check,
+    );
+  }
 }

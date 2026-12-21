@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app_info.dart';
 import '../network/api_client.dart';
 import '../storage/storage_providers.dart';
 import '../wireguard/native_tunnel_channel.dart';
@@ -249,9 +251,14 @@ final releaseSourceProvider = Provider<ReleaseSource>(
   ]),
 );
 
-/// The installed version as Android reports it (the pubspec version), or
-/// null where it cannot say.
+/// The installed version: as Android reports it (the pubspec version), and
+/// elsewhere the version this build was released as. Only Android answers
+/// the native call; on Windows and Linux it failed, so no update was ever
+/// offered there.
 final installedVersionProvider = FutureProvider<String?>((Ref ref) async {
+  if (!Platform.isAndroid) {
+    return kClientVersion;
+  }
   try {
     return await const NativeTunnelChannel().appVersion();
   } on Object {
@@ -296,6 +303,19 @@ final availableUpdateProvider = FutureProvider<AvailableUpdate?>((
       .latest();
   return release == null ? null : updateFromRelease(release, installed);
 });
+
+/// Asks for a newer release now, whether or not automatic checks are on:
+/// the person asked. Null when there is none or no source answered.
+Future<AvailableUpdate?> checkForUpdateNow(WidgetRef ref) async {
+  final String? installed = await ref.read(installedVersionProvider.future);
+  if (installed == null || compareVersions(installed, '0') == null) {
+    return null;
+  }
+  final Map<String, dynamic>? release = await ref
+      .read(releaseSourceProvider)
+      .latest();
+  return release == null ? null : updateFromRelease(release, installed);
+}
 
 /// The version whose pop-up was answered with "Later": it is not shown again
 /// for that version, only for a newer one. The Account row still offers it.

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nebula_mobile/core/app_info.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/updates/update_check.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,6 +47,17 @@ Future<ProviderContainer> _container({
 }
 
 void main() {
+  test('the installed version is known off Android', () async {
+    // Tests run on the desktop host: only Android has the native call, and
+    // without this answer Windows and Linux were never offered an update.
+    final ProviderContainer container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(
+      await container.read(installedVersionProvider.future),
+      kClientVersion,
+    );
+  });
+
   group('comparing versions', () {
     test('by number, not by text', () {
       expect(compareVersions('0.1.10', '0.1.9'), greaterThan(0));
