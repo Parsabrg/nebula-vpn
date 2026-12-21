@@ -421,7 +421,8 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                     code: automaticProfileCode,
                     title: text.protocolAutomatic,
                     selected: profileCode == automaticProfileCode,
-                    onTap: () => _pickProtocol(server.code, automaticProfileCode),
+                    onTap: () =>
+                        _pickProtocol(server.code, automaticProfileCode),
                   ),
                   for (final AvailableProfile profile in orderedProfiles(
                     server.profiles,
