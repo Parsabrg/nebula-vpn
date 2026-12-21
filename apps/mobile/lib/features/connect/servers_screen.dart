@@ -114,9 +114,9 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     }
   }
 
-  /// The new layout: a tap on a place uses it and connects at once, the
-  /// way back to Connect shows it coming up.
-  void _connectTo(String? code) {
+  /// A tap on a place selects it and goes back to Connect, where the
+  /// person taps Connect. It used to connect at once.
+  void _pick(String? code) {
     final DevicesController controller = ref.read(
       devicesControllerProvider.notifier,
     );
@@ -124,10 +124,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
       controller.chooseFastest();
     } else {
       controller.choose(code, automaticProfileCode);
-    }
-    final String? deviceId = ref.read(deviceIdStoreProvider).read();
-    if (deviceId != null) {
-      unawaited(controller.connect(deviceId));
     }
     Navigator.of(context).maybePop();
   }
@@ -230,7 +226,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
       label: labels[candidate.code]!,
       reading: latency.forServer(candidate.code),
       selected: !fastest && candidate.code == serverCode,
-      onTap: candidate.maintenance ? null : () => _connectTo(candidate.code),
+      onTap: candidate.maintenance ? null : () => _pick(candidate.code),
     );
 
     final List<AvailableServer> shownPlaces = places.where(matches).toList();
@@ -254,8 +250,8 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                   : Icon(Icons.refresh, color: palette.textMuted),
             )
           : null,
-      // The new layout connects on a tap; the button stays only for a
-      // protocol picked by hand under Advanced.
+      // A tap on a place selects it; the button stays only for a protocol
+      // picked by hand under Advanced.
       footer: !(advancedOpen && server != null && !fastest)
           ? null
           : NebulaButton(
@@ -272,7 +268,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
           const SizedBox(height: 8),
           _FastestCard(
             selected: fastest,
-            onTap: () => _connectTo(null),
+            onTap: () => _pick(null),
             note: quickestNow(),
           ),
         ],

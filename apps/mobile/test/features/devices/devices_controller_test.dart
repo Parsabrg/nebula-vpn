@@ -3073,9 +3073,10 @@ void _selectionMemoryTests() {
       },
     );
 
-    test('picking another protocol while connected moves to it', () async {
-      // It was only stored: the old protocol kept running until the person
-      // disconnected and connected again.
+    test('picking another protocol while connected disconnects and waits '
+        'for Connect', () async {
+      // A pick used to reconnect at once; the person now picks, goes back
+      // to the Connect page and taps Connect.
       final harness = _harness();
       addTearDown(harness.container.dispose);
       harness.repository.servers = <AvailableServer>[_manyXrayServer];
@@ -3091,29 +3092,34 @@ void _selectionMemoryTests() {
       // The same choice again changes nothing.
       notifier.choose('ams-5', 'vless-a-tls');
       await Future<void>.delayed(const Duration(milliseconds: 500));
-      expect(harness.xrayTunnel.connectCalls, 1);
+      expect(
+        harness.container.read(devicesControllerProvider).isConnected,
+        isTrue,
+      );
 
       notifier.choose('ams-5', 'vless-c-tls');
-      for (int i = 0; i < 40 && harness.xrayTunnel.connectCalls < 2; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      }
       for (int i = 0; i < 40; i++) {
-        if (harness.container.read(devicesControllerProvider).isConnected) {
+        if (!harness.container.read(devicesControllerProvider).isConnected) {
           break;
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
 
-      expect(harness.xrayTunnel.connectCalls, 2);
-      final DevicesState state = harness.container.read(
-        devicesControllerProvider,
-      );
+      DevicesState state = harness.container.read(devicesControllerProvider);
+      expect(state.isConnected, isFalse);
+      expect(state.isSubmitting, isFalse);
+      expect(harness.xrayTunnel.connectCalls, 1);
+      expect(state.selectedProfileCode, 'vless-c-tls');
+
+      await notifier.connect(_deviceId);
+      state = harness.container.read(devicesControllerProvider);
       expect(state.isConnected, isTrue);
       expect(state.activeProfileCode, 'vless-c-tls');
     });
 
     test(
-      'picking another protocol while connecting connects with it',
+      'picking another protocol while connecting stops the connect',
       () async {
         // The connect under way went on with the old protocol, and
         // "Protected" came up over the one just moved away from.
@@ -3143,23 +3149,20 @@ void _selectionMemoryTests() {
         );
 
         notifier.choose('ams-5', 'vless-c-tls');
+        expect(
+          harness.container.read(devicesControllerProvider).isSubmitting,
+          isFalse,
+        );
         answer.complete();
         await connecting;
-        for (int i = 0; i < 60; i++) {
-          final DevicesState now = harness.container.read(
-            devicesControllerProvider,
-          );
-          if (now.isConnected && !now.isSubmitting) {
-            break;
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
 
         final DevicesState state = harness.container.read(
           devicesControllerProvider,
         );
-        expect(state.isConnected, isTrue);
-        expect(state.activeProfileCode, 'vless-c-tls');
+        expect(state.isConnected, isFalse);
+        expect(state.tunnelEstablished, isFalse);
+        expect(harness.xrayTunnel.connectCalls, 0);
         expect(state.selectedProfileCode, 'vless-c-tls');
       },
     );

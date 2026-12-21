@@ -427,6 +427,7 @@ mixin _Connecting on _DevicesCore {
   /// what it got as far as. Waiting for that instead would keep somebody who
   /// pressed Cancel looking at Connecting for as long as a slow network takes
   /// to answer, which is exactly when they press it.
+  @override
   void cancelConnect() {
     if (_liveAttempt == 0) {
       return;
