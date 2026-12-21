@@ -72,4 +72,8 @@ mv "$temporary/pt/psiphon-tunnel-core" "$destination/psiphon-tunnel-core"
 chmod 755 "$destination/xray" "$destination/hysteria" "$destination/cottendns_client" \
   "$destination/stormdns_client" "$destination/nebula_soar" "$destination/aether" \
   "$destination/psiphon-tunnel-core"
+# Which pins these are: tool/build_linux_packages.sh vendors again when this
+# script changed, so a copy from before an engine pin moved is not shipped.
+mkdir -p "$root/build"
+sed 's/\r$//' "$root/tool/vendor_linux_runtime.sh" | sha256sum | cut -c1-64 > "$root/build/linux_runtime.pins"
 echo "Linux runtime ready: $(ls "$destination" | tr '\n' ' ')"

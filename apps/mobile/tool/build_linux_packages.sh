@@ -19,7 +19,10 @@ version="$(sed -n 's/^version: \([0-9.]*\).*/\1/p' pubspec.yaml)"
 out="${OUTPUT_DIRECTORY:-$root/build/packages}"
 mkdir -p "$out"
 
-[ -x assets/linux_runtime/xray ] && [ -x assets/linux_runtime/aether ] || tool/vendor_linux_runtime.sh
+# Vendored again unless the runtime came from this script's current pins: a
+# copy from before a pin moved built fine and shipped the old engine.
+pins="$(sed 's/\r$//' tool/vendor_linux_runtime.sh | sha256sum | cut -c1-64)"
+[ "$(cat build/linux_runtime.pins 2>/dev/null)" = "$pins" ] || tool/vendor_linux_runtime.sh
 flutter build linux --release "$@"
 bundle="$root/build/linux/x64/release/bundle"
 

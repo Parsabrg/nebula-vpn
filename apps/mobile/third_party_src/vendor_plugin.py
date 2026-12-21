@@ -163,8 +163,13 @@ PATCH = HERE / f"{PLUGIN}-{VERSION}.patch"
 
 
 def patch_digest() -> str:
-    """SHA-256 of the patch, line endings normalised as git stores it."""
-    return hashlib.sha256(PATCH.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    """SHA-256 of the patch and of this script, line endings normalised as git
+    stores them. This script holds every engine pin: a copy vendored before a
+    pin moved built fine with the old engine (stock Xray, without the decoy)."""
+    digest = hashlib.sha256()
+    for source in (PATCH, Path(__file__)):
+        digest.update(source.read_bytes().replace(b"\r\n", b"\n"))
+    return digest.hexdigest()
 
 
 def download(url: str) -> bytes:
