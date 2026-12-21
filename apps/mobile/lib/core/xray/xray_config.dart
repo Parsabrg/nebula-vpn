@@ -288,6 +288,10 @@ String renderXrayClientConfigJson(
         <String, dynamic>{'tag': 'ad-block', 'protocol': 'blackhole'},
       if (routesAnythingDirect(result, settings))
         <String, dynamic>{'tag': 'direct', 'protocol': 'freedom'},
+      // Answers the device's DNS itself, so a name that does not exist
+      // abroad can be asked in Iran (see [iranFallbackResolvers]).
+      if (routesIranDirect(result, settings))
+        <String, dynamic>{'tag': 'dns-out', 'protocol': 'dns'},
     ],
     if (blocksAds(result, settings) || routesAnythingDirect(result, settings))
       'routing': <String, dynamic>{
@@ -297,6 +301,24 @@ String renderXrayClientConfigJson(
         // Iranian sites are matched by name (.ir and the known list) and
         // Iranian addresses when an app connects to one directly.
         'rules': <Map<String, dynamic>>[
+          // On Android the device's lookups reach Xray as packets to the
+          // tunnel's resolver: handed to Xray's DNS, which can fall back to
+          // an Iranian resolver. The desktop TUN does this with its own
+          // rule. Xray's own questions to those resolvers leave directly.
+          if (routesIranDirect(result, settings)) ...<Map<String, dynamic>>[
+            <String, dynamic>{
+              'type': 'field',
+              'inboundTag': <String>['socks-in'],
+              'port': '53',
+              'outboundTag': 'dns-out',
+            },
+            <String, dynamic>{
+              'type': 'field',
+              'ip': iranFallbackResolvers,
+              'port': '53',
+              'outboundTag': 'direct',
+            },
+          ],
           // First, so no direct rule below can claim the app's own API.
           if (routesAnythingDirect(result, settings) && apiHosts.isNotEmpty)
             <String, dynamic>{
@@ -996,6 +1018,64 @@ Map<String, dynamic> _vlessOutbound(XrayClientResult result) {
 /// means Android falls back to the underlying network's resolver, which on
 /// the networks this app exists for both observes and forges it.
 Map<String, dynamic> dnsModuleFor(
+  XrayClientResult result,
+  AdvancedSettings settings,
+) {
+  final Map<String, dynamic> module = _resolverModuleFor(result, settings);
+  if (!routesIranDirect(result, settings)) {
+    return module;
+  }
+  return <String, dynamic>{
+    ...module,
+    'servers': <Object>[
+      ...(module['servers'] as List<dynamic>).cast<Object>(),
+      for (final String ip in iranFallbackResolvers)
+        <String, dynamic>{
+          'address': ip,
+          'port': 53,
+          // Only Iranian answers count: a foreign or forged one (a
+          // blockpage) is dropped, never cached. Measured with 26.11.9.
+          'expectIPs': <String>['geoip:ir'],
+          // No AAAA questions: without this every foreign name with no IPv6
+          // address was also asked here, over the open network.
+          'queryStrategy': 'UseIPv4',
+        },
+    ],
+  };
+}
+
+/// Iranian resolvers, asked over the device's own connection only when the
+/// usual resolver says a name does not exist, and only while Iranian sites
+/// skip the VPN.
+///
+/// Some Iranian sites exist only in Iran's DNS: abroad their name is
+/// NXDOMAIN (www.varzesh3.com, measured from the servers), so through the
+/// tunnel it never resolved, and the rule that sends Iranian addresses
+/// direct never got an address to match. Xray moves to the next server on
+/// NXDOMAIN (measured with the shipped 26.11.9), so a name is asked here
+/// only after it failed abroad -- or got no answer at all, when the tunnel
+/// is not working anyway. These two answered such names from inside Iran
+/// where other public Iranian resolvers did not (measured 2026-12-20).
+/// Entries with `expectIPs`, which the Android plugin never makes system
+/// resolvers.
+const List<String> iranFallbackResolvers = <String>[
+  '78.157.42.100',
+  '78.157.42.101',
+];
+
+/// The Iranian fallback entries a rendered config's DNS block carries.
+List<Map<String, dynamic>> iranDnsFallbacks(Map<String, dynamic> config) {
+  final Object? dns = config['dns'];
+  final Object? servers = dns is Map ? dns['servers'] : null;
+  return <Map<String, dynamic>>[
+    if (servers is List)
+      for (final Object? server in servers)
+        if (server is Map<String, dynamic> && server.containsKey('expectIPs'))
+          server,
+  ];
+}
+
+Map<String, dynamic> _resolverModuleFor(
   XrayClientResult result,
   AdvancedSettings settings,
 ) {

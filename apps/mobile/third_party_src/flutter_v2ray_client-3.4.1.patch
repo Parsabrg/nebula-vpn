@@ -1840,7 +1840,7 @@ index d6cc5c6..a2902aa 100644
      }
  
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
-index 0747e40..7672600 100644
+index 0747e404..6ceb69d8 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
 @@ -2,13 +2,16 @@ package dev.amirzr.flutter_v2ray_client.v2ray.services;
@@ -1984,14 +1984,19 @@ index 0747e40..7672600 100644
          try {
              JSONObject json = new JSONObject(v2rayConfig.V2RAY_FULL_JSON_CONFIG);
              if (json.has("dns")) {
-@@ -158,13 +181,16 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+@@ -158,13 +181,20 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
                              Object entry = serversArray.get(i);
                              if (entry instanceof String) {
                                  builder.addDnsServer((String) entry);
 +                                dnsAdded++;
                              } else if (entry instanceof JSONObject) {
                                  JSONObject obj = (JSONObject) entry;
-                                 if (obj.has("address")) {
+-                                if (obj.has("address")) {
++                                // One with expectIPs is a resolver for Xray
++                                // alone (the Iranian fallback, asked only
++                                // after the tunnel's says a name does not
++                                // exist), never one the device should ask.
++                                if (obj.has("address") && !obj.has("expectIPs")) {
                                      builder.addDnsServer(obj.getString("address"));
 +                                    dnsAdded++;
                                  }
@@ -2001,7 +2006,7 @@ index 0747e40..7672600 100644
                          }
                      }
                  }
-@@ -180,11 +206,19 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+@@ -180,11 +210,19 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
              } catch (Exception ignored) {
              }
          }
@@ -2025,7 +2030,7 @@ index 0747e40..7672600 100644
          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
              builder.setMetered(false);
          }
-@@ -192,82 +226,196 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+@@ -192,82 +230,196 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
          try {
              mInterface = builder.establish();
              isRunning = true;
@@ -2273,7 +2278,7 @@ index 0747e40..7672600 100644
          
          // Stop the V2ray core
          try {
-@@ -285,15 +433,8 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+@@ -285,15 +437,8 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
              Log.e("V2rayVPNService", "Error stopping foreground in onDestroy", e);
          }
          
@@ -2291,7 +2296,7 @@ index 0747e40..7672600 100644
          
          // Close VPN interface
          try {
-@@ -310,6 +451,9 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+@@ -310,6 +455,9 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
  
      @Override
      public void onRevoke() {

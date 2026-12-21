@@ -1,4 +1,5 @@
 import 'windows_tunnel_config.dart' show tunSniffing;
+import 'xray_config.dart' show iranDnsFallbacks;
 
 /// The firewall mark Xray puts on its own connections on Linux, and the
 /// routing table the tunnel's default route lives in.
@@ -35,7 +36,10 @@ Map<String, dynamic> linuxXrayTunConfig(
     ...config,
     'dns': <String, dynamic>{
       ...((config['dns'] as Map<String, dynamic>?) ?? <String, dynamic>{}),
-      'servers': <String>[for (final String ip in resolvers) 'tcp://$ip'],
+      'servers': <Object>[
+        for (final String ip in resolvers) 'tcp://$ip',
+        ...iranDnsFallbacks(config),
+      ],
       'tag': 'nebula-dns',
     },
     'inbounds': <Map<String, dynamic>>[
@@ -52,7 +56,9 @@ Map<String, dynamic> linuxXrayTunConfig(
     ],
     'outbounds': <dynamic>[
       for (final dynamic outbound in <dynamic>[
-        ...existingOutbounds,
+        // The config may carry its own (Iranian sites direct): one tag, once.
+        for (final dynamic outbound in existingOutbounds)
+          if (!(outbound is Map && outbound['tag'] == 'dns-out')) outbound,
         <String, dynamic>{'tag': 'dns-out', 'protocol': 'dns'},
       ])
         if (outbound is Map<String, dynamic>) _marked(outbound) else outbound,
@@ -66,6 +72,18 @@ Map<String, dynamic> linuxXrayTunConfig(
           'port': '53',
           'outboundTag': 'dns-out',
         },
+        // Asked in Iran over the real network, before the rule below sends
+        // every other question through the proxy.
+        if (iranDnsFallbacks(config).isNotEmpty)
+          <String, dynamic>{
+            'type': 'field',
+            'inboundTag': <String>['nebula-dns'],
+            'ip': <String>[
+              for (final Map<String, dynamic> f in iranDnsFallbacks(config))
+                f['address'] as String,
+            ],
+            'outboundTag': 'direct',
+          },
         <String, dynamic>{
           'type': 'field',
           'inboundTag': <String>['nebula-dns'],
