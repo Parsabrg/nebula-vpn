@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import '../platform/owned_process.dart';
+import '../tunnel/windows_process.dart';
 import 'warp_settings.dart';
 
 /// Cloudflare WARP (Aether) on Windows and Linux, run as the person, as on
@@ -362,12 +363,7 @@ Future<int> startAetherHidden(
         // Not written yet.
       }
     }
-    final ProcessResult alive = await Process.run('tasklist.exe', <String>[
-      '/FI',
-      'PID eq $pid',
-      '/NH',
-    ]);
-    if (!(alive.stdout as String).contains('$pid')) {
+    if (windowsProcessRunning(pid) == false) {
       break;
     }
     await Future<void>.delayed(const Duration(milliseconds: 500));

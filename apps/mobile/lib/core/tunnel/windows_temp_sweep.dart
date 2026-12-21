@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'windows_process.dart';
+
 /// Removes what this app's Windows and Linux tunnels left in the temp folder when the
 /// app did not get to clean up after itself.
 ///
@@ -75,17 +77,8 @@ Future<bool> _processIsRunning(int pid) async {
   if (Platform.isLinux) {
     return Directory('/proc/$pid').exists();
   }
-  try {
-    final ProcessResult result = await Process.run('tasklist.exe', <String>[
-      '/FI',
-      'PID eq $pid',
-      '/NH',
-    ]);
-    return (result.stdout as String).contains('$pid');
-  } on ProcessException {
-    // Cannot tell: keep the folder rather than pull one from under a tunnel.
-    return true;
-  }
+  // Cannot tell: keep the folder rather than pull one from under a tunnel.
+  return windowsProcessRunning(pid) ?? true;
 }
 
 /// Stops the speed and protocol-test engines a Windows app left running:

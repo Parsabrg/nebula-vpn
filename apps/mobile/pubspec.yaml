@@ -12,6 +12,7 @@ dependencies:
   cryptography: 2.9.0
   cupertino_ui: ^1.1.8
   dio: 5.11.1
+  ffi: 2.2.0
   flutter:
     sdk: flutter
   flutter_localizations:
