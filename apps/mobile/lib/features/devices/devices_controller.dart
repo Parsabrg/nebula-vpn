@@ -340,8 +340,24 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   ///
   /// Only when the selection still names the connected server: having
   /// picked another one since, reconnecting would quietly switch servers.
-  Future<void> _reconnectForRouting({bool toSelection = false}) async {
+  Future<void> _reconnectForRouting({
+    bool toSelection = false,
+    int replacing = 0,
+  }) async {
     final String? deviceId = _connectedDeviceId ?? _storedDeviceId();
+    // Picked while a connect was under way: that connect is for the choice
+    // just replaced. It stands down at its next step and a connect for the
+    // new choice starts, waiting for the old one to undo what it started.
+    // It used to go on, and "Protected" came up over the protocol the
+    // person had just moved away from. Only the attempt running when the
+    // pick was made: one started after it is already for the new choice.
+    if (replacing != 0) {
+      if (ref.mounted && deviceId != null && _liveAttempt == replacing) {
+        _liveAttempt = 0;
+        await connect(deviceId);
+      }
+      return;
+    }
     if (!ref.mounted ||
         deviceId == null ||
         !state.isConnected ||
@@ -809,6 +825,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   void choose(String serverCode, String? profileCode) {
     final String? server = state.selectedServerCode;
     final String? profile = state.selectedProfileCode;
+    final int connecting = state.isSubmitting ? _liveAttempt : 0;
     selectServer(serverCode);
     if (profileCode != null) {
       selectProfile(profileCode);
@@ -818,7 +835,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       return;
     }
     _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
-      (_) => _reconnectForRouting(toSelection: true),
+      (_) => _reconnectForRouting(toSelection: true, replacing: connecting),
     );
   }
 

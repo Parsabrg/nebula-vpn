@@ -9,6 +9,8 @@ import 'package:nebula_mobile/core/diagnostics/server_reach.dart';
 import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/network/api_client.dart';
 import 'package:nebula_mobile/core/network/api_exception.dart';
+import 'package:nebula_mobile/core/network/dns_tunnel_resolvers.dart';
+import 'package:nebula_mobile/core/network/dns_tunnel_sync.dart';
 import 'package:nebula_mobile/core/servers/server_latency.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/settings/advanced_settings_controller.dart';
@@ -2455,6 +2457,76 @@ void main() {
       );
     });
 
+    test('a DNS tunnel that carries nothing is not asked for again over '
+        'the next route', () async {
+      // Every route hands out the same DNS tunnel: moving only repeated a
+      // long try, and the connect sat at Connecting for ten minutes.
+      int moves = 0;
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final InMemoryDnsTunnelStore tunnels = InMemoryDnsTunnelStore()
+        ..tunnels = const <DnsTunnelDetails>[
+          DnsTunnelDetails(
+            domains: <String>['nt.example.test'],
+            key: '0123456789abcdef0123456789abcdef',
+            encryptionMethod: 5,
+            serverCode: 'ams-2',
+          ),
+        ];
+      final harness = _harness(
+        tunnelCarries: (_, {bool slow = false}) async => false,
+        moveRoute: () {
+          moves++;
+          return true;
+        },
+        extra: <Override>[
+          dnsTunnelStoreProvider.overrideWithValue(tunnels),
+          dnsTunnelResolversProvider.overrideWithValue(
+            DnsTunnelResolvers(
+              preferences,
+              platform: _ScannedDnsPlatform(),
+              bundled: () async => '1.0.0.1\n',
+              pollEvery: Duration.zero,
+            ),
+          ),
+        ],
+      );
+      addTearDown(harness.container.dispose);
+      harness.repository.servers = <AvailableServer>[
+        const AvailableServer(
+          code: 'ams-2',
+          displayName: 'Amsterdam 2',
+          publicHost: 'ams-2.example.test',
+          profiles: <AvailableProfile>[
+            AvailableProfile(
+              code: 'vless-enc-dns',
+              displayName: 'DNS tunnel',
+              protocolId: 'protocol-2',
+              protocolCode: 'vless',
+              adBlock: false,
+            ),
+          ],
+        ),
+      ];
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      await notifier.load();
+      notifier.selectServer('ams-2');
+      notifier.selectProfile('vless-enc-dns');
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+
+      await notifier.connect(_deviceId);
+
+      expect(moves, 0);
+      final DevicesState state = harness.container.read(
+        devicesControllerProvider,
+      );
+      expect(state.tunnelEstablished, isFalse);
+      expect(state.isSubmitting, isFalse);
+    });
+
     test('keeps an Xray tunnel whose second try gets through', () async {
       int probes = 0;
       final harness = _harness(
@@ -3039,6 +3111,58 @@ void _selectionMemoryTests() {
       expect(state.isConnected, isTrue);
       expect(state.activeProfileCode, 'vless-c-tls');
     });
+
+    test(
+      'picking another protocol while connecting connects with it',
+      () async {
+        // The connect under way went on with the old protocol, and
+        // "Protected" came up over the one just moved away from.
+        final harness = _harness();
+        addTearDown(harness.container.dispose);
+        harness.repository.servers = <AvailableServer>[_manyXrayServer];
+        await harness.container.read(devicesControllerProvider.notifier).load();
+        final DevicesController notifier = harness.container.read(
+          devicesControllerProvider.notifier,
+        );
+        notifier.choose('ams-5', 'vless-a-tls');
+        harness.repository.requestXrayClientResult = _xrayClientResult();
+        final Completer<void> answer = Completer<void>();
+        harness.repository.requestXrayClientGate = answer;
+
+        final Future<void> connecting = notifier.connect(_deviceId);
+        for (
+          int i = 0;
+          i < 40 && harness.repository.requestXrayClientCalls < 1;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        expect(
+          harness.container.read(devicesControllerProvider).isSubmitting,
+          isTrue,
+        );
+
+        notifier.choose('ams-5', 'vless-c-tls');
+        answer.complete();
+        await connecting;
+        for (int i = 0; i < 60; i++) {
+          final DevicesState now = harness.container.read(
+            devicesControllerProvider,
+          );
+          if (now.isConnected && !now.isSubmitting) {
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+
+        final DevicesState state = harness.container.read(
+          devicesControllerProvider,
+        );
+        expect(state.isConnected, isTrue);
+        expect(state.activeProfileCode, 'vless-c-tls');
+        expect(state.selectedProfileCode, 'vless-c-tls');
+      },
+    );
 
     test('picking a protocol while disconnected does not connect', () async {
       final harness = _harness();
@@ -5936,4 +6060,34 @@ void _automaticWarpTests() {
       isFalse,
     );
   });
+}
+
+/// A resolver test that finds the one bundled resolver working at once.
+class _ScannedDnsPlatform implements DnsTunnelPlatform {
+  @override
+  Future<String> networkKey() async => 'wifi';
+
+  @override
+  Future<List<bool>> inIran(List<String> addresses) async =>
+      addresses.map((_) => false).toList();
+
+  @override
+  Future<void> startScan(
+    String config,
+    String resolvers,
+    int stopAfter,
+  ) async {}
+
+  @override
+  Future<DnsTunnelScanProgress> scanProgress() async =>
+      const DnsTunnelScanProgress(
+        tested: 1,
+        total: 1,
+        valid: <String>['1.0.0.1'],
+        seen: <String>['1.0.0.1'],
+        done: true,
+      );
+
+  @override
+  Future<void> stopScan() async {}
 }
