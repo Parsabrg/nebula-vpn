@@ -22,6 +22,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- A protocol that did not answer its test reads "no answer" in the server list, instead of
+  "-1 ms".
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
   no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
   (less memory for idle connections, unanswered UDP released sooner).
