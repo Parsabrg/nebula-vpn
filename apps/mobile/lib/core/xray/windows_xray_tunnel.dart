@@ -6,6 +6,7 @@ import '../diagnostics/debug_log.dart';
 import '../network/dns_tunnel_engine.dart';
 import '../routing/tunnel_routes.dart';
 import '../tunnel/tunnel_traffic.dart';
+import '../tunnel/windows_process.dart';
 import '../warp/desktop_aether.dart';
 import 'windows_network_monitor.dart';
 import 'windows_system_proxy.dart';
@@ -766,14 +767,9 @@ class WindowsXrayRuntime {
     return true;
   }
 
-  Future<bool> _processIsRunning(int pid) async {
-    final ProcessResult result = await Process.run('tasklist.exe', <String>[
-      '/FI',
-      'PID eq $pid',
-      '/NH',
-    ]);
-    return (result.stdout as String).contains('$pid');
-  }
+  // Unknown counts as running: never a tunnel taken down on a guess.
+  Future<bool> _processIsRunning(int pid) async =>
+      windowsProcessRunning(pid) ?? true;
 
   /// Starts one of the bundled engines with no window and no pipes back to
   /// this app, and returns its process id.
@@ -842,12 +838,7 @@ class WindowsXrayRuntime {
     if (statePath != null) {
       await File('$statePath\\stop').create();
       for (int attempt = 0; attempt < 16; attempt++) {
-        final ProcessResult status = await Process.run('tasklist.exe', <String>[
-          '/FI',
-          'PID eq $pid',
-          '/NH',
-        ]);
-        if (!(status.stdout as String).contains('$pid')) {
+        if (windowsProcessRunning(pid) == false) {
           return true;
         }
         await Future<void>.delayed(const Duration(milliseconds: 250));
@@ -865,12 +856,7 @@ class WindowsXrayRuntime {
       '/F',
     ]);
     for (int attempt = 0; attempt < 12; attempt++) {
-      final ProcessResult status = await Process.run('tasklist.exe', <String>[
-        '/FI',
-        'PID eq $pid',
-        '/NH',
-      ]);
-      if (!(status.stdout as String).contains('$pid')) {
+      if (windowsProcessRunning(pid) == false) {
         return;
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
