@@ -1044,37 +1044,6 @@ Map<String, dynamic> dnsModuleFor(
   };
 }
 
-/// Iranian resolvers, asked over the device's own connection only when the
-/// usual resolver says a name does not exist, and only while Iranian sites
-/// skip the VPN.
-///
-/// Some Iranian sites exist only in Iran's DNS: abroad their name is
-/// NXDOMAIN (www.varzesh3.com, measured from the servers), so through the
-/// tunnel it never resolved, and the rule that sends Iranian addresses
-/// direct never got an address to match. Xray moves to the next server on
-/// NXDOMAIN (measured with the shipped 26.11.9), so a name is asked here
-/// only after it failed abroad -- or got no answer at all, when the tunnel
-/// is not working anyway. These two answered such names from inside Iran
-/// where other public Iranian resolvers did not (measured 2026-12-20).
-/// Entries with `expectIPs`, which the Android plugin never makes system
-/// resolvers.
-const List<String> iranFallbackResolvers = <String>[
-  '78.157.42.100',
-  '78.157.42.101',
-];
-
-/// The Iranian fallback entries a rendered config's DNS block carries.
-List<Map<String, dynamic>> iranDnsFallbacks(Map<String, dynamic> config) {
-  final Object? dns = config['dns'];
-  final Object? servers = dns is Map ? dns['servers'] : null;
-  return <Map<String, dynamic>>[
-    if (servers is List)
-      for (final Object? server in servers)
-        if (server is Map<String, dynamic> && server.containsKey('expectIPs'))
-          server,
-  ];
-}
-
 Map<String, dynamic> _resolverModuleFor(
   XrayClientResult result,
   AdvancedSettings settings,

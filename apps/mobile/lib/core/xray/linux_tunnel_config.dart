@@ -1,5 +1,4 @@
-import 'windows_tunnel_config.dart' show tunSniffing;
-import 'xray_config.dart' show iranDnsFallbacks;
+import 'windows_tunnel_config.dart' show iranDnsFallbacks, tunSniffing;
 
 /// The firewall mark Xray puts on its own connections on Linux, and the
 /// routing table the tunnel's default route lives in.
