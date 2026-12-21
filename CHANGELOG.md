@@ -8,6 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- The 15-minute upkeep sweep runs every step even when one server is out of reach. Before, the
+  first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
+  poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
+  fails, and alerts, at the end.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
@@ -21,6 +25,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Windows: Settings > Advanced > "SNI spoofing", as on Android and Linux. The Windows engine is
   now Xray v26.11.9 with the decoy handshake; elevated, as the Windows tunnel runs it, it sends
   the decoy through a packet driver it carries (WinDivert 2.2.2, signed, unmodified).
+- Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
+  no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
+  (less memory for idle connections, unanswered UDP released sooner).
 - Windows and Linux: the DNS tunnel has StormDNS and Soar beside CottenDNS, as on Android.
   The server picker offers each engine the app carries.
 - Windows and Linux: the app keeps a small log of its connections (when it connected, its checks,

@@ -17,28 +17,38 @@ OnFailure=nebula-alert@%n.service
 [Service]
 Type=oneshot
 WorkingDirectory=/opt/nebula
-# Both passes are one-shot and idempotent, so a non-zero exit means "found
-# something a human should look at" (ambiguous drift, or a repair the agent
-# rejected), not "the sweep is broken". Deliberately not Restart= on that:
-# retrying immediately would just re-record the same ambiguity, and the next
-# timer firing is the right retry cadence.
-ExecStart=/usr/bin/docker exec nebula-production-api-1 nebula-api reconcile-wireguard
-ExecStart=/usr/bin/docker exec nebula-production-api-1 nebula-api reconcile-xray
-# Last, and deliberately after reconcile-xray: that pass can promote a stuck
-# row back to a live state, and this one deletes whatever no live row accounts
-# for. Running the prune first would risk revoking a credential the sweep was
-# about to legitimately reclaim.
-ExecStart=/usr/bin/docker exec nebula-production-api-1 nebula-api prune-xray-orphans
-# Each server's DNS tunnel, told again (a missed push, a rebuilt server).
-# Exits 0 when one is out of reach: it is told at a later sweep.
-ExecStart=/usr/bin/docker exec nebula-production-api-1 nebula-api push-dns-tunnels
-# Each relay server's forwards, told again: a rebuilt one has no relay, and
-# so no check-in, until told. Exits 0 when one is out of reach.
-ExecStart=/usr/bin/docker exec nebula-production-api-1 nebula-api push-relays
-# Traffic counters. The `usage` container runs this every fifteen seconds, so
-# allowances are enforced promptly; it runs here as well because this unit is
-# the one that alerts, and a source that cannot be read should still reach
-# somebody -- at this unit's cadence, not four times a minute. It is also the
-# fallback that keeps allowances enforced if that container stops.
-ExecStart=/usr/bin/docker exec nebula-production-api-1 nebula-api collect-usage
+# Every pass is one-shot and idempotent, so a non-zero exit means "found
+# something a human should look at" (ambiguous drift, a repair the agent
+# rejected, a server out of reach), not "the sweep is broken". Deliberately not
+# Restart= on that: retrying immediately would just re-record the same
+# ambiguity, and the next timer firing is the right retry cadence.
+#
+# One shell runs every step and fails at the end if any step failed. With one
+# ExecStart= per step, systemd stopped at the first failure: a single server
+# out of reach left the prune, the DNS tunnel and relay pushes and the usage
+# poll undone on every other server until it came back.
+#
+# The steps, in order:
+# - reconcile-wireguard, reconcile-xray: match peers and clients to the database.
+# - prune-xray-orphans: only after reconcile-xray succeeded. That pass can
+#   promote a stuck row back to a live state, and the prune deletes whatever no
+#   live row accounts for; after a failed pass it waits for the next sweep
+#   rather than revoke a credential the sweep was about to reclaim.
+# - push-dns-tunnels: each server's DNS tunnel, told again (a missed push, a
+#   rebuilt server). Exits 0 when one is out of reach.
+# - push-relays: each relay server's forwards, told again: a rebuilt one has no
+#   relay, and so no check-in, until told. Exits 0 when one is out of reach.
+# - collect-usage: traffic counters. The `usage` container runs this every
+#   fifteen seconds, so allowances are enforced promptly; it runs here as well
+#   because this unit is the one that alerts, and a source that cannot be read
+#   should still reach somebody, at this unit's cadence. It is also the
+#   fallback that keeps allowances enforced if that container stops.
+ExecStart=/bin/sh -c 'rc=0; \
+  api() { /usr/bin/docker exec nebula-production-api-1 nebula-api "$$1"; }; \
+  api reconcile-wireguard || rc=1; \
+  if api reconcile-xray; then api prune-xray-orphans || rc=1; else rc=1; fi; \
+  api push-dns-tunnels || rc=1; \
+  api push-relays || rc=1; \
+  api collect-usage || rc=1; \
+  exit $$rc'
 TimeoutStartSec=600
