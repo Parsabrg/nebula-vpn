@@ -18,6 +18,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Windows: Settings > Advanced > "SNI spoofing", as on Android and Linux. The Windows engine is
+  now Xray v26.11.9 with the decoy handshake; elevated, as the Windows tunnel runs it, it sends
+  the decoy through a packet driver it carries (WinDivert 2.2.2, signed, unmodified).
 - Windows and Linux: the DNS tunnel has StormDNS and Soar beside CottenDNS, as on Android.
   The server picker offers each engine the app carries.
 - Windows and Linux: the app keeps a small log of its connections (when it connected, its checks,

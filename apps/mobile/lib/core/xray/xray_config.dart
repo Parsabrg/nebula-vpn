@@ -1314,13 +1314,15 @@ Map<String, dynamic> _withFragment(
 
 const String _fragmentTag = 'fragment';
 
-/// Whether this build's engine can send the decoy hello: it needs the
-/// kernel to resend a socket's queued bytes from pages it can still change,
-/// which Linux and Android allow without root. Not Windows or macOS, where
-/// the engine refuses the whole config.
+/// Whether this build's engine can send the decoy hello: Linux and Android
+/// have the kernel resend a socket's queued bytes from pages it can still
+/// change, without root; Windows sends it by TransmitFile, or through a
+/// packet driver the engine carries when it runs elevated, as the Windows
+/// tunnel does. Not macOS, whose engine refuses the whole config.
 bool get decoySniPlatform =>
     defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.linux;
+    defaultTargetPlatform == TargetPlatform.linux ||
+    defaultTargetPlatform == TargetPlatform.windows;
 
 /// The kernel release in [osVersion] (Dart's `Platform.operatingSystemVersion`,
 /// "Linux 4.14.190-perf #1 ...") when it is older than 4.19, else null. The
