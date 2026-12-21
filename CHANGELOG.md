@@ -257,6 +257,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 
 ### Admin panel
+- The Servers page loads again: since the DNS tunnel gained StormDNS and Soar, it showed "Server health could not be loaded" whenever a server existed.
 - The panel opens in Liquid glass with the violet accent, as the website does. Its background
   glows now take their colour from the chosen accent, as in the app. A look picked under
   Appearance is kept.
