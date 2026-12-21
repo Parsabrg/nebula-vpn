@@ -20,7 +20,9 @@ function sourceFiles(folder: string): string[] {
 
 const serverFiles = ["app", "components", "lib"]
   .flatMap((folder) => sourceFiles(join(root, folder)))
-  .filter((path) => /^\s*["']use server["'];?/.test(readFileSync(path, "utf8")));
+  .filter((path) =>
+    /^\s*["']use server["'];?/.test(readFileSync(path, "utf8")),
+  );
 
 describe('"use server" files', () => {
   it("are found", () => {
