@@ -145,16 +145,19 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// tap: `adb logcat -s flutter` shows where a slow connect spends it.
   /// Names and timings only, never an address or a credential.
   void _mark(String step) {
-    debugPrint('nebula-connect +${_connectClock.elapsedMilliseconds} ms $step');
+    final String line =
+        'nebula-connect +${_connectClock.elapsedMilliseconds} ms $step';
+    debugPrint(line);
+    appLogToFile(line);
   }
 
   /// Test builds: each change of what the connect screen shows.
   @override
   set state(DevicesState value) {
-    if (kDebugLogs && stateOrNull != null) {
+    if ((kDebugLogs || keepsAppLog) && stateOrNull != null) {
       final DevicesState was = state;
       final String now = _summary(value);
-      if (_summary(was) != now) debugLog('state $now');
+      if (_summary(was) != now) appLog('state $now');
     }
     super.state = value;
   }

@@ -26,6 +26,81 @@ void debugLog(String message) {
   }
 }
 
+/// Windows and Linux: what the app did, kept in a small file across restarts,
+/// in every build: a desktop app has no system log anyone can read, so a
+/// connection that kept dropping left nothing behind to look at.
+///
+/// The connect timeline, state changes and the tunnel's own errors only:
+/// never an address visited, a credential or an engine's raw output. At
+/// most [_rollingLogMax] bytes, then it starts over and the last file is
+/// kept as `.1`. In this user's own folder (Windows: %LOCALAPPDATA%; Linux:
+/// $XDG_STATE_HOME, made owner-only).
+void appLog(String message) {
+  debugLog(message);
+  appLogToFile(message);
+}
+
+/// Whether [appLog] keeps a file on this device, so a caller can skip
+/// building a line nobody will read.
+bool get keepsAppLog => _rollingLog != null;
+
+/// [appLog]'s file alone, for a line already written to the system log.
+void appLogToFile(String message) {
+  final File? file = _rollingLog;
+  if (file == null) {
+    return;
+  }
+  try {
+    if (file.existsSync() && file.lengthSync() > _rollingLogMax) {
+      file.renameSync('${file.path}.1');
+    }
+    file.writeAsStringSync(
+      '${DateTime.now().toIso8601String()} $message\n',
+      mode: FileMode.append,
+    );
+  } on FileSystemException {
+    // A log that cannot be written is not worth failing anything for.
+  }
+}
+
+const int _rollingLogMax = 1024 * 1024;
+
+/// Where [appLog] writes: null on phones, and wherever the folder cannot be
+/// made.
+final File? _rollingLog = () {
+  final Map<String, String> env = Platform.environment;
+  // Tests run as this user: they must not write into the real log.
+  if (env.containsKey('FLUTTER_TEST')) {
+    return null;
+  }
+  final String? dir = Platform.isWindows
+      ? switch (env['LOCALAPPDATA']) {
+          final String base => '$base\\NebulaVPN\\logs',
+          null => null,
+        }
+      : Platform.isLinux
+      ? switch (env['XDG_STATE_HOME'] ?? _linuxStateHome(env['HOME'])) {
+          final String base => '$base/nebula-vpn',
+          null => null,
+        }
+      : null;
+  if (dir == null) {
+    return null;
+  }
+  try {
+    final Directory folder = Directory(dir)..createSync(recursive: true);
+    if (Platform.isLinux) {
+      Process.runSync('chmod', <String>['700', folder.path]);
+    }
+    return File('${folder.path}${Platform.pathSeparator}nebula.log');
+  } on Object {
+    return null;
+  }
+}();
+
+String? _linuxStateHome(String? home) =>
+    home == null ? null : '$home/.local/state';
+
 /// Windows and Linux test builds can also write the log to the file named
 /// by NEBULA_DEBUG_LOG: a desktop app started from its icon has no console.
 /// Never a default path: a shared temp folder is readable by other users.

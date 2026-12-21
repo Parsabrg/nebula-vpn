@@ -18,6 +18,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Windows and Linux: the app keeps a small log of its connections (when it connected, its checks,
+  errors), so a connection that keeps dropping leaves something to look at. Never a site visited
+  or a credential; at most 2 MB, in `%LOCALAPPDATA%\NebulaVPN\logs` or `~/.local/state/nebula-vpn`.
 - Windows: a connected PC no longer starts helper programs every second. The app read the tunnel's
   traffic and checked its engines by running netsh and tasklist, one to several times a second,
   which made older PCs lag for as long as the VPN was on. It now asks Windows directly.
