@@ -25,7 +25,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
   no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
   (less memory for idle connections, unanswered UDP released sooner).
-- Picking a server or protocol no longer connects by itself: the app goes back to Connect with the new choice, and you tap Connect. A pick while connected or connecting stops that connection; before, a connect under way went on and came up as Protected on the old choice. A DNS tunnel that carries nothing now stops with a message instead of trying again over each of the app's routes, which kept the screen at Connecting for many minutes.
+- Picking a server or protocol no longer connects by itself: the app goes back to Connect with the new choice, and you tap Connect. A protocol picked under Advanced is kept the same way; before, it needed a separate "Use" button and was lost if you went back and tapped Connect. A pick while connected or connecting stops that connection; before, a connect under way went on and came up as Protected on the old choice. A DNS tunnel that carries nothing now stops with a message instead of trying again over each of the app's routes, which kept the screen at Connecting for many minutes.
 - Windows and Linux: the DNS tunnel has StormDNS and Soar beside CottenDNS, as on Android.
   The server picker offers each engine the app carries.
 - Windows and Linux: the app keeps a small log of its connections (when it connected, its checks,

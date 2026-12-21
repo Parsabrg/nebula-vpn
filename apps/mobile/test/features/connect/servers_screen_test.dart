@@ -266,8 +266,25 @@ void main() {
     expect(find.text('PROTOCOL · GERMANY'), findsOneWidget);
     // Automatic first, then the server's three.
     expect(find.byType(Radio<String>), findsNWidgets(4));
-    // A protocol picked by hand gets the button that uses it.
-    expect(find.text('Use Germany'), findsOneWidget);
+  });
+
+  testWidgets('a protocol tapped under Advanced is kept without another button', (
+    WidgetTester tester,
+  ) async {
+    // The bug this prevents: the pick lived only on this screen until a
+    // "Use Germany" button, so going back and tapping Connect lost it.
+    await _pump(tester, <AvailableServer>[
+      _frankfurt,
+      _helsinki,
+    ], selected: 'de-fra-1');
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('vless-xhttp'));
+    await tester.pumpAndSettle();
+
+    expect(_devices(tester).selectedServerCode, 'de-fra-1');
+    expect(_devices(tester).selectedProfileCode, 'vless-xhttp');
+    expect(find.text('Use Germany'), findsNothing);
   });
 
   testWidgets('switching servers clears a protocol the new one lacks', (
@@ -283,8 +300,6 @@ void main() {
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('vless-xhttp'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Use Germany'));
     await tester.pumpAndSettle();
     expect(_devices(tester).selectedProfileCode, 'vless-xhttp');
 
