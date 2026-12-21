@@ -22,8 +22,8 @@ $soarHash = '673C1574EFEACFEB44BE4B84AFB3A553BE27A39BD6026E792F4333C91156ACC7'
 # Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships.
 # aether.exe and its Psiphon ("Leave outside Iran"), found beside it;
 # the archive also carries Tor's, unused.
-$aetherVersion = 'v2.5.2-nebula.4'
-$aetherHash = '7ED6175E8BF00648EB9C37D0697982E04A656542173D6578A479BEB0FD7E7B89'
+$aetherVersion = 'v2.5.4-nebula.1'
+$aetherHash = 'FCC91BA95DD5BEC2006B61965EC449769164B1EFF24615ECC553581F848C1F61'
 
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
 

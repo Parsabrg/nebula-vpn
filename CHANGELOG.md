@@ -25,6 +25,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Windows: Settings > Advanced > "SNI spoofing", as on Android and Linux. The Windows engine is
   now Xray v26.11.9 with the decoy handshake; elevated, as the Windows tunnel runs it, it sends
   the decoy through a packet driver it carries (WinDivert 2.2.2, signed, unmodified).
+- Updated Aether, the WARP engine, to 2.5.4 on every platform: a longer list of HTTP/3 addresses to try, and Psiphon starts inside the WARP carrier when the app runs Aether behind its own proxy.
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
   no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
   (less memory for idle connections, unanswered UDP released sooner).
