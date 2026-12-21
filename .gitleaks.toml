@@ -68,9 +68,9 @@ regexes = [
   # Aether (Cloudflare WARP) for Windows and Linux, pinned in both scripts.
   '''84ABF564B5549D4FEC2E6B8ECDE17A8309FFD4A829B3F96A412322CFB0E5E3BE''',
   '''35d56f3a30976da825c5fc0725eb76817e430182925b194284912bbbec98aa06''',
-  # Aether v2.5.2-nebula.4 (Psiphon linked for 16 KB pages), Windows then Linux.
-  '''7ED6175E8BF00648EB9C37D0697982E04A656542173D6578A479BEB0FD7E7B89''',
-  '''5e9db50ed7528d4fad7d97150700af1beca8dcdcb3bca602fefdf8f355cc0feb''',
+  # Aether v2.5.4-nebula.1 (2.5.4), Windows then Linux.
+  '''FCC91BA95DD5BEC2006B61965EC449769164B1EFF24615ECC553581F848C1F61''',
+  '''8c4695fe121adf4c479d85f991d3500a5f29a1ba03e5aabc0518e864aa8b96dd''',
   # Xray 26.11.9 and Hysteria2 2.14.1, Windows then Linux.
   '''1262522266337B824F07BEB8E1375786B437683B3890105469088F8E17E0A69D''',
   '''E7548E893A8AF8E50126595795641201433BA820907BA63E8FD931899B39B84A''',
@@ -79,6 +79,9 @@ regexes = [
   # Xray v26.11.9-nebula.1 for Linux (the decoy hello), pinned in
   # apps/mobile/tool/vendor_linux_runtime.sh.
   '''bf2bca0e259c906ab7b837e7137876ff5af4d8ccf6910a2f94c77c3733021f7d''',
+  # Xray v26.11.9-nebula.2 for Windows (the decoy hello), pinned in
+  # apps/mobile/tool/vendor_windows_runtime.ps1.
+  '''1370EEA6F1B3C7BF178EAD479065464051EFF77CCF800C32D4F955E3F8DD8260''',
   # Xray 26.11.9 for macOS (Apple silicon, then Intel), pinned in
   # apps/mobile/tool/vendor_macos_runtime.sh and checked with shasum.
   '''233f0c66681cd0726f81a6b2b6ed6a5710869e312047b522e46ed53035bebd26''',
@@ -87,4 +90,9 @@ regexes = [
   # apps/mobile/tool/build_linux_packages.sh.
   '''46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1''',
   '''2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d''',
+  # Xray v26.11.9-nebula.2 for Windows (the decoy hello), pinned in
+  # apps/mobile/tool/vendor_windows_runtime.ps1 on a feature branch. The scan
+  # reads every ref with this branch's config, so every pull request fails
+  # without it while that branch exists.
+  '''1370EEA6F1B3C7BF178EAD479065464051EFF77CCF800C32D4F955E3F8DD8260''',
 ]
