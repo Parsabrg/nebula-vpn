@@ -18,6 +18,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Windows and Linux: the DNS tunnel has StormDNS and Soar beside CottenDNS, as on Android.
+  The server picker offers each engine the app carries.
 - Windows and Linux: the app keeps a small log of its connections (when it connected, its checks,
   errors), so a connection that keeps dropping leaves something to look at. Never a site visited
   or a credential; at most 2 MB, in `%LOCALAPPDATA%\NebulaVPN\logs` or `~/.local/state/nebula-vpn`.

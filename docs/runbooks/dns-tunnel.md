@@ -64,13 +64,15 @@ the one that gets through on their network.
 - **Pinned.** StormDNS and CottenRouter come from upstream releases. The
   Soar bridge comes from this repository's `soar-bridge-v*` release, built
   reproducibly by the `soar-bridge` workflow. All are checked by sha256 in
-  `install.sh`, `tool/server-bundle.sh` and the app's `vendor_plugin.py`.
+  `install.sh`, `tool/server-bundle.sh`, the app's `vendor_plugin.py` and the
+  desktop vendor scripts.
 - **Panel.** Servers → Manage → DNS tunnel has a field per engine. CLI:
   `nebula-api set-dns-tunnel --engine stormdns|soar ...`. `--default` gives
   a server all three names.
-- **Apps.** Android carries all three engines. Windows and Linux carry
-  CottenDNS only for now. Older apps keep reading `tunnels` (CottenDNS);
-  newer ones read `engines`.
+- **Apps.** Android, Windows and Linux carry all three engines (the
+  desktop vendor scripts pin StormDNS and the Soar bridge by sha256); a
+  desktop build offers only the engines it finds in its runtime folder.
+  Older apps keep reading `tunnels` (CottenDNS); newer ones read `engines`.
 
 ## Turning it on
 

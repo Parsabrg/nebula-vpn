@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/network/dns_tunnel_engine.dart';
@@ -223,5 +224,48 @@ void main() {
         '127.0.0.1:41001',
       ]),
     );
+  });
+
+  test('desktop launch fills the placeholders the way Android does', () {
+    final Map<String, Object> soar = dnsTunnelLaunch(
+      const DnsTunnelDetails(
+        domains: <String>['r.example.test'],
+        key: 'pub',
+        encryptionMethod: 0,
+        serverCode: 's',
+        engine: 'soar',
+      ),
+      41001,
+    );
+    expect(
+      dnsTunnelLaunchArgs(soar, config: 'c.toml', resolvers: 'r.txt'),
+      containsAllInOrder(<String>['-resolvers', 'r.txt', '-listen']),
+    );
+    expect(
+      dnsTunnelLaunchArgs(
+        dnsTunnelLaunch(_details, 41001),
+        config: 'c.toml',
+        resolvers: 'r.txt',
+      ),
+      <String>['-config', 'c.toml', '-resolvers', 'r.txt'],
+    );
+  });
+
+  test('desktop offers only the engines it carries', () {
+    if (Platform.isAndroid) {
+      return;
+    }
+    final Directory folder = Directory.systemTemp.createTempSync('runtime-');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    expect(supportedDnsTunnelEngines(runtimeDirectory: folder.path), <String>{
+      'cottendns',
+    });
+    File(
+      '${folder.path}${Platform.pathSeparator}${dnsTunnelDesktopBinary('soar')}',
+    ).writeAsStringSync('');
+    expect(supportedDnsTunnelEngines(runtimeDirectory: folder.path), <String>{
+      'cottendns',
+      'soar',
+    });
   });
 }

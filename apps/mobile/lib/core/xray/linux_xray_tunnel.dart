@@ -72,9 +72,7 @@ class LinuxXrayRuntime {
   /// [runtimeDirectory] holds xray and its geo files; the app bundle's by
   /// default.
   LinuxXrayRuntime({String? runtimeDirectory})
-    : _runtimeDirectory =
-          runtimeDirectory ??
-          '${File(Platform.resolvedExecutable).parent.path}/data/flutter_assets/assets/linux_runtime';
+    : _runtimeDirectory = runtimeDirectory ?? desktopRuntimeDirectory();
 
   final String _runtimeDirectory;
   Directory? _state;
@@ -502,17 +500,21 @@ class LinuxXrayRuntime {
     Map<String, dynamic> tunnel,
     Directory state,
   ) async {
-    final String engine = await _runtimeBinary('cottendns_client');
-    final File config = File('${state.path}/cottendns.toml');
-    final File resolvers = File('${state.path}/cottendns_resolvers.txt');
-    await config.writeAsString(tunnel['config'] as String);
+    final String engine = await _runtimeBinary(
+      dnsTunnelDesktopBinary(tunnel['engine'] as String? ?? 'cottendns'),
+    );
+    final File config = File('${state.path}/dns_tunnel.toml');
+    final File resolvers = File('${state.path}/dns_tunnel_resolvers.txt');
+    await config.writeAsString(tunnel['config'] as String? ?? '');
     await resolvers.writeAsString(tunnel['resolvers'] as String? ?? '');
-    final int pid = await _startQuiet(engine, <String>[
-      '-config',
-      config.path,
-      '-resolvers',
-      resolvers.path,
-    ]);
+    final int pid = await _startQuiet(
+      engine,
+      dnsTunnelLaunchArgs(
+        tunnel,
+        config: config.path,
+        resolvers: resolvers.path,
+      ),
+    );
     final int port = tunnel['port'] as int;
     final DateTime deadline = DateTime.now().add(const Duration(seconds: 90));
     while (DateTime.now().isBefore(deadline)) {
