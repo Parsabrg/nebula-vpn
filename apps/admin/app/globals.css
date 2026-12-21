@@ -3245,3 +3245,82 @@ h2 {
     padding-block: 5px;
   }
 }
+
+/* Settings, one section at a time: the one the address's # names (or holds
+   the field it names), else the first. Wide screens put the list of
+   sections on the left. */
+.settings-sections > .setting-card {
+  display: none;
+  scroll-margin-top: 72px;
+}
+
+.settings-sections > .setting-card:is(:target, :has(:target)),
+.settings-sections:not(:has(:target)) > .setting-card:first-child {
+  display: block;
+}
+
+.section-links a[aria-current] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* Narrower screens: the sections in one row that scrolls sideways, kept
+   under the header, so the list stays in reach after a section opens. */
+@media (max-width: 1099px) {
+  .settings-layout .section-links {
+    position: sticky;
+    z-index: 5;
+    top: 56px;
+    margin: 0 0 12px;
+    padding: 8px 0;
+    background: var(--side);
+    backdrop-filter: var(--card-blur);
+  }
+
+  /* Glass is see-through; a bar over the page must not be. */
+  :root[data-look="glass"] .settings-layout .section-links {
+    background: var(--drawer);
+  }
+
+  .settings-layout .section-links ul {
+    flex-wrap: nowrap;
+    margin: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .settings-layout .section-links a {
+    white-space: nowrap;
+  }
+
+  .settings-sections > .setting-card {
+    scroll-margin-top: 128px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .settings-layout {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
+
+  .settings-layout .section-links {
+    position: sticky;
+    top: 80px;
+  }
+
+  .settings-layout .section-links ul {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .settings-layout .section-links a {
+    display: flex;
+  }
+
+  .settings-layout .settings-sections > .setting-card {
+    margin-top: 0;
+  }
+}
