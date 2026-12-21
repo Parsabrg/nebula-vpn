@@ -36,14 +36,14 @@ from pathlib import Path
 
 PLUGIN = "flutter_v2ray_client"
 VERSION = "3.4.1"
-# Hysteria2, built here from a pinned commit of its 2.14.0 release with the
+# Hysteria2, built here from a pinned commit of its 2.14.1 release with the
 # Android NDK for API 26, the app's minimum. The release's own Android
 # binaries are built for API 29: on Android 8 and 9 they fail to start
 # ("cannot locate symbol android_get_device_api_level"), so every Hysteria2
 # connect there failed. The flags are the release's own (hyperbole.py).
 HYSTERIA_REPO = "https://github.com/apernet/hysteria"
-HYSTERIA_TAG = "app/v2.14.0"
-HYSTERIA_COMMIT = "c2b181e0b0e72b077e4b0b7297735af14d1f9929"
+HYSTERIA_TAG = "app/v2.14.1"
+HYSTERIA_COMMIT = "9e099131c474a699d2c310bab676d0d717c497f0"
 HYSTERIA_GO = (1, 26)
 ANDROID_API = 26
 
@@ -73,8 +73,8 @@ XRAY_AAR = (
 # the JNI class name is compiled in, so it is built here from a pinned commit
 # (its submodules are pinned by that commit) with the Android NDK.
 HEV_REPO = "https://github.com/heiher/hev-socks5-tunnel"
-HEV_TAG = "2.20.0"
-HEV_COMMIT = "75dbc1e9ace6c70d3d1b94df7c283efe1de7effc"
+HEV_TAG = "2.21.0"
+HEV_COMMIT = "74a76b9eca60f34b72f333f8664d353a0c9adf20"
 HEV_JNI_CLASS = ("dev/amirzr/flutter_v2ray_client/v2ray/services", "TProxyService")
 
 # CottenDNS, the DNS tunnel's client (plan 10): one release zip carries all
