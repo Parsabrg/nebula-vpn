@@ -11,6 +11,12 @@ $hysteriaHash = '6EE18E99F826670A249AD20400C536900CB6FB5369237E30768DF9032AC92D8
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
 $cottenVersion = 'v2026.11.03.161534-be99443'
 $cottenHash = 'B62C43CA8E75890598F4FAEB4EBCFD3BB0D0709A98B25CD1F3E3A8440B342B43'
+# The DNS tunnel's other engines, the releases Android ships: StormDNS (MIT)
+# and Nebula's Soar bridge (Apache-2.0, services/soar-bridge).
+$stormVersion = 'v2026.05.13.223445-87348df'
+$stormHash = '090049525FE044D2EBDF0BC620F5F0E85EFA26C562BCF61654BDF486D3293A48'
+$soarVersion = 'soar-bridge-v0.2.7'
+$soarHash = '673C1574EFEACFEB44BE4B84AFB3A553BE27A39BD6026E792F4333C91156ACC7'
 # Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships.
 # aether.exe and its Psiphon ("Leave outside Iran"), found beside it;
 # the archive also carries Tor's, unused.
@@ -30,6 +36,7 @@ function Get-VerifiedAsset([string]$Url, [string]$Destination, [string]$Expected
 $temporary = Join-Path $env:TEMP 'nebula-xray-windows.zip'
 $cottenZip = Join-Path $env:TEMP 'nebula-cottendns-windows.zip'
 $aetherZip = Join-Path $env:TEMP 'nebula-aether-windows.zip'
+$stormZip = Join-Path $env:TEMP 'nebula-stormdns-windows.zip'
 try {
     Get-VerifiedAsset "https://github.com/XTLS/Xray-core/releases/download/$xrayVersion/Xray-windows-64.zip" $temporary $xrayHash
     Expand-Archive -LiteralPath $temporary -DestinationPath $destination -Force
@@ -45,6 +52,18 @@ try {
     Expand-Archive -LiteralPath $cottenZip -DestinationPath $cottenFolder -Force
     Copy-Item -LiteralPath (Join-Path $cottenFolder "CottenDns_Client_Windows_AMD64_$cottenVersion.exe") -Destination (Join-Path $destination 'cottendns_client.exe') -Force
     Remove-Item -LiteralPath $cottenFolder -Recurse -Force
+    Get-VerifiedAsset "https://github.com/NullRoute1970/StormDNS/releases/download/$stormVersion/StormDNS_Client_Windows_AMD64.zip" $stormZip $stormHash
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $stormArchive = [IO.Compression.ZipFile]::OpenRead($stormZip)
+    try {
+        $entry = $stormArchive.GetEntry("StormDNS_Client_Windows_AMD64_$stormVersion.exe")
+        if ($null -eq $entry) { throw 'The StormDNS Windows archive did not contain its client.' }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $destination 'stormdns_client.exe'), $true)
+    }
+    finally {
+        $stormArchive.Dispose()
+    }
+    Get-VerifiedAsset "https://github.com/Parsabrg/nebula-vpn/releases/download/$soarVersion/nebula-soar-windows-amd64.exe" (Join-Path $destination 'nebula_soar.exe') $soarHash
     Get-VerifiedAsset "https://github.com/Parsabrg/Aether/releases/download/$aetherVersion/aether-windows-x86_64.zip" $aetherZip $aetherHash
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($aetherZip)
@@ -63,4 +82,5 @@ finally {
     if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force }
     if (Test-Path -LiteralPath $cottenZip) { Remove-Item -LiteralPath $cottenZip -Force }
     if (Test-Path -LiteralPath $aetherZip) { Remove-Item -LiteralPath $aetherZip -Force }
+    if (Test-Path -LiteralPath $stormZip) { Remove-Item -LiteralPath $stormZip -Force }
 }

@@ -80,9 +80,7 @@ class WindowsXrayTunnelController implements XrayTunnelController {
 /// a fixed PowerShell script written by this class.
 class WindowsXrayRuntime {
   WindowsXrayRuntime({String? runtimeDirectory})
-    : _runtimeDirectory =
-          runtimeDirectory ??
-          '${File(Platform.resolvedExecutable).parent.path}\\data\\flutter_assets\\assets\\windows_runtime';
+    : _runtimeDirectory = runtimeDirectory ?? desktopRuntimeDirectory();
 
   final String _runtimeDirectory;
   Directory? _stateDirectory;
@@ -789,20 +787,24 @@ class WindowsXrayRuntime {
     Map<String, dynamic> tunnel,
     Directory state,
   ) async {
-    final String? engine = _runtimeBinaryOrNull('cottendns_client.exe');
+    final String? engine = _runtimeBinaryOrNull(
+      dnsTunnelDesktopBinary(tunnel['engine'] as String? ?? 'cottendns'),
+    );
     if (engine == null) {
       throw StateError('The bundled DNS tunnel engine is missing.');
     }
-    final File config = File('${state.path}\\cottendns.toml');
-    final File resolvers = File('${state.path}\\cottendns_resolvers.txt');
-    await config.writeAsString(tunnel['config'] as String);
+    final File config = File('${state.path}\\dns_tunnel.toml');
+    final File resolvers = File('${state.path}\\dns_tunnel_resolvers.txt');
+    await config.writeAsString(tunnel['config'] as String? ?? '');
     await resolvers.writeAsString(tunnel['resolvers'] as String? ?? '');
-    final int pid = await _startHidden(engine, <String>[
-      '-config',
-      config.path,
-      '-resolvers',
-      resolvers.path,
-    ]);
+    final int pid = await _startHidden(
+      engine,
+      dnsTunnelLaunchArgs(
+        tunnel,
+        config: config.path,
+        resolvers: resolvers.path,
+      ),
+    );
     final int port = tunnel['port'] as int;
     final DateTime deadline = DateTime.now().add(const Duration(seconds: 90));
     while (DateTime.now().isBefore(deadline)) {

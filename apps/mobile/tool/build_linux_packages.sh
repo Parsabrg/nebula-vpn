@@ -35,6 +35,8 @@ cp -a "$bundle/." "$pkg/opt/nebula-vpn/"
 chmod 755 "$pkg/opt/nebula-vpn/data/flutter_assets/assets/linux_runtime/xray" \
   "$pkg/opt/nebula-vpn/data/flutter_assets/assets/linux_runtime/hysteria" \
   "$pkg/opt/nebula-vpn/data/flutter_assets/assets/linux_runtime/cottendns_client" \
+  "$pkg/opt/nebula-vpn/data/flutter_assets/assets/linux_runtime/stormdns_client" \
+  "$pkg/opt/nebula-vpn/data/flutter_assets/assets/linux_runtime/nebula_soar" \
   "$pkg/opt/nebula-vpn/data/flutter_assets/assets/linux_runtime/aether" \
   "$pkg/opt/nebula-vpn/data/flutter_assets/assets/linux_runtime/psiphon-tunnel-core"
 ln -s /opt/nebula-vpn/nebulavpn "$pkg/usr/bin/nebulavpn"
@@ -136,6 +138,8 @@ cp -a "$bundle/." "$appdir/"
 chmod 755 "$appdir/data/flutter_assets/assets/linux_runtime/xray" \
   "$appdir/data/flutter_assets/assets/linux_runtime/hysteria" \
   "$appdir/data/flutter_assets/assets/linux_runtime/cottendns_client" \
+  "$appdir/data/flutter_assets/assets/linux_runtime/stormdns_client" \
+  "$appdir/data/flutter_assets/assets/linux_runtime/nebula_soar" \
   "$appdir/data/flutter_assets/assets/linux_runtime/aether" \
   "$appdir/data/flutter_assets/assets/linux_runtime/psiphon-tunnel-core"
 cat > "$appdir/AppRun" <<'EOF'

@@ -175,6 +175,8 @@ def desktop_engines() -> list[dict[str, Any]]:
         ("xray", "XTLS/Xray-core"),
         ("hysteria", "apernet/hysteria"),
         ("cotten", "WhiteDNS/CottenDNS"),
+        ("storm", "NullRoute1970/StormDNS"),
+        ("soar", "Parsabrg/nebula-vpn"),
         ("aether", "Parsabrg/Aether"),
     ):
         components.append(
@@ -208,6 +210,26 @@ def desktop_engines() -> list[dict[str, Any]]:
             f"pkg:github/WhiteDNS/CottenDNS@{values['cottenVersion']}?arch=windows-amd64",
             "app-windows",
             values["cottenHash"],
+        )
+    )
+    components.append(
+        _component(
+            "application",
+            "stormdns client (windows-amd64, archive)",
+            values["stormVersion"],
+            f"pkg:github/NullRoute1970/StormDNS@{values['stormVersion']}?arch=windows-amd64",
+            "app-windows",
+            values["stormHash"],
+        )
+    )
+    components.append(
+        _component(
+            "application",
+            "soar (windows-amd64)",
+            values["soarVersion"],
+            f"pkg:github/Parsabrg/nebula-vpn@{values['soarVersion']}?arch=windows-amd64",
+            "app-windows",
+            values["soarHash"],
         )
     )
     components.append(

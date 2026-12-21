@@ -39,11 +39,59 @@ String dnsTunnelEngineOf(String code) {
   return 'cottendns';
 }
 
+/// Each engine's executable in the desktop runtime folder (`.exe` added on
+/// Windows).
+const Map<String, String> kDnsTunnelDesktopBinary = <String, String>{
+  'cottendns': 'cottendns_client',
+  'stormdns': 'stormdns_client',
+  'soar': 'nebula_soar',
+};
+
+/// Where the Windows and Linux builds keep their bundled engines.
+String desktopRuntimeDirectory() {
+  final String base = File(Platform.resolvedExecutable).parent.path;
+  return Platform.isWindows
+      ? '$base\\data\\flutter_assets\\assets\\windows_runtime'
+      : '$base/data/flutter_assets/assets/linux_runtime';
+}
+
+/// [engine]'s executable name on this desktop.
+String dnsTunnelDesktopBinary(String engine) =>
+    '${kDnsTunnelDesktopBinary[engine] ?? kDnsTunnelDesktopBinary['cottendns']}'
+    '${Platform.isWindows ? '.exe' : ''}';
+
 /// The engines this build carries: every one on Android; on the desktops
-/// only CottenDNS so far.
-Set<String> supportedDnsTunnelEngines() => Platform.isAndroid
-    ? kDnsTunnelProfileByEngine.keys.toSet()
-    : const <String>{'cottendns'};
+/// CottenDNS, plus each other engine whose executable is bundled, so a build
+/// without one never offers it.
+Set<String> supportedDnsTunnelEngines({String? runtimeDirectory}) {
+  if (Platform.isAndroid) {
+    return kDnsTunnelProfileByEngine.keys.toSet();
+  }
+  final String folder = runtimeDirectory ?? desktopRuntimeDirectory();
+  return <String>{
+    'cottendns',
+    for (final String engine in kDnsTunnelDesktopBinary.keys)
+      if (File(
+        '$folder${Platform.pathSeparator}${dnsTunnelDesktopBinary(engine)}',
+      ).existsSync())
+        engine,
+  };
+}
+
+/// The launch's arguments (from [dnsTunnelLaunch]) with `{config}` and
+/// `{resolvers}` replaced by the files written for it, as Android does.
+List<String> dnsTunnelLaunchArgs(
+  Map<String, dynamic> tunnel, {
+  required String config,
+  required String resolvers,
+}) => <String>[
+  for (final Object? argument
+      in tunnel['args'] as List<dynamic>? ??
+          const <String>['-config', '{config}', '-resolvers', '{resolvers}'])
+    '$argument'
+        .replaceAll('{config}', config)
+        .replaceAll('{resolvers}', resolvers),
+];
 
 /// The profile the server knows for [code].
 String credentialProfileCode(String code) =>
