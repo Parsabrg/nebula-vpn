@@ -111,6 +111,13 @@ A weekly job deletes what is older than this.
 On the device, the app keeps your session, settings and the links you added,
 in the platform's secure storage where they are secrets.
 
+On Windows and Linux the app also keeps a small log of what it did, so a
+connection that keeps dropping can be looked into: when it connected and
+disconnected, its connection checks, and errors. Never a site or address
+you visited, and never a password or key. At most 2 MB, in your own folder:
+`%LOCALAPPDATA%\NebulaVPN\logs` on Windows, `~/.local/state/nebula-vpn` on
+Linux. It stays on the device; delete it whenever you like.
+
 ## Your choices
 
 - See and revoke your devices under Devices.

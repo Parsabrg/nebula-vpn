@@ -372,6 +372,7 @@ class WindowsXrayRuntime {
         canDeleteState = await _stopElevated(pid, _stateDirectory?.path);
       } on Object catch (error) {
         _logs.add('Unable to stop VPN supervisor: $error');
+        appLog('Unable to stop VPN supervisor: $error');
       }
     }
     final int? hysteriaPid = _hysteriaPid;
@@ -845,6 +846,7 @@ class WindowsXrayRuntime {
       }
     }
     _logs.add('Windows tunnel supervisor did not stop cleanly.');
+    appLog('Windows tunnel supervisor did not stop cleanly.');
     return false;
   }
 
