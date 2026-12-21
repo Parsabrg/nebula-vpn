@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- The account's usage figure, which the apps ask for every 30 seconds, is read in one database
+  query instead of one for each connection credential the account has held. On an account with
+  over a thousand it took about a second; the query now takes a few milliseconds.
 - The 15-minute upkeep sweep runs every step even when one server is out of reach. Before, the
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
