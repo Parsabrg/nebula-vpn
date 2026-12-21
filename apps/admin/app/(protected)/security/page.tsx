@@ -40,6 +40,7 @@ async function SecurityChecks() {
           : `${attention} ${attention === 1 ? "check needs" : "checks need"} attention.`}
       </p>
       <DataTable
+        wide
         caption="Security checks"
         headers={["Check", "Status", "Detail", "Evidence (UTC)"]}
         emptyMessage="No checks were returned."

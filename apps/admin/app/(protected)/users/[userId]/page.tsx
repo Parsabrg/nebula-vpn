@@ -194,24 +194,30 @@ export default async function UserDetailPage({
           {devices.length === 0 ? (
             <p role="status">This user has no devices.</p>
           ) : (
-            <table className="data-table" aria-label="Devices">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Platform</th>
-                  <th scope="col">Client version</th>
-                  <th scope="col">State</th>
-                  <th scope="col">Online</th>
-                  <th scope="col">DNS</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {devices.map((device) => (
-                  <DeviceRow key={device.id} userId={user.id} device={device} />
-                ))}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="data-table" aria-label="Devices">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Platform</th>
+                    <th scope="col">Client version</th>
+                    <th scope="col">State</th>
+                    <th scope="col">Online</th>
+                    <th scope="col">DNS</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {devices.map((device) => (
+                    <DeviceRow
+                      key={device.id}
+                      userId={user.id}
+                      device={device}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       ) : null}
@@ -222,26 +228,28 @@ export default async function UserDetailPage({
           {sessions.length === 0 ? (
             <p role="status">This user has no sessions.</p>
           ) : (
-            <table className="data-table" aria-label="Sessions">
-              <thead>
-                <tr>
-                  <th scope="col">Device</th>
-                  <th scope="col">State</th>
-                  <th scope="col">Expires</th>
-                  <th scope="col">Last seen</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sessions.map((session) => (
-                  <SessionRow
-                    key={session.id}
-                    userId={user.id}
-                    session={session}
-                  />
-                ))}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="data-table" aria-label="Sessions">
+                <thead>
+                  <tr>
+                    <th scope="col">Device</th>
+                    <th scope="col">State</th>
+                    <th scope="col">Expires</th>
+                    <th scope="col">Last seen</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sessions.map((session) => (
+                    <SessionRow
+                      key={session.id}
+                      userId={user.id}
+                      session={session}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       ) : null}

@@ -99,6 +99,7 @@ export default async function EmailDeliveriesPage({
           <span className="count-badge">{page.total}</span>
         </h2>
         <DataTable
+          wide
           caption="Email deliveries"
           headers={[
             "Recipient",

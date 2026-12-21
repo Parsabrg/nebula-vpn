@@ -542,8 +542,10 @@ button:focus-visible,
   text-decoration: none;
 }
 
-.nav-list a:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .nav-list a:hover {
+    color: var(--text);
+  }
 }
 
 .nav-list a[aria-current="page"] {
@@ -634,7 +636,7 @@ h2 {
 
 .status-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   margin-top: 3rem;
   gap: 1rem;
 }
@@ -716,8 +718,10 @@ h2 {
   text-decoration: none;
 }
 
-.button-link:hover {
-  background: var(--accent-text);
+@media (hover: hover) {
+  .button-link:hover {
+    background: var(--accent-text);
+  }
 }
 
 .prose {
@@ -763,8 +767,10 @@ h2 {
   background: transparent;
 }
 
-.button:hover:not(:disabled) {
-  background: var(--surface-raised);
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    background: var(--surface-raised);
+  }
 }
 
 /* Disabled looks the same for every variant: neutral, never a faded accent
@@ -784,9 +790,11 @@ h2 {
   background: var(--accent);
 }
 
-.button--primary:hover:not(:disabled) {
-  border-color: var(--accent-text);
-  background: var(--accent-text);
+@media (hover: hover) {
+  .button--primary:hover:not(:disabled) {
+    border-color: var(--accent-text);
+    background: var(--accent-text);
+  }
 }
 
 /* Border only: the app's secondary action (Cancel, Sign out). */
@@ -796,8 +804,10 @@ h2 {
   background: transparent;
 }
 
-.button--secondary:hover:not(:disabled) {
-  background: var(--surface-raised);
+@media (hover: hover) {
+  .button--secondary:hover:not(:disabled) {
+    background: var(--surface-raised);
+  }
 }
 
 .button--ghost {
@@ -806,8 +816,10 @@ h2 {
   background: transparent;
 }
 
-.button--ghost:hover:not(:disabled) {
-  color: var(--text);
+@media (hover: hover) {
+  .button--ghost:hover:not(:disabled) {
+    color: var(--text);
+  }
 }
 
 /* Refusing or removing: a red outline, never the look of the go-ahead. */
@@ -817,8 +829,10 @@ h2 {
   background: transparent;
 }
 
-.button--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 14%, transparent);
+@media (hover: hover) {
+  .button--danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+  }
 }
 
 .field {
@@ -982,8 +996,10 @@ h2 {
   gap: 0.35rem;
 }
 
-.stat-tile:hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .stat-tile:hover {
+    border-color: var(--accent);
+  }
 }
 
 /* The app's quota figure: large mono digits. */
@@ -1028,8 +1044,10 @@ h2 {
   text-transform: uppercase;
 }
 
-.data-table tbody tr:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .data-table tbody tr:hover {
+    background: var(--surface);
+  }
 }
 
 /* The cell stays a table cell -- `display: flex` on a <td> takes it out of
@@ -1183,16 +1201,6 @@ h2 {
 
   /* Every table scrolls sideways inside its own box on a narrow screen,
      as the design keeps them, instead of widening the page. */
-  table.data-table {
-    display: block;
-    max-width: 100%;
-    overflow-x: auto;
-  }
-
-  .status-grid {
-    grid-template-columns: 1fr;
-  }
-
   .detail-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1597,8 +1605,10 @@ textarea:focus-visible,
   gap: 8px;
 }
 
-.admin-header__menu:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .admin-header__menu:hover {
+    background: var(--hover);
+  }
 }
 
 /* Three bars, drawn rather than an icon font the CSP would refuse. */
@@ -1668,9 +1678,11 @@ textarea:focus-visible,
   font-size: 14px;
 }
 
-.admin-nav .nav-list a:hover {
-  color: var(--text);
-  background: var(--hover);
+@media (hover: hover) {
+  .admin-nav .nav-list a:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
 }
 
 .admin-nav .nav-list a[aria-current="page"] {
@@ -1801,8 +1813,10 @@ h2 {
   color: var(--text);
 }
 
-.stat-tile:hover {
-  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+@media (hover: hover) {
+  .stat-tile:hover {
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  }
 }
 
 .stat-tile__value {
@@ -1963,8 +1977,10 @@ h2 {
   padding: 12px;
 }
 
-.data-table tbody tr:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .data-table tbody tr:hover {
+    background: var(--hover);
+  }
 }
 
 .dialog {
@@ -2881,8 +2897,10 @@ h2 {
   text-decoration: none;
 }
 
-.section-links a:hover {
-  border-color: var(--border-strong);
+@media (hover: hover) {
+  .section-links a:hover {
+    border-color: var(--border-strong);
+  }
 }
 
 @media (max-width: 599px) {
@@ -3019,8 +3037,19 @@ h2 {
   color: var(--muted);
 }
 
-/* A phone: each table row becomes a block of labelled lines. */
-@media (max-width: 599px) {
+/* Every table sits in a .table-wrap, the box it measures. A narrow box (a
+   phone, a tablet, a card beside another) turns each row into a block of
+   labelled lines instead of scrolling sideways; tables with many columns
+   (.table-wrap--wide) turn sooner. */
+.table-wrap {
+  container: table / inline-size;
+}
+
+.table-wrap--wide {
+  container-name: wide-table;
+}
+
+@container table (max-width: 40rem) {
   :is(.data-table, .stack-table),
   :is(.data-table, .stack-table) :is(tbody, tr, td) {
     display: block;
@@ -3074,5 +3103,75 @@ h2 {
 
   :is(.data-table, .stack-table) td[data-label=""]::before {
     content: none;
+  }
+}
+
+/* The same, sooner, for tables with many columns. */
+@container wide-table (max-width: 56rem) {
+  :is(.data-table, .stack-table),
+  :is(.data-table, .stack-table) :is(tbody, tr, td) {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  :is(.data-table, .stack-table) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  :is(.data-table, .stack-table) tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  :is(.data-table, .stack-table) tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .data-table td,
+  .data-table td.num,
+  .data-table td.data-table__actions,
+  .stack-table td {
+    display: grid;
+    grid-template-columns: minmax(6rem, 35%) 1fr;
+    justify-items: start;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.data-table, .stack-table) td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  :is(.data-table, .stack-table) td[data-label=""] {
+    grid-template-columns: 1fr;
+  }
+
+  :is(.data-table, .stack-table) td[data-label=""]::before {
+    content: none;
+  }
+}
+
+/* A finger, at any width: menu links, buttons and fields at least 44 px. */
+@media (pointer: coarse) {
+  .admin-nav .nav-list a,
+  .button,
+  .button--small,
+  .data-table__actions .button,
+  .field input,
+  .field select {
+    min-height: 44px;
   }
 }

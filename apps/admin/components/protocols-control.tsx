@@ -99,59 +99,61 @@ export function ProtocolsControl({
           Sent. The server is making the change; refresh in a few minutes.
         </p>
       ) : null}
-      <table className="data-table">
-        <caption className="visually-hidden">Protocols</caption>
-        <thead>
-          <tr>
-            <th scope="col">Protocol</th>
-            <th scope="col">On</th>
-            <th scope="col">Port</th>
-          </tr>
-        </thead>
-        <tbody>
-          {initial.protocols.map((p) => (
-            <tr key={p.name}>
-              <th scope="row">{NAMES[p.name] ?? p.name}</th>
+      <div className="table-wrap">
+        <table className="data-table">
+          <caption className="visually-hidden">Protocols</caption>
+          <thead>
+            <tr>
+              <th scope="col">Protocol</th>
+              <th scope="col">On</th>
+              <th scope="col">Port</th>
+            </tr>
+          </thead>
+          <tbody>
+            {initial.protocols.map((p) => (
+              <tr key={p.name}>
+                <th scope="row">{NAMES[p.name] ?? p.name}</th>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`${NAMES[p.name] ?? p.name} on`}
+                    checked={rows[p.name]?.on ?? false}
+                    onChange={(event) =>
+                      update(p.name, { on: event.target.checked })
+                    }
+                  />
+                </td>
+                <td>
+                  <input
+                    aria-label={`${NAMES[p.name] ?? p.name} port`}
+                    inputMode="numeric"
+                    value={rows[p.name]?.port ?? ""}
+                    disabled={p.port_fixed !== null}
+                    maxLength={5}
+                    size={6}
+                    onChange={(event) =>
+                      update(p.name, { port: event.target.value })
+                    }
+                  />
+                  {p.port_fixed ? (
+                    <span className="muted"> Fixed: {p.port_fixed}.</span>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row">VLESS XHTTP (TLS, through nginx)</th>
+              <td>Always on</td>
               <td>
-                <input
-                  type="checkbox"
-                  aria-label={`${NAMES[p.name] ?? p.name} on`}
-                  checked={rows[p.name]?.on ?? false}
-                  onChange={(event) =>
-                    update(p.name, { on: event.target.checked })
-                  }
-                />
-              </td>
-              <td>
-                <input
-                  aria-label={`${NAMES[p.name] ?? p.name} port`}
-                  inputMode="numeric"
-                  value={rows[p.name]?.port ?? ""}
-                  disabled={p.port_fixed !== null}
-                  maxLength={5}
-                  size={6}
-                  onChange={(event) =>
-                    update(p.name, { port: event.target.value })
-                  }
-                />
-                {p.port_fixed ? (
-                  <span className="muted"> Fixed: {p.port_fixed}.</span>
-                ) : null}
+                {initial.xhttp_port}{" "}
+                <span className="muted">
+                  Changed only with sudo ./install.sh --configure.
+                </span>
               </td>
             </tr>
-          ))}
-          <tr>
-            <th scope="row">VLESS XHTTP (TLS, through nginx)</th>
-            <td>Always on</td>
-            <td>
-              {initial.xhttp_port}{" "}
-              <span className="muted">
-                Changed only with sudo ./install.sh --configure.
-              </span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
       <div className="field">
         <label className="field__label" htmlFor={`wg-${serverId}`}>
           WireGuard port (UDP, always on)

@@ -197,6 +197,7 @@ export default async function AuditLogPage({
           <span className="count-badge">{page.total}</span>
         </h2>
         <DataTable
+          wide
           caption="Audit events"
           headers={[
             "Recorded",

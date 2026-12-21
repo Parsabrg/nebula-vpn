@@ -174,6 +174,7 @@ export default async function ServerHealthPage({
           <h2 id="servers-title">Servers</h2>
           <DataTable
             caption="Servers"
+            wide
             headers={[
               "Server",
               "State",
