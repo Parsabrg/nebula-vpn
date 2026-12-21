@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- The main server's port 8444 answers only the panel's and the API's names. Any other name, or
+  none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
+  sign-in page and a certificate listing the server's names.
 - The 15-minute upkeep sweep runs every step even when one server is out of reach. Before, the
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
