@@ -1180,10 +1180,14 @@ if [ -z "$XRAY_HAVE" ] ||
   install -m 0755 $WORK/xray-new/xray /usr/local/bin/xray
   ! systemctl is-active -q nebula-xray || systemctl restart nebula-xray
 fi
-if [ ! -x /usr/local/bin/hysteria ]; then
+# Hysteria2 the same way. It prints "Version: v2.14.1".
+HYSTERIA_HAVE=$(/usr/local/bin/hysteria version 2>/dev/null | awk '$1 == "Version:" {sub(/^v/, "", $2); print $2}' || true)
+if [ -z "$HYSTERIA_HAVE" ] ||
+  [ "$(printf '%s\n' "$HYSTERIA_HAVE" "$HYSTERIA_VERSION" | sort -V | head -1)" != "$HYSTERIA_VERSION" ]; then
   get $WORK/hysteria "https://github.com/apernet/hysteria/releases/download/app/v$HYSTERIA_VERSION/hysteria-linux-$ARCH"
   echo "${HYSTERIA_SHA[$ARCH]}  $WORK/hysteria" | sha256sum -c --quiet || die "Hysteria2 download failed its checksum"
   install -m 0755 $WORK/hysteria /usr/local/bin/hysteria
+  ! systemctl is-active -q nebula-hysteria || systemctl restart nebula-hysteria
 fi
 # Xray and the agent read the certificate as themselves, not as root.
 for u in nebula-xray nebula-agent; do

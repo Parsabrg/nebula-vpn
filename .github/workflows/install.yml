@@ -89,6 +89,11 @@ jobs:
           sudo sh -c 'sha256sum /etc/nebula/*.env /etc/nebula/secrets/* /etc/wireguard/wg0.conf \
             /etc/ufw/before.rules /etc/nginx/sites-available/nebula' > /tmp/before.txt
           wc -l < /tmp/before.txt
+      - name: An older Hysteria2 for the rerun to bring up to the pin
+        run: |
+          printf '#!/bin/sh\nprintf "Version:\\tv2.0.0\\n"\n' > /tmp/hysteria-old
+          sudo install -m 0755 /tmp/hysteria-old /usr/local/bin/hysteria
+          grep -q 'v2\.0\.0' <<<"$(/usr/local/bin/hysteria version)"
       - name: Rerun
         run: sudo -E ./install.sh </dev/null
       - name: The rerun changed nothing
@@ -96,6 +101,8 @@ jobs:
           sudo sh -c 'sha256sum /etc/nebula/*.env /etc/nebula/secrets/* /etc/wireguard/wg0.conf \
             /etc/ufw/before.rules /etc/nginx/sites-available/nebula' > /tmp/after.txt
           diff /tmp/before.txt /tmp/after.txt
+          v=$(sed -n 's/^HYSTERIA_VERSION=//p' install.sh)
+          grep -q "v$v" <<<"$(/usr/local/bin/hysteria version)" || { echo "Hysteria2 was not brought up to $v"; exit 1; }
           # ufw reload adds before.rules' nat rules beside the live ones: none twice.
           dup=$(sudo iptables -t nat -S | sort | uniq -d); [ -z "$dup" ] || { echo "$dup"; exit 1; }
       - name: Services are up
