@@ -260,6 +260,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   from its saved credential: no request to the server first. A saved peer that does
   not answer is dropped and a fresh one asked for, once. Disconnect no longer gives
   the peer back; sign-out, an admin, or the account running out removes it.
+- A protocol that did not answer its test reads "no answer" in the server list, instead of
+  "-1 ms".
 
 ### Admin panel
 - The Servers page loads again: since the DNS tunnel gained StormDNS and Soar, it showed "Server health could not be loaded" whenever a server existed.
