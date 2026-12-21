@@ -170,8 +170,9 @@ it("says the servers could not be checked instead of inventing an empty probe se
   // says the live check failed rather than showing empty results.
   render(await ServerHealthPage(defaultProps));
   const row = screen.getByRole("row", { name: /Node 1/ });
+  // The health badge and each of its three checks.
   const failed = await within(row).findAllByText("Could not check");
-  expect(failed).toHaveLength(3);
+  expect(failed).toHaveLength(4);
 });
 
 it("shows an empty inventory without claiming provisioning has not been implemented", async () => {

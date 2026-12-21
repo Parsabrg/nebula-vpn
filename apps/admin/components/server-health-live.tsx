@@ -99,21 +99,26 @@ export function ReconciliationSummary({
   );
 }
 
-/** A table cell's badge for one of a server's live checks: OK, Down or
- * Unknown, "…" until the answer is in. */
-export function ServerLiveBadge({
-  serverId,
-  check,
-}: {
-  serverId: string;
-  check: "agent" | "xray" | "wireguard";
-}) {
-  const { live, wireguard, xray } = useServer(serverId);
-  if (live.status === "checking") return <span className="muted">…</span>;
-  // Said plainly, not "Unknown": the check itself did not get through.
-  if (live.status === "failed") {
-    return <span className="muted">Could not check</span>;
-  }
+type Check = "agent" | "xray" | "wireguard";
+type Result = {
+  tone: "active" | "failed" | "unknown";
+  word: string;
+  detail: string | undefined;
+};
+
+const CHECKS: readonly [Check, string][] = [
+  ["agent", "Agent"],
+  ["xray", "Xray"],
+  ["wireguard", "WireGuard"],
+];
+
+/** One live check's answer: OK, Down or Unknown, or null when the server
+ * does not run that engine. */
+function checkResult(
+  server: ReturnType<typeof useServer>,
+  check: Check,
+): Result | null {
+  const { wireguard, xray } = server;
   const up: boolean | null | undefined =
     check === "agent"
       ? wireguard === undefined
@@ -124,13 +129,7 @@ export function ServerLiveBadge({
           ? undefined
           : xray.listenerUp
         : (wireguard?.interfaceUp ?? null);
-  if (up === undefined) return <span className="muted">Not enabled</span>;
-  const [tone, word] =
-    up === null
-      ? ["unknown", "Unknown"]
-      : up
-        ? ["active", "OK"]
-        : ["failed", "Down"];
+  if (up === undefined) return null;
   const detail =
     check === "xray" && xray?.errorCode
       ? xray.errorCode
@@ -139,10 +138,80 @@ export function ServerLiveBadge({
         : check === "wireguard" && wireguard?.peerCount != null
           ? `${wireguard.peerCount} peers`
           : undefined;
+  return up === null
+    ? { tone: "unknown", word: "Unknown", detail }
+    : up
+      ? { tone: "active", word: "OK", detail }
+      : { tone: "failed", word: "Down", detail };
+}
+
+/** A badge for one of a server's live checks, "…" until the answer is in. */
+export function ServerLiveBadge({
+  serverId,
+  check,
+}: {
+  serverId: string;
+  check: Check;
+}) {
+  const server = useServer(serverId);
+  if (server.live.status === "checking")
+    return <span className="muted">…</span>;
+  // Said plainly, not "Unknown": the check itself did not get through.
+  if (server.live.status === "failed") {
+    return <span className="muted">Could not check</span>;
+  }
+  const result = checkResult(server, check);
+  if (!result) return <span className="muted">Not enabled</span>;
   return (
-    <span className={`badge badge--${tone}`} title={detail}>
-      {word}
+    <span className={`badge badge--${result.tone}`} title={result.detail}>
+      {result.word}
     </span>
+  );
+}
+
+/**
+ * A server's health in one badge, the worst of its checks (Down, then
+ * Unknown, then OK), which opens to each check. Three badges side by side
+ * made the Servers table too wide for a laptop.
+ */
+export function ServerHealthSummary({ serverId }: { serverId: string }) {
+  const server = useServer(serverId);
+  let summary: ReactNode;
+  if (server.live.status === "checking") {
+    summary = <span className="muted">…</span>;
+  } else if (server.live.status === "failed") {
+    summary = <span className="muted">Could not check</span>;
+  } else {
+    const results = CHECKS.map(([check]) => checkResult(server, check)).filter(
+      (result): result is Result => result !== null,
+    );
+    const worst =
+      results.find((r) => r.tone === "failed") ??
+      results.find((r) => r.tone === "unknown") ??
+      results[0];
+    summary = worst ? (
+      <span className={`badge badge--${worst.tone}`}>{worst.word}</span>
+    ) : (
+      <span className="muted">Not enabled</span>
+    );
+  }
+  return (
+    <details className="health-summary">
+      <summary>
+        {summary}
+        <span className="visually-hidden"> health, show each check</span>
+      </summary>
+      <dl>
+        {CHECKS.map(([check, name]) => (
+          <div key={check}>
+            <dt>{name}</dt>
+            <dd>
+              <ServerLiveBadge serverId={serverId} check={check} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 

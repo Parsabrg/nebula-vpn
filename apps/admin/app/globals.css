@@ -3052,6 +3052,48 @@ h2 {
   color: var(--muted);
 }
 
+/* A server's health: one badge that opens to its checks. */
+.health-summary summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+  gap: 6px;
+}
+
+.health-summary summary::after {
+  color: var(--muted);
+  font-family: "Material Icons Outlined";
+  font-size: 18px;
+  font-feature-settings: "liga";
+  content: "expand_more";
+}
+
+.health-summary[open] summary::after {
+  content: "expand_less";
+}
+
+.health-summary dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  margin: 6px 0 0;
+  gap: 4px 10px;
+}
+
+.health-summary dl > div {
+  display: contents;
+}
+
+.health-summary dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.health-summary dd {
+  margin: 0;
+}
+
 /* Every table sits in a .table-wrap, the box it measures. A narrow box (a
    phone, a tablet, a card beside another) turns each row into a block of
    labelled lines instead of scrolling sideways; tables with many columns
