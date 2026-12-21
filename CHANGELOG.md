@@ -8,6 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- The 15-minute upkeep sweep runs every step even when one server is out of reach. Before, the
+  first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
+  poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
+  fails, and alerts, at the end.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
