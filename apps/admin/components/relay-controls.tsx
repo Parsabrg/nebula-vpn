@@ -112,7 +112,7 @@ export function AddRelayForm({
           id="relay-host"
           value={host}
           maxLength={253}
-          placeholder="e.g. 94.183.192.216"
+          placeholder="e.g. 203.0.113.10"
           onChange={(event) => setHost(event.target.value)}
         />
       </div>
