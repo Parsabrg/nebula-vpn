@@ -1,6 +1,6 @@
-Aether v2.5.2, the Cloudflare WARP client Nebula runs as a separate program
+Aether v2.5.4, the Cloudflare WARP client Nebula runs as a separate program
 (libaether.so, aether.exe, aether), with a username and password on its local
-proxy added. Source: https://github.com/Parsabrg/Aether/tree/v2.5.2-nebula.4
+proxy added. Source: https://github.com/Parsabrg/Aether/tree/v2.5.4-nebula.1
 (upstream: https://github.com/patterniha/Aether)
 Licensed under the GNU Affero General Public License, version 3:
 
