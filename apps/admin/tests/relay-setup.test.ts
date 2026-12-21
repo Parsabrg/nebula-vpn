@@ -6,10 +6,10 @@ const relay: RelayItem = {
   displayName: "Germany via Tehran",
   exitCode: "study-lab-1",
   exitName: "Germany",
-  exitHost: "91.107.170.215",
+  exitHost: "198.51.100.20",
   viaCode: "tehran",
   viaName: "Tehran",
-  host: "94.183.192.216",
+  host: "203.0.113.10",
   ports: [
     { profileCode: "vless-tcp-tls", port: 2053, exitPort: 8449, udp: false },
     { profileCode: "hysteria2", port: 443, exitPort: 8450, udp: true },
@@ -23,7 +23,7 @@ const relay: RelayItem = {
 describe("relaySetup", () => {
   it("forwards each known port and reports to the control plane", () => {
     const text = relaySetup(relay, "https://cdn.example.org/");
-    expect(text).toContain("NEBULA_RELAY_TARGET=91.107.170.215");
+    expect(text).toContain("NEBULA_RELAY_TARGET=198.51.100.20");
     expect(text).toContain("NEBULA_RELAY_PORTS=2053/tcp:8449 443/udp:8450");
     expect(text).toContain(
       "NEBULA_RELAY_REPORT_URL=https://cdn.example.org/v1/relays/study-lab-1-via-tehran/up",

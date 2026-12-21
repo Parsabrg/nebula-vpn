@@ -70,10 +70,7 @@ void main() {
         .cast<Map<String, dynamic>>()
         .firstWhere((Map<String, dynamic> o) => o['tag'] == 'proxy');
     final Map<String, dynamic> server =
-        ((outbound['settings'] as Map<String, dynamic>)['vnext']
-                    as List<dynamic>)
-                .first
-            as Map<String, dynamic>;
+        outbound['settings'] as Map<String, dynamic>;
     final Map<String, dynamic> stream =
         outbound['streamSettings'] as Map<String, dynamic>;
     expect(server['address'], '188.114.97.6');
@@ -173,10 +170,7 @@ void main() {
       final Map<String, dynamic> out = outbound(profile);
       expect(out['protocol'], 'trojan');
       final Map<String, dynamic> server =
-          ((out['settings'] as Map<String, dynamic>)['servers']
-                      as List<dynamic>)
-                  .first
-              as Map<String, dynamic>;
+          out['settings'] as Map<String, dynamic>;
       expect(server['password'], 's3cret@pw');
       final Map<String, dynamic> stream =
           out['streamSettings'] as Map<String, dynamic>;
@@ -200,11 +194,7 @@ void main() {
         final ImportedProfile? profile = parseLink(link);
         expect(profile, isNotNull, reason: link);
         final Map<String, dynamic> server =
-            (((outbound(profile!)['settings']
-                            as Map<String, dynamic>)['servers'])
-                        as List<dynamic>)
-                    .first
-                as Map<String, dynamic>;
+            outbound(profile!)['settings'] as Map<String, dynamic>;
         expect(server['password'], 'pw-123', reason: link);
         expect(<String>[
           'chacha20-poly1305',
@@ -297,8 +287,8 @@ void main() {
         'vmess://${base64.encode(utf8.encode(jsonEncode(fields)))}';
     const Map<String, Object> wsPlain = <String, Object>{
       'v': '2',
-      'ps': 'Tehran-VMess-WS-CF-DE',
-      'add': '94.183.192.216',
+      'ps': 'Relay-VMess-WS',
+      'add': '203.0.113.10',
       'port': '8880',
       'id': '0f1e2d3c-4b5a-4968-8776-655443322110',
       'aid': '0',
@@ -306,18 +296,18 @@ void main() {
       'net': 'ws',
       'type': 'none',
       'host': '',
-      'path': '/8ce76fa2',
+      'path': '/vm-ws',
       'tls': '',
     };
 
     test('a WebSocket link without TLS reads, under its own name', () {
       final ImportedProfile? profile = parseLink(vmess(wsPlain));
-      expect(profile?.name, 'Tehran-VMess-WS-CF-DE');
+      expect(profile?.name, 'Relay-VMess-WS');
       expect(profile?.client.protocol, 'vmess');
       expect(profile?.client.transport, 'websocket');
       expect(profile?.client.transportSecurity, 'none');
       expect(profile?.client.port, 8880);
-      expect(profile?.client.path, '/8ce76fa2');
+      expect(profile?.client.path, '/vm-ws');
     });
 
     test('a link with TLS keeps its name check', () {
