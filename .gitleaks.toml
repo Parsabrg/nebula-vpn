@@ -95,4 +95,7 @@ regexes = [
   # reads every ref with this branch's config, so every pull request fails
   # without it while that branch exists.
   '''1370EEA6F1B3C7BF178EAD479065464051EFF77CCF800C32D4F955E3F8DD8260''',
+  # Xray v26.11.9-nebula.3 for Windows (the decoy hello), pinned in
+  # apps/mobile/tool/vendor_windows_runtime.ps1 on the same feature branch.
+  '''B8F1BE6E0B9807D93124846B9D011C40251452C0B1C4F670768D636670CEF740''',
 ]
