@@ -79,6 +79,9 @@ regexes = [
   # Xray v26.11.9-nebula.1 for Linux (the decoy hello), pinned in
   # apps/mobile/tool/vendor_linux_runtime.sh.
   '''bf2bca0e259c906ab7b837e7137876ff5af4d8ccf6910a2f94c77c3733021f7d''',
+  # Xray v26.11.9-nebula.2 for Windows (the decoy hello), pinned in
+  # apps/mobile/tool/vendor_windows_runtime.ps1.
+  '''1370EEA6F1B3C7BF178EAD479065464051EFF77CCF800C32D4F955E3F8DD8260''',
   # Xray 26.11.9 for macOS (Apple silicon, then Intel), pinned in
   # apps/mobile/tool/vendor_macos_runtime.sh and checked with shasum.
   '''233f0c66681cd0726f81a6b2b6ed6a5710869e312047b522e46ed53035bebd26''',
