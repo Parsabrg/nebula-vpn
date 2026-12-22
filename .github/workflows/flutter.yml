@@ -54,6 +54,19 @@ jobs:
         working-directory: apps/mobile
         run: sudo bash tool/test_linux_helper.sh
 
+  windows-supervisor:
+    # The Windows supervisor run for real, as administrator, with the pinned
+    # Xray: only here, since it takes over the machine's routes and firewall.
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      # actions/checkout v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: The supervisor undoes its session however it ends
+        working-directory: apps/mobile
+        shell: powershell
+        run: tool\test_windows_supervisor.ps1
+
   checks:
     # Deliberately not the self-hosted runner. The Android SDK, a JDK
     # and Flutter unpack to more than the VPS has free, and a full disk on that host is a production
