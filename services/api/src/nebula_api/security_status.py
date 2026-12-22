@@ -62,7 +62,8 @@ def expiry_status(days_left: int) -> Status:
 
 
 def _ago(age: timedelta) -> str:
-    seconds = int(age.total_seconds())
+    # Never negative: mail can be due a moment from now.
+    seconds = max(0, int(age.total_seconds()))
     if seconds < 120:
         return f"{seconds} s ago"
     if seconds < 7200:
@@ -193,7 +194,8 @@ class SecurityStatusService:
         )
 
     async def _backup(self) -> Check:
-        # backup.sh records each completed upload in the audit log.
+        # backup.sh records each completed backup in the audit log, kept on this
+        # server only or uploaded too; the record does not say which.
         try:
             newest = await self._scalar(
                 "select max(recorded_at) from audit_logs where reason_code = 'backup_completed'"
@@ -208,7 +210,7 @@ class SecurityStatusService:
             "backup",
             "Last backup",
             age_status(age, warning=BACKUP_WARNING, failing=BACKUP_FAILING),
-            f"Uploaded {_ago(age)}",
+            f"Made {_ago(age)}",
             newest,
         )
 

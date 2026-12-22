@@ -36,6 +36,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The main server's port 8444 answers only the panel's and the API's names. Any other name, or
   none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
   sign-in page and a certificate listing the server's names.
+- Admin panel: the Security page says when the last backup was made, not that it was uploaded; a
+  backup can be kept on the server only.
 - Access that was taken away always reaches the server. Signing out while a connection was being set
   up could leave its key working, and with more than 500 keys in use a removal could wait for good
   behind them.
