@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -5,6 +7,9 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/auth/auth_notifier.dart';
+import '../core/auth/auth_state.dart';
+import '../core/free/free_mode.dart';
 import '../core/routing/app_router.dart';
 import '../core/settings/locale_controller.dart';
 import '../core/theme/appearance_controller.dart';
@@ -13,6 +18,7 @@ import '../core/theme/glass_performance_guard.dart';
 import '../core/theme/look.dart';
 import '../core/theme/nebula_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
+import '../features/devices/devices_controller.dart';
 import '../l10n/app_localizations.dart';
 
 class NebulaApp extends ConsumerWidget {
@@ -24,6 +30,20 @@ class NebulaApp extends ConsumerWidget {
     final AppearanceChoice appearance = ref.watch(appearanceProvider);
     // Solid panels on a device too slow for see-through ones.
     ref.watch(glassPerformanceGuardProvider);
+    // The session ended: password changed elsewhere, revoked by an admin, the
+    // account disabled. Its tunnel must not stay up behind the sign-in
+    // screen. Listened to here, the one widget always there: Home is not when
+    // the app starts with a session that is over, and its listeners pause
+    // while another page covers it.
+    ref.listen<AuthState>(authNotifierProvider, (_, AuthState now) {
+      // With no server there is no session to lose.
+      if ((now is AuthSessionExpired || now is AuthUnauthenticated) &&
+          !ref.read(freeModeProvider)) {
+        unawaited(
+          ref.read(devicesControllerProvider.notifier).endAfterSessionLost(),
+        );
+      }
+    });
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,

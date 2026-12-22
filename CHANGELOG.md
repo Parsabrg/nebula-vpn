@@ -51,6 +51,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- The tunnel stops whenever the session has ended, also when the app finds out as it starts or while
+  another page covers Home. The sign-in screen then says that the session ended.
 - Windows: the kill switch works on PCs with a network adapter that has no IP address of its own,
   such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
   there, and the app connected without them and without saying so. Rules Windows refuses for any
