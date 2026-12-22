@@ -59,6 +59,9 @@
   "killSwitchMetaAlwaysOn": "Android setting · always-on, not blocking",
   "killSwitchMetaUnknown": "Android setting · shown while connected",
   "killSwitchDesktopMeta": "block the internet if the VPN drops",
+  "killSwitchBlocking": "The kill switch is blocking the internet until you connect again.",
+  "killSwitchUnblock": "Unblock the internet",
+  "wordBlocked": "Blocked",
   "bypassDomainsKillSwitchWindows": "On Windows, while the kill switch is on, these sites are blocked too: it lets nothing leave outside the VPN.",
   "killSwitchWarpLimit": "Over Cloudflare WARP the kill switch is not used when WARP leaves through Psiphon or connects over IPv6: the address it reaches is not known beforehand.",
   "@killSwitchMeta": {

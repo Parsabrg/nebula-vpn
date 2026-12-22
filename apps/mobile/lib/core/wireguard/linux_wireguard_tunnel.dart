@@ -12,6 +12,7 @@ class LinuxTunnelController implements TunnelController {
   LinuxTunnelController();
 
   Directory? _state;
+  bool _killSwitch = false;
 
   @override
   Future<bool> requestPermission() async => true;
@@ -26,6 +27,7 @@ class LinuxTunnelController implements TunnelController {
     await disconnect();
     final Directory state = await linuxPrivateTemp('nebula-tun-');
     _state = state;
+    _killSwitch = killSwitch;
     try {
       final File config = File('${state.path}/wireguard.conf');
       await config.writeAsString(configText);
@@ -60,6 +62,10 @@ class LinuxTunnelController implements TunnelController {
       await stopLinuxVpnHelper(state);
     }
   }
+
+  @override
+  Future<bool> stillBlocking() async =>
+      _killSwitch && await linuxHelperBlocking(_state);
 
   @override
   Future<TunnelTraffic?> readTraffic() => linuxTunnelTraffic();

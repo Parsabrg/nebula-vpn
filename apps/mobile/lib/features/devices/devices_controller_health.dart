@@ -115,6 +115,9 @@ mixin _HealthChecks on _DevicesCore {
     required bool revokeOnServer,
   }) async {
     _stopWatchingTunnel();
+    if (reason != null && await _keptBlocking(reason)) {
+      return;
+    }
     final String? deviceId = _connectedDeviceId ?? _storedDeviceId();
     if (revokeOnServer && deviceId != null) {
       await disconnect(deviceId);
@@ -132,10 +135,52 @@ mixin _HealthChecks on _DevicesCore {
     );
   }
 
+  /// With the desktop kill switch on, a tunnel that ended by itself leaves
+  /// its block in place: stopping the helper here would send everything out
+  /// directly, unasked. The screen says so, and only the person ends it --
+  /// by connecting again, or [unblockInternet]. False when nothing blocks.
+  Future<bool> _keptBlocking(String reason) async {
+    if (!await _xrayTunnel.stillBlocking() && !await _tunnel.stillBlocking()) {
+      return false;
+    }
+    await _forgetConnection();
+    if (ref.mounted) {
+      state = state
+          .withoutConnection(isSubmitting: false, actionErrorMessage: reason)
+          .copyWith(internetBlocked: true);
+    }
+    return true;
+  }
+
+  /// Lifts the kill switch's block left by a tunnel that ended by itself.
+  @override
+  Future<void> unblockInternet() async {
+    if (!state.internetBlocked) {
+      return;
+    }
+    for (final Future<void> Function() stop in <Future<void> Function()>[
+      _xrayTunnel.disconnect,
+      _tunnel.disconnect,
+    ]) {
+      try {
+        await stop();
+      } catch (_) {
+        // The other engine may be the one that was running.
+      }
+    }
+    if (ref.mounted) {
+      state = state.copyWith(
+        internetBlocked: false,
+        actionErrorMessage: () => null,
+      );
+    }
+  }
+
   /// Disconnects properly before a sign-out, while the session can still
   /// tell the server. Leaving the tunnel up would keep a credential live for
   /// an account nobody is signed in to on this device.
   Future<void> disconnectBeforeSignOut() async {
+    await unblockInternet();
     if (!state.isConnected && !state.tunnelEstablished) {
       return;
     }
@@ -146,6 +191,7 @@ mixin _HealthChecks on _DevicesCore {
   /// revoked or expired. Nothing can be revoked any more; the server does
   /// its own removal.
   Future<void> endAfterSessionLost() async {
+    await unblockInternet();
     if (!state.isConnected && !state.tunnelEstablished) {
       return;
     }
@@ -453,6 +499,9 @@ mixin _HealthChecks on _DevicesCore {
       return;
     }
     _stopWatchingTunnel();
+    if (await _keptBlocking(ref.read(appTextProvider).errorTunnelStopped)) {
+      return;
+    }
     unawaited(_forgetConnection());
     // Whatever of this app's own engine is left goes too: the screen is about
     // to say Off, and Off over a tunnel still up is worse than either.

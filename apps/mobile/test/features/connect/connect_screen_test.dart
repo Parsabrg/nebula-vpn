@@ -97,6 +97,25 @@ Color _colorOf(WidgetTester tester, String text) {
 void main() {
   group('live traffic', _trafficTests);
 
+  testWidgets('a block the kill switch is holding is said, with the way out', (
+    WidgetTester tester,
+  ) async {
+    const String stopped = 'The connection stopped.';
+    await _pump(
+      tester,
+      ConnectView.off,
+      _state(actionError: stopped).copyWith(internetBlocked: true),
+    );
+    expect(find.text('Blocked'), findsOneWidget);
+    expect(find.text('Off'), findsNothing);
+    expect(find.text(stopped), findsOneWidget);
+    expect(find.textContaining('blocking the internet'), findsOneWidget);
+    expect(find.text('Unblock the internet'), findsOneWidget);
+
+    await _pump(tester, ConnectView.off, _state());
+    expect(find.text('Unblock the internet'), findsNothing);
+  });
+
   group('a failed attempt', () {
     // Found on a real phone, against the real server. The account's data
     // allowance was spent, the API answered 402, the controller recorded the

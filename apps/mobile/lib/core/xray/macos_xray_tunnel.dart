@@ -40,6 +40,9 @@ class MacosXrayTunnelController implements XrayTunnelController {
   Future<void> disconnect() => _runtime.stop();
 
   @override
+  Future<bool> stillBlocking() async => false;
+
+  @override
   Future<void> attach() async {}
 
   @override

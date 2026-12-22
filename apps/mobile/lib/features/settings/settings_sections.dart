@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +28,7 @@ import '../../core/wireguard/native_tunnel_channel.dart';
 import '../../core/xray/xray_config.dart' show decoySniPlatform;
 import '../../l10n/app_localizations.dart';
 import '../account/update_dialog.dart';
+import '../devices/devices_controller.dart';
 
 bool get _android => defaultTargetPlatform == TargetPlatform.android;
 
@@ -118,8 +121,17 @@ class ProtectionSettingsScreen extends ConsumerWidget {
                 title: text.killSwitch,
                 subtitle: text.killSwitchDesktopMeta,
                 value: protection.blockWhenVpnDrops,
-                onChanged: (bool on) =>
-                    controller.setBlockWhenVpnDrops(enabled: on),
+                onChanged: (bool on) {
+                  unawaited(controller.setBlockWhenVpnDrops(enabled: on));
+                  if (!on) {
+                    // Off also means a block it is holding now.
+                    unawaited(
+                      ref
+                          .read(devicesControllerProvider.notifier)
+                          .unblockInternet(),
+                    );
+                  }
+                },
               ),
             NebulaSwitchRow(
               title: text.allowLocalNetwork,
