@@ -59,6 +59,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Admin panel: the overview says when one of its checks could not be read, "Grant all" leaves out
   withdrawn protocols, and an erased account can no longer be edited or reactivated.
 - Admin panel: a crafted sign-in link can no longer lead to another site after the sign-in.
+- Admin panel: text fields show the same focus ring as every other control, and an empty list no
+  longer says "Not connected" beside its title.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS

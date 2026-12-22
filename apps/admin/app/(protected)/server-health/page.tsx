@@ -151,7 +151,7 @@ export default async function ServerHealthPage({
       </section>
 
       {servers.length === 0 ? (
-        <EmptyState title="No servers yet" status="not-connected">
+        <EmptyState title="No servers yet">
           <p>
             A server appears here once its agent has enrolled with this control
             plane.
