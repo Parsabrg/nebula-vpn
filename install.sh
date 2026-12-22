@@ -380,7 +380,9 @@ if [ "${1:-}" = --update ]; then
   g() { git -c safe.directory="$REPO" -C "$REPO" "$@"; }
   g rev-parse --git-dir >/dev/null 2>&1 || die "$REPO is not a git checkout: copy the release here, then run sudo ./install.sh"
   [ -z "$(g status --porcelain --untracked-files=no)" ] || die "$REPO has local changes (git status); undo or commit them first"
-  HTTPS_PROXY=${NEBULA_INSTALL_PROXY:-} g fetch -q --tags origin || die "could not fetch the releases"
+  # A clone made with --depth lacks the history that tells which is newer.
+  deepen=""; [ "$(g rev-parse --is-shallow-repository)" = false ] || deepen=--unshallow
+  HTTPS_PROXY=${NEBULA_INSTALL_PROXY:-} g fetch -q --tags $deepen origin || die "could not fetch the releases"
   tag=${2:-$(g tag -l 'v*' --sort=-v:refname | awk 'NR == 1')}
   g rev-parse -q --verify "refs/tags/$tag" >/dev/null || die "there is no release ${tag:-at all}"
   # Signed by the release key, checked against the signers this checkout
