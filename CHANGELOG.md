@@ -29,9 +29,18 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - A relay whose own name lookup fails still checks in when the control plane is on port 8444. Before,
   the fallback only worked on 443, and the relay showed as under maintenance. The relay's token no
   longer appears in the server's process list.
+- Adding a server: a join key is refused when the name it gives belongs to another server, in capitals
+  or not. Before, only the exact spelling was refused, and the key's holder could get a certificate
+  for that server's name. A second key made for the same new server is refused too, instead of
+  ending in an error.
 - The main server's port 8444 answers only the panel's and the API's names. Any other name, or
   none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
   sign-in page and a certificate listing the server's names.
+- Access that was taken away always reaches the server. Signing out while a connection was being set
+  up could leave its key working, and with more than 500 keys in use a removal could wait for good
+  behind them.
+- A protocol's ad-blocking copy keeps working for an account that has the protocol itself. Before,
+  the upkeep sweep took the copy's keys away minutes after connecting.
 - The 15-minute upkeep sweep runs every step even when one server is out of reach. Before, the
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
@@ -78,6 +87,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   The next Xray release refuses the old form and would have failed every connection; the
   current one reads both.
 - Updated Aether, the WARP engine, to 2.5.4 on every platform: a longer list of HTTP/3 addresses to try, and Psiphon starts inside the WARP carrier when the app runs Aether behind its own proxy.
+- Windows: Nebula no longer turns off a proxy you set in Windows yourself. Before, every connect
+  and disconnect switched it off, and proxy mode replaced it for good. Proxy mode now puts your
+  setting back when it ends, on Exit, and at the next start after a crash.
+- Windows and Linux: when the DNS tunnel's engine stops, the app notices within seconds and
+  reconnects, instead of waiting for the next traffic check.
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
   no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
   (less memory for idle connections, unanswered UDP released sooner).

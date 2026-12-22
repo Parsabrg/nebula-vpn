@@ -1546,8 +1546,10 @@ mixin _Connecting on _DevicesCore {
           await _tunnel.disconnect();
         }
         await _forgetConnection();
-      } catch (_) {
-        // The server is still told below.
+      } catch (error) {
+        _mark(
+          'disconnect: the tunnel did not stop cleanly: ${error.runtimeType}',
+        );
       }
     }
     // Off on screen as soon as traffic has stopped. Waiting for the server
