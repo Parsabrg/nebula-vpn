@@ -340,20 +340,36 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   ///
   /// Only when the selection still names the connected server: having
   /// picked another one since, reconnecting would quietly switch servers.
-  Future<void> _reconnectForRouting({bool toSelection = false}) async {
+  Future<void> _reconnectForRouting() async {
     final String? deviceId = _connectedDeviceId ?? _storedDeviceId();
     if (!ref.mounted ||
         deviceId == null ||
         !state.isConnected ||
         state.isSubmitting ||
-        (!toSelection &&
-            state.connectedServerCode != state.selectedServerCode)) {
+        state.connectedServerCode != state.selectedServerCode) {
       return;
     }
     await disconnect(deviceId);
     if (ref.mounted) {
-      _keepServer = !toSelection;
+      _keepServer = true;
       await connect(deviceId);
+    }
+  }
+
+  /// A new server or protocol was picked: the connection made for the old
+  /// choice stops, and nothing connects until the person taps Connect.
+  /// It used to reconnect at once, and a connect already under way went on
+  /// and showed "Protected" over the choice just replaced.
+  void _stopForNewChoice() {
+    if (state.isSubmitting && _liveAttempt != 0) {
+      cancelConnect();
+      return;
+    }
+    final String? deviceId = _connectedDeviceId ?? _storedDeviceId();
+    if (state.isConnected && deviceId != null) {
+      _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
+        (_) => disconnect(deviceId),
+      );
     }
   }
 
@@ -803,9 +819,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     );
   }
 
-  /// The servers screen's Use button. While connected, a different server
-  /// or protocol is connected to straight away: it used to be only stored,
-  /// and the old connection kept running as though nothing was picked.
+  /// The servers screen's Use button. A different server or protocol stops
+  /// the running connection (see [_stopForNewChoice]); the person connects
+  /// to the new one from the Connect page.
   void choose(String serverCode, String? profileCode) {
     final String? server = state.selectedServerCode;
     final String? profile = state.selectedProfileCode;
@@ -817,14 +833,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         profile == state.selectedProfileCode) {
       return;
     }
-    _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
-      (_) => _reconnectForRouting(toSelection: true),
-    );
+    _stopForNewChoice();
   }
 
   /// The servers screen's Fastest row: from the next connect, the app
-  /// ranks the servers and picks. While connected, connects again now, as
-  /// [choose] does for a server.
+  /// ranks the servers and picks. While connected, the connection stops,
+  /// as [choose] does for a server.
   void chooseFastest() {
     if (state.autoServer && state.selectedProfileCode == automaticProfileCode) {
       return;
@@ -843,9 +857,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     _showPicked(first);
     state = state.copyWith(autoServer: true, actionErrorMessage: () => null);
     unawaited(_selections.writeAutoServer(true));
-    _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
-      (_) => _reconnectForRouting(toSelection: true),
-    );
+    _stopForNewChoice();
   }
 
   /// Fastest's pick, shown and remembered as the selection without ending
@@ -892,6 +904,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
 
   // Implemented in the mixins; named here so the other parts can call them.
   Future<void> connect(String deviceId);
+  void cancelConnect();
   Future<void> _recordProtocol(
     String serverCode,
     String profileCode,

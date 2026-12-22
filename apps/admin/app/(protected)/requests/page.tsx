@@ -31,21 +31,26 @@ export default async function RequestsPage() {
           {requests.length === 0 ? (
             <p role="status">No pending account requests.</p>
           ) : (
-            <table className="data-table" aria-label="Pending account requests">
-              <thead>
-                <tr>
-                  <th scope="col">Email</th>
-                  <th scope="col">Username</th>
-                  <th scope="col">Requested</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((request) => (
-                  <RequestRow key={request.id} request={request} />
-                ))}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table
+                className="data-table"
+                aria-label="Pending account requests"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">Email</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Requested</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {requests.map((request) => (
+                    <RequestRow key={request.id} request={request} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </DecisionNotes>

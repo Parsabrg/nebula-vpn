@@ -18,10 +18,12 @@ interface DataTableProps {
   emptyMessage: string;
   /** Columns holding numbers, set to the right as the design does. */
   numeric?: number[];
+  /** Many columns: rows stack below a 56rem box instead of 40rem. */
+  wide?: boolean;
 }
 
 /**
- * A table; under 600 px each row becomes a block of lines, each labelled with
+ * A table; in a narrow box each row becomes a block of lines, each labelled with
  * its column's header (data-label). The roles are set out because CSS
  * display changes drop table semantics in some screen readers.
  */
@@ -31,43 +33,46 @@ export function DataTable({
   rows,
   emptyMessage,
   numeric = [],
+  wide = false,
 }: DataTableProps) {
   if (rows.length === 0) {
     return <p role="status">{emptyMessage}</p>;
   }
 
   return (
-    <table className="data-table" aria-label={caption} role="table">
-      <thead role="rowgroup">
-        <tr role="row">
-          {headers.map((header, index) => (
-            <th
-              scope="col"
-              role="columnheader"
-              key={header}
-              className={numeric.includes(index) ? "num" : undefined}
-            >
-              {header}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {rows.map((row) => (
-          <tr key={row.key} role="row">
-            {row.cells.map((cell, index) => (
-              <td
-                key={headers[index]}
-                role="cell"
-                data-label={headers[index]}
+    <div className={wide ? "table-wrap table-wrap--wide" : "table-wrap"}>
+      <table className="data-table" aria-label={caption} role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            {headers.map((header, index) => (
+              <th
+                scope="col"
+                role="columnheader"
+                key={header}
                 className={numeric.includes(index) ? "num" : undefined}
               >
-                {cell}
-              </td>
+                {header}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody role="rowgroup">
+          {rows.map((row) => (
+            <tr key={row.key} role="row">
+              {row.cells.map((cell, index) => (
+                <td
+                  key={headers[index]}
+                  role="cell"
+                  data-label={headers[index]}
+                  className={numeric.includes(index) ? "num" : undefined}
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

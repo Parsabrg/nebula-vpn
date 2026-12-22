@@ -167,12 +167,17 @@ def android_engines() -> list[dict[str, Any]]:
     return components
 
 
+def _xray_owner(version: str) -> str:
+    """The repository a pinned Xray release comes from: the decoy builds are ours."""
+    return "Parsabrg/Xray-core" if "-nebula." in version else "XTLS/Xray-core"
+
+
 def desktop_engines() -> list[dict[str, Any]]:
     components = []
     linux = (MOBILE / "tool" / "vendor_linux_runtime.sh").read_text(encoding="utf-8")
     pins = dict(re.findall(r"^(\w+)='([^']+)'$", linux, re.MULTILINE))
     for engine, owner in (
-        ("xray", "XTLS/Xray-core"),
+        ("xray", _xray_owner(pins["xray_version"])),
         ("hysteria", "apernet/hysteria"),
         ("cotten", "WhiteDNS/CottenDNS"),
         ("storm", "NullRoute1970/StormDNS"),
@@ -197,7 +202,7 @@ def desktop_engines() -> list[dict[str, Any]]:
             "application",
             "xray (windows-amd64, archive)",
             values["xrayVersion"],
-            f"pkg:github/XTLS/Xray-core@{values['xrayVersion']}?arch=windows-64",
+            f"pkg:github/{_xray_owner(values['xrayVersion'])}@{values['xrayVersion']}?arch=windows-64",
             "app-windows",
             values["xrayHash"],
         )

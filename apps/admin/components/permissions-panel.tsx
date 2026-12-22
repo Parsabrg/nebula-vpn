@@ -53,56 +53,58 @@ export function PermissionsPanel({
       {permissions.length === 0 ? (
         <p role="status">This user has no protocol permissions.</p>
       ) : (
-        <table className="data-table" aria-label="Permissions">
-          <thead>
-            <tr>
-              <th scope="col">Profile</th>
-              <th scope="col">State</th>
-              <th scope="col">Granted</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {permissions.map((permission) => (
-              <tr key={permission.id}>
-                <td data-label="Profile">{permission.profileDisplayName}</td>
-                <td data-label="State">
-                  <span className={`badge badge--${permission.state}`}>
-                    {label(permission.state)}
-                  </span>
-                </td>
-                <td data-label="Granted">
-                  {<LocalTime value={permission.grantedAt} />}
-                </td>
-                <td data-label="Actions">
-                  {permission.state === "enabled" ? (
-                    <MutationButton
-                      triggerLabel="Revoke"
-                      triggerClassName="button button--danger"
-                      confirmTitle={`Revoke ${permission.profileDisplayName}`}
-                      confirmLabel="Revoke"
-                      confirmBody={
-                        <p>
-                          This user will lose access to this protocol profile.
-                        </p>
-                      }
-                      action={() =>
-                        revokePermission(userId, permission.protocolProfileId)
-                      }
-                      onSuccess={(updated) =>
-                        setPermissions((current) =>
-                          upsertById(current, updated),
-                        )
-                      }
-                    />
-                  ) : (
-                    "—"
-                  )}
-                </td>
+        <div className="table-wrap">
+          <table className="data-table" aria-label="Permissions">
+            <thead>
+              <tr>
+                <th scope="col">Profile</th>
+                <th scope="col">State</th>
+                <th scope="col">Granted</th>
+                <th scope="col">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {permissions.map((permission) => (
+                <tr key={permission.id}>
+                  <td data-label="Profile">{permission.profileDisplayName}</td>
+                  <td data-label="State">
+                    <span className={`badge badge--${permission.state}`}>
+                      {label(permission.state)}
+                    </span>
+                  </td>
+                  <td data-label="Granted">
+                    {<LocalTime value={permission.grantedAt} />}
+                  </td>
+                  <td data-label="Actions">
+                    {permission.state === "enabled" ? (
+                      <MutationButton
+                        triggerLabel="Revoke"
+                        triggerClassName="button button--danger"
+                        confirmTitle={`Revoke ${permission.profileDisplayName}`}
+                        confirmLabel="Revoke"
+                        confirmBody={
+                          <p>
+                            This user will lose access to this protocol profile.
+                          </p>
+                        }
+                        action={() =>
+                          revokePermission(userId, permission.protocolProfileId)
+                        }
+                        onSuccess={(updated) =>
+                          setPermissions((current) =>
+                            upsertById(current, updated),
+                          )
+                        }
+                      />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {/* Mounted while anything is left to grant, including one: each grant
           that lands shrinks this list mid-action, and a button that

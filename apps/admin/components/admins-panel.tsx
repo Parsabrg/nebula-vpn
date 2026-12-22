@@ -32,21 +32,23 @@ export function AdminsPanel({ initial }: { initial: AdminItem[] }) {
     <>
       <section className="status-card" aria-labelledby="admins-list-title">
         <h2 id="admins-list-title">Admins</h2>
-        <table className="data-table" aria-label="Admins">
-          <thead>
-            <tr>
-              <th scope="col">Admin</th>
-              <th scope="col">Role</th>
-              <th scope="col">Added</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {admins.map((admin) => (
-              <AdminRow key={admin.id} admin={admin} onChange={replace} />
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap table-wrap--wide">
+          <table className="data-table" aria-label="Admins">
+            <thead>
+              <tr>
+                <th scope="col">Admin</th>
+                <th scope="col">Role</th>
+                <th scope="col">Added</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {admins.map((admin) => (
+                <AdminRow key={admin.id} admin={admin} onChange={replace} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <InviteAdmin
         onInvited={(admin) =>

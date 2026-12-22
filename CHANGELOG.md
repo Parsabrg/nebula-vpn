@@ -36,6 +36,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Windows and Linux: with the kill switch on, the internet stays blocked when the VPN stops by
   itself, until you connect again or press "Unblock the internet". Before, the app lifted the
   block a few seconds after the VPN stopped, and traffic went out directly.
+- Windows: Settings > Advanced > "SNI spoofing", as on Android and Linux. The Windows engine is
+  now Xray v26.11.9 with the decoy handshake; elevated, as the Windows tunnel runs it, it sends
+  the decoy through a packet driver it carries (WinDivert 2.2.2, signed, unmodified).
 - The apps write each server into the Xray config in the form newer Xray releases require.
   The next Xray release refuses the old form and would have failed every connection; the
   current one reads both.
@@ -43,6 +46,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
   no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
   (less memory for idle connections, unanswered UDP released sooner).
+- Picking a server or protocol no longer connects by itself: the app goes back to Connect with the new choice, and you tap Connect. A protocol picked under Advanced is kept the same way; before, it needed a separate "Use" button and was lost if you went back and tapped Connect. A pick while connected or connecting stops that connection; before, a connect under way went on and came up as Protected on the old choice. A DNS tunnel that carries nothing now stops with a message instead of trying again over each of the app's routes, which kept the screen at Connecting for many minutes.
 - The DNS tunnel's CottenDNS client is 2026.11.04 on every platform, the release the servers
   run. It fixes client connection regressions in the release before.
 - Windows and Linux: the DNS tunnel has StormDNS and Soar beside CottenDNS, as on Android.
@@ -282,6 +286,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   showed "Protected", and connecting again failed.
 
 ### Admin panel
+- Settings shows one section at a time, picked from a list that stays in reach: beside the section on a wide screen, in a row under the header on a phone or laptop.
+- Each server has one health badge, the worst of its agent, Xray and WireGuard checks, which opens to show each; the three columns side by side made the Servers table too wide for a laptop.
+- The menu is in groups (People, Servers, Activity, Settings) and lists the Servers pages (Relays, DNS records, Subscription links, CDN and web hosts) that were reached only from a row of buttons on the Servers page; "Server health" is called Servers everywhere.
+- Tables fit their page at every width: a table too wide for its box shows each row as a block of labelled lines instead of running past the edge (as the Servers, audit-log and email tables did on laptops). The Overview numbers sit two across on a phone and four on a laptop; on touch screens menu links and buttons are at least 44 px tall, and a tapped row or button no longer stays highlighted.
 - The Servers page loads again: since the DNS tunnel gained StormDNS and Soar, it showed "Server health could not be loaded" whenever a server existed.
 - The panel opens in Liquid glass with the violet accent, as the website does. Its background
   glows now take their colour from the chosen accent, as in the app. A look picked under

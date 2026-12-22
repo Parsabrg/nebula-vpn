@@ -12,7 +12,7 @@ import {
   ReconciliationSummary,
   ServerCheckedText,
   ServerHealthLive,
-  ServerLiveBadge,
+  ServerHealthSummary,
 } from "@/components/server-health-live";
 import { DataTable } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
@@ -22,7 +22,7 @@ import { label } from "@/lib/labels";
 import { ServerManage } from "@/components/server-manage";
 
 export const metadata: Metadata = {
-  title: "Server health",
+  title: "Servers",
 };
 
 const OUTCOMES: Record<string, string> = {
@@ -137,7 +137,7 @@ export default async function ServerHealthPage({
         aria-labelledby="server-health-title"
       >
         <div>
-          <h1 id="server-health-title">Server health</h1>
+          <h1 id="server-health-title">Servers</h1>
           <p>Each server, whether it works, and what it has carried.</p>
         </div>
         <div className="page-heading__actions">
@@ -146,18 +146,6 @@ export default async function ServerHealthPage({
               add
             </span>
             Add server
-          </Link>
-          <Link className="button" href="/server-health/relays">
-            Relays
-          </Link>
-          <Link className="button" href="/server-health/dns">
-            DNS records
-          </Link>
-          <Link className="button" href="/server-health/subscription-link">
-            Subscription links
-          </Link>
-          <Link className="button" href="/server-health/cdn">
-            CDN and web hosts
           </Link>
         </div>
       </section>
@@ -177,9 +165,7 @@ export default async function ServerHealthPage({
             headers={[
               "Server",
               "State",
-              "Agent",
-              "Xray",
-              "WireGuard",
+              "Health",
               "Device limit",
               "Checked",
               "",
@@ -205,21 +191,7 @@ export default async function ServerHealthPage({
                     ? "Disabled (relay only)"
                     : label(server.state)}
                 </span>,
-                <ServerLiveBadge
-                  key="agent"
-                  serverId={server.id}
-                  check="agent"
-                />,
-                <ServerLiveBadge
-                  key="xray"
-                  serverId={server.id}
-                  check="xray"
-                />,
-                <ServerLiveBadge
-                  key="wireguard"
-                  serverId={server.id}
-                  check="wireguard"
-                />,
+                <ServerHealthSummary key="health" serverId={server.id} />,
                 <span key="devices" className="numeric">
                   {server.maximumDevices}
                 </span>,
