@@ -115,6 +115,9 @@ _NAMED = {
 }
 
 
+_GONE = {"user": "Deleted account", "device": "Deleted device"}
+
+
 async def _names(session: AsyncSession, rows: Sequence[AuditLog]) -> dict[UUID, str]:
     """One lookup per kind on the page, not one per row."""
 
@@ -135,6 +138,10 @@ async def _names(session: AsyncSession, rows: Sequence[AuditLog]) -> dict[UUID, 
                 for row_id, name in result.all()
             }
         )
+        # An erased account's rows are deleted once its servers let go of it.
+        if kind in _GONE:
+            for row_id in ids:
+                names.setdefault(row_id, _GONE[kind])
     return names
 
 

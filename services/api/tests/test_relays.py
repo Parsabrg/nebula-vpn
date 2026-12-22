@@ -575,6 +575,7 @@ def test_a_usage_pass_records_busy_ports_and_gives_relay_ports(
     monkeypatch.setattr(cli_module, "enforce_traffic_quotas", AsyncMock())
     monkeypatch.setattr(cli_module, "enforce_access_expiry", AsyncMock())
     monkeypatch.setattr(cli_module, "credentials_awaiting_removal", AsyncMock(return_value=False))
+    monkeypatch.setattr(cli_module, "remove_erased_accounts", AsyncMock(return_value=0))
     settings = MagicMock(xray_client_dns="")
     settings.relay_list.return_value = ()
 
