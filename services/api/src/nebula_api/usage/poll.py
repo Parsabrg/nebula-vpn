@@ -88,7 +88,7 @@ async def run_usage_poll(
         client: AgentClient = client_factory(server.agent_host, server.agent_port)  # type: ignore[operator]
         try:
             async with client:
-                reading = await read_counters(client, clock=clock)
+                reading = await read_counters(client, server.agent_host, clock=clock)
                 await _finish_protocol_change(session_factory, client, server.code)
         except (AgentClientError, OSError) as error:
             # An unreachable server means its counters keep running and the

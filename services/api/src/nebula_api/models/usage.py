@@ -6,8 +6,8 @@ peer is removed and re-added. So the durable total lives here, and each row
 remembers the last raw reading it saw in order to turn a sequence of
 resettable counters into something that only goes up.
 
-Keyed by `(protocol, identity)` rather than by device, because that is what
-the agent can actually observe. A WireGuard public key and an Xray client
+Keyed by `(agent_host, protocol, identity)` rather than by device, because
+that is what the agent can actually observe. A WireGuard public key and an Xray client
 UUID are the identifiers the serving process knows; mapping them to a device
 is the control plane's job and is done at read time, so a credential the
 control plane has forgotten still has its bytes recorded rather than dropped.
@@ -26,7 +26,9 @@ class CredentialUsage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     __tablename__ = "credential_usage"
     __table_args__ = (
-        UniqueConstraint("protocol", "identity", name="one_row_per_credential"),
+        UniqueConstraint(
+            "agent_host", "protocol", "identity", name="one_row_per_server_and_credential"
+        ),
         CheckConstraint("rx_bytes >= 0 AND tx_bytes >= 0", name="totals_are_not_negative"),
         CheckConstraint(
             "last_rx_reading >= 0 AND last_tx_reading >= 0",
@@ -36,6 +38,12 @@ class CredentialUsage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     # "wireguard", "xray" or "hysteria2" -- the serving process, not the
     # protocol profile, since one profile can be served by either engine.
+    # The server the readings are from, by the address its agent is asked at.
+    # A device keeps one WireGuard key on every server, and one server's
+    # counter must not be compared with another's last reading. Null: from
+    # before this was kept; the first server to report it takes the row over.
+    agent_host: Mapped[str | None] = mapped_column(String(253))
+
     protocol: Mapped[str] = mapped_column(String(32), nullable=False)
 
     # The WireGuard public key, or the client UUID. Wide enough for a base64
