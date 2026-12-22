@@ -152,11 +152,16 @@ void main() {
     });
   });
 
-  test('Linux sends it; Windows and macOS never do', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    expect(_dialModes(_client(), _on).$1, isNotNull);
+  test('Linux, Android and Windows send it; macOS and iOS never do', () {
     for (final TargetPlatform platform in <TargetPlatform>[
+      TargetPlatform.linux,
+      TargetPlatform.android,
       TargetPlatform.windows,
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      expect(_dialModes(_client(), _on).$1, isNotNull, reason: '$platform');
+    }
+    for (final TargetPlatform platform in <TargetPlatform>[
       TargetPlatform.macOS,
       TargetPlatform.iOS,
     ]) {

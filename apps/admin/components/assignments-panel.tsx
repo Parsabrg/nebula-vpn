@@ -49,54 +49,56 @@ export function AssignmentsPanel({
       {assignments.length === 0 ? (
         <p role="status">This user has no server assignments.</p>
       ) : (
-        <table className="data-table" aria-label="Assignments">
-          <thead>
-            <tr>
-              <th scope="col">Server</th>
-              <th scope="col">State</th>
-              <th scope="col">Assigned</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {assignments.map((assignment) => (
-              <tr key={assignment.id}>
-                <td data-label="Server">{assignment.serverDisplayName}</td>
-                <td data-label="State">
-                  <span className={`badge badge--${assignment.state}`}>
-                    {label(assignment.state)}
-                  </span>
-                </td>
-                <td data-label="Assigned">
-                  {<LocalTime value={assignment.assignedAt} />}
-                </td>
-                <td data-label="Actions">
-                  {assignment.state === "active" ? (
-                    <MutationButton
-                      triggerLabel="Revoke"
-                      triggerClassName="button button--danger"
-                      confirmTitle={`Revoke ${assignment.serverDisplayName}`}
-                      confirmLabel="Revoke"
-                      confirmBody={
-                        <p>This user will lose access to this VPN server.</p>
-                      }
-                      action={() =>
-                        revokeAssignment(userId, assignment.vpnServerId)
-                      }
-                      onSuccess={(updated) =>
-                        setAssignments((current) =>
-                          upsertById(current, updated),
-                        )
-                      }
-                    />
-                  ) : (
-                    "—"
-                  )}
-                </td>
+        <div className="table-wrap">
+          <table className="data-table" aria-label="Assignments">
+            <thead>
+              <tr>
+                <th scope="col">Server</th>
+                <th scope="col">State</th>
+                <th scope="col">Assigned</th>
+                <th scope="col">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {assignments.map((assignment) => (
+                <tr key={assignment.id}>
+                  <td data-label="Server">{assignment.serverDisplayName}</td>
+                  <td data-label="State">
+                    <span className={`badge badge--${assignment.state}`}>
+                      {label(assignment.state)}
+                    </span>
+                  </td>
+                  <td data-label="Assigned">
+                    {<LocalTime value={assignment.assignedAt} />}
+                  </td>
+                  <td data-label="Actions">
+                    {assignment.state === "active" ? (
+                      <MutationButton
+                        triggerLabel="Revoke"
+                        triggerClassName="button button--danger"
+                        confirmTitle={`Revoke ${assignment.serverDisplayName}`}
+                        confirmLabel="Revoke"
+                        confirmBody={
+                          <p>This user will lose access to this VPN server.</p>
+                        }
+                        action={() =>
+                          revokeAssignment(userId, assignment.vpnServerId)
+                        }
+                        onSuccess={(updated) =>
+                          setAssignments((current) =>
+                            upsertById(current, updated),
+                          )
+                        }
+                      />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {assignableServers.length > 0 ? (

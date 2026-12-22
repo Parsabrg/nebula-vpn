@@ -1,0 +1,39 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+/**
+ * The Settings sections as a list of links. The page shows one section at a
+ * time (the one in the address's #, else the first; CSS :target, so it works
+ * before this script loads); this only marks the link of the one shown.
+ */
+export function SettingsNav({
+  sections,
+}: {
+  sections: readonly (readonly [string, string])[];
+}) {
+  const hash = useSyncExternalStore(
+    subscribe,
+    () => window.location.hash.slice(1),
+    () => "",
+  );
+  const shown = sections.some(([id]) => id === hash) ? hash : sections[0]?.[0];
+  return (
+    <nav className="section-links" aria-label="Settings sections">
+      <ul>
+        {sections.map(([id, name]) => (
+          <li key={id}>
+            <a href={`#${id}`} aria-current={id === shown ? "true" : undefined}>
+              {name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

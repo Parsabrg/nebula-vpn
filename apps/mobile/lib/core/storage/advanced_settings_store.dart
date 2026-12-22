@@ -85,8 +85,8 @@ class AdvancedSettings {
   /// that judges a connection by its first greeting lets it through.
   ///
   /// Off by default, and never together with [fragment]: the decoy needs the
-  /// greeting whole, and turning either on turns the other off. Android and
-  /// Linux only (see `decoySniPlatform`).
+  /// greeting whole, and turning either on turns the other off. Android,
+  /// Linux and Windows only (see `decoySniPlatform`).
   final DecoySniSettings decoySni;
 
   /// Which traffic goes through the server at all.

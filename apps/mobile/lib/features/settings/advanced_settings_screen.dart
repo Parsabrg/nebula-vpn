@@ -224,9 +224,11 @@ class DecoySniScreen extends ConsumerWidget {
           ],
         ),
         note(decoy.enabled ? text.decoyOnExplain : text.decoyOffExplain),
-        if (kernelTooOldForDecoy(Platform.operatingSystemVersion)
-            case final String kernel)
-          note(text.decoyOldKernel(kernel)),
+        // a Linux kernel's version; Windows sends the decoy another way
+        if (!Platform.isWindows)
+          if (kernelTooOldForDecoy(Platform.operatingSystemVersion)
+              case final String kernel)
+            note(text.decoyOldKernel(kernel)),
         if (decoy.enabled) ...<Widget>[
           NebulaSectionLabel(text.decoySite),
           NebulaSegmented<bool>(
