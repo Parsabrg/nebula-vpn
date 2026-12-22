@@ -27,8 +27,17 @@ void main() {
     await read('ProxyServer'),
     await read('ProxyOverride'),
   ];
-  Future<void> enable(int port) =>
-      WindowsSystemProxy.enable(port, settings: settings, saved: saved);
+  // What versions that pointed Windows at the local proxy wrote.
+  Future<void> setByNebula() async {
+    await put('ProxyEnable', 'REG_DWORD', '1');
+    await put('ProxyServer', 'REG_SZ', 'socks=127.0.0.1:1080');
+    await put(
+      'ProxyOverride',
+      'REG_SZ',
+      '<local>;localhost;127.*;10.*;172.16.*;192.168.*',
+    );
+  }
+
   Future<void> disable() =>
       WindowsSystemProxy.disable(settings: settings, saved: saved);
 
@@ -43,15 +52,18 @@ void main() {
       expect(await all(), <String?>['0x1', 'proxy.example:8080', null]);
     });
 
-    test('is put back as it was, a crash in between included', () async {
-      await put('ProxyEnable', 'REG_DWORD', '1');
-      await put('ProxyServer', 'REG_SZ', 'proxy.example:8080');
-      await put('ProxyOverride', 'REG_SZ', '*.example;<local>');
-      await enable(1080);
-      expect((await all()).take(2), <String>['0x1', 'socks=127.0.0.1:1080']);
-      // The app died here and was started again.
-      await enable(2080);
-      expect(await read('ProxyServer'), 'socks=127.0.0.1:2080');
+    test('set by an earlier version, is put back as it was', () async {
+      await setByNebula();
+      for (final (String name, String type, String data)
+          in <(String, String, String)>[
+            ('ProxyEnable', 'REG_DWORD', '1'),
+            ('ProxyServer', 'REG_SZ', 'proxy.example:8080'),
+            ('ProxyOverride', 'REG_SZ', '*.example;<local>'),
+          ]) {
+        await reg(<String>[
+          'add', saved, '/v', name, '/t', type, '/d', data, '/f', //
+        ]);
+      }
       await disable();
       expect(await all(), <String?>[
         '0x1',
@@ -62,13 +74,13 @@ void main() {
     });
 
     test('is off again when there was none', () async {
-      await enable(1080);
+      await setByNebula();
       await disable();
       expect(await all(), <String?>['0x0', null, null]);
     });
 
-    test('changed by the person during the session, it stays theirs', () async {
-      await enable(1080);
+    test('changed by the person since, it stays theirs', () async {
+      await setByNebula();
       await put('ProxyServer', 'REG_SZ', 'proxy.example:8080');
       await disable();
       expect((await all()).take(2), <String>['0x1', 'proxy.example:8080']);

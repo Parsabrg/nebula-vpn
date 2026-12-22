@@ -355,7 +355,8 @@ Future<int> startAetherHidden(
               .split('\n')
               .where((String l) => l.trim().isNotEmpty)
               .forEach((String l) => log(l.trimRight()));
-          if (fresh.contains(readyLine)) {
+          // In all of it: the line may have been half written last time.
+          if (text.contains(readyLine)) {
             return pid;
           }
         }

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cryptography/cryptography.dart';
+
 /// The native engine receives a numeric endpoint so the address excluded from
 /// the tunnel is exactly the address used for its transport. TLS SNI stays in
 /// the original profile and certificate verification remains enabled.
@@ -314,13 +316,24 @@ String windowsEncodedCommand(String command) {
 String windowsPowerShellLiteral(String value) =>
     "'${value.replaceAll("'", "''")}'";
 
+/// Writes [text] to [file] and returns the SHA-256 of what was written, for
+/// an elevated step to check before it uses the file: it lies in the
+/// person's own folder, open to their other programs while the permission
+/// prompt waits.
+Future<List<int>> windowsWriteHashed(File file, String text) async {
+  final List<int> bytes = utf8.encode(text);
+  await file.writeAsBytes(bytes, flush: true);
+  return (await Sha256().hash(bytes)).bytes;
+}
+
+String windowsHex(List<int> bytes) =>
+    bytes.map((int byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+
 /// PowerShell that runs the script at [path], followed by its arguments, only
 /// if its SHA-256 is still [sha256]; exit code 3 otherwise. Read once: what
 /// was checked is what runs.
 String windowsCheckedScript(String path, List<int> sha256) {
-  final String hash = sha256
-      .map((int byte) => byte.toRadixString(16).padLeft(2, '0'))
-      .join();
+  final String hash = windowsHex(sha256);
   return '\$b = [IO.File]::ReadAllBytes(${windowsPowerShellLiteral(path)}); '
       '\$h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash(\$b)); '
       "if (\$h.Replace('-', '') -ne '$hash') { exit 3 }; "
