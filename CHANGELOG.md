@@ -12,6 +12,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   one that fails: the previous settings are put back and the control plane is told. Before, the
   half-applied change stayed. One slow reading also no longer ends the watch that disconnects
   removed users.
+- Changing a password while another device of the account renews its sign-in no longer fails one of
+  the two. The same goes for an admin's change to an account.
+- After too many wrong codes, an admin sign-in that had already passed the password step is refused
+  too, not only new ones.
 - An alert the mail provider refused is sent by the next check, 20 minutes later. Before, it was
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
