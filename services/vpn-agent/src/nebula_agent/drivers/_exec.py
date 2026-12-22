@@ -4,6 +4,8 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from nebula_agent.drivers.errors import ApplyError
+
 _MINIMAL_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}
 
 
@@ -14,8 +16,11 @@ class CompletedRun:
     stderr: bytes
 
 
-class SubprocessTimeoutError(RuntimeError):
-    """The subprocess did not finish within the configured timeout and was killed."""
+class SubprocessTimeoutError(ApplyError):
+    """The subprocess did not finish within the configured timeout and was killed.
+
+    An ApplyError, so that a command that hangs is handled like one that
+    fails: rolled back and reported, not raised past the rollback."""
 
 
 async def run_fixed_argv(

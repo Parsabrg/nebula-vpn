@@ -17,7 +17,7 @@ import pytest
 from test_drivers_xray import _provision_request
 
 import nebula_agent.drivers.xray as xray
-from nebula_agent.drivers._exec import CompletedRun
+from nebula_agent.drivers._exec import CompletedRun, SubprocessTimeoutError
 from nebula_agent.drivers.errors import ApplyError
 from nebula_agent.drivers.xray import NativeXrayDriver
 from nebula_agent.drivers.xray_base import RevokeXrayClientRequest
@@ -42,6 +42,8 @@ class FakeXray:
         # that is still carrying bytes.
         self.traffic_growth: dict[str, int] = {}
         self.refuse_adds = False
+        # "restart" or an api command that hangs once, then works.
+        self.hangs_once = ""
         self.api_down = False
 
     def _load_served(self) -> None:
@@ -61,6 +63,9 @@ class FakeXray:
         # Yield, as a real subprocess would, so concurrent operations get a
         # chance to interleave.
         await asyncio.sleep(0)
+        if self.hangs_once and self.hangs_once in argv[1:3]:
+            self.hangs_once = ""
+            raise SubprocessTimeoutError("did not finish")
         if argv[1] == "run":
             return _OK
         if argv[1] == "restart":
@@ -274,6 +279,40 @@ def test_an_api_that_does_not_answer_is_applied_by_restarting_instead(
     assert client_email(second.client_uuid) in fake.served_emails()
 
 
+def test_a_live_update_that_hangs_falls_back_to_a_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    driver, fake = _setup(tmp_path, monkeypatch)
+    second = _provision_request()
+
+    async def scenario() -> None:
+        await driver.provision_client(_provision_request())
+        fake.hangs_once = "adu"
+        assert (await driver.provision_client(second)).state == "active"
+
+    asyncio.run(scenario())
+
+    assert fake.restarts == 2
+    assert client_email(second.client_uuid) in fake.served_emails()
+
+
+def test_a_restart_that_hangs_is_rolled_back_and_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    driver, fake = _setup(tmp_path, monkeypatch, live=False)
+    first, second = _provision_request(), _provision_request()
+
+    async def scenario() -> None:
+        await driver.provision_client(first)
+        fake.hangs_once = "restart"
+        assert (await driver.provision_client(second)).state == "failed"
+
+    asyncio.run(scenario())
+
+    # The config file and the process are back to the set before it.
+    assert fake.served_emails() == {client_email(first.client_uuid)}
+
+
 def test_a_change_to_more_than_the_clients_restarts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -352,6 +391,26 @@ class TestConnectionsThatOutliveTheirClient:
 
         assert fake.restarts == 2
         assert driver._lingering == {}
+
+    def test_one_slow_counter_read_does_not_end_the_watch(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        driver, fake = _setup(tmp_path, monkeypatch)
+        leaving = _provision_request()
+        email = client_email(leaving.client_uuid)
+
+        async def scenario() -> None:
+            await driver.provision_client(_provision_request())
+            await driver.provision_client(leaving)
+            fake.traffic_growth[email] = 500
+            await driver.revoke_client(_revoke(leaving.client_uuid))
+            fake.hangs_once = "statsquery"
+            assert driver._linger_task is not None
+            await asyncio.wait_for(driver._linger_task, timeout=5)
+
+        asyncio.run(scenario())
+
+        assert fake.restarts == 2
 
     def test_a_quiet_removed_client_restarts_nothing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

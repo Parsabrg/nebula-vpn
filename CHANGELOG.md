@@ -8,6 +8,14 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- A command that hangs on a server (a slow restart of Xray, Hysteria2 or WireGuard) is handled like
+  one that fails: the previous settings are put back and the control plane is told. Before, the
+  half-applied change stayed. One slow reading also no longer ends the watch that disconnects
+  removed users.
+- An alert the mail provider refused is sent by the next check, 20 minutes later. Before, it was
+  recorded as sent and held back for a day.
+- A DNS tunnel engine that failed to start is started again by the control plane's next push.
+  Before, it stayed down until the tunnel's settings were changed.
 - WireGuard changes on a server are applied one at a time. Before, people connecting or
   disconnecting at the same moment could fail each other's change, drop a device that had just
   connected, or bring back one that had just been removed.
