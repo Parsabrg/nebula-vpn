@@ -14,6 +14,7 @@ from nebula_api import deployment_settings
 from nebula_api.accounts.email_outbox import (
     EmailOutboxRedisClient,
     EmailOutboxUnavailable,
+    email_time,
     stage_email_payload,
 )
 from nebula_api.auth.audit import add_audit_event
@@ -406,7 +407,7 @@ class AccountRequestService:
             payload={
                 "template_code": "user_activation",
                 "token": raw_token,
-                "expires_at": activation_expires_at.isoformat(),
+                "expires_at": email_time(activation_expires_at),
                 # Both sign-in identifiers, so the activation email can tell
                 # the recipient which account this is and what to sign in as.
                 # A username is optional on a request, so this can be empty --
@@ -551,7 +552,7 @@ class AccountRequestService:
             payload={
                 "template_code": "user_activation",
                 "token": raw_token,
-                "expires_at": expires_at.isoformat(),
+                "expires_at": email_time(expires_at),
                 "username": username or "",
                 "email": recipient,
             },
