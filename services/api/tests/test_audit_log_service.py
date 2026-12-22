@@ -172,6 +172,18 @@ def test_list_events_names_the_people_and_servers_on_the_page() -> None:
     assert page.names == {admin_id: "owner@example.com", user_id: "Deleted account"}
 
 
+def test_an_account_whose_rows_are_gone_still_reads_as_deleted() -> None:
+    user_id, device_id = uuid4(), uuid4()
+    rows = [audit_row(target_id=user_id), audit_row(target_kind="device", target_id=device_id)]
+    session = ScriptedSession(scalar_values=[2], scalars_values=[rows], execute_values=[[], [], []])
+    service = AuditLogService(cast(SessionFactory, ScriptedFactory(session)))
+
+    page = asyncio.run(service.list_events(filters=AuditLogFilters(), limit=50, offset=0))
+
+    assert page.names[user_id] == "Deleted account"
+    assert page.names[device_id] == "Deleted device"
+
+
 def test_list_events_breaks_timestamp_ties_by_id() -> None:
     """Rows recorded in the same instant keep one order, so an offset page
     neither repeats nor skips one of them."""

@@ -7,6 +7,8 @@ driver's own subprocess surface to exactly wg/wg-quick, both fixed absolute
 paths read from Settings, never derived from request data.
 """
 
+import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -106,6 +108,7 @@ class NativeWireGuardDriver:
         self._settings = settings
         self._config_store = config_store
         self._server_public_key: str | None = None
+        self._apply_lock = asyncio.Lock()
 
     async def _server_pubkey(self) -> str:
         if self._server_public_key is None:
@@ -187,6 +190,26 @@ class NativeWireGuardDriver:
 
         self._config_store.promote_candidate_to_last_known_good(candidate)
 
+    async def _change(
+        self,
+        public_key: str,
+        edit: Callable[[DesiredInterfaceState], DesiredInterfaceState],
+    ) -> int | None:
+        """Apply one change to the recorded peers. None when it applied, else
+        the generation this peer is still at.
+
+        One at a time: each change reads the recorded peers, edits them and
+        writes them back through one candidate file. Two at once would lose
+        one's peer, or bring back a peer the other had just revoked."""
+
+        async with self._apply_lock:
+            current = self._config_store.read_last_known_good()
+            try:
+                await self._apply_delta(edit(current))
+            except (ValidationError, ApplyError):
+                return self._last_applied_generation(current, public_key)
+        return None
+
     async def provision_device(self, request: ProvisionDeviceRequest) -> ProvisionDeviceResponse:
         peer = RenderedPeer(
             public_key=request.public_key,
@@ -196,7 +219,6 @@ class NativeWireGuardDriver:
             preshared_key=request.preshared_key,
         )
         validate_address_in_client_pool(self._settings, peer)
-        current = self._config_store.read_last_known_good()
 
         common = {
             "server_public_key": await self._server_pubkey(),
@@ -206,12 +228,11 @@ class NativeWireGuardDriver:
             "client_allowed_ips": self._settings.wg_client_allowed_ips,
             "persistent_keepalive_seconds": self._settings.wg_persistent_keepalive_seconds,
         }
-        try:
-            await self._apply_delta(current.with_peer(peer))
-        except (ValidationError, ApplyError):
+        still_at = await self._change(request.public_key, lambda state: state.with_peer(peer))
+        if still_at is not None:
             return ProvisionDeviceResponse(
                 state="failed",
-                applied_generation=self._last_applied_generation(current, request.public_key),
+                applied_generation=still_at,
                 error_code="apply_failed",
                 **common,
             )
@@ -222,13 +243,12 @@ class NativeWireGuardDriver:
         )
 
     async def revoke_device(self, request: RevokeDeviceRequest) -> RevokeDeviceResponse:
-        current = self._config_store.read_last_known_good()
-        try:
-            await self._apply_delta(current.without_peer(request.public_key))
-        except (ValidationError, ApplyError):
+        key = request.public_key
+        still_at = await self._change(key, lambda state: state.without_peer(key))
+        if still_at is not None:
             return RevokeDeviceResponse(
                 state="failed",
-                applied_generation=self._last_applied_generation(current, request.public_key),
+                applied_generation=still_at,
                 revoked_at=datetime.now(UTC),
                 error_code="apply_failed",
             )
@@ -246,25 +266,22 @@ class NativeWireGuardDriver:
             preshared_key=request.preshared_key,
         )
         validate_address_in_client_pool(self._settings, peer)
-        current = self._config_store.read_last_known_good()
-        try:
-            await self._apply_delta(current.with_peer(peer))
-        except (ValidationError, ApplyError):
+        still_at = await self._change(request.public_key, lambda state: state.with_peer(peer))
+        if still_at is not None:
             return EnableDeviceResponse(
                 state="failed",
-                applied_generation=self._last_applied_generation(current, request.public_key),
+                applied_generation=still_at,
                 error_code="apply_failed",
             )
         return EnableDeviceResponse(state="enabled", applied_generation=request.desired_generation)
 
     async def disable_device(self, request: DisableDeviceRequest) -> DisableDeviceResponse:
-        current = self._config_store.read_last_known_good()
-        try:
-            await self._apply_delta(current.without_peer(request.public_key))
-        except (ValidationError, ApplyError):
+        key = request.public_key
+        still_at = await self._change(key, lambda state: state.without_peer(key))
+        if still_at is not None:
             return DisableDeviceResponse(
                 state="failed",
-                applied_generation=self._last_applied_generation(current, request.public_key),
+                applied_generation=still_at,
                 error_code="apply_failed",
             )
         return DisableDeviceResponse(

@@ -1,3 +1,4 @@
+import asyncio
 import base64
 from collections.abc import Awaitable, Callable
 from ipaddress import ip_address
@@ -17,7 +18,11 @@ from nebula_agent.drivers.base import (
     ReconcileRequest,
     RevokeDeviceRequest,
 )
-from nebula_agent.drivers.config_store import ConfigStore, RenderedPeer
+from nebula_agent.drivers.config_store import (
+    ConfigStore,
+    RenderedPeer,
+    parse_wireguard_config,
+)
 from nebula_agent.drivers.errors import ApplyError, RollbackFailedError, ValidationError
 from nebula_agent.drivers.wireguard import (
     LivePeer,
@@ -732,3 +737,63 @@ async def test_enable_device_keeps_the_preshared_key(
         )
     )
     assert f"PresharedKey = {PRESHARED_KEY}" in (tmp_path / "wg0.conf").read_text()
+
+
+# --- operations at the same time ----------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_changes_at_once_all_reach_the_interface(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Each change reads the recorded peers, edits them and writes them back,
+    # through one candidate file. Without a lock two connects lose one of the
+    # two peers, and a connect during a revoke brings the revoked peer back.
+    driver = _driver(tmp_path, monkeypatch)
+    live: set[str] = set()
+
+    def _sync(path: Path) -> CompletedRun:
+        if not path.exists():
+            return CompletedRun(1, b"", b"No such file or directory")
+        live.clear()
+        live.update(peer.public_key for peer in parse_wireguard_config(path.read_text()).peers)
+        return CompletedRun(0, b"", b"")
+
+    async def _run(
+        argv: list[str], *, timeout_seconds: float, stdin: bytes | None = None
+    ) -> CompletedRun:
+        # Yields, as a real subprocess does.
+        await asyncio.sleep(0)
+        if argv[1] == "pubkey":
+            return CompletedRun(0, FAKE_SERVER_PUBLIC_KEY.encode(), b"")
+        return _sync(Path(argv[3]))
+
+    monkeypatch.setattr(wireguard, "run_fixed_argv", _run)
+    keys = [base64.b64encode(bytes([n]) * 32).decode() for n in range(1, 5)]
+    await driver.provision_device(
+        _provision_request(public_key=keys[0], assigned_address="10.77.0.2")
+    )
+    revoke = RevokeDeviceRequest(
+        idempotency_key=uuid4(),
+        correlation_id=uuid4(),
+        target_kind="wireguard_peer",
+        target_id=uuid4(),
+        public_key=keys[0],
+        desired_generation=1,
+    )
+
+    revoked, *provisioned = await asyncio.gather(
+        driver.revoke_device(revoke),
+        *(
+            driver.provision_device(
+                _provision_request(public_key=key, assigned_address=f"10.77.0.{n}")
+            )
+            for n, key in enumerate(keys[1:], start=3)
+        ),
+    )
+
+    assert revoked.error_code is None
+    assert [result.error_code for result in provisioned] == [None, None, None]
+    assert live == set(keys[1:])
+    recorded = driver._config_store.read_last_known_good()
+    assert {peer.public_key for peer in recorded.peers} == set(keys[1:])

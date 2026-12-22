@@ -16,6 +16,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
   Before, it stayed down until the tunnel's settings were changed.
+- WireGuard changes on a server are applied one at a time. Before, people connecting or
+  disconnecting at the same moment could fail each other's change, drop a device that had just
+  connected, or bring back one that had just been removed.
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
@@ -26,6 +29,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
   fails, and alerts, at the end.
+- A deleted account no longer stays in the Users list as an empty "Erased account": once every server
+  has confirmed its keys are gone, usually within a minute, the account and its devices are removed too.
+  Audit entries and traffic totals stay.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
