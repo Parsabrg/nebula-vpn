@@ -53,6 +53,14 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Windows: the kill switch works on PCs with a network adapter that has no IP address of its own,
+  such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
+  there, and the app connected without them and without saying so. Rules Windows refuses for any
+  other reason now stop the connection with a message.
+- Windows: when the app's helper process is ended from outside (Task Manager, an antivirus), the
+  next connect, or a disconnect, undoes what it left: the VPN engine, the DNS rule, the kill
+  switch and the routes. Before, the PC could stay without internet until a restart.
+- Windows: with the kill switch on and the VPN stopped, an adapter plugged in later is blocked too.
 - Windows and Linux: with the kill switch on, the internet stays blocked when the VPN stops by
   itself, until you connect again or press "Unblock the internet". Before, the app lifted the
   block a few seconds after the VPN stopped, and traffic went out directly.

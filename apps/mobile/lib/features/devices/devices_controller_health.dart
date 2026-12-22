@@ -168,7 +168,9 @@ mixin _HealthChecks on _DevicesCore {
         // The other engine may be the one that was running.
       }
     }
-    if (ref.mounted) {
+    final bool stuck =
+        await _xrayTunnel.stillBlocking() || await _tunnel.stillBlocking();
+    if (ref.mounted && !stuck) {
       state = state.copyWith(
         internetBlocked: false,
         actionErrorMessage: () => null,
