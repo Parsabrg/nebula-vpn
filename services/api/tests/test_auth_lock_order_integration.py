@@ -1,8 +1,10 @@
-"""Real-PostgreSQL proof that a refresh cannot deadlock with a password change.
+"""Real-PostgreSQL proof that a refresh cannot deadlock with an account change.
 
 A sign-in, a password change and an admin's change lock the account and then
 its sessions. A refresh or sign-out that held a session while it waited for
 the account met them the other way round, and PostgreSQL failed one of them.
+So did an admin ending one session or device, which took the session and then
+its token while a refresh held the token.
 """
 
 import asyncio
@@ -21,6 +23,7 @@ from nebula_api.auth.redis_state import RedisAuthState
 from nebula_api.auth.user_service import UserAuthService
 from nebula_api.db.engine import create_database_engine, create_session_factory
 from nebula_api.settings import Settings
+from nebula_api.user_management.service import UserManagementService
 
 _PEPPERS = {1: b"p" * 32}
 
@@ -33,7 +36,7 @@ class _AllowingRedis:
 @pytest.mark.skipif(
     not os.environ.get("NEBULA_DATABASE_URL"), reason="PostgreSQL is not configured"
 )
-@pytest.mark.parametrize("action", ["refresh", "logout"])
+@pytest.mark.parametrize("action", ["refresh", "logout", "revoke_session", "revoke_device"])
 def test_the_account_is_locked_before_its_session(action: str) -> None:
     engine = create_database_engine(os.environ["NEBULA_DATABASE_URL"])
     private = Ed25519PrivateKey.generate()
@@ -43,6 +46,11 @@ def test_the_account_is_locked_before_its_session(action: str) -> None:
         AuthKeyMaterial(
             private, {"v1": private.public_key()}, _PEPPERS, {1: b"m" * 32}, {1: b"x" * 32}
         ),
+        Settings(env="test"),
+    )
+    admins = UserManagementService(
+        create_session_factory(engine),
+        cast(RedisAuthState, _AllowingRedis()),
         Settings(env="test"),
     )
     user_id, device_id, session_id = uuid4(), uuid4(), uuid4()
@@ -104,9 +112,19 @@ def test_the_account_is_locked_before_its_session(action: str) -> None:
                 },
             )
 
-        call = getattr(service, action)
-        arguments: dict[str, object] = {"refresh_token": token, "request_id": uuid4()}
-        if action == "refresh":
+        arguments: dict[str, object] = {"request_id": uuid4()}
+        if action.startswith("revoke"):
+            call = getattr(admins, action)
+            arguments |= {"user_id": user_id, "admin_id": uuid4()}
+            arguments |= (
+                {"session_id": session_id}
+                if action == "revoke_session"
+                else {"device_id": device_id}
+            )
+        else:
+            call = getattr(service, action)
+            arguments["refresh_token"] = token
+        if action != "logout":
             arguments["network_prefix"] = "203.0.113.0/24"
         try:
             async with engine.begin() as connection:
