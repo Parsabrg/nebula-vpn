@@ -119,6 +119,19 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   next connect, or a disconnect, undoes what it left: the VPN engine, the DNS rule, the kill
   switch and the routes. Before, the PC could stay without internet until a restart.
 - Windows: with the kill switch on and the VPN stopped, an adapter plugged in later is blocked too.
+- Cancel, pressed just as a try that failed is being undone, stays Off. Before, the screen went back
+  to Connecting for some seconds and then showed an error.
+- Disconnect in the notification ends a connect that is still under way. Before, Automatic went on to
+  the next protocol and connected again.
+- Cancelling a connect keeps the keys the device already had, as Disconnect does. The next connect
+  needs no answer from the server, which may be out of reach. The same goes for a saved WireGuard key
+  that gets no answer while the server cannot be asked for another.
+- Windows: Disconnect answered with No at the permission prompt no longer shows Off while WireGuard
+  is still on.
+- A saved protocol whose keys changed on the server (REALITY's, the obfuscation's, the encryption's)
+  connects at the first try instead of the second.
+- A connect that got nothing through is tried over the API's next address only when that hands out
+  something different. Before, the same connection was tried again, once per address.
 - Windows and Linux: with the kill switch on, the internet stays blocked when the VPN stops by
   itself, until you connect again or press "Unblock the internet". Before, the app lifted the
   block a few seconds after the VPN stopped, and traffic went out directly.

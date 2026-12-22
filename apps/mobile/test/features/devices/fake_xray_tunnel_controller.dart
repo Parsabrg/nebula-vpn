@@ -77,9 +77,13 @@ class FakeXrayTunnelController implements XrayTunnelController {
   /// that comes back when it is restarted.
   bool? engineAliveAfterConnect;
 
+  /// Holds [disconnect] until completed: an engine slow to stop.
+  Completer<void>? disconnectGate;
+
   @override
   Future<void> disconnect() async {
     disconnectCalls++;
+    await disconnectGate?.future;
     blocking = false;
   }
 
