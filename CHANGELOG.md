@@ -22,6 +22,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
+- The server list gives each protocol the port its server really uses. With a CDN in front of one
+  server, the others were listed at the CDN's port too, so every protocol test fetched new credentials
+  and the speed shown for a server could be a wrong "no answer".
 - The main server's port 8444 answers only the panel's and the API's names. Any other name, or
   none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
   sign-in page and a certificate listing the server's names.
