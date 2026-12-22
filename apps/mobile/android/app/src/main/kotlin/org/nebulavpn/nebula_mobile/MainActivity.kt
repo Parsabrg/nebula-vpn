@@ -140,9 +140,9 @@ class MainActivity : FlutterActivity() {
                         null
                     }
                     "dnsTunnelScanProgress" -> result.success(DnsTunnelNative.progress())
-                    "dnsTunnelScanStop" -> {
+                    "dnsTunnelScanStop" -> inBackground(result, "scan_failed") {
                         DnsTunnelNative.stop()
-                        result.success(null)
+                        null
                     }
                     "inIran" -> inBackground(result, "unreadable") {
                         DnsTunnelNative.inIran(this, call.argument<List<String>>("addresses").orEmpty())
