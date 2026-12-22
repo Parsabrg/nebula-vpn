@@ -8,8 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
-- When nginx cannot start because another program holds port 80 or 443, the installer names that
-  program instead of stopping with "Job for nginx.service failed".
+- WireGuard changes on a server are applied one at a time. Before, people connecting or
+  disconnecting at the same moment could fail each other's change, drop a device that had just
+  connected, or bring back one that had just been removed.
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
@@ -20,12 +21,17 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
   fails, and alerts, at the end.
+- A deleted account no longer stays in the Users list as an empty "Erased account": once every server
+  has confirmed its keys are gone, usually within a minute, the account and its devices are removed too.
+  Audit entries and traffic totals stay.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
   2026.11.04. Base images: Python 3.14.11, Node.js 24.24.0, PostgreSQL 17.12, Redis 8.12.2.
+- When nginx cannot start because another program holds port 80 or 443, the installer names that
+  program instead of stopping with "Job for nginx.service failed".
 - `install.sh --update` works in a clone made with `--depth`. Before, it could not tell that the
   clone was newer than the latest release, so the daily update on a joined server failed.
 - Running the installer again brings an older Hysteria2 up to the pinned release, as it already
