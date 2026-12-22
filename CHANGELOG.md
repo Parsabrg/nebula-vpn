@@ -33,6 +33,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Windows and Linux: with the kill switch on, the internet stays blocked when the VPN stops by
+  itself, until you connect again or press "Unblock the internet". Before, the app lifted the
+  block a few seconds after the VPN stopped, and traffic went out directly.
 - The apps write each server into the Xray config in the form newer Xray releases require.
   The next Xray release refuses the old form and would have failed every connection; the
   current one reads both.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -350,6 +352,12 @@ class ConnectStateBlock extends StatelessWidget {
         view.word(text)!,
         p.amberText,
       ),
+      ConnectView.off when state.internetBlocked => (
+        p.amber,
+        '',
+        text.wordBlocked,
+        p.amberText,
+      ),
       // One word while off: nothing is wrong, so no dot, and the place is
       // the row right under it -- not "Disconnected" twice.
       ConnectView.off => (p.dotOff, '', view.word(text)!, null),
@@ -446,6 +454,34 @@ class ConnectStateBlock extends StatelessWidget {
                 ),
               ),
             ),
+          if (state.internetBlocked && view == ConnectView.off) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Text(
+                text.killSwitchBlocking,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 20 / 14,
+                  color: p.textMuted,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Consumer(
+                builder: (BuildContext context, WidgetRef ref, Widget? _) =>
+                    NebulaButton.text(
+                      label: text.killSwitchUnblock,
+                      onPressed: () => unawaited(
+                        ref
+                            .read(devicesControllerProvider.notifier)
+                            .unblockInternet(),
+                      ),
+                    ),
+              ),
+            ),
+          ],
           if (warpFailed)
             Padding(
               padding: const EdgeInsets.only(top: 6),

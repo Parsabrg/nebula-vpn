@@ -63,6 +63,19 @@ void main() {
       expect(connectViewOf(_loaded()), ConnectView.off);
     });
 
+    test('blocked by the kill switch is off, not unreachable: the list '
+        'cannot load because of the block', () {
+      expect(
+        connectViewOf(
+          const DevicesState(
+            loadStatus: DevicesLoadStatus.failed,
+            internetBlocked: true,
+          ),
+        ),
+        ConnectView.off,
+      );
+    });
+
     test('an in-flight request is connecting', () {
       expect(connectViewOf(_loaded(submitting: true)), ConnectView.connecting);
     });

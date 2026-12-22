@@ -935,6 +935,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     required String? reason,
     required bool revokeOnServer,
   });
+  Future<void> unblockInternet();
   String? _storedDeviceId();
   Future<bool> _serverAnswered(int attempt);
   Future<bool> _tunnelCarriesTraffic(

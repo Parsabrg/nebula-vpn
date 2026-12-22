@@ -45,6 +45,9 @@ class LinuxXrayTunnelController implements XrayTunnelController {
   Future<void> disconnect() => _runtime.stop();
 
   @override
+  Future<bool> stillBlocking() => _runtime.stillBlocking();
+
+  @override
   Future<void> attach() => _runtime.attach();
 
   @override
@@ -76,6 +79,7 @@ class LinuxXrayRuntime {
 
   final String _runtimeDirectory;
   Directory? _state;
+  bool _killSwitch = false;
   int? _localXrayPid;
   int? _dnsTunnelPid;
   int? _hysteriaFrontPid;
@@ -119,6 +123,7 @@ class LinuxXrayRuntime {
     final String? hysteriaYaml = source['nebulaHysteriaConfig'] as String?;
     final Directory state = await linuxPrivateTemp('nebula-tun-');
     _state = state;
+    _killSwitch = killSwitch;
     try {
       String? frontIp;
       if (frontYaml != null) {
@@ -335,6 +340,9 @@ class LinuxXrayRuntime {
       await stopLinuxVpnHelper(state);
     }
   }
+
+  Future<bool> stillBlocking() async =>
+      _killSwitch && await linuxHelperBlocking(_state);
 
   Future<bool?> engineRunning() async {
     final Directory? state = _state;

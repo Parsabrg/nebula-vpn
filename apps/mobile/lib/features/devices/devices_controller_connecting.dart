@@ -54,6 +54,15 @@ mixin _Connecting on _DevicesCore {
         }
         state = state.copyWith(isSubmitting: false);
       }
+      if (state.internetBlocked) {
+        // Connecting needs the network, and the next session its own block.
+        state = state.copyWith(isSubmitting: true);
+        await unblockInternet();
+        if (!ref.mounted || _cancelled(attempt)) {
+          return;
+        }
+        state = state.copyWith(isSubmitting: false);
+      }
 
       if (rank && profileCode == automaticProfileCode) {
         await _connectFastest(attempt: attempt, deviceId: deviceId);

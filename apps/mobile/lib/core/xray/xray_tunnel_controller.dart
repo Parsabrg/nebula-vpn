@@ -41,6 +41,11 @@ abstract interface class XrayTunnelController {
 
   Future<void> disconnect();
 
+  /// Whether the desktop kill switch still blocks after its tunnel ended by
+  /// itself: the elevated helper holds the block until [disconnect] or the
+  /// app is gone. False where there is no such helper.
+  Future<bool> stillBlocking();
+
   /// Starts receiving status and counters from a tunnel already running,
   /// one an earlier run of the app started. Nothing is started or stopped.
   Future<void> attach();
@@ -230,6 +235,9 @@ class AndroidXrayTunnelController implements XrayTunnelController {
   Future<void> disconnect() => _v2ray.stopV2Ray();
 
   @override
+  Future<bool> stillBlocking() async => false;
+
+  @override
   Future<void> attach() => _ensureInitialized();
 
   @override
@@ -300,6 +308,9 @@ class UnsupportedXrayTunnelController implements XrayTunnelController {
 
   @override
   Future<void> disconnect() async {}
+
+  @override
+  Future<bool> stillBlocking() async => false;
 
   @override
   Future<void> attach() async {}

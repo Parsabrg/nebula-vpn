@@ -156,7 +156,7 @@ const AvailableServer _hysteriaOnlyServer = AvailableServer(
   ],
 );
 
-({
+typedef _Harness = ({
   ProviderContainer container,
   FakeServerRepository repository,
   InMemoryWireGuardKeyStore keyStore,
@@ -166,8 +166,9 @@ const AvailableServer _hysteriaOnlyServer = AvailableServer(
   InMemorySplitTunnelStore splitTunnel,
   InMemoryProtectionStore protection,
   InMemoryAdvancedSettingsStore advanced,
-})
-_harness({
+});
+
+_Harness _harness({
   InMemorySelectionStore? selections,
   Duration? watchInterval,
   InMemoryConnectionRecordStore? records,
@@ -3663,6 +3664,88 @@ void _tunnelHonestyTests() {
       state.actionErrorMessage,
       harness.container.read(appTextProvider).errorTunnelStopped,
     );
+  });
+
+  group('the kill switch, after the tunnel ended by itself', () {
+    /// Connected over Xray, then the engine dies with its block in place.
+    Future<({_Harness harness, DevicesController notifier})> dropped({
+      bool interfaceGone = false,
+    }) async {
+      final harness = _harness(watchInterval: interval);
+      addTearDown(harness.container.dispose);
+      final DevicesController notifier = await xraySelected(
+        harness.container,
+        harness.repository,
+      );
+      harness.xrayTunnel.sharedVpn = harness.tunnel;
+      await notifier.connect(_deviceId);
+      harness.xrayTunnel
+        ..blocking = true
+        ..engineAlive = false
+        ..disconnectCalls = 0;
+      harness.tunnel.disconnectCalls = 0;
+      if (interfaceGone) {
+        harness.tunnel.vpnOwner = VpnOwner.none;
+      }
+      await Future<void>.delayed(interval * 40);
+      return (harness: harness, notifier: notifier);
+    }
+
+    for (final bool interfaceGone in <bool>[false, true]) {
+      test('keeps blocking and says so (interface '
+          '${interfaceGone ? 'gone' : 'still up'})', () async {
+        final (:harness, notifier: _) = await dropped(
+          interfaceGone: interfaceGone,
+        );
+        final DevicesState state = harness.container.read(
+          devicesControllerProvider,
+        );
+        expect(state.tunnelEstablished, isFalse);
+        expect(state.internetBlocked, isTrue);
+        expect(harness.xrayTunnel.blocking, isTrue);
+        expect(harness.xrayTunnel.disconnectCalls, 0);
+        expect(
+          state.actionErrorMessage,
+          harness.container.read(appTextProvider).errorTunnelStopped,
+        );
+      });
+    }
+
+    test('unblocks when asked', () async {
+      final (:harness, :notifier) = await dropped();
+      await notifier.unblockInternet();
+      final DevicesState state = harness.container.read(
+        devicesControllerProvider,
+      );
+      expect(harness.xrayTunnel.blocking, isFalse);
+      expect(state.internetBlocked, isFalse);
+      expect(state.actionErrorMessage, isNull);
+    });
+
+    test('lifts the block before connecting again: the connect needs the '
+        'network', () async {
+      final (:harness, :notifier) = await dropped();
+      bool? blockedAtConnect;
+      harness.xrayTunnel.onConnect = () =>
+          blockedAtConnect = harness.xrayTunnel.blocking;
+      await notifier.connect(_deviceId);
+      expect(blockedAtConnect, isFalse);
+      final DevicesState state = harness.container.read(
+        devicesControllerProvider,
+      );
+      expect(state.internetBlocked, isFalse);
+      expect(state.tunnelEstablished, isTrue);
+    });
+
+    test('signing out lifts it: signing in needs the network', () async {
+      final (:harness, :notifier) = await dropped();
+      await notifier.endAfterSessionLost();
+      expect(harness.xrayTunnel.blocking, isFalse);
+      expect(
+        harness.container.read(devicesControllerProvider).internetBlocked,
+        isFalse,
+      );
+    });
   });
 
   test('an engine this platform cannot see is never called dead', () async {
