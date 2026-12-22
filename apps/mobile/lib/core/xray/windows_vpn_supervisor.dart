@@ -309,7 +309,12 @@ try {
     foreach ($range in $blocked) {
       if ($range -isnot [string] -or $range -notmatch '^[0-9a-fA-F:.]+-[0-9a-fA-F:.]+$') { throw 'invalid ranges' }
     }
-    $physical = @(Get-NetAdapter | Where-Object { $_.Name -ne 'Nebula' } | Select-Object -ExpandProperty Name)
+    # Only adapters with an IP interface: naming one without (a card given to
+    # a Hyper-V switch) makes Windows refuse the whole rule, and it sends
+    # nothing anyway. Escaped, as the rule takes patterns.
+    $withIp = @(Get-NetIPInterface | Select-Object -ExpandProperty InterfaceAlias)
+    $physical = @(Get-NetAdapter | Where-Object { $_.Name -ne 'Nebula' -and $withIp -contains $_.Name } |
+      ForEach-Object { [WildcardPattern]::Escape($_.Name) })
     if ($physical.Count -eq 0) { throw 'no network adapter' }
     $blocking = $true
     New-NetFirewallRule -DisplayName $fwGroup -Group $fwGroup -Direction Outbound -Action Block `
