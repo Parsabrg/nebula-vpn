@@ -22,6 +22,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
+- Adding a server: a join key is refused when the name it gives belongs to another server, in capitals
+  or not. Before, only the exact spelling was refused, and the key's holder could get a certificate
+  for that server's name. A second key made for the same new server is refused too, instead of
+  ending in an error.
 - The main server's port 8444 answers only the panel's and the API's names. Any other name, or
   none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
   sign-in page and a certificate listing the server's names.

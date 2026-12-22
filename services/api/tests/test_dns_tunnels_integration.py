@@ -15,7 +15,7 @@ import nebula_api.dns_tunnels as tunnels
 from nebula_api.agent_client.client import AgentClient, AgentUnreachable
 from nebula_api.agent_client.models import SetDnsTunnelRequest
 from nebula_api.db.engine import create_database_engine, create_session_factory
-from nebula_api.topology_seed import create_vpn_server
+from nebula_api.topology_seed import create_vpn_server, seed_wireguard_protocol
 
 
 class FakeAgent:
@@ -52,6 +52,7 @@ def test_a_tunnel_is_set_changed_pushed_and_removed() -> None:
     sent: dict[str, SetDnsTunnelRequest] = {}
 
     async def scenario() -> None:
+        await seed_wireguard_protocol(sessions)
         ids = {}
         for name in ("here", "away"):
             created = await create_vpn_server(
