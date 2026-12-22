@@ -52,6 +52,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - A relay whose own name lookup fails still checks in when the control plane is on port 8444. Before,
   the fallback only worked on 443, and the relay showed as under maintenance. The relay's token no
   longer appears in the server's process list.
+- When an email cannot be sent, the worker's log and the installer's test email say why: a sender
+  domain that is not verified, a wrong key or password, a refused recipient. The test email is sent
+  with the settings saved in the panel, when there are any.
+- The activation email shows when its code expires the way the reset email does
+  ("2026-10-13 12:00 UTC"), not as a machine-readable time.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
