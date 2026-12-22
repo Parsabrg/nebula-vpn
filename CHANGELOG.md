@@ -29,6 +29,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The main server's port 8444 answers only the panel's and the API's names. Any other name, or
   none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
   sign-in page and a certificate listing the server's names.
+- Access that was taken away always reaches the server. Signing out while a connection was being set
+  up could leave its key working, and with more than 500 keys in use a removal could wait for good
+  behind them.
+- A protocol's ad-blocking copy keeps working for an account that has the protocol itself. Before,
+  the upkeep sweep took the copy's keys away minutes after connecting.
 - The 15-minute upkeep sweep runs every step even when one server is out of reach. Before, the
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
