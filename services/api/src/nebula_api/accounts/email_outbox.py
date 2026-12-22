@@ -59,6 +59,12 @@ async def stage_email_payload(
         raise EmailOutboxUnavailable("email outbox payload could not be staged") from error
 
 
+def email_time(moment: datetime) -> str:
+    """A time as emails show it."""
+
+    return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+
 def outbox_password_reset_delivery(
     client: EmailOutboxRedisClient,
     *,
@@ -78,7 +84,7 @@ def outbox_password_reset_delivery(
         await stage_email_payload(
             client,
             delivery_id=delivery_id,
-            payload={"token": token, "expires_at": expires_at.strftime("%Y-%m-%d %H:%M UTC")},
+            payload={"token": token, "expires_at": email_time(expires_at)},
             ttl_seconds=ttl_minutes * 60,
         )
 

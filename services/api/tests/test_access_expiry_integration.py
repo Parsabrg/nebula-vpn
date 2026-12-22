@@ -1,9 +1,10 @@
 """Real-PostgreSQL proof that lapsed access loses its credentials, and only it.
 
-Five accounts on one server, each with a connected device. Four have lost
-access in a different way since connecting; one has not, and carries an old
+Six accounts on one server, each with a connected device. Four have lost
+access in a different way since connecting. Two have not: one carries an old
 revoked assignment beside its active one -- the row a join would have matched,
-cutting off somebody who still has access.
+cutting off somebody who still has access -- and one uses the ad-block copy of
+a protocol it is allowed, without a permission for the copy itself.
 """
 
 import asyncio
@@ -13,19 +14,24 @@ from typing import cast
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 from test_provisioning_concurrency import AlwaysAllowingRedis, _fake_agent_builder, _key_material
 
 from nebula_api.access.expiry import enforce_access_expiry
 from nebula_api.auth.redis_state import RedisAuthState
 from nebula_api.db.engine import create_database_engine, create_session_factory
+from nebula_api.models.provisioning import WireGuardPeer
+from nebula_api.provisioning.reconciliation import _most_pressing_first
 from nebula_api.provisioning.revocation import credentials_awaiting_removal
 from nebula_api.provisioning.service import ProvisioningService
 from nebula_api.settings import Settings
 from nebula_api.topology_seed import (
+    WIREGUARD_ADBLOCK_PROFILE_CODE,
     WIREGUARD_PROFILE_CODE,
     create_vpn_server,
+    enable_server_capability,
     grant_user_server_access,
+    seed_wireguard_adblock_profile,
     seed_wireguard_protocol,
 )
 
@@ -37,6 +43,7 @@ _KEYS = {
     "expired_assignment": "c" * 43 + "=",
     "disabled_permission": "g" * 43 + "=",
     "revoked_device": "k" * 43 + "=",
+    "adblock_copy": "o" * 43 + "=",
 }
 
 
@@ -75,6 +82,7 @@ def test_only_access_that_lapsed_loses_its_credentials() -> None:
 
     async def scenario() -> None:
         await seed_wireguard_protocol(session_factory)
+        await seed_wireguard_adblock_profile(session_factory)
         await create_vpn_server(
             session_factory,
             code=server_code,
@@ -86,6 +94,11 @@ def test_only_access_that_lapsed_loses_its_credentials() -> None:
             wireguard_gateway_address="192.0.2.1",
             maximum_devices=1000,
             state="active",
+        )
+        await enable_server_capability(
+            session_factory,
+            server_code=server_code,
+            protocol_profile_code=WIREGUARD_ADBLOCK_PROFILE_CODE,
         )
         for name in _KEYS:
             await execute(
@@ -105,13 +118,25 @@ def test_only_access_that_lapsed_loses_its_credentials() -> None:
                 session_factory, user_email=emails[name], server_code=server_code
             )
 
+        # The panel grants protocols, not their ad-block copies.
+        await execute(
+            "DELETE FROM user_protocol_permissions WHERE user_id = :id AND protocol_profile_id = "
+            "(SELECT id FROM protocol_profiles WHERE code = :code)",
+            id=users["adblock_copy"],
+            code=WIREGUARD_ADBLOCK_PROFILE_CODE,
+        )
+
         try:
             for name, public_key in _KEYS.items():
                 await provisioning.request_peer(
                     user_id=users[name],
                     device_id=devices[name],
                     server_code=server_code,
-                    protocol_profile_code=WIREGUARD_PROFILE_CODE,
+                    protocol_profile_code=(
+                        WIREGUARD_ADBLOCK_PROFILE_CODE
+                        if name == "adblock_copy"
+                        else WIREGUARD_PROFILE_CODE
+                    ),
                     public_key=public_key,
                     network_prefix="192.0.2.0/24",
                     request_id=uuid4(),
@@ -148,13 +173,24 @@ def test_only_access_that_lapsed_loses_its_credentials() -> None:
 
             summary = await enforce_access_expiry(session_factory)
 
-            lapsed = {name for name in _KEYS if name != "healthy"}
+            lapsed = set(_KEYS) - {"healthy", "adblock_copy"}
             assert set(summary.account_ids) == {users[name] for name in lapsed}
             assert summary.credentials_revoked == len(lapsed)
             for name in lapsed:
                 assert await peer_state(name) == "revoking", name
             assert await peer_state("healthy") == "active"
+            assert await peer_state("adblock_copy") == "active"
             assert await credentials_awaiting_removal(session_factory)
+
+            # A batch too small for everything still holds every removal.
+            async with session_factory() as session:
+                batch = await session.scalars(
+                    select(WireGuardPeer.state)
+                    .where(WireGuardPeer.device_id.in_(devices.values()))
+                    .order_by(*_most_pressing_first(WireGuardPeer))
+                    .limit(len(lapsed))
+                )
+                assert set(batch) == {"revoking"}
 
             # Nothing is revoked twice.
             again = await enforce_access_expiry(session_factory)

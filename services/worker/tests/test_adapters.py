@@ -1,8 +1,11 @@
 import asyncio
+import http.client
 import json
 import smtplib
 import ssl
 import urllib.error
+from email.message import Message
+from io import BytesIO
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -89,13 +92,21 @@ def test_production_refuses_smtp_credentials_without_tls() -> None:
     Settings(env="production", smtp_username="worker", smtp_implicit_tls=True)
 
 
-def test_smtp_adapter_wraps_failures() -> None:
-    settings = Settings()
-    adapter = SmtpAdapter(settings)
+@pytest.mark.parametrize(
+    ("error", "said"),
+    [
+        (smtplib.SMTPConnectError(421, "down"), "421 down"),
+        (smtplib.SMTPAuthenticationError(535, b"5.7.8 Bad\r\n credentials"), "535 5.7.8 Bad cred"),
+        (smtplib.SMTPRecipientsRefused({"user@example.com": (550, b"no user@example.com")}), "550"),
+        (ConnectionRefusedError(111, "Connection refused"), "Connection refused"),
+    ],
+)
+def test_smtp_adapter_says_why(error: Exception, said: str) -> None:
+    with patch("smtplib.SMTP", side_effect=error), pytest.raises(EmailSendError) as raised:
+        asyncio.run(SmtpAdapter(Settings()).send(to="user@example.com", subject="S", body="B"))
 
-    with patch("smtplib.SMTP", side_effect=smtplib.SMTPConnectError(421, "down")):
-        with pytest.raises(EmailSendError):
-            asyncio.run(adapter.send(to="user@example.com", subject="Subject", body="Body"))
+    assert said in str(raised.value)
+    assert "user@example.com" not in str(raised.value)
 
 
 def test_resend_adapter_sends_and_returns_provider_message_id(tmp_path: Any) -> None:
@@ -140,6 +151,35 @@ def test_resend_adapter_sends_a_non_default_user_agent(tmp_path: Any) -> None:
     user_agent = sent_request.get_header("User-agent")
     assert user_agent is not None
     assert "python-urllib" not in user_agent.lower()
+
+
+def _refused(status: int, body: bytes) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError("https://api.resend.com", status, "", Message(), BytesIO(body))
+
+
+@pytest.mark.parametrize(
+    ("error", "said"),
+    [
+        (_refused(403, b'{"message": "The x.test domain is not verified"}'), "x.test domain is"),
+        (_refused(401, b"<html>"), "HTTP 401"),
+        # Raised as it is by urllib, not as a URLError.
+        (http.client.RemoteDisconnected("closed without response"), "closed without response"),
+        (http.client.IncompleteRead(b""), "IncompleteRead"),
+    ],
+)
+def test_resend_adapter_says_why(tmp_path: Any, error: Exception, said: str) -> None:
+    key_file = tmp_path / "resend_api_key"
+    key_file.write_text("re_canary", encoding="utf-8")
+    adapter = ResendAdapter(Settings(email_provider="resend", resend_api_key_file=key_file))
+
+    with (
+        patch("urllib.request.urlopen", side_effect=error),
+        pytest.raises(EmailSendError) as raised,
+    ):
+        asyncio.run(adapter.send(to="user@example.com", subject="Subject", body="Body"))
+
+    assert said in str(raised.value)
+    assert "re_canary" not in str(raised.value)
 
 
 def test_resend_adapter_wraps_transport_failures(tmp_path: Any) -> None:
