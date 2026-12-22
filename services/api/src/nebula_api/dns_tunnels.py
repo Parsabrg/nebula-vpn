@@ -121,7 +121,7 @@ async def list_tunnels(session_factory: SessionFactory) -> list[TunnelEntry]:
                 tunnel.key,
                 tunnel.engine,
             )
-            for tunnel, server in rows.tuples()
+            for tunnel, server in rows
         ]
 
 

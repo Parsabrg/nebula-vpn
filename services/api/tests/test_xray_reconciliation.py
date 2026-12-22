@@ -659,7 +659,7 @@ def test_a_target_narrows_the_pass_to_that_client() -> None:
     )
 
     statements = [str(call.args[0]) for call in session.execute.call_args_list]
-    batch = next(s for s in statements if "ORDER BY xray_clients.updated_at" in s)
+    batch = next(s for s in statements if "ORDER BY CASE" in s)
     assert "xray_clients.id = " in batch
 
 

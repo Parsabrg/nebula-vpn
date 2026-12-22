@@ -816,6 +816,39 @@ def test_request_peer_finalizes_as_failed_when_the_agent_reports_a_failed_state(
     assert operation.error_code == "no_capacity"
 
 
+@pytest.mark.parametrize("refused", [False, True], ids=["applied", "refused"])
+@pytest.mark.parametrize("kind", ["wireguard", "xray"])
+def test_a_removal_asked_for_while_the_agent_is_called_stands(kind: str, refused: bool) -> None:
+    overrides: dict[type, object | None] = {XrayClient: None} if kind == "xray" else {}
+    session = make_session(_happy_fixtures(overrides))
+    model = XrayClient if kind == "xray" else WireGuardPeer
+
+    class MarkedMidCall(FakeAgentClient):
+        def _mark(self) -> None:
+            _added(session, model).state = ProvisioningState.REVOKING.value
+            if refused:
+                raise AgentRejected(422, "refused")
+
+        async def provision_device(self, request: Any) -> ProvisionDeviceResponse:
+            self._mark()
+            return _provision_response()
+
+        async def provision_xray_client(self, request: Any) -> ProvisionXrayClientResponse:
+            self._mark()
+            return _xray_provision_response()
+
+    service = make_service(session, agent_builder=_agent_builder(MarkedMidCall()))
+    request = _request_xray_client(service) if kind == "xray" else _request_peer(service)
+    if refused:
+        with pytest.raises(ProvisioningRejected):
+            asyncio.run(request)
+    else:
+        asyncio.run(request)
+
+    assert _added(session, model).state == ProvisioningState.REVOKING.value
+    assert _added(session, DeviceProtocolCredential).state == ProvisioningState.REVOKING.value
+
+
 def test_request_peer_raises_ambiguous_and_leaves_rows_in_flight() -> None:
     session = make_session(_happy_fixtures())
     agent = FakeAgentClient(provision=AgentResponseAmbiguous("read timeout"))

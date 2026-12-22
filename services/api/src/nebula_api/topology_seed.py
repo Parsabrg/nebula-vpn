@@ -718,6 +718,8 @@ async def create_vpn_server(
         profile = await session.scalar(
             select(ProtocolProfile).where(
                 ProtocolProfile.protocol_id == protocol.id,
+                # Not its ad-block copy, which is a profile of the same protocol.
+                ProtocolProfile.code == WIREGUARD_PROFILE_CODE,
                 ProtocolProfile.state == ProfileState.IMPLEMENTED.value,
             )
         )

@@ -48,6 +48,12 @@ jobs:
         working-directory: apps/mobile
         shell: pwsh
         run: ./tool/build_windows_portable.ps1 -ApiBaseUrl https://api.example.invalid
+      # Skipped by the Linux job's `flutter test`: it needs a real registry.
+      # After the build, which generates the translations it compiles against.
+      - name: The Windows proxy setting is put back
+        working-directory: apps/mobile
+        shell: pwsh
+        run: flutter test test/core/xray/windows_system_proxy_test.dart
       # actions/upload-artifact v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
