@@ -38,10 +38,10 @@ class Page:
 
 PAGES = [
     Page("", "Nebula VPN – free, open-source VPN for censored networks",
-         "Nebula VPN is a free, open-source, self-hosted VPN for networks that filter and throttle. "
-         "Android, Windows and Linux apps with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel.",
+         "Free, open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux "
+         "with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel.",
          "content/home.html"),
-    Page("install/", "Install Nebula VPN on Android, Windows and Linux",
+    Page("install/", "Install the app on Android, Windows and Linux",
          "How to download and install the Nebula VPN app on Android, Windows and Linux, and check "
          "the download against the signed release.",
          "content/install.html", nav="install/"),

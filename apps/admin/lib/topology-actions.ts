@@ -1,6 +1,7 @@
 "use server";
 
 import { type ActionResult, toActionResult } from "@/lib/api/action-result";
+import type { DnsTunnelEngine } from "@/lib/dns-tunnel-engines";
 import { apiFetch } from "@/lib/api/client";
 import {
   getVpnServerHealth,
@@ -132,10 +133,6 @@ export interface DnsTunnelStatus {
   records: DnsTunnelRecord[];
   checks: DnsTunnelCheck[];
 }
-
-/** The DNS tunnel's engines, in the order the panel and the app show them. */
-export const DNS_TUNNEL_ENGINES = ["cottendns", "stormdns", "soar"] as const;
-export type DnsTunnelEngine = (typeof DNS_TUNNEL_ENGINES)[number];
 
 /** A server's names for one DNS tunnel engine; none turns that tunnel off. */
 export async function setDnsTunnel(

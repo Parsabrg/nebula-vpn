@@ -271,16 +271,12 @@ void main() {
           outbounds.single as Map<String, dynamic>;
       expect(outbound['protocol'], 'vless');
 
-      final Map<String, dynamic> settings =
+      final Map<String, dynamic> server =
           outbound['settings'] as Map<String, dynamic>;
-      final List<dynamic> vnext = settings['vnext'] as List<dynamic>;
-      final Map<String, dynamic> server = vnext.single as Map<String, dynamic>;
       expect(server['address'], 'ams-1.example.test');
       expect(server['port'], 8443);
-      final List<dynamic> users = server['users'] as List<dynamic>;
-      final Map<String, dynamic> user = users.single as Map<String, dynamic>;
-      expect(user['id'], 'a1b2c3d4-0000-0000-0000-000000000000');
-      expect(user['encryption'], 'none');
+      expect(server['id'], 'a1b2c3d4-0000-0000-0000-000000000000');
+      expect(server['encryption'], 'none');
 
       final Map<String, dynamic> streamSettings =
           outbound['streamSettings'] as Map<String, dynamic>;

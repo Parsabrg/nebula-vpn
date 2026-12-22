@@ -385,9 +385,15 @@ async def _digests_for_devices(
 
     WireGuard hashes its public key, which is already in plaintext. Xray and
     Hysteria2 hash the client UUID, which is not -- so it is decrypted here,
-    for this one user, at read time. That is a handful of decryptions on a
-    screen nobody loads in a loop, and it is the price of not keeping a second
+    for this one user, at read time. It is the price of not keeping a second
     plaintext copy of every credential.
+
+    The apps poll the account every 30 seconds, and an account keeps every
+    credential it ever had (a quota must not forget a revoked device), so
+    one account can hold over a thousand. The credentials come in one query
+    with their clients: one query each took about a second on such an
+    account. A client whose credential is gone drops out of the join, as it
+    was skipped before.
     """
 
     if not device_ids:
@@ -400,17 +406,14 @@ async def _digests_for_devices(
     ).all()
     digests.extend((peer.device_id, usage_digest(str(peer.public_key))) for peer in peers)
 
-    clients = (
-        await session.scalars(select(XrayClient).where(XrayClient.device_id.in_(device_ids)))
-    ).all()
-    for client in clients:
-        credential = await session.scalar(
-            select(DeviceProtocolCredential).where(
-                DeviceProtocolCredential.id == client.credential_id
-            )
+    rows = (
+        await session.execute(
+            select(XrayClient.device_id, DeviceProtocolCredential)
+            .join(DeviceProtocolCredential, DeviceProtocolCredential.id == XrayClient.credential_id)
+            .where(XrayClient.device_id.in_(device_ids))
         )
-        if credential is None:
-            continue
+    ).all()
+    for client_device_id, credential in rows:
         if credential.key_material_lost_at is not None:
             # Already investigated and recorded: the key that encrypted this
             # is gone, so it will fail on every read from now until the row is
@@ -435,6 +438,6 @@ async def _digests_for_devices(
             # it.
             _LOGGER.warning("could not decrypt credential %s for usage", credential.id)
             continue
-        digests.append((client.device_id, usage_digest(str(client_uuid))))
+        digests.append((client_device_id, usage_digest(str(client_uuid))))
 
     return digests

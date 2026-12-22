@@ -71,10 +71,8 @@ void main() {
           .cast<Map<String, dynamic>>()
           .firstWhere((Map<String, dynamic> o) => o['tag'] == 'proxy');
       expect(proxy['protocol'], 'shadowsocks');
-      final Map<String, dynamic> settings =
-          proxy['settings'] as Map<String, dynamic>;
       final Map<String, dynamic> server =
-          (settings['servers'] as List<dynamic>).single as Map<String, dynamic>;
+          proxy['settings'] as Map<String, dynamic>;
       expect(server['address'], 'vpn.example.test');
       expect(server['port'], 8451);
       expect(server['method'], '2022-blake3-aes-128-gcm');
@@ -111,13 +109,8 @@ void main() {
         .firstWhere((Map<String, dynamic> o) => o['tag'] == 'proxy');
   }
 
-  Map<String, dynamic> userOf(Map<String, dynamic> proxy) {
-    final Map<String, dynamic> settings =
-        proxy['settings'] as Map<String, dynamic>;
-    final Map<String, dynamic> server =
-        (settings['vnext'] as List<dynamic>).single as Map<String, dynamic>;
-    return (server['users'] as List<dynamic>).single as Map<String, dynamic>;
-  }
+  Map<String, dynamic> userOf(Map<String, dynamic> proxy) =>
+      proxy['settings'] as Map<String, dynamic>;
 
   test('a VMess WebSocket credential renders VMess with no TLS', () async {
     final XrayClientResult client = await _request(<String, Object?>{
@@ -133,6 +126,8 @@ void main() {
 
     expect(proxy['protocol'], 'vmess');
     expect(userOf(proxy), <String, dynamic>{
+      'address': 'vpn.example.test',
+      'port': 8455,
       'id': '00000000-0000-4000-8000-000000000001',
       'security': 'auto',
     });

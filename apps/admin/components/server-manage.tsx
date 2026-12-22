@@ -6,6 +6,8 @@ import { label } from "@/lib/labels";
 import {
   DNS_TUNNEL_ENGINES,
   type DnsTunnelEngine,
+} from "@/lib/dns-tunnel-engines";
+import {
   renameServer,
   type ServerState,
   setDnsTunnel,

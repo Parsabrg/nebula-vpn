@@ -726,7 +726,10 @@ String? delayLabel(AppText text, ProtocolDelay? delay) {
   if (delay == null || delay.outcome == DelayOutcome.testing) {
     return null;
   }
-  final String latency = text.latencyMilliseconds(delay.milliseconds ?? -1);
+  if (delay.outcome == DelayOutcome.failed) {
+    return text.latencyNoAnswer;
+  }
+  final String latency = text.latencyMilliseconds(delay.milliseconds!);
   final double? megabits = delay.megabits;
   if (megabits == null) {
     return latency;

@@ -296,8 +296,9 @@ class AttributionSession:
     """Answers the queries `usage_for_user` makes, in the order it makes them.
 
     Order matters and is part of what these tests pin: the user, the device
-    ids, the WireGuard keys, the Xray clients, one credential per client, then
-    the usage rows.
+    ids, the WireGuard keys, then the usage rows. The Xray clients come in one
+    query with their credentials (`execute`), as an inner join returns them:
+    a client whose credential is `None` has no row.
     """
 
     def __init__(
@@ -310,14 +311,20 @@ class AttributionSession:
         credentials: list[object | None] | None = None,
         usage_rows: list[CredentialUsage] | None = None,
     ) -> None:
-        self._scalar_values: list[object | None] = [user, *(credentials or [])]
+        self._scalar_values: list[object | None] = [user]
         self._scalars_results: list[list[object]] = [
             list(device_ids or []),
             [SimpleNamespace(device_id=DEVICE_ID, public_key=key) for key in wireguard_keys or []],
-            [_owned(client) for client in xray_clients or []],
             list(usage_rows or []),
         ]
+        self._joined = [
+            (_owned(client).device_id, credential)  # type: ignore[attr-defined]
+            for client, credential in zip(xray_clients or [], credentials or [], strict=True)
+            if credential is not None
+        ]
+        self.scalar_calls = 0
         self.scalars_calls = 0
+        self.execute_calls = 0
 
     async def __aenter__(self) -> "AttributionSession":
         return self
@@ -326,7 +333,12 @@ class AttributionSession:
         return None
 
     async def scalar(self, _statement: object) -> Any:
+        self.scalar_calls += 1
         return self._scalar_values.pop(0) if self._scalar_values else None
+
+    async def execute(self, _statement: object) -> Any:
+        self.execute_calls += 1
+        return _Rows(list(self._joined))
 
     async def scalars(self, _statement: object) -> Any:
         self.scalars_calls += 1
@@ -482,7 +494,7 @@ class TestUsageForUser:
 
         assert usage.total_bytes == 0
         # The usage table is never consulted, because no digest was produced.
-        assert session.scalars_calls == 3
+        assert session.scalars_calls == 2
 
     def test_an_xray_client_whose_credential_row_is_gone_is_skipped(self) -> None:
         session = AttributionSession(
@@ -506,7 +518,28 @@ class TestUsageForUser:
         asyncio.run(_attribution_service(session).usage_for_user(USER_ID))
 
         # devices, wireguard keys, xray clients -- and then nothing.
-        assert session.scalars_calls == 3
+        assert (session.scalars_calls, session.execute_calls) == (2, 1)
+
+    def test_many_credentials_are_read_in_one_query(self) -> None:
+        # The apps poll the account every 30 seconds, and an account keeps
+        # every credential it ever had. One query per credential took about a
+        # second on an account with over a thousand.
+        uuids = [uuid4() for _ in range(50)]
+        keys = {1: b"k" * 32}
+        credentials = [_encrypted_credential(client_uuid)[0] for client_uuid in uuids]
+        session = AttributionSession(
+            user=_user(),
+            device_ids=[DEVICE_ID],
+            xray_clients=[SimpleNamespace(credential_id=c.id) for c in credentials],
+            credentials=list(credentials),
+            usage_rows=[_usage_row(usage_digest(str(u)), rx=1, tx=0) for u in uuids],
+        )
+
+        usage = asyncio.run(_attribution_service(session, keys).usage_for_user(USER_ID))
+
+        assert usage.total_bytes == 50
+        # The user, then nothing per credential.
+        assert (session.scalar_calls, session.execute_calls) == (1, 1)
 
     def test_usage_is_attributed_by_digest_not_by_identity(self) -> None:
         # If the service ever looked rows up by the raw key, this passes only

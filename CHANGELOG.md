@@ -8,6 +8,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- The account's usage figure, which the apps ask for every 30 seconds, is read in one database
+  query instead of one for each connection credential the account has held. On an account with
+  over a thousand it took about a second; the query now takes a few milliseconds.
+- The main server's port 8444 answers only the panel's and the API's names. Any other name, or
+  none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
+  sign-in page and a certificate listing the server's names.
 - The 15-minute upkeep sweep runs every step even when one server is out of reach. Before, the
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
@@ -18,15 +24,23 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
   2026.11.04. Base images: Python 3.14.11, Node.js 24.24.0, PostgreSQL 17.12, Redis 8.12.2.
+- Running the installer again brings an older Hysteria2 up to the pinned release, as it already
+  did for Xray. Before, only a new install got the pinned release, so a server that already
+  had Hysteria2 kept its old one.
 - Updated server libraries, among them FastAPI 0.168, Uvicorn 0.58 and Next.js 16.5.3, and
   their indirect dependencies.
 
 ### Apps
+- The apps write each server into the Xray config in the form newer Xray releases require.
+  The next Xray release refuses the old form and would have failed every connection; the
+  current one reads both.
 - Updated Aether, the WARP engine, to 2.5.4 on every platform: a longer list of HTTP/3 addresses to try, and Psiphon starts inside the WARP carrier when the app runs Aether behind its own proxy.
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
   no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
   (less memory for idle connections, unanswered UDP released sooner).
 - Picking a server or protocol no longer connects by itself: the app goes back to Connect with the new choice, and you tap Connect. A protocol picked under Advanced is kept the same way; before, it needed a separate "Use" button and was lost if you went back and tapped Connect. A pick while connected or connecting stops that connection; before, a connect under way went on and came up as Protected on the old choice. A DNS tunnel that carries nothing now stops with a message instead of trying again over each of the app's routes, which kept the screen at Connecting for many minutes.
+- The DNS tunnel's CottenDNS client is 2026.11.04 on every platform, the release the servers
+  run. It fixes client connection regressions in the release before.
 - Windows and Linux: the DNS tunnel has StormDNS and Soar beside CottenDNS, as on Android.
   The server picker offers each engine the app carries.
 - Windows and Linux: the app keeps a small log of its connections (when it connected, its checks,
@@ -256,8 +270,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   from its saved credential: no request to the server first. A saved peer that does
   not answer is dropped and a fresh one asked for, once. Disconnect no longer gives
   the peer back; sign-out, an admin, or the account running out removes it.
+- A protocol that did not answer its test reads "no answer" in the server list, instead of
+  "-1 ms".
 
 ### Admin panel
+- The Servers page loads again: since the DNS tunnel gained StormDNS and Soar, it showed "Server health could not be loaded" whenever a server existed.
 - The panel opens in Liquid glass with the violet accent, as the website does. Its background
   glows now take their colour from the chosen accent, as in the app. A look picked under
   Appearance is kept.
