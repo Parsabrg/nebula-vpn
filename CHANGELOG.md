@@ -92,6 +92,16 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Windows: the kill switch works on PCs with a network adapter that has no IP address of its own,
+  such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
+  there, and the app connected without them and without saying so. Rules Windows refuses for any
+  other reason now stop the connection with a message.
+- Linux: opening Nebula while it is already running brings its window forward. Before, it started a
+  second copy, and both controlled the same connection.
+- Windows: when the app's helper process is ended from outside (Task Manager, an antivirus), the
+  next connect, or a disconnect, undoes what it left: the VPN engine, the DNS rule, the kill
+  switch and the routes. Before, the PC could stay without internet until a restart.
+- Windows: with the kill switch on and the VPN stopped, an adapter plugged in later is blocked too.
 - Cancel, pressed just as a try that failed is being undone, stays Off. Before, the screen went back
   to Connecting for some seconds and then showed an error.
 - Disconnect in the notification ends a connect that is still under way. Before, Automatic went on to
@@ -105,16 +115,6 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   connects at the first try instead of the second.
 - A connect that got nothing through is tried over the API's next address only when that hands out
   something different. Before, the same connection was tried again, once per address.
-- Windows: the kill switch works on PCs with a network adapter that has no IP address of its own,
-  such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
-  there, and the app connected without them and without saying so. Rules Windows refuses for any
-  other reason now stop the connection with a message.
-- Linux: opening Nebula while it is already running brings its window forward. Before, it started a
-  second copy, and both controlled the same connection.
-- Windows: when the app's helper process is ended from outside (Task Manager, an antivirus), the
-  next connect, or a disconnect, undoes what it left: the VPN engine, the DNS rule, the kill
-  switch and the routes. Before, the PC could stay without internet until a restart.
-- Windows: with the kill switch on and the VPN stopped, an adapter plugged in later is blocked too.
 - Windows and Linux: with the kill switch on, the internet stays blocked when the VPN stops by
   itself, until you connect again or press "Unblock the internet". Before, the app lifted the
   block a few seconds after the VPN stopped, and traffic went out directly.
