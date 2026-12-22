@@ -77,6 +77,19 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Cancel, pressed just as a try that failed is being undone, stays Off. Before, the screen went back
+  to Connecting for some seconds and then showed an error.
+- Disconnect in the notification ends a connect that is still under way. Before, Automatic went on to
+  the next protocol and connected again.
+- Cancelling a connect keeps the keys the device already had, as Disconnect does. The next connect
+  needs no answer from the server, which may be out of reach. The same goes for a saved WireGuard key
+  that gets no answer while the server cannot be asked for another.
+- Windows: Disconnect answered with No at the permission prompt no longer shows Off while WireGuard
+  is still on.
+- A saved protocol whose keys changed on the server (REALITY's, the obfuscation's, the encryption's)
+  connects at the first try instead of the second.
+- A connect that got nothing through is tried over the API's next address only when that hands out
+  something different. Before, the same connection was tried again, once per address.
 - Windows: the kill switch works on PCs with a network adapter that has no IP address of its own,
   such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
   there, and the app connected without them and without saying so. Rules Windows refuses for any

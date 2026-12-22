@@ -471,8 +471,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// on record to revoke.
   Future<void> disconnectFromNotification(String? deviceId) async {
     _launchConnectConsidered = true;
-    // A connect still in flight finishes first. Its result landing after
-    // the disconnect would put back what the tap took away.
+    // A connect still in flight stands down: the notification is there from
+    // the moment its engine starts, and its result, or Automatic's next
+    // protocol, landing after the disconnect would put back what the tap
+    // took away.
+    cancelConnect();
+    await _attemptRun;
     final Duration step = ref.read(tunnelSettleStepProvider);
     for (int waited = 0; waited < 100 && state.isSubmitting; waited++) {
       await Future<void>.delayed(step);

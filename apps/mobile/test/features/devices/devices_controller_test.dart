@@ -60,11 +60,15 @@ WireGuardPeerResult _peerResult() {
   );
 }
 
-XrayClientResult _xrayClientResult() {
-  return const XrayClientResult(
+XrayClientResult _xrayClientResult({
+  String address = 'ams-1.example.test',
+  String? realityKey,
+}) {
+  return XrayClientResult(
     clientId: 'client-1',
     uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
-    serverAddress: 'ams-1.example.test',
+    serverAddress: address,
+    realityPublicKey: realityKey,
     port: 443,
     sni: 'ams-1.example.test',
     transport: 'xhttp',
@@ -2438,19 +2442,32 @@ void main() {
     test('a tunnel that carries nothing is asked for again over the next '
         'route', () async {
       int moves = 0;
+      late final FakeServerRepository repository;
+      late final FakeXrayTunnelController xray;
       final harness = _harness(
-        // The first tunnel carries nothing; the one through the next route
-        // does.
-        tunnelCarries: (_, {bool slow = false}) async => moves > 0,
-        moveRoute: () => ++moves == 1,
+        // The first tunnel carries nothing; the one the third route hands
+        // out does. The second hands out the first one again.
+        tunnelCarries: (_, {bool slow = false}) async =>
+            xray.lastConnectConfig!.contains('cdn.example.test'),
+        moveRoute: () {
+          if (++moves == 2) {
+            repository.requestXrayClientResult = _xrayClientResult(
+              address: 'cdn.example.test',
+            );
+          }
+          return moves <= 2;
+        },
       );
+      repository = harness.repository;
+      xray = harness.xrayTunnel;
       addTearDown(harness.container.dispose);
       final DevicesController notifier = await setUpXraySelection(harness);
       harness.repository.requestXrayClientResult = _xrayClientResult();
 
       await notifier.connect(_deviceId);
 
-      expect(moves, 1);
+      expect(moves, 2);
+      // Not a third time: the same credential would carry nothing again.
       expect(harness.xrayTunnel.connectCalls, 2);
       expect(
         harness.container.read(devicesControllerProvider).tunnelEstablished,
@@ -5631,6 +5648,211 @@ void _cancelTests() {
     expect(after.tunnelEstablished, isTrue);
   });
 
+  test('cancelling while a failed try is taken down stays Off', () async {
+    final harness = _harness(
+      tunnelCarries: (_, {bool slow = false}) async => false,
+    );
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _xrayOnlyServer,
+      profile: 'vless-xhttp-tls',
+    );
+    harness.repository.requestXrayClientResult = _xrayClientResult();
+    final Completer<void> stopping = Completer<void>();
+    harness.xrayTunnel.disconnectGate = stopping;
+
+    final Future<void> connecting = notifier.connect(_deviceId);
+    await until(() => harness.xrayTunnel.disconnectCalls == 1);
+    notifier.cancelConnect();
+    final List<DevicesState> shown = <DevicesState>[];
+    harness.container.listen(
+      devicesControllerProvider,
+      (_, DevicesState now) => shown.add(now),
+    );
+    stopping.complete();
+    await connecting;
+
+    expect(shown.where((DevicesState s) => s.isSubmitting), isEmpty);
+    final DevicesState after = harness.container.read(
+      devicesControllerProvider,
+    );
+    expect(after.isConnected, isFalse);
+    expect(after.actionErrorMessage, isNull);
+  });
+
+  test('cancelling keeps the credential the device already held', () async {
+    Completer<bool>? answer;
+    final harness = _harness(
+      tunnelCarries: (_, {bool slow = false}) async =>
+          await answer?.future ?? true,
+    );
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _xrayOnlyServer,
+      profile: 'vless-xhttp-tls',
+    );
+    harness.repository.requestXrayClientResult = _xrayClientResult();
+    await notifier.connect(_deviceId);
+    await notifier.disconnect(_deviceId);
+
+    answer = Completer<bool>();
+    final Future<void> connecting = notifier.connect(_deviceId);
+    await until(() => harness.xrayTunnel.connectCalls == 2);
+    notifier.cancelConnect();
+    answer.complete(true);
+    await connecting;
+
+    // The next connect may have no API to ask for another.
+    expect(harness.repository.revokeXrayClientCalls, 0);
+    expect(
+      await harness.container
+          .read(xrayCredentialStoreProvider)
+          .read(serverCode: 'ams-2', profileCode: 'vless-xhttp-tls'),
+      isNotNull,
+    );
+  });
+
+  test('Disconnect in the notification ends a connect under way', () async {
+    // Automatic: the first protocol carries nothing, and the second one,
+    // tried after the tap, would have put the connection back.
+    final Completer<void> tapped = Completer<void>();
+    late final FakeXrayTunnelController xray;
+    final harness = _harness(
+      tunnelCarries: (_, {bool slow = false}) async {
+        if (xray.connectCalls == 1) {
+          await tapped.future;
+          return false;
+        }
+        return true;
+      },
+    );
+    xray = harness.xrayTunnel;
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _manyXrayServer,
+      profile: automaticProfileCode,
+    );
+    harness.repository.requestXrayClientResult = _xrayClientResult();
+
+    final Future<void> connecting = notifier.connect(_deviceId);
+    await until(() => harness.xrayTunnel.connectCalls == 1);
+    final Future<void> disconnecting = notifier.disconnectFromNotification(
+      _deviceId,
+    );
+    tapped.complete();
+    await disconnecting;
+    await connecting;
+
+    expect(harness.xrayTunnel.connectCalls, 1);
+    final DevicesState after = harness.container.read(
+      devicesControllerProvider,
+    );
+    expect(after.isConnected, isFalse);
+    expect(after.isSubmitting, isFalse);
+  });
+
+  test('a tunnel that could not be stopped is not shown as Off', () async {
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _wireGuardOnlyServer,
+      profile: 'wg-default',
+    );
+    harness.repository.requestPeerResult = _peerResult();
+    await notifier.connect(_deviceId);
+    const String refused = 'Windows VPN permission was not granted.';
+    harness.tunnel.disconnectError = StateError(refused);
+
+    await notifier.disconnect(_deviceId);
+
+    DevicesState state = harness.container.read(devicesControllerProvider);
+    expect(state.tunnelEstablished, isTrue);
+    expect(state.isSubmitting, isFalse);
+    expect(state.actionErrorMessage, refused);
+
+    harness.tunnel.disconnectError = null;
+    await notifier.disconnect(_deviceId);
+    state = harness.container.read(devicesControllerProvider);
+    expect(state.isConnected, isFalse);
+  });
+
+  test('a saved WireGuard peer that does not answer is kept while the server '
+      'gives no other', () async {
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _wireGuardOnlyServer,
+      profile: 'wg-default',
+    );
+    harness.repository.requestPeerResult = _peerResult();
+    await notifier.connect(_deviceId);
+    await notifier.disconnect(_deviceId);
+
+    // A network that blocks WireGuard and the API.
+    harness.tunnel.handshake = false;
+    harness.repository.requestPeerError = const NebulaConnectivityException(
+      'offline',
+    );
+    await notifier.connect(_deviceId);
+    expect(
+      harness.container.read(devicesControllerProvider).isConnected,
+      isFalse,
+    );
+
+    // Another that lets WireGuard through, the API still blocked.
+    harness.tunnel.handshake = true;
+    await notifier.connect(_deviceId);
+    expect(
+      harness.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+  });
+
+  test('a saved credential with a REALITY key the server changed is replaced '
+      'in the same connect', () async {
+    late final FakeXrayTunnelController xray;
+    int stale = 0;
+    final harness = _harness(
+      tunnelCarries: (_, {bool slow = false}) async =>
+          xray.connectCalls != stale,
+    );
+    xray = harness.xrayTunnel;
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _xrayOnlyServer,
+      profile: 'vless-xhttp-tls',
+    );
+    harness.repository.requestXrayClientResult = _xrayClientResult(
+      realityKey: 'before',
+    );
+    await notifier.connect(_deviceId);
+    await notifier.disconnect(_deviceId);
+    harness.repository.requestXrayClientResult = _xrayClientResult(
+      realityKey: 'after',
+    );
+    stale = 2;
+
+    await notifier.connect(_deviceId);
+
+    expect(harness.xrayTunnel.connectCalls, 3);
+    expect(
+      harness.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+  });
+
   test('there is nothing to cancel when no connect is in flight', () async {
     final harness = _harness();
     addTearDown(harness.container.dispose);
@@ -6131,16 +6353,15 @@ void _automaticWarpTests() {
     },
   );
 
-  test('a later retry runs the last route, not the ladder again', () async {
-    // Nothing carries: the three routes, the four other names over
-    // HTTP/2, then one retry over the next API route. Before, that retry started
-    // the whole ladder and every name again.
+  test('ends after the last route and name', () async {
+    // Nothing carries: the three routes, then the four other names over
+    // HTTP/2. No try over the API's next route: WARP does not come from it.
     int moves = 0;
     final w = await warp(carries: (_) => false, moveRoute: () => moves++ == 0);
 
     await w.notifier.connect(freeDeviceId);
 
-    expect(w.ran, <String>['h3', 'h2', 'wg', 'h2', 'h2', 'h2', 'h2', 'h2']);
+    expect(w.ran, <String>['h3', 'h2', 'wg', 'h2', 'h2', 'h2', 'h2']);
     expect(
       w.container.read(devicesControllerProvider).tunnelEstablished,
       isFalse,
