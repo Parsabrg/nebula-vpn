@@ -75,6 +75,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   The next Xray release refuses the old form and would have failed every connection; the
   current one reads both.
 - Updated Aether, the WARP engine, to 2.5.4 on every platform: a longer list of HTTP/3 addresses to try, and Psiphon starts inside the WARP carrier when the app runs Aether behind its own proxy.
+- Windows: Nebula no longer turns off a proxy you set in Windows yourself. Before, every connect
+  and disconnect switched it off, and proxy mode replaced it for good. Proxy mode now puts your
+  setting back when it ends, on Exit, and at the next start after a crash.
+- Windows and Linux: when the DNS tunnel's engine stops, the app notices within seconds and
+  reconnects, instead of waiting for the next traffic check.
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
   no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
   (less memory for idle connections, unanswered UDP released sooner).
