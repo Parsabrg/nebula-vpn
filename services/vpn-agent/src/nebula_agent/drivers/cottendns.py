@@ -14,8 +14,10 @@ whatever owns 53). No names: the server is stopped and its config removed.
 import asyncio
 import logging
 from pathlib import Path
+from typing import Literal
 
 from nebula_agent.drivers._exec import run_fixed_argv
+from nebula_agent.drivers.errors import ApplyError
 from nebula_agent.settings import Settings
 
 _LOGGER = logging.getLogger(__name__)
@@ -79,10 +81,25 @@ def _remove(path: Path) -> bool:
     return True
 
 
-async def _systemctl(verb: str, unit: str = _UNIT) -> None:
-    result = await run_fixed_argv([_SYSTEMCTL_BINARY, verb, unit], timeout_seconds=30)
-    if result.returncode != 0:
+async def _systemctl(verb: str, unit: str) -> bool:
+    try:
+        result = await run_fixed_argv([_SYSTEMCTL_BINARY, verb, unit], timeout_seconds=30)
+    except ApplyError as error:
+        _LOGGER.warning("%s %s failed: %s", verb, unit, error)
+        return False
+    if result.returncode != 0 and verb != "is-active":
         _LOGGER.warning("%s %s failed: %s", verb, unit, result.stderr.decode(errors="replace"))
+    return result.returncode == 0
+
+
+async def settle_unit(verb: Literal["restart", "stop"], unit: str, *, changed: bool) -> None:
+    """Restart or stop the unit when its files changed, or when it is not in
+    the state they ask for. The files are written first, so after a restart
+    that failed the next push finds nothing changed: without the second check
+    the engine stayed down until its settings were edited."""
+
+    if changed or await _systemctl("is-active", unit) != (verb == "restart"):
+        await _systemctl(verb, unit)
 
 
 async def apply_cottendns(settings: Settings, domains: list[str], key: str) -> bool:
@@ -93,13 +110,11 @@ async def apply_cottendns(settings: Settings, domains: list[str], key: str) -> b
     if not domains:
         removed = await asyncio.to_thread(_remove, config)
         await asyncio.to_thread(_remove, key_file(settings))
-        if removed:
-            await _systemctl("stop")
+        await settle_unit("stop", _UNIT, changed=removed)
         return removed
     changed = await asyncio.to_thread(_write_if_changed, key_file(settings), key + "\n")
     changed |= await asyncio.to_thread(
         _write_if_changed, config, render_cottendns_config(settings, domains)
     )
-    if changed:
-        await _systemctl("restart")
+    await settle_unit("restart", _UNIT, changed=changed)
     return changed

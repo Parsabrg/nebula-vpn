@@ -135,6 +135,8 @@ Linux. It stays on the device; delete it whenever you like.
   - **Removed from every server:** your WireGuard, Xray and Hysteria2
     credentials (within about a minute; an unreachable server removes them
     when it is back).
+  - **Removed once every server has confirmed that:** the emptied account
+    and device records themselves.
   - **Kept, under a random number that is not linked to you:** audit log
     entries and traffic totals. The deletion's own audit entry does not
     contain your address.

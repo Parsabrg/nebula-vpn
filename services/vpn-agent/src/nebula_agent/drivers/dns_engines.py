@@ -16,7 +16,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from nebula_agent.drivers.cottendns import _quote, _remove, _systemctl, _write_if_changed
+from nebula_agent.drivers.cottendns import _quote, _remove, _write_if_changed, settle_unit
 from nebula_agent.settings import Settings
 
 STORMDNS_UNIT = "nebula-stormdns.service"
@@ -100,13 +100,12 @@ def render_router_config(settings: Settings, routes: dict[str, list[str]]) -> st
 
 async def _apply(unit: str, files: dict[Path, str]) -> bool:
     """Write these files (all, or none when `files` is empty: remove them) and
-    restart or stop the unit when anything changed."""
+    restart or stop the unit when needed."""
 
     changed = False
     for path, rendered in files.items():
         changed |= await asyncio.to_thread(_write_if_changed, path, rendered)
-    if changed:
-        await _systemctl("restart", unit)
+    await settle_unit("restart", unit, changed=changed)
     return changed
 
 
@@ -114,8 +113,7 @@ async def _remove_all(unit: str, paths: list[Path]) -> bool:
     removed = False
     for path in paths:
         removed |= await asyncio.to_thread(_remove, path)
-    if removed:
-        await _systemctl("stop", unit)
+    await settle_unit("stop", unit, changed=removed)
     return removed
 
 

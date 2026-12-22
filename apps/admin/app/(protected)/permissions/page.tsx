@@ -74,7 +74,7 @@ export default async function PermissionsPage({
             rows={groupByUser(page.items).map((group) => ({
               key: group.userId,
               cells: [
-                <Link key={group.userId} href={`/users/${group.userId}`}>
+                <Link key={group.userId} href={`/users?user=${group.userId}`}>
                   {accountName(group.userEmail)}
                 </Link>,
                 group.enabled.length >= offered.length ? (
