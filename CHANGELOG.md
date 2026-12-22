@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- WireGuard changes on a server are applied one at a time. Before, people connecting or
+  disconnecting at the same moment could fail each other's change, drop a device that had just
+  connected, or bring back one that had just been removed.
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
