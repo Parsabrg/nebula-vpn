@@ -42,13 +42,6 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
   fails, and alerts, at the end.
-- Admin panel: on a big screen, picking a user opens the details beside the list, which keeps its
-  place and filters. On a phone or laptop the details take the page, as before.
-- A deleted account no longer stays in the Users list as an empty "Erased account": once every server
-  has confirmed its keys are gone, usually within a minute, the account and its devices are removed too.
-  Audit entries and traffic totals stay.
-- Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
-  of showing "could not be loaded".
 - Admin panel: a change that gets no answer (a dropped connection) says so in its dialog, which
   stays open. Before, an error replaced the whole page. A session that ended while a check ran goes
   to the sign-in page, and refused values are named as such, not as "Something went wrong".
@@ -61,6 +54,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Admin panel: a crafted sign-in link can no longer lead to another site after the sign-in.
 - Admin panel: text fields show the same focus ring as every other control, and an empty list no
   longer says "Not connected" beside its title.
+- Admin panel: on a big screen, picking a user opens the details beside the list, which keeps its
+  place and filters. On a phone or laptop the details take the page, as before.
+- A deleted account no longer stays in the Users list as an empty "Erased account": once every server
+  has confirmed its keys are gone, usually within a minute, the account and its devices are removed too.
+  Audit entries and traffic totals stay.
+- Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
+  of showing "could not be loaded".
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
