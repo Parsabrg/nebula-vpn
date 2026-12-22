@@ -61,6 +61,10 @@ the one that gets through on their network.
   Soar's server dials whatever address the client names, so Nebula runs it
   through its own bridge, which dials only the VLESS Encryption inbound. A
   stranger with a tunnel key reaches nothing.
+- **A port per query.** Soar keeps one UDP socket for the whole session, and
+  some networks drop the answers to a port after the first handful. The
+  bridge's client sends each query from its own port instead
+  (`services/soar-bridge/ports.go`).
 - **Pinned.** StormDNS and CottenRouter come from upstream releases. The
   Soar bridge comes from this repository's `soar-bridge-v*` release, built
   reproducibly by the `soar-bridge` workflow. All are checked by sha256 in
