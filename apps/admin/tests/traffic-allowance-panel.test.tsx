@@ -28,6 +28,18 @@ function allowance(
   };
 }
 
+// Number("") is 0, and a grant of 0 cuts the account off at once.
+it("never grants zero for an empty amount", async () => {
+  const user = userEvent.setup();
+  render(<TrafficAllowancePanel userId="u1" initialAllowance={allowance()} />);
+  await user.click(screen.getByRole("button", { name: "Change allowance" }));
+  await user.clear(screen.getByLabelText("Allowance"));
+  await user.click(screen.getByRole("button", { name: "Grant" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Enter an amount");
+  expect(grantTrafficQuota).not.toHaveBeenCalled();
+});
+
 describe("formatBytes", () => {
   it("uses binary units, matching what the servers count", () => {
     // 1000 MB is not a gigabyte here. Mixing conventions turns a "1 GB"

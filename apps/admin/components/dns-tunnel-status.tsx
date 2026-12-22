@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { ActionResult } from "@/lib/api/action-result";
+import { type ActionResult, answered } from "@/lib/api/action-result";
+import { endedSession } from "@/lib/end-session";
 import type { DnsTunnelEngine } from "@/lib/dns-tunnel-engines";
 import { checkDnsTunnel, type DnsTunnelStatus } from "@/lib/topology-actions";
 import { CopyButton } from "./copy-button";
@@ -27,18 +28,18 @@ export function DnsTunnelStatusView({
     if (result.ok) {
       setStatus(result.data);
       setError(null);
-    } else {
+    } else if (!endedSession(result)) {
       setError(result.message);
     }
   }, []);
 
   const run = () => {
     setBusy(true);
-    void checkDnsTunnel(serverId, engine).then(show);
+    void answered(checkDnsTunnel(serverId, engine)).then(show);
   };
 
   useEffect(() => {
-    void checkDnsTunnel(serverId, engine).then(show);
+    void answered(checkDnsTunnel(serverId, engine)).then(show);
   }, [serverId, engine, show]);
 
   const records = status?.records ?? [];

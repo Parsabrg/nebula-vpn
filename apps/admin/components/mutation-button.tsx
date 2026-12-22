@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import type { ActionResult } from "@/lib/api/action-result";
+import { type ActionResult, answered } from "@/lib/api/action-result";
 import { ConfirmDialog } from "./confirm-dialog";
 import { StepUpModal } from "./step-up-modal";
 import { endedSession } from "@/lib/end-session";
@@ -41,7 +41,7 @@ export function MutationButton<T>({
   function run() {
     setError(null);
     startTransition(async () => {
-      const result = await action();
+      const result = await answered(action());
       if (result.ok) {
         setConfirmOpen(false);
         onSuccess(result.data);

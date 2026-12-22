@@ -14,7 +14,7 @@ import { listUsers } from "@/lib/users";
 import { StatTile } from "@/components/stat-tile";
 
 /** The card's sources, each allowed to fail without taking the page down. */
-async function loadAttention(): Promise<AttentionItem[] | null> {
+export async function loadAttention(): Promise<AttentionItem[] | null> {
   const [health, checks, failed] = await Promise.allSettled([
     getVpnServerHealth(),
     getSecurityStatus(),
@@ -27,11 +27,27 @@ async function loadAttention(): Promise<AttentionItem[] | null> {
   ) {
     return null;
   }
-  return attentionItems(
+  const items = attentionItems(
     health.status === "fulfilled" ? health.value : [],
     checks.status === "fulfilled" ? checks.value : [],
     failed.status === "fulfilled" ? failed.value.total : 0,
   );
+  // Said, or a check that failed reads as "Nothing needs attention".
+  for (const [result, where, href] of [
+    [health, "Servers", "/server-health"],
+    [checks, "Security", "/security"],
+    [failed, "Email", "/email-deliveries"],
+  ] as const) {
+    if (result.status === "rejected") {
+      items.push({
+        text: `${where} could not be checked`,
+        href,
+        where,
+        tone: "warning",
+      });
+    }
+  }
+  return items;
 }
 
 /** The servers tile's note, from the same checks as Needs attention. */

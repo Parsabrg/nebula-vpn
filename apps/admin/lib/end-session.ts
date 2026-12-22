@@ -25,18 +25,19 @@ export async function endSession(reason?: "expired"): Promise<void> {
 
 /** [value] if it is a page of this panel to return to, else "/". */
 export function safeReturnPath(value: string | null): string {
+  if (!value?.startsWith("/")) return "/";
+  // Read as the browser reads it: it drops a tab or a line break, so
+  // "/<tab>/evil.example" is another site.
+  const base = "https://panel.invalid";
+  const url = URL.canParse(value, base) ? new URL(value, base) : null;
   if (
-    !value ||
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.startsWith("/\\") ||
-    value === "/login" ||
-    value.startsWith("/login?") ||
-    value.startsWith("/api/")
+    url?.origin !== base ||
+    url.pathname === "/login" ||
+    url.pathname.startsWith("/api/")
   ) {
     return "/";
   }
-  return value;
+  return url.pathname + url.search;
 }
 
 /** True, after starting the sign-out, when an action found the session gone. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
+import { NO_ANSWER } from "@/lib/api/action-result";
 import { readCsrfCookie } from "@/lib/csrf-client";
 import { RecoveryCodeActions } from "./login-flow";
 import { StepUpModal } from "./step-up-modal";
@@ -14,7 +15,7 @@ type Sent<T> = { ok: true; body: T } | { ok: false; message: string };
  * comes back 403 step_up_required: then the code dialog opens, and the same
  * request is sent again once the code is accepted.
  */
-function useSteppedUpPost() {
+export function useSteppedUpPost() {
   const [asking, setAsking] = useState(false);
   const retry = useRef<(() => void) | null>(null);
 
@@ -22,11 +23,16 @@ function useSteppedUpPost() {
     const headers: HeadersInit = { "Content-Type": "application/json" };
     const csrf = readCsrfCookie();
     if (csrf) headers["X-CSRF-Token"] = csrf;
-    const response = await fetch(path, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-    });
+    let response: Response;
+    try {
+      response = await fetch(path, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+    } catch {
+      return { ok: false, message: NO_ANSWER };
+    }
     const payload = (await response.json().catch(() => ({}))) as {
       detail?: unknown;
     };

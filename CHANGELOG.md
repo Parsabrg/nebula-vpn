@@ -19,6 +19,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
   Before, it stayed down until the tunnel's settings were changed.
+- The server list gives each protocol the port its server really uses. With a CDN in front of one
+  server, the others were listed at the CDN's port too, so every protocol test fetched new credentials
+  and the speed shown for a server could be a wrong "no answer".
 - Changing a password while another device of the account renews its sign-in no longer fails one of
   the two. The same goes for an admin's change to an account, a device or a session.
 - After too many wrong codes, an admin sign-in that had already passed the password step is refused
@@ -50,6 +53,18 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
   fails, and alerts, at the end.
+- Admin panel: a change that gets no answer (a dropped connection) says so in its dialog, which
+  stays open. Before, an error replaced the whole page. A session that ended while a check ran goes
+  to the sign-in page, and refused values are named as such, not as "Something went wrong".
+- Admin panel: the Servers page asks each server for its DNS tunnel only when its Manage dialog is
+  open, and refreshes only while the page is in view.
+- Admin panel: granting an empty allowance is refused. Before, it granted 0 bytes and cut the
+  account off.
+- Admin panel: the overview says when one of its checks could not be read, "Grant all" leaves out
+  withdrawn protocols, and an erased account can no longer be edited or reactivated.
+- Admin panel: a crafted sign-in link can no longer lead to another site after the sign-in.
+- Admin panel: text fields show the same focus ring as every other control, and an empty list no
+  longer says "Not connected" beside its title.
 - Admin panel: on a big screen, picking a user opens the details beside the list, which keeps its
   place and filters. On a phone or laptop the details take the page, as before.
 - A deleted account no longer stays in the Users list as an empty "Erased account": once every server

@@ -1,4 +1,4 @@
-import { accountName } from "@/lib/account-name";
+import { accountName, isErased } from "@/lib/account-name";
 import Link from "next/link";
 import { label } from "@/lib/labels";
 import { getUserDetail } from "@/lib/users";
@@ -65,12 +65,15 @@ export async function UserDetail({
     );
   }
   const { user, devices, sessions, traffic } = detail;
-  const [permissions, assignments, profiles, servers] = await Promise.all([
+  const [permissions, assignments, allProfiles, servers] = await Promise.all([
     listUserPermissions(user.id),
     listUserAssignments(user.id),
     listProtocolProfiles(),
     listVpnServers(),
   ]);
+
+  // As on the Permissions page: a withdrawn protocol is not granted any more.
+  const profiles = allProfiles.filter((p) => p.state !== "deprecated");
 
   const grantedProfileIds = new Set(
     permissions
@@ -122,11 +125,14 @@ export async function UserDetail({
           <section className="status-card" aria-labelledby="details-title">
             <div className="status-card__head">
               <h2 id="details-title">Details</h2>
-              <UserIdentityControl
-                userId={user.id}
-                email={user.email}
-                username={user.username}
-              />
+              {isErased(user.email) ? null : (
+                <UserIdentityControl
+                  key={`${user.email} ${user.username}`}
+                  userId={user.id}
+                  email={user.email}
+                  username={user.username}
+                />
+              )}
             </div>
             <dl className="kv-grid">
               <div>
@@ -188,7 +194,9 @@ export async function UserDetail({
           <section className="status-card" aria-labelledby="state-title">
             <h2 id="state-title">Account</h2>
             <div className="user-actions">
-              <UserStatusControl userId={user.id} initialState={user.state} />
+              {isErased(user.email) ? null : (
+                <UserStatusControl userId={user.id} initialState={user.state} />
+              )}
               <UserAccountActions
                 userId={user.id}
                 email={user.email}

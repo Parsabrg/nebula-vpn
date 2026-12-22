@@ -61,7 +61,7 @@ export default async function ProtocolsPage({
         </section>
       ) : null}
       {state && server ? null : (
-        <EmptyState title="Protocols are not available" status="not-connected">
+        <EmptyState title="Protocols are not available">
           <p>{problem}</p>
         </EmptyState>
       )}
