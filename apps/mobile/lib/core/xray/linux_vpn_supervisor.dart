@@ -206,9 +206,33 @@ elif grep -q '\\u' "$run_config" \
   fail "Linux refused an unexpected VPN configuration."
 fi
 
+# --- one session at a time ----------------------------------------------
+# The lock is held until this helper exits, however it exits: the kernel
+# drops it even for one killed outright. So with the lock taken, any
+# interface, rules, routes or tables of this tunnel are left over, and are
+# removed: they would refuse this session's ("File exists").
+if command -v flock > /dev/null 2>&1; then
+  exec 9> /run/nebula-vpn.lock
+  flock -w 15 9 || fail "Linux is still closing the previous VPN connection. Try again in a moment."
+  drop_interface_rules
+  ip link del "$DEV" 2>/dev/null
+  for v in -4 -6; do
+    for p in 8999 9000 9001; do
+      while ip "$v" rule del priority "$p" 2>/dev/null; do :; done
+    done
+    ip "$v" route flush table "$TABLE" 2>/dev/null
+  done
+  nft delete table inet nebula_vpn 2>/dev/null
+  nft delete table inet nebula_killswitch 2>/dev/null
+else
+  drop_interface_rules
+fi
+# The engine ends with this helper, however the helper ends; it does not
+# inherit the lock.
+pdeath=""
+command -v setpriv > /dev/null 2>&1 && pdeath="setpriv --pdeathsig KILL --"
+
 # --- the interface ------------------------------------------------------
-# Any left by a session that ended without its cleanup.
-drop_interface_rules
 if [ "$ENGINE" = wireguard ]; then
   addresses=""; routes=""
   while IFS='=' read -r key value; do
@@ -244,10 +268,10 @@ else
     server_ip="$(sed -n 's/^server:[[:space:]]*\([0-9.]*\):[0-9,-]*[[:space:]]*$/\1/p' "$run_config" | head -1)"
     [[ "$server_ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || fail "Linux refused a VPN server that is not an address."
     # Its TUN gives itself its address; the routes are the helper's.
-    "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" &
+    $pdeath "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
   else
     # pkexec starts in root's home: the geo files are found beside the engine.
-    XRAY_LOCATION_ASSET="$(dirname "$ENGINE")" "$ENGINE" run -format=json -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" &
+    XRAY_LOCATION_ASSET="$(dirname "$ENGINE")" $pdeath "$ENGINE" run -format=json -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
   fi
   child=$!
   printf '%s' "$child" > "$OUT/xray.pid"
@@ -390,6 +414,31 @@ tunnel_lost() {
   while [ ! -e "$STATE/stop" ] && owner_alive; do sleep 0.5; done
   exit 1
 }
+
+# Should this helper be ended outright, a copy of it is left to undo the
+# session: its DNS guard would go on refusing every other resolver. With the
+# kill switch on, the block stays until the app asks or is gone, as in
+# tunnel_lost.
+(
+  exec 9>&-
+  while kill -0 "$$" 2>/dev/null; do sleep 0.5; done
+  [ -e "$OUT/stopped" ] && exit 0
+  # A new session already under way removes what is left itself.
+  if command -v flock > /dev/null 2>&1; then
+    exec 9> /run/nebula-vpn.lock
+    flock -w 2 9 || exit 0
+  fi
+  # Now, not after the wait below: by then its pid may be another process's.
+  if [ -n "$child" ]; then
+    kill "$child" 2>/dev/null
+    child=""
+    drop_interface_rules
+  fi
+  if [ -n "$blocking" ]; then
+    while [ ! -e "$STATE/stop" ] && owner_alive; do sleep 0.5; done
+  fi
+  cleanup
+) > /dev/null 2>&1 &
 
 touch "$OUT/routes-ready"
 while true; do

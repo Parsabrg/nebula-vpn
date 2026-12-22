@@ -40,6 +40,20 @@ jobs:
           fi
           echo "flutter_v2ray_client resolves to the patched copy"
 
+  linux-helper:
+    # The Linux root helper run for real, as root, in a network namespace of
+    # its own, with a stand-in engine.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # actions/checkout v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: nftables
+        run: command -v nft || { sudo apt-get update -q && sudo apt-get install -y -q nftables; }
+      - name: The helper undoes its session however it ends
+        working-directory: apps/mobile
+        run: sudo bash tool/test_linux_helper.sh
+
   checks:
     # Deliberately not the self-hosted runner. The Android SDK, a JDK
     # and Flutter unpack to more than the VPS has free, and a full disk on that host is a production
