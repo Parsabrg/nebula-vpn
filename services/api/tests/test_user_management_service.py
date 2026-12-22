@@ -356,7 +356,7 @@ def test_revoke_device_rejects_unknown_device() -> None:
 
 def test_revoke_session_transitions_active_to_revoked() -> None:
     user_session = active_session()
-    session = ScriptedSession(scalar_values=[user_session])
+    session = ScriptedSession(scalar_values=[user_session, None], scalars_values=[[], []])
     instance = service(ScriptedFactory(session))
 
     summary = asyncio.run(

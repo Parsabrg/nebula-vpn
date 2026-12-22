@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- A device that is signed out loses its VPN access with it. Changing or resetting the password, or
+  ending a session from the panel, used to leave the device's VPN keys working. The device the
+  password is changed on stays connected; the others need to sign in again.
 - A command that hangs on a server (a slow restart of Xray, Hysteria2 or WireGuard) is handled like
   one that fails: the previous settings are put back and the control plane is told. Before, the
   half-applied change stayed. One slow reading also no longer ends the watch that disconnects

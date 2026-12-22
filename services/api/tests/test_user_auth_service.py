@@ -463,7 +463,7 @@ def test_refresh_reuse_revokes_family_and_records_detection() -> None:
     session = active_session()
     # Its successor was used: the old token coming back is reuse, not a retry.
     used = refresh_record(state=TokenState.CONSUMED)
-    database = ScriptedSession(scalar_values=(token, session, used))
+    database = ScriptedSession(scalar_values=(token, session, used, None), scalars_values=((), ()))
     auth, _redis = service(ScriptedFactory(database))
     raw = "v1." + "B" * 43
     token.token_digest = (
@@ -525,13 +525,7 @@ def test_invalid_refresh_is_audited_without_reflecting_token() -> None:
 
 
 def test_logout_is_idempotent_and_revokes_a_known_session(monkeypatch: pytest.MonkeyPatch) -> None:
-    revoked_devices: list[UUID] = []
-
-    async def record_revocation(_session: object, device_id: UUID, _now: datetime) -> int:
-        revoked_devices.append(device_id)
-        return 0
-
-    monkeypatch.setattr("nebula_api.auth.user_service.revoke_device_credentials", record_revocation)
+    revoked_devices = _record_revocations(monkeypatch)
     token = refresh_record()
     session = active_session()
     raw = "v1." + "C" * 43
@@ -540,7 +534,8 @@ def test_logout_is_idempotent_and_revokes_a_known_session(monkeypatch: pytest.Mo
         .digest_opaque_token(raw, {1: b"p" * 32}, namespace="refresh")
         .value
     )
-    database = ScriptedSession(scalar_values=(token, session))
+    # No newer session on the device.
+    database = ScriptedSession(scalar_values=(token, session, None))
     auth, _redis = service(ScriptedFactory(database))
 
     asyncio.run(auth.logout(refresh_token=raw, request_id=uuid4()))
@@ -585,7 +580,23 @@ def test_password_reset_request_issues_only_with_delivery_boundary() -> None:
     assert any(isinstance(item, EmailDelivery) for item in database.added)
 
 
-def test_password_reset_confirmation_consumes_once_and_revokes_sessions() -> None:
+def _record_revocations(monkeypatch: pytest.MonkeyPatch) -> list[UUID]:
+    """The devices whose VPN credentials are taken away."""
+
+    devices: list[UUID] = []
+
+    async def record(_session: object, device_id: UUID, _now: datetime) -> int:
+        devices.append(device_id)
+        return 0
+
+    monkeypatch.setattr("nebula_api.auth.session_revocation.revoke_device_credentials", record)
+    return devices
+
+
+def test_password_reset_confirmation_consumes_once_and_revokes_sessions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    revoked_devices = _record_revocations(monkeypatch)
     raw = "v1." + "D" * 43
     digest = __import__(
         "nebula_api.auth.opaque_tokens", fromlist=["digest_opaque_token"]
@@ -600,7 +611,7 @@ def test_password_reset_confirmation_consumes_once_and_revokes_sessions() -> Non
     )
     database = ScriptedSession(
         scalar_values=(reset, user()),
-        scalars_values=((SESSION_ID,),),
+        scalars_values=((active_session(),),),
     )
     auth, _redis = service(ScriptedFactory(database))
 
@@ -616,6 +627,7 @@ def test_password_reset_confirmation_consumes_once_and_revokes_sessions() -> Non
     assert reset.state is TokenState.CONSUMED
     assert reset.consumed_at == NOW
     assert len(database.executed) == 3
+    assert revoked_devices == [DEVICE_ID]
     assert database.commits == 1
 
 
@@ -682,7 +694,9 @@ def test_refresh_unknown_digest_and_inactive_family_are_generic() -> None:
     token.token_digest = digest.value
     expired_session = active_session()
     expired_session.expires_at = NOW
-    inactive_database = ScriptedSession(scalar_values=(token, expired_session, user(), device()))
+    inactive_database = ScriptedSession(
+        scalar_values=(token, expired_session, user(), device(), None), scalars_values=((), ())
+    )
     inactive, _ = service(ScriptedFactory(inactive_database))
     with pytest.raises(AuthenticationRejected):
         asyncio.run(
@@ -858,11 +872,17 @@ def _audits(database: ScriptedSession) -> list[AuditLog]:
 
 
 class TestChangingThePasswordWhileSignedIn:
-    def test_the_new_password_replaces_the_old_and_other_sessions_end(self) -> None:
+    def test_the_new_password_replaces_the_old_and_other_sessions_end(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        revoked_devices = _record_revocations(monkeypatch)
         account = user()
         old_hash = account.password_hash
-        other_session = uuid4()
-        database = ScriptedSession(scalar_values=(account,), scalars_values=((other_session,),))
+        other = active_session()
+        other.id, other.device_id = uuid4(), uuid4()
+        database = ScriptedSession(
+            scalar_values=(account,), scalars_values=((active_session(), other),)
+        )
         auth, _ = service(ScriptedFactory(database))
 
         asyncio.run(
@@ -877,6 +897,8 @@ class TestChangingThePasswordWhileSignedIn:
         assert account.password_hash != old_hash
         # Reset links, then the other session and its refresh tokens.
         assert len(database.executed) == 3
+        # The device in hand stays connected; the other loses its VPN.
+        assert revoked_devices == [other.device_id]
         assert [a.event_code for a in _audits(database)] == ["password_changed"]
         assert database.commits == 1
 
