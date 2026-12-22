@@ -40,6 +40,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   Audit entries and traffic totals stay.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
+- Admin panel: the Security page says when the last backup was made, not that it was uploaded; a
+  backup can be kept on the server only.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
