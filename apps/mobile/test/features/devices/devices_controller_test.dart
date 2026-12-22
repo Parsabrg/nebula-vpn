@@ -170,6 +170,61 @@ typedef _Harness = ({
   InMemoryAdvancedSettingsStore advanced,
 });
 
+/// What a connect over the DNS tunnel needs: its details and a resolver list.
+Future<List<Override>> _dnsTunnelOverrides() async {
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  final SharedPreferences preferences = await SharedPreferences.getInstance();
+  return <Override>[
+    dnsTunnelStoreProvider.overrideWithValue(
+      InMemoryDnsTunnelStore()
+        ..tunnels = const <DnsTunnelDetails>[
+          DnsTunnelDetails(
+            domains: <String>['nt.example.test'],
+            key: '0123456789abcdef0123456789abcdef',
+            encryptionMethod: 5,
+            serverCode: 'ams-2',
+          ),
+        ],
+    ),
+    dnsTunnelResolversProvider.overrideWithValue(
+      DnsTunnelResolvers(
+        preferences,
+        platform: _ScannedDnsPlatform(),
+        bundled: () async => '1.0.0.1\n',
+        pollEvery: Duration.zero,
+      ),
+    ),
+  ];
+}
+
+Future<DevicesController> _selectDnsTunnel(_Harness harness) async {
+  harness.repository
+    ..servers = <AvailableServer>[
+      const AvailableServer(
+        code: 'ams-2',
+        displayName: 'Amsterdam 2',
+        publicHost: 'ams-2.example.test',
+        profiles: <AvailableProfile>[
+          AvailableProfile(
+            code: 'vless-enc-dns',
+            displayName: 'DNS tunnel',
+            protocolId: 'protocol-2',
+            protocolCode: 'vless',
+            adBlock: false,
+          ),
+        ],
+      ),
+    ]
+    ..requestXrayClientResult = _xrayClientResult();
+  final DevicesController notifier = harness.container.read(
+    devicesControllerProvider.notifier,
+  );
+  await notifier.load();
+  notifier.selectServer('ams-2');
+  notifier.selectProfile('vless-enc-dns');
+  return notifier;
+}
+
 _Harness _harness({
   InMemorySelectionStore? selections,
   Duration? watchInterval,
@@ -179,7 +234,8 @@ _Harness _harness({
   FakeAccountRepository? accounts,
   InMemoryTunnelRestoreStore? restores,
   Future<bool> Function(LocalProxy?, {bool slow})? tunnelCarries,
-  Future<bool> Function(LocalProxy, InternetAddress)? tunnelResolves,
+  Future<bool> Function(LocalProxy, InternetAddress, {bool slow})?
+  tunnelResolves,
   bool Function()? moveRoute,
   Future<bool> Function()? online,
   ServerReachCheck? reach,
@@ -317,7 +373,7 @@ _Harness _harness({
         tunnelCarries ?? (_, {bool slow = false}) async => true,
       ),
       tunnelResolvesProvider.overrideWithValue(
-        tunnelResolves ?? (_, _) async => true,
+        tunnelResolves ?? (_, _, {bool slow = false}) async => true,
       ),
       // The API's other routes; none unless a test gives one.
       moveApiRouteProvider.overrideWithValue(moveRoute ?? () => false),
@@ -2463,60 +2519,16 @@ void main() {
       // Every route hands out the same DNS tunnel: moving only repeated a
       // long try, and the connect sat at Connecting for ten minutes.
       int moves = 0;
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final SharedPreferences preferences =
-          await SharedPreferences.getInstance();
-      final InMemoryDnsTunnelStore tunnels = InMemoryDnsTunnelStore()
-        ..tunnels = const <DnsTunnelDetails>[
-          DnsTunnelDetails(
-            domains: <String>['nt.example.test'],
-            key: '0123456789abcdef0123456789abcdef',
-            encryptionMethod: 5,
-            serverCode: 'ams-2',
-          ),
-        ];
       final harness = _harness(
         tunnelCarries: (_, {bool slow = false}) async => false,
         moveRoute: () {
           moves++;
           return true;
         },
-        extra: <Override>[
-          dnsTunnelStoreProvider.overrideWithValue(tunnels),
-          dnsTunnelResolversProvider.overrideWithValue(
-            DnsTunnelResolvers(
-              preferences,
-              platform: _ScannedDnsPlatform(),
-              bundled: () async => '1.0.0.1\n',
-              pollEvery: Duration.zero,
-            ),
-          ),
-        ],
+        extra: await _dnsTunnelOverrides(),
       );
       addTearDown(harness.container.dispose);
-      harness.repository.servers = <AvailableServer>[
-        const AvailableServer(
-          code: 'ams-2',
-          displayName: 'Amsterdam 2',
-          publicHost: 'ams-2.example.test',
-          profiles: <AvailableProfile>[
-            AvailableProfile(
-              code: 'vless-enc-dns',
-              displayName: 'DNS tunnel',
-              protocolId: 'protocol-2',
-              protocolCode: 'vless',
-              adBlock: false,
-            ),
-          ],
-        ),
-      ];
-      final DevicesController notifier = harness.container.read(
-        devicesControllerProvider.notifier,
-      );
-      await notifier.load();
-      notifier.selectServer('ams-2');
-      notifier.selectProfile('vless-enc-dns');
-      harness.repository.requestXrayClientResult = _xrayClientResult();
+      final DevicesController notifier = await _selectDnsTunnel(harness);
 
       await notifier.connect(_deviceId);
 
@@ -3964,6 +3976,74 @@ void _tunnelHonestyTests() {
     },
   );
 
+  group('a DNS tunnel that stops answering', () {
+    Future<({_Harness harness, List<bool> slowLookups})> connected({
+      required bool Function() carries,
+      required bool Function() clientListens,
+    }) async {
+      final List<bool> slowLookups = <bool>[];
+      final harness = _harness(
+        watchInterval: interval,
+        trafficInterval: interval,
+        trafficRecheck: interval,
+        portProbe: (_) async => clientListens(),
+        tunnelCarries: (_, {bool slow = false}) async => carries(),
+        tunnelResolves: (_, _, {bool slow = false}) async {
+          slowLookups.add(slow);
+          return true;
+        },
+        extra: await _dnsTunnelOverrides(),
+      );
+      addTearDown(harness.container.dispose);
+      final DevicesController notifier = await _selectDnsTunnel(harness);
+      harness.xrayTunnel.sharedVpn = harness.tunnel;
+      await notifier.connect(_deviceId);
+      return (harness: harness, slowLookups: slowLookups);
+    }
+
+    // Many times the window that ends any other tunnel (40 ms here).
+    const Duration longSilence = Duration(milliseconds: 400);
+
+    test('stays on, says so, and clears once it answers', () async {
+      bool carries = true;
+      final tunnel = await connected(
+        carries: () => carries,
+        clientListens: () => true,
+      );
+      DevicesState now() =>
+          tunnel.harness.container.read(devicesControllerProvider);
+      await Future<void>.delayed(interval * 10);
+      expect(tunnel.slowLookups, isNotEmpty);
+      expect(tunnel.slowLookups, everyElement(isTrue));
+
+      carries = false;
+      await Future<void>.delayed(longSilence);
+      expect(now().tunnelEstablished, isTrue);
+      expect(now().stall, TunnelStall.dnsTunnelSilent);
+
+      carries = true;
+      await Future<void>.delayed(interval * 20);
+      expect(now().stall, isNull);
+    });
+
+    test('is turned off when its client is gone', () async {
+      bool alive = true;
+      final tunnel = await connected(
+        carries: () => alive,
+        clientListens: () => alive,
+      );
+      alive = false;
+
+      await _untilOff(tunnel.harness.container, interval);
+      expect(
+        tunnel.harness.container
+            .read(devicesControllerProvider)
+            .tunnelEstablished,
+        isFalse,
+      );
+    });
+  });
+
   test('one miss before leaving the app and one on return is no minute '
       'without an answer', () async {
     // It ended a working tunnel the moment the app was opened again.
@@ -3974,7 +4054,7 @@ void _tunnelHonestyTests() {
       trafficInterval: const Duration(hours: 1),
       deadWindow: window,
       onResume: onResume,
-      tunnelResolves: (_, _) async => asked++ == 0,
+      tunnelResolves: (_, _, {bool slow = false}) async => asked++ == 0,
       extra: <Override>[readingGapProvider.overrideWithValue(window)],
     );
     addTearDown(harness.container.dispose);
@@ -4232,7 +4312,7 @@ void _tunnelHonestyTests() {
     final harness = _harness(
       watchInterval: interval,
       trafficInterval: interval,
-      tunnelResolves: (_, InternetAddress dns) async {
+      tunnelResolves: (_, InternetAddress dns, {bool slow = false}) async {
         asked.add(dns);
         return resolves;
       },

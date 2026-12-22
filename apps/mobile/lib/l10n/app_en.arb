@@ -794,6 +794,8 @@
   "@wordReconnecting": {"description": "Connect's big word while a connected tunnel is not answering and a network is there; it is given a minute before it counts as dead."},
   "statusRecovering": "Not answering · trying for up to a minute",
   "@statusRecovering": {"description": "Under Reconnecting on Connect."},
+  "statusDnsTunnelSilent": "Not answering · the DNS tunnel stays on until you turn it off",
+  "@statusDnsTunnelSilent": {"description": "Under Reconnecting on Connect, for the DNS tunnel: it is never turned off for not answering."},
   "wordNoNetwork": "No network",
   "@wordNoNetwork": {"description": "Connect's big word while connected but the phone has no Wi-Fi or mobile data at all."},
   "statusWaitingForNetwork": "Waiting for Wi-Fi or mobile data · still connected",
