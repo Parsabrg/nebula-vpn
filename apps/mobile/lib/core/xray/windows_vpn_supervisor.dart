@@ -23,6 +23,10 @@ param(
   [string]$CleanUp = 'false'
 )
 $ErrorActionPreference = 'Stop'
+# The line above does not reach the network cmdlets (they are functions of a
+# module): a firewall rule Windows refused was passed over, and the session
+# said it was ready with no kill switch.
+$PSDefaultParameterValues = @{ '*-Net*:ErrorAction' = 'Stop'; '*-DnsClient*:ErrorAction' = 'Stop' }
 $stage = 'validating the VPN configuration'
 $exitCode = 1
 $child = $null
@@ -276,7 +280,7 @@ try {
       Set-Content -LiteralPath (Join-Path $Out 'nrpt-rule') -Value $nrptName -NoNewline
     }
   }
-  Clear-DnsClientCache
+  Clear-DnsClientCache -ErrorAction SilentlyContinue
 
   $stage = 'verifying full-device VPN routes'
   $routeChecks = @($resolvers) + @('1.1.1.1', '9.9.9.9')
@@ -351,7 +355,8 @@ try {
     if ($blocking) {
       # On every adapter now, one plugged in since included: the tunnel's
       # own, which the rules had to spare, is gone.
-      Get-NetFirewallRule -Group $fwGroup | Set-NetFirewallRule -InterfaceAlias Any -ErrorAction SilentlyContinue
+      Get-NetFirewallRule -Group $fwGroup -ErrorAction SilentlyContinue |
+        Set-NetFirewallRule -InterfaceAlias Any -ErrorAction SilentlyContinue
       while (-not (Test-Path -LiteralPath (Join-Path $State 'stop')) -and (Test-OwnerAlive)) {
         Start-Sleep -Milliseconds 250
       }
@@ -400,7 +405,7 @@ try {
   foreach ($route in $bypassRoutes) {
     try { $route | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue } catch { $cleanupFailed = $true }
   }
-  try { Clear-DnsClientCache } catch { $cleanupFailed = $true }
+  Clear-DnsClientCache -ErrorAction SilentlyContinue
   # Kept when cleanup failed, so the next start finishes it.
   if ($bootTaskSet -and -not $cleanupFailed) {
     try { Unregister-ScheduledTask -TaskName $bootTask -Confirm:$false } catch {}

@@ -95,13 +95,14 @@ function Stop-Session($s) {
 try {
   Check 'the machine starts clean and online' ((Left) -eq '' -and (Reaches))
 
-  $s = Start-Session 'nebula-tun-a'
   # DEBUG
-  Get-NetFirewallRule -Group $fw -ErrorAction Continue 2>&1 | Out-String | Out-Host
-  Get-NetFirewallRule | Where-Object { $_.DisplayName -like 'Nebula*' } | Select-Object DisplayName, Group, Enabled, PolicyStoreSource | Out-String | Out-Host
-  Get-NetFirewallProfile | Select-Object Name, Enabled | Out-String | Out-Host
-  Get-NetAdapter -IncludeHidden | Select-Object Name, Status, Hidden | Out-String | Out-Host
-  Get-ChildItem $s.Out | Out-String | Out-Host
+  $names = @(Get-NetAdapter | Select-Object -ExpandProperty Name); "adapters: $($names -join ' | ')"
+  foreach ($try in @(@($names), @($names | Where-Object { $_ -notlike 'vEthernet*' }), @($names | Where-Object { $_ -like 'vEthernet*' }))) {
+    try { New-NetFirewallRule -DisplayName 'probe' -Group 'probe' -Direction Outbound -Action Block -InterfaceAlias $try -RemoteAddress '192.0.2.1-192.0.2.1' -Profile Any -ErrorAction Stop | Out-Null; "made: $($try -join ' | ')" }
+    catch { "refused ($($try -join ' | ')): $($_.Exception.Message) [$($_.FullyQualifiedErrorId)]" }
+  }
+  Get-NetFirewallRule -Group 'probe' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+  $s = Start-Session 'nebula-tun-a'
   Check 'a session sets up its block and DNS rule' ((Rules).Count -eq 3 -and (Left) -match 'DNS rule' -and (Left) -match 'host route')
   Stop-Session $s
   Check 'a stop undoes everything' ((Left) -eq '')
