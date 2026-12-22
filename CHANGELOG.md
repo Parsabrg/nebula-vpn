@@ -33,6 +33,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Windows: Settings > Advanced > "SNI spoofing", as on Android and Linux. The Windows engine is
+  now Xray v26.11.9 with the decoy handshake; elevated, as the Windows tunnel runs it, it sends
+  the decoy through a packet driver it carries (WinDivert 2.2.2, signed, unmodified).
 - The apps write each server into the Xray config in the form newer Xray releases require.
   The next Xray release refuses the old form and would have failed every connection; the
   current one reads both.

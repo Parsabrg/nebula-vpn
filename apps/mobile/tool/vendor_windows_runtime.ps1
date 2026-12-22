@@ -5,8 +5,10 @@ $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $destination = Join-Path $root 'assets\windows_runtime'
-$xrayVersion = 'v26.11.9'
-$xrayHash = '1262522266337B824F07BEB8E1375786B437683B3890105469088F8E17E0A69D'
+# Xray v26.11.9 plus the decoy hello (sockopt dialMode "Decoy222"), built from
+# Parsabrg/Xray-core: the v26.11.9 release zip with only xray.exe rebuilt.
+$xrayVersion = 'v26.11.9-nebula.3'
+$xrayHash = 'B8F1BE6E0B9807D93124846B9D011C40251452C0B1C4F670768D636670CEF740'
 $hysteriaHash = 'E7548E893A8AF8E50126595795641201433BA820907BA63E8FD931899B39B84A'
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
 $cottenVersion = 'v2026.11.04.181141-ac8e86e'
@@ -38,10 +40,10 @@ $cottenZip = Join-Path $env:TEMP 'nebula-cottendns-windows.zip'
 $aetherZip = Join-Path $env:TEMP 'nebula-aether-windows.zip'
 $stormZip = Join-Path $env:TEMP 'nebula-stormdns-windows.zip'
 try {
-    Get-VerifiedAsset "https://github.com/XTLS/Xray-core/releases/download/$xrayVersion/Xray-windows-64.zip" $temporary $xrayHash
+    Get-VerifiedAsset "https://github.com/Parsabrg/Xray-core/releases/download/$xrayVersion/Xray-windows-64.zip" $temporary $xrayHash
     Expand-Archive -LiteralPath $temporary -DestinationPath $destination -Force
     if (-not (Test-Path -LiteralPath (Join-Path $destination 'wintun.dll'))) {
-        throw 'The official Xray Windows archive did not contain wintun.dll.'
+        throw 'The Xray Windows archive did not contain wintun.dll.'
     }
     # Its routing data, cut to what the app names (26 MB of every country).
     python (Join-Path $root 'tool\trim_geodata.py') $destination
