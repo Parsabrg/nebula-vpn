@@ -29,6 +29,11 @@ abstract interface class TunnelController {
 
   Future<void> disconnect();
 
+  /// Whether the desktop kill switch still blocks after its tunnel ended by
+  /// itself: the elevated helper holds the block until [disconnect] or the
+  /// app is gone. False where there is no such helper.
+  Future<bool> stillBlocking();
+
   /// Counters for the running tunnel, or null when none is up or the
   /// platform cannot report them.
   Future<TunnelTraffic?> readTraffic();
@@ -104,6 +109,9 @@ class AndroidTunnelController implements TunnelController {
   Future<void> disconnect() => _channel.disconnect();
 
   @override
+  Future<bool> stillBlocking() async => false;
+
+  @override
   Future<TunnelTraffic?> readTraffic() => _channel.readTraffic();
 
   @override
@@ -169,6 +177,10 @@ class WindowsTunnelController implements TunnelController {
   Future<void> disconnect() => _tunnel.disconnect();
 
   @override
+  // wireguard.exe blocks by itself, and only while its tunnel is up.
+  Future<bool> stillBlocking() async => false;
+
+  @override
   // Reads the Nebula adapter's byte counters via netsh, which works for
   // every transport that creates the adapter (WireGuard, Xray, Hysteria).
   Future<TunnelTraffic?> readTraffic() => WindowsNetworkMonitor.readTraffic();
@@ -227,6 +239,9 @@ class UnsupportedTunnelController implements TunnelController {
 
   @override
   Future<void> disconnect() async {}
+
+  @override
+  Future<bool> stillBlocking() async => false;
 
   @override
   Future<TunnelTraffic?> readTraffic() async => null;

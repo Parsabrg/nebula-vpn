@@ -80,7 +80,15 @@ class FakeXrayTunnelController implements XrayTunnelController {
   @override
   Future<void> disconnect() async {
     disconnectCalls++;
+    blocking = false;
   }
+
+  /// The desktop kill switch's block outliving its tunnel; [disconnect]
+  /// lifts it, as the helper does.
+  bool blocking = false;
+
+  @override
+  Future<bool> stillBlocking() async => blocking;
 
   int attachCalls = 0;
 

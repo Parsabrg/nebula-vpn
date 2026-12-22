@@ -595,6 +595,18 @@ Future<void> startLinuxVpnHelper({
   throw StateError('Linux did not finish configuring the VPN routes.');
 }
 
+/// Whether the helper of [state], started with the kill switch, has finished
+/// setting up and not yet undone it: its block is then in place, whether or
+/// not the tunnel is.
+Future<bool> linuxHelperBlocking(Directory? state) async {
+  if (state == null) {
+    return false;
+  }
+  final String out = linuxSessionOutputs(state.path);
+  return await File('$out/routes-ready').exists() &&
+      !await File('$out/stopped').exists();
+}
+
 /// Asks the helper of [state] to undo everything, waits for it, and
 /// removes the folder.
 Future<void> stopLinuxVpnHelper(Directory state) async {

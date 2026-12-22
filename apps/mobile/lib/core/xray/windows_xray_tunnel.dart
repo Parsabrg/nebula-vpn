@@ -52,6 +52,9 @@ class WindowsXrayTunnelController implements XrayTunnelController {
   Future<void> disconnect() => _runtime.stop();
 
   @override
+  Future<bool> stillBlocking() => _runtime.stillBlocking();
+
+  @override
   Future<void> attach() => _runtime.attach();
 
   @override
@@ -84,6 +87,7 @@ class WindowsXrayRuntime {
 
   final String _runtimeDirectory;
   Directory? _stateDirectory;
+  bool _killSwitch = false;
   int? _xraySupervisorPid;
   int? _xrayPid;
   int? _hysteriaPid;
@@ -121,6 +125,7 @@ class WindowsXrayRuntime {
       'nebula-tun-',
     );
     _stateDirectory = state;
+    _killSwitch = killSwitch;
     try {
       final Map<String, dynamic> source =
           jsonDecode(encodedConfig) as Map<String, dynamic>;
@@ -297,6 +302,18 @@ class WindowsXrayRuntime {
         return;
       }
 
+      // The kill switch allows what this session dials outside the
+      // tunnel: over the DNS tunnel its resolvers (and DNS to them only),
+      // over WARP Cloudflare's gateway blocks, Aether picking one of them;
+      // otherwise the server. Off over WARP only where the far end is not
+      // known beforehand: leaving through Psiphon, or WARP over IPv6.
+      // It used to be off over WARP and the DNS tunnel altogether, with
+      // nothing on screen saying so.
+      _killSwitch =
+          killSwitch &&
+          (aether == null ||
+              (!aetherArgs.contains('--psiphon') &&
+                  _aetherIpVersion(aetherArgs) == 'v4'));
       _xraySupervisorPid = await _startElevatedSupervisor(
         engine: xray,
         arguments: <String>['run', '-c', configFile.path],
@@ -304,18 +321,7 @@ class WindowsXrayRuntime {
         upstreamIp: upstreamIp,
         dnsServers: dnsServers,
         isXray: true,
-        // The kill switch allows what this session dials outside the
-        // tunnel: over the DNS tunnel its resolvers (and DNS to them only),
-        // over WARP Cloudflare's gateway blocks, Aether picking one of them;
-        // otherwise the server. Off over WARP only where the far end is not
-        // known beforehand: leaving through Psiphon, or WARP over IPv6.
-        // It used to be off over WARP and the DNS tunnel altogether, with
-        // nothing on screen saying so.
-        killSwitch:
-            killSwitch &&
-            (aether == null ||
-                (!aetherArgs.contains('--psiphon') &&
-                    _aetherIpVersion(aetherArgs) == 'v4')),
+        killSwitch: _killSwitch,
         killSwitchAllows: dnsTunnel != null
             ? bypass
             : aether != null
@@ -745,10 +751,30 @@ class WindowsXrayRuntime {
     return false;
   }
 
+  /// Whether the kill switch's block is in place, the tunnel or not: the
+  /// supervisor has set the session up and not yet undone it.
+  Future<bool> stillBlocking() async {
+    final Directory? state = _stateDirectory;
+    if (!_killSwitch || state == null) {
+      return false;
+    }
+    final String out = windowsSessionOutputs(state.path);
+    return await File('$out\\routes-ready').exists() &&
+        !await File('$out\\stopped').exists();
+  }
+
   /// Whether every process this runtime started is still alive; null when
   /// it started none (nothing running, or a tunnel adopted from an earlier
   /// run whose processes this instance never learned).
   Future<bool?> engineRunning() async {
+    final Directory? state = _stateDirectory;
+    if (state != null &&
+        await File('${windowsSessionOutputs(state.path)}\\runtime.error')
+            .exists()) {
+      // The engine died. With the kill switch on its supervisor runs on to
+      // hold the block, and must not read as an engine still working.
+      return false;
+    }
     final List<int> pids = <int>[
       ?_xraySupervisorPid,
       ?_xrayPid,

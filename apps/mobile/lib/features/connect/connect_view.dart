@@ -45,6 +45,11 @@ enum ConnectView {
 /// longer verify is the failure mode worth avoiding, and it costs only a
 /// reload to get back.
 ConnectView connectViewOf(DevicesState state) {
+  // The kill switch is blocking, so the server list cannot load either:
+  // "Unreachable" would hide why, and the way out of it.
+  if (state.internetBlocked && !state.isSubmitting) {
+    return ConnectView.off;
+  }
   switch (state.loadStatus) {
     case DevicesLoadStatus.loading:
       return ConnectView.loading;

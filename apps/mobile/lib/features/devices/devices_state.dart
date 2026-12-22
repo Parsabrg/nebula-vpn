@@ -103,6 +103,7 @@ class DevicesState {
     this.pinging = false,
     this.localProxy,
     this.isSubmitting = false,
+    this.internetBlocked = false,
     this.actionErrorMessage,
   });
 
@@ -243,6 +244,10 @@ class DevicesState {
   final TunnelTraffic? trafficBaseline;
 
   final bool isSubmitting;
+
+  /// The desktop kill switch is blocking the internet: the tunnel ended by
+  /// itself and nobody has connected again or unblocked since.
+  final bool internetBlocked;
   final String? actionErrorMessage;
 
   bool get isConnected => peer != null || xrayClient != null;
@@ -255,6 +260,7 @@ class DevicesState {
     String? actionErrorMessage,
   }) => copyWith(
     isSubmitting: isSubmitting,
+    internetBlocked: false,
     peer: () => null,
     xrayClient: () => null,
     connectedServerCode: () => null,
@@ -282,6 +288,9 @@ class DevicesState {
     }
     if (stall != null && !tunnelEstablished) {
       return 'a stall with no tunnel';
+    }
+    if (internetBlocked && tunnelEstablished) {
+      return 'blocked with a tunnel up';
     }
     return null;
   }
@@ -324,6 +333,7 @@ class DevicesState {
     bool? pinging,
     LocalProxy? Function()? localProxy,
     bool? isSubmitting,
+    bool? internetBlocked,
     String? Function()? actionErrorMessage,
   }) {
     return DevicesState(
@@ -373,6 +383,7 @@ class DevicesState {
       pinging: pinging ?? this.pinging,
       localProxy: localProxy != null ? localProxy() : this.localProxy,
       isSubmitting: isSubmitting ?? this.isSubmitting,
+      internetBlocked: internetBlocked ?? this.internetBlocked,
       actionErrorMessage: actionErrorMessage != null
           ? actionErrorMessage()
           : this.actionErrorMessage,
