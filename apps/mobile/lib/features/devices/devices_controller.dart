@@ -960,7 +960,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   Future<String> _probeConfig(
     XrayClientResult credential,
     AdvancedSettings settings,
+    CdnDial cdnDial,
   );
+  Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result);
 }
 
 class DevicesController extends _DevicesCore

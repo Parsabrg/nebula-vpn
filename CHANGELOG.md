@@ -39,6 +39,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- The protocol test dials exactly as a connection does: a chosen clean IP and the other ways of
+  reaching a server through Cloudflare now count in the test too. Before, a protocol could fail
+  the test and still connect, or pass it and not connect.
 - Windows and Linux: with the kill switch on, the internet stays blocked when the VPN stops by
   itself, until you connect again or press "Unblock the internet". Before, the app lifted the
   block a few seconds after the VPN stopped, and traffic went out directly.

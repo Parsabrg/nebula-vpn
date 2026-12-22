@@ -1,5 +1,8 @@
 part of 'devices_controller.dart';
 
+/// What answered a test, and how it was dialled, for the download after it.
+typedef _Answered = ({XrayClientResult client, CdnDial dial});
+
 /// The protocol test: latency for every protocol, then download speed.
 mixin _SpeedTests on _DevicesCore {
   /// The server refused this account a credential (allowance used up,
@@ -95,8 +98,8 @@ mixin _SpeedTests on _DevicesCore {
 
     final List<Future<void>> measuring = <Future<void>>[];
     final List<AvailableProfile> wireguard = <AvailableProfile>[];
-    final Map<AvailableProfile, XrayClientResult> answered =
-        <AvailableProfile, XrayClientResult>{};
+    final Map<AvailableProfile, _Answered> answered =
+        <AvailableProfile, _Answered>{};
     // A few at a time: a subscription's group can hold a hundred links, and
     // each test starts an engine of its own on the phone. Advanced settings'
     // "Tests at once", eight unless changed: each test downloads 128 KB, and
@@ -199,10 +202,15 @@ mixin _SpeedTests on _DevicesCore {
         settings = ref.read(advancedSettingsControllerProvider);
         for (final MapEntry<AvailableProfile, XrayClientResult> entry
             in spoofed.entries) {
-          final ProtocolDelay delay = await _measureXray(entry.value, settings);
+          final CdnDial dial = (await _cdnDialsFor(entry.value)).first;
+          final ProtocolDelay delay = await _measureXray(
+            entry.value,
+            settings,
+            dial,
+          );
           record(entry.key, delay);
           if (delay.outcome == DelayOutcome.measured) {
-            answered[entry.key] = entry.value;
+            answered[entry.key] = (client: entry.value, dial: dial);
           }
         }
       }
@@ -216,7 +224,7 @@ mixin _SpeedTests on _DevicesCore {
     // Then the download, one protocol at a time so they do not share the
     // line, as v2rayN's latency-and-speed test: a throttled route answers
     // the delay test and stalls a transfer.
-    for (final MapEntry<AvailableProfile, XrayClientResult> entry
+    for (final MapEntry<AvailableProfile, _Answered> entry
         in answered.entries) {
       if (!ref.mounted) {
         return;
@@ -224,7 +232,7 @@ mixin _SpeedTests on _DevicesCore {
       final double? megabits;
       try {
         megabits = await _xrayTunnel.measureDownload(
-          await _probeConfig(entry.value, settings),
+          await _probeConfig(entry.value.client, settings, entry.value.dial),
           url: _speedProbeUrl,
         );
       } catch (_) {
@@ -251,28 +259,49 @@ mixin _SpeedTests on _DevicesCore {
     XrayClientResult credential,
     AdvancedSettings settings,
     void Function(AvailableProfile, ProtocolDelay) record,
-    Map<AvailableProfile, XrayClientResult> answered,
+    Map<AvailableProfile, _Answered> answered,
   ) async {
     XrayClientResult used = credential;
-    ProtocolDelay delay = await _measureXray(credential, settings);
+    List<CdnDial> dials = await _cdnDialsFor(credential);
+    CdnDial dial = dials.first;
+    ProtocolDelay delay = await _measureXray(credential, settings, dial);
     // Not for a link of the device's own: asked again it is the same link.
-    if (delay.outcome == DelayOutcome.failed && !isOwnLinkCode(tested.code)) {
+    final bool ownLink = isOwnLinkCode(tested.code);
+    if (delay.outcome == DelayOutcome.failed &&
+        (!ownLink || dials.length > 1)) {
       // Once more, as the server gives the credential now. A saved one
       // can name an address the server has since given up: after its
       // IPv4 was swapped, Hysteria2 -- dialled by address --
       // tested -1 while connecting, which asks afresh, worked. And UDP
       // comes and goes on Iranian networks: Hysteria2 and WireGuard
       // tested -1 and a minute later measured, while TCP never failed.
-      final XrayClientResult? fresh = await _freshTestCredential(
-        deviceId: deviceId,
-        serverCode: tested.code,
-        profileCode: profile.code,
+      if (!ownLink) {
+        used =
+            await _freshTestCredential(
+              deviceId: deviceId,
+              serverCode: tested.code,
+              profileCode: profile.code,
+            ) ??
+            credential;
+        dials = await _cdnDialsFor(used);
+      }
+      // Through Cloudflare a connect goes on to the other dials, so the
+      // route failed only if none answers. At once, not in turn: each
+      // blocked one costs its full timeout, and Automatic waits for this.
+      final List<ProtocolDelay> delays = await Future.wait(
+        <Future<ProtocolDelay>>[
+          for (final CdnDial d in dials) _measureXray(used, settings, d),
+        ],
       );
-      used = fresh ?? credential;
-      delay = await _measureXray(used, settings);
+      final int first = delays.indexWhere(
+        (ProtocolDelay d) => d.outcome == DelayOutcome.measured,
+      );
+      // The one a connect would come to first, not the quickest.
+      dial = dials[first < 0 ? 0 : first];
+      delay = delays[first < 0 ? 0 : first];
     }
     if (delay.outcome == DelayOutcome.measured) {
-      answered[profile] = used;
+      answered[profile] = (client: used, dial: dial);
     }
     record(profile, delay);
   }
@@ -364,12 +393,14 @@ mixin _SpeedTests on _DevicesCore {
     XrayClientResult credential,
     AdvancedSettings settings,
   ) async {
+    final CdnDial dial = (await _cdnDialsFor(credential)).first;
     for (final String site in decoySiteCandidates.where(
       (String s) => s != settings.decoySni.site,
     )) {
       final ProtocolDelay delay = await _measureXray(
         credential,
         settings.copyWith(decoySni: settings.decoySni.copyWith(site: site)),
+        dial,
       );
       if (delay.outcome == DelayOutcome.measured) {
         return site;
@@ -384,9 +415,10 @@ mixin _SpeedTests on _DevicesCore {
   Future<ProtocolDelay> _measureXray(
     XrayClientResult credential,
     AdvancedSettings settings,
+    CdnDial dial,
   ) async {
     try {
-      return await _measure(await _probeConfig(credential, settings));
+      return await _measure(await _probeConfig(credential, settings, dial));
     } catch (_) {
       return const ProtocolDelay.failed();
     }

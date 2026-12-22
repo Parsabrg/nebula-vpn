@@ -34,6 +34,7 @@ import 'package:nebula_mobile/core/warp/warp_xray.dart';
 import 'package:nebula_mobile/core/wireguard/tunnel_controller.dart';
 import 'package:nebula_mobile/core/xray/cdn_dial_store.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
+import 'package:nebula_mobile/core/xray/xray_config.dart';
 import 'package:nebula_mobile/core/xray/xray_tunnel_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_state.dart';
@@ -569,6 +570,66 @@ void main() {
             80,
           );
         }
+      },
+    );
+
+    test(
+      'a Cloudflare route is failed only if no dial of a connect answers',
+      () async {
+        final harness = _harness();
+        addTearDown(harness.container.dispose);
+        final DevicesController notifier = await selectMixed(harness);
+        harness.repository.requestXrayClientResultFor = (String profile) =>
+            profile == 'vless-ws-tls'
+            ? const XrayClientResult(
+                clientId: 'c',
+                uuid: '6f1c2a7e-3b9d-4c55-9a0e-2d1f00e2e2e2',
+                serverAddress: 'cdn.example.org',
+                port: 443,
+                sni: 'cdn.example.org',
+                transport: 'websocket',
+                transportSecurity: 'tls',
+                adBlock: false,
+                path: '/ws',
+                echConfigList: kCloudflareEch,
+              )
+            : _hysteriaClientResult();
+        ProtocolDelay? delay() => harness.container
+            .read(devicesControllerProvider)
+            .protocolDelays['vless-ws-tls'];
+        bool cloudflare(String c) => c.contains('cdn.example.org');
+        bool ff(String c) => c.contains(kSemiPythonCipherSuites);
+
+        // ECH is stopped here; only the split hello gets through.
+        harness.xrayTunnel.delayFor = (String c) =>
+            cloudflare(c) && !ff(c) ? -1 : 90;
+        harness.xrayTunnel.downloadFor = (String _) => 12;
+        await notifier.pingProtocols(_deviceId);
+
+        expect(delay()?.milliseconds, 90);
+        expect(delay()?.megabits, 12);
+        // The download goes by the dial that answered.
+        expect(
+          harness.xrayTunnel.downloadConfigs.where(cloudflare).every(ff),
+          isTrue,
+        );
+        expect(
+          harness.xrayTunnel.downloadConfigs.where(cloudflare),
+          isNotEmpty,
+        );
+
+        harness.xrayTunnel.delayFor = (String c) => cloudflare(c) ? -1 : 90;
+        await notifier.pingProtocols(_deviceId, measureSpeed: false);
+        expect(delay()?.outcome, DelayOutcome.failed);
+
+        // The first dial answers: no other is tried.
+        harness.xrayTunnel.measuredConfigs.clear();
+        harness.xrayTunnel.delayFor = (String _) => 90;
+        await notifier.pingProtocols(_deviceId, measureSpeed: false);
+        expect(
+          harness.xrayTunnel.measuredConfigs.where(cloudflare),
+          hasLength(1),
+        );
       },
     );
 
