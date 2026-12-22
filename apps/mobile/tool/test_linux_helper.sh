@@ -1,0 +1,130 @@
+#!/bin/bash
+# Runs the Linux root helper (linux_vpn_supervisor.dart) for real, in a
+# network namespace of its own so this machine's routes are never touched,
+# with a stand-in engine that holds the TUN as xray does. Checks that:
+#   - a helper killed outright, with no chance to clean up, leaves nothing;
+#   - with the kill switch on, its block stays until the app asks;
+#   - the next session starts over what is left when even that is killed;
+#   - a session refuses to start while another helper still runs;
+#   - a stop undoes everything.
+# Needs root, python3, iproute2, nftables and /dev/net/tun.
+#   sudo bash tool/test_linux_helper.sh     (from apps/mobile)
+set -u
+[ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
+command -v nft > /dev/null || { echo "needs nftables"; exit 1; }
+cd "$(dirname "$0")/.." || exit 1
+NS=nebula-helper-test
+W=$(mktemp -d)
+OWNER=""
+# Where resolv.conf is a link or a plain file (not systemd-resolved's stub),
+# the helper rewrites the real one, namespace or not: it is put back at the end.
+resolv_link=$(readlink /etc/resolv.conf)
+cp /etc/resolv.conf "$W/resolv.conf"
+fail() { echo "FAIL: $*"; exit 1; }
+finish() {
+  ip netns pids "$NS" 2>/dev/null | xargs -r kill -9 2>/dev/null
+  ip netns del "$NS" 2>/dev/null
+  if [ -n "$resolv_link" ]; then ln -sfn "$resolv_link" /etc/resolv.conf; else cat "$W/resolv.conf" > /etc/resolv.conf; fi
+  rm -rf "/etc/netns/$NS" "$W" /run/nebula-vpn-out/nebula-tun-a /run/nebula-vpn-out/nebula-tun-b
+  [ -n "$OWNER" ] && kill "$OWNER" 2>/dev/null
+}
+trap finish EXIT
+
+python3 - lib/core/xray/linux_vpn_supervisor.dart "$W/helper.sh" <<'PY' || fail "no helper script in the Dart source"
+import re, sys
+source = open(sys.argv[1], encoding='utf-8').read()
+script = re.search(r"const String linuxVpnSupervisorScript = r'''(.*?)''';", source, re.S).group(1)
+open(sys.argv[2], 'w', encoding='utf-8').write(script.replace('\r', ''))  # a Windows checkout's CRs
+PY
+mkdir "$W/engine"
+cat > "$W/engine/xray" <<'PY'
+#!/usr/bin/env python3
+import fcntl, os, struct, time
+tun = os.open('/dev/net/tun', os.O_RDWR)
+fcntl.ioctl(tun, 0x400454ca, struct.pack('16sH', b'nebula', 0x0001 | 0x1000))  # TUNSETIFF, IFF_TUN | IFF_NO_PI
+time.sleep(600)
+PY
+chmod 755 "$W/engine/xray"
+
+ip netns add "$NS" || fail "could not add a network namespace"
+ip netns exec "$NS" ip link set lo up
+# What the helper writes to /etc/resolv.conf lands here, not in this machine's.
+mkdir -p "/etc/netns/$NS"
+echo "nameserver 192.0.2.53" > "/etc/netns/$NS/resolv.conf"
+sleep 600 &
+OWNER=$!
+START=$(awk '{print $22}' "/proc/$OWNER/stat")
+in_ns() { ip netns exec "$NS" "$@"; }
+rules() { in_ns ip rule | grep -cE '^900[01]:'; }
+# What a session leaves in the namespace, empty when nothing is.
+left() {
+  in_ns ip link show nebula > /dev/null 2>&1 && echo -n "interface "
+  [ "$(rules)" = 0 ] || echo -n "rules "
+  in_ns nft list tables | grep -o 'nebula_[a-z]*' | tr '\n' ' '
+}
+until_stopped() {
+  for _ in $(seq 1 40); do [ -e "/run/nebula-vpn-out/nebula-tun-$1/stopped" ] && return 0; sleep 0.25; done
+  fail "session $1 did not stop"
+}
+
+# Starts a session named $1 in the background, with the kill switch when $2
+# is 1; its helper's pid goes to $W/$1.pid.
+launch() {
+  local state="$W/nebula-tun-$1"
+  rm -rf "$state/stop" "$W/$1.pid" "/run/nebula-vpn-out/nebula-tun-$1"
+  [ -d "$state" ] || mkdir -m 700 "$state"
+  echo '{"log": {"loglevel": "warning"}}' > "$state/xray.json"
+  in_ns env PKEXEC_UID=0 bash -c 'echo $$ > "$1"; shift; exec /bin/bash "$@"' _ \
+    "$W/$1.pid" "$W/helper.sh" "$W/engine/xray" "$state/xray.json" "$state" "$OWNER" "$START" 192.0.2.53 "${2:-0}" \
+    > "$W/$1.log" 2>&1 &
+}
+# Waits for session $1's routes, or fails with what the helper said.
+ready() {
+  local out=/run/nebula-vpn-out/nebula-tun-$1
+  for _ in $(seq 1 80); do
+    [ -e "$out/routes-ready" ] && return 0
+    [ -e "$out/startup.error" ] && fail "session $1 did not start: $(cat "$out/startup.error")"
+    sleep 0.25
+  done
+  fail "session $1 did not start: $(tail -3 "$W/$1.log")"
+}
+
+launch a; ready a
+kill -9 "$(cat "$W/a.pid")"
+until_stopped a
+[ -z "$(left)" ] || fail "a killed helper left: $(left)"
+echo "ok: a helper killed outright leaves nothing"
+
+launch a 1; ready a
+kill -9 "$(cat "$W/a.pid")"
+sleep 3
+in_ns nft list tables | grep -q nebula_killswitch || fail "the kill switch opened when the helper was killed"
+touch "$W/nebula-tun-a/stop"
+until_stopped a
+[ -z "$(left)" ] || fail "a stop after the helper was killed left: $(left)"
+echo "ok: the kill switch holds until the app asks"
+
+# The helper and the copy that finishes for it, both at once.
+launch a; ready a
+engine=$(cat /run/nebula-vpn-out/nebula-tun-a/xray.pid)
+pkill -9 -f "$W/helper.sh"
+sleep 1
+kill -0 "$engine" 2> /dev/null && fail "the engine outlived its helper"
+[ -n "$(left)" ] || fail "nothing was left to start over: this check proves nothing"
+launch b; ready b
+[ "$(rules)" = 2 ] || fail "one rule each at 9000 and 9001 expected, found $(rules)"
+echo "ok: the next session starts over what is left"
+
+# Another while b runs: it must neither start nor touch b's routes.
+launch a
+for _ in $(seq 1 100); do [ -e /run/nebula-vpn-out/nebula-tun-a/startup.error ] && break; sleep 0.25; done
+grep -q "still closing" /run/nebula-vpn-out/nebula-tun-a/startup.error 2> /dev/null \
+  || fail "a session started while another helper ran"
+[ "$(rules)" = 2 ] && in_ns ip link show nebula > /dev/null 2>&1 \
+  || fail "a refused session changed the running one's routes"
+echo "ok: a session refuses to start while another helper runs"
+
+touch "$W/nebula-tun-b/stop"
+until_stopped b
+[ -z "$(left)" ] || fail "a stop left: $(left)"
+echo "ok: a stop undoes everything"

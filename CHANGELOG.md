@@ -271,6 +271,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the peer back; sign-out, an admin, or the account running out removes it.
 - A protocol that did not answer its test reads "no answer" in the server list, instead of
   "-1 ms".
+- Linux: when the VPN's root helper is ended outright, the tunnel is undone at once, and the
+  kill switch's block stays until the app disconnects or closes. Before, the engine kept
+  running with the tunnel's routes in place: the computer lost its connection, a restarted app
+  showed "Protected", and connecting again failed.
 
 ### Admin panel
 - The Servers page loads again: since the DNS tunnel gained StormDNS and Soar, it showed "Server health could not be loaded" whenever a server existed.
