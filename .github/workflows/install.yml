@@ -55,7 +55,16 @@ jobs:
     steps:
       # actions/checkout v7.0.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
       - run: git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
+      # Past the newest release there is nothing to install, also for a clone
+      # without history: the daily update would show failed until the next one.
+      - name: --update from a shallow clone of newer code
+        run: |
+          git clone -q --depth 1 "file://$PWD" "$RUNNER_TEMP/shallow"
+          sudo bash "$RUNNER_TEMP/shallow/install.sh" --update | tee "$RUNNER_TEMP/update.log"
+          grep -q '^Already' "$RUNNER_TEMP/update.log"
 
   fresh-and-rerun:
     runs-on: ubuntu-24.04
