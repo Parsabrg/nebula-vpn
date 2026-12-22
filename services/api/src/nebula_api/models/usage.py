@@ -36,14 +36,14 @@ class CredentialUsage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ),
     )
 
-    # "wireguard", "xray" or "hysteria2" -- the serving process, not the
-    # protocol profile, since one profile can be served by either engine.
     # The server the readings are from, by the address its agent is asked at.
     # A device keeps one WireGuard key on every server, and one server's
     # counter must not be compared with another's last reading. Null: from
     # before this was kept; the first server to report it takes the row over.
     agent_host: Mapped[str | None] = mapped_column(String(253))
 
+    # "wireguard", "xray" or "hysteria2" -- the serving process, not the
+    # protocol profile, since one profile can be served by either engine.
     protocol: Mapped[str] = mapped_column(String(32), nullable=False)
 
     # The WireGuard public key, or the client UUID. Wide enough for a base64
