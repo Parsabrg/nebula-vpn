@@ -39,6 +39,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Android: with "Reconnect after restart" on, the app no longer crashes when the phone starts and
+  Android refuses to say which VPN is up. The list of apps for split tunnelling loads without
+  holding up the screen.
 - Windows and Linux: with the kill switch on, the internet stays blocked when the VPN stops by
   itself, until you connect again or press "Unblock the internet". Before, the app lifted the
   block a few seconds after the VPN stopped, and traffic went out directly.
