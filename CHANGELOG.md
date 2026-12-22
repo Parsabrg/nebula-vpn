@@ -29,6 +29,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
+- An account request nobody decided within its 7 days leaves the panel's list, and the person can ask
+  again. Before, it stayed there with an Approve button that was refused, and a new request from the
+  same address was dropped without a word.
 - Adding a server: a join key is refused when the name it gives belongs to another server, in capitals
   or not. Before, only the exact spelling was refused, and the key's holder could get a certificate
   for that server's name. A second key made for the same new server is refused too, instead of
