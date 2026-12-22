@@ -5,7 +5,8 @@ import 'dart:io';
 ///
 /// What it writes goes to [windowsSessionOutputs], a folder only
 /// administrators can change; it reads the app's stop request from the
-/// session's own folder.
+/// session's own folder. With `CleanUp` it only undoes what a session whose
+/// supervisor was ended outright left behind.
 const String windowsVpnSupervisorScript = r'''
 param(
   [string]$Engine,
@@ -18,7 +19,8 @@ param(
   [string]$KillSwitch = 'false',
   [string]$BlockedJson = '[]',
   [string]$BypassJson = '[]',
-  [string]$BlockedDnsJson = '[]'
+  [string]$BlockedDnsJson = '[]',
+  [string]$CleanUp = 'false'
 )
 $ErrorActionPreference = 'Stop'
 $stage = 'validating the VPN configuration'
@@ -79,6 +81,34 @@ function Test-TunnelRoutes([string[]]$Addresses, [int]$InterfaceIndex) {
   return $true
 }
 
+# A supervisor ended outright (Task Manager, an antivirus) runs no cleanup:
+# its engine keeps the adapter and the routes, and the DNS rule and the kill
+# switch stay. Before the engine starts: a kill switch left on would keep it
+# from its server.
+function Remove-Leftovers {
+  foreach ($old in Get-ChildItem -LiteralPath $runRoot -Directory -ErrorAction SilentlyContinue) {
+    if (Test-Path -LiteralPath (Join-Path $old.FullName 'stopped')) { continue }
+    $ids = foreach ($name in @('supervisor.pid', 'xray.pid')) {
+      [int](Get-Content -LiteralPath (Join-Path $old.FullName $name) -ErrorAction SilentlyContinue)
+    }
+    # The ids may be another program's by now: only our own names count.
+    if ((Get-Process -Id $ids[0] -ErrorAction SilentlyContinue).ProcessName -eq 'powershell') { continue }
+    $orphan = Get-Process -Id $ids[1] -ErrorAction SilentlyContinue
+    if ($null -ne $orphan -and @('xray', 'hysteria') -contains $orphan.ProcessName) {
+      Stop-Process -Id $orphan.Id -Force -ErrorAction SilentlyContinue
+      $orphan.WaitForExit(5000) | Out-Null
+    }
+    foreach ($prefix in @(Get-Content -LiteralPath (Join-Path $old.FullName 'host-routes') -ErrorAction SilentlyContinue)) {
+      Remove-NetRoute -DestinationPrefix $prefix -PolicyStore ActiveStore -Confirm:$false -ErrorAction SilentlyContinue
+    }
+    New-Item -ItemType File -Path (Join-Path $old.FullName 'stopped') -Force | Out-Null
+  }
+  Get-DnsClientNrptRule -ErrorAction SilentlyContinue |
+    Where-Object { $_.Comment -like 'Nebula VPN session *' } |
+    ForEach-Object { Remove-DnsClientNrptRule -Name $_.Name -Force -ErrorAction SilentlyContinue }
+  Get-NetFirewallRule -Group $fwGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+}
+
 try {
   # What runs as administrator writes only to a folder administrators own,
   # never the person's temp folder: there a link planted under a known name
@@ -97,12 +127,19 @@ try {
     & icacls.exe $dir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'unsafe folder' }
   }
+  Remove-Leftovers
+  if ($CleanUp -eq 'true') {
+    Unregister-ScheduledTask -TaskName $bootTask -Confirm:$false -ErrorAction SilentlyContinue
+    $exitCode = 0
+    return
+  }
   Get-ChildItem -LiteralPath $runRoot -Directory -ErrorAction SilentlyContinue |
     Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-1) } |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
   $Out = Join-Path $runRoot $session
   if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
   New-Item -ItemType Directory -Path $Out | Out-Null
+  Set-Content -LiteralPath (Join-Path $Out 'supervisor.pid') -Value $PID -NoNewline
 
   # Empty over Cloudflare WARP: no server is dialled directly, so none is
   # routed around the tunnel.
@@ -149,6 +186,7 @@ try {
   if ($UpstreamIp -ne '' -and $null -eq $existingRoute) {
     $ownedRoute = New-NetRoute -DestinationPrefix $prefix -PolicyStore ActiveStore `
       -InterfaceIndex $physicalRoute.InterfaceIndex -NextHop $physicalRoute.NextHop -RouteMetric 1 -ErrorAction SilentlyContinue
+    if ($null -ne $ownedRoute) { Add-Content -LiteralPath (Join-Path $Out 'host-routes') -Value $prefix }
   }
 
   # The DNS tunnel's resolvers: its engine runs outside the VPN and sends
@@ -168,7 +206,10 @@ try {
     if ($null -eq $there) {
       $made = New-NetRoute -DestinationPrefix "$address/32" -PolicyStore ActiveStore `
         -InterfaceIndex $physicalRoute.InterfaceIndex -NextHop $physicalRoute.NextHop -RouteMetric 1 -ErrorAction SilentlyContinue
-      if ($null -ne $made) { $bypassRoutes += $made }
+      if ($null -ne $made) {
+        $bypassRoutes += $made
+        Add-Content -LiteralPath (Join-Path $Out 'host-routes') -Value "$address/32"
+      }
     }
   }
 
@@ -227,16 +268,6 @@ try {
   $stage = 'configuring DNS through the VPN'
   Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ServerAddresses $resolvers -ErrorAction SilentlyContinue
   $dnsConfigured = $true
-  # One session runs at a time, so a rule of ours still here is a session
-  # that ended without its cleanup (a crash, a power cut). Left, it kept
-  # sending every lookup to the tunnel's resolver with the VPN off, and the
-  # check below then added no rule of this session's own.
-  Get-DnsClientNrptRule -ErrorAction SilentlyContinue |
-    Where-Object { $_.Comment -like 'Nebula VPN session *' } |
-    ForEach-Object { Remove-DnsClientNrptRule -Name $_.Name -Force -ErrorAction SilentlyContinue }
-  # The same for a kill switch left by such a session: removed only when the
-  # kill switch was on again, so with it off now every address stayed blocked.
-  Get-NetFirewallRule -Group $fwGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
   if (-not (Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { @($_.Namespace) -contains '.' })) {
     $rule = Add-DnsClientNrptRule -Namespace '.' -NameServers $resolvers `
       -Comment ('Nebula VPN session ' + [IO.Path]::GetFileName($State)) -PassThru -ErrorAction SilentlyContinue
@@ -276,7 +307,6 @@ try {
     }
     $physical = @(Get-NetAdapter | Where-Object { $_.Name -ne 'Nebula' } | Select-Object -ExpandProperty Name)
     if ($physical.Count -eq 0) { throw 'no network adapter' }
-    Get-NetFirewallRule -Group $fwGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
     $blocking = $true
     New-NetFirewallRule -DisplayName $fwGroup -Group $fwGroup -Direction Outbound -Action Block `
       -InterfaceAlias $physical -RemoteAddress $blocked -Profile Any | Out-Null
@@ -319,6 +349,9 @@ try {
     # With the kill switch the block outlives the tunnel: until the app
     # reconnects (stopping this session first) or disconnects, or is gone.
     if ($blocking) {
+      # On every adapter now, one plugged in since included: the tunnel's
+      # own, which the rules had to spare, is gone.
+      Get-NetFirewallRule -Group $fwGroup | Set-NetFirewallRule -InterfaceAlias Any -ErrorAction SilentlyContinue
       while (-not (Test-Path -LiteralPath (Join-Path $State 'stop')) -and (Test-OwnerAlive)) {
         Start-Sleep -Milliseconds 250
       }
