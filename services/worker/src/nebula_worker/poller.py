@@ -218,8 +218,8 @@ async def deliver_one(
             body=rendered.body,
             html=rendered.html,
         )
-    except EmailSendError:
-        _LOGGER.warning("Email delivery attempt failed", extra={"delivery_id": str(delivery.id)})
+    except EmailSendError as error:
+        _LOGGER.warning("Email delivery %s was not sent: %s", delivery.id, error)
         await _finalize(
             engine,
             delivery,
