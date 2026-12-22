@@ -44,6 +44,11 @@ jobs:
         run: |
           flutter pub cache add flutter_v2ray_client --version 3.4.1
           python third_party_src/vendor_plugin.py
+      # Skipped by the Linux job's `flutter test`: it needs a real registry.
+      - name: The Windows proxy setting is put back
+        working-directory: apps/mobile
+        shell: pwsh
+        run: flutter test test/core/xray/windows_system_proxy_test.dart
       - name: Build the portable x64 bundle
         working-directory: apps/mobile
         shell: pwsh

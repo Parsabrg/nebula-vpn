@@ -23,6 +23,7 @@ import 'core/storage/storage_providers.dart';
 import 'core/tunnel/windows_temp_sweep.dart';
 import 'core/window/desktop_tray_manager.dart';
 import 'core/window/login_item.dart';
+import 'core/xray/windows_system_proxy.dart';
 import 'l10n/app_localizations.dart';
 import 'src/nebula_app.dart';
 
@@ -85,6 +86,9 @@ Future<void> main(List<String> arguments) async {
         onShowWindow: () => _showWindow(window),
         onExit: () async {
           await stopStaleProbes();
+          // Proxy mode's engine ends with the app; Windows must not be left
+          // sending everything to it.
+          await WindowsSystemProxy.disable();
           await _trayManager?.dispose();
           _exiting = true;
           window.close();
@@ -93,6 +97,9 @@ Future<void> main(List<String> arguments) async {
       await _trayManager!.init();
     }
   }
+  // Left by a crash in proxy mode: no engine outlives the app. Awaited, so it
+  // cannot undo a connection made at launch.
+  await WindowsSystemProxy.disable();
   if (Platform.isWindows || Platform.isLinux) {
     // Not awaited: nothing on screen waits for it.
     unawaited(sweepStaleTunnelFolders());

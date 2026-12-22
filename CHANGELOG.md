@@ -33,6 +33,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Windows: Nebula no longer turns off a proxy you set in Windows yourself. Before, every connect
+  and disconnect switched it off, and proxy mode replaced it for good. Proxy mode now puts your
+  setting back when it ends, on Exit, and at the next start after a crash.
+- Windows and Linux: when the DNS tunnel's engine stops, the app notices within seconds and
+  reconnects, instead of waiting for the next traffic check.
 - Windows: the kill switch works on PCs with a network adapter that has no IP address of its own,
   such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
   there, and the app connected without them and without saying so. Rules Windows refuses for any
