@@ -26,9 +26,6 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
-- A relay whose own name lookup fails still checks in when the control plane is on port 8444. Before,
-  the fallback only worked on 443, and the relay showed as under maintenance. The relay's token no
-  longer appears in the server's process list.
 - Adding a server: a join key is refused when the name it gives belongs to another server, in capitals
   or not. Before, only the exact spelling was refused, and the key's holder could get a certificate
   for that server's name. A second key made for the same new server is refused too, instead of
@@ -52,6 +49,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   Audit entries and traffic totals stay.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
+- A relay whose own name lookup fails still checks in when the control plane is on port 8444. Before,
+  the fallback only worked on 443, and the relay showed as under maintenance. The relay's token no
+  longer appears in the server's process list.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
