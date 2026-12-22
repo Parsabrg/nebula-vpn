@@ -10,6 +10,19 @@ from nebula_worker.adapters.base import EmailSendError
 from nebula_worker.settings import Settings
 
 
+def _reason(error: Exception) -> str:
+    """What the mail server said, without the recipient's address."""
+
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        codes = sorted({code for code, _said in error.recipients.values()})
+        return f"the server refused the recipient ({', '.join(map(str, codes))})"
+    if isinstance(error, smtplib.SMTPResponseException):
+        said = error.smtp_error
+        words = said.decode("utf-8", "replace") if isinstance(said, bytes) else str(said)
+        return f"{error.smtp_code} {' '.join(words.split())[:300]}"
+    return str(error) or type(error).__name__
+
+
 class SmtpAdapter:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -18,7 +31,7 @@ class SmtpAdapter:
         try:
             return await asyncio.to_thread(self._send_sync, to, subject, body, html)
         except (OSError, smtplib.SMTPException) as error:
-            raise EmailSendError("SMTP delivery failed") from error
+            raise EmailSendError(f"SMTP delivery failed: {_reason(error)}") from error
 
     def _send_sync(self, to: str, subject: str, body: str, html: str | None = None) -> str:
         message = EmailMessage()

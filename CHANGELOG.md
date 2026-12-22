@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- A device that is signed out loses its VPN access with it. Changing or resetting the password, or
+  ending a session from the panel, used to leave the device's VPN keys working. The device the
+  password is changed on stays connected; the others need to sign in again.
 - A command that hangs on a server (a slow restart of Xray, Hysteria2 or WireGuard) is handled like
   one that fails: the previous settings are put back and the control plane is told. Before, the
   half-applied change stayed. One slow reading also no longer ends the watch that disconnects
@@ -35,6 +38,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   The admin panel shows the reason a protocol change failed; it always pointed to the log.
 - Renewing the certificate of another site on the same server no longer disconnects everyone.
 - For a domain such as `example.co.uk`, the installer suggests names under it, not under `co.uk`.
+- An account request nobody decided within its 7 days leaves the panel's list, and the person can ask
+  again. Before, it stayed there with an Approve button that was refused, and a new request from the
+  same address was dropped without a word.
 - Adding a server: a join key is refused when the name it gives belongs to another server, in capitals
   or not. Before, only the exact spelling was refused, and the key's holder could get a certificate
   for that server's name. A second key made for the same new server is refused too, instead of
@@ -42,6 +48,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The main server's port 8444 answers only the panel's and the API's names. Any other name, or
   none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
   sign-in page and a certificate listing the server's names.
+- Admin panel: the Security page says when the last backup was made, not that it was uploaded; a
+  backup can be kept on the server only.
 - Access that was taken away always reaches the server. Signing out while a connection was being set
   up could leave its key working, and with more than 500 keys in use a removal could wait for good
   behind them.
@@ -58,6 +66,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   Audit entries and traffic totals stay.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
+- When an email cannot be sent, the worker's log and the installer's test email say why: a sender
+  domain that is not verified, a wrong key or password, a refused recipient. The test email is sent
+  with the settings saved in the panel, when there are any.
+- The activation email shows when its code expires the way the reset email does
+  ("2026-10-13 12:00 UTC"), not as a machine-readable time.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS

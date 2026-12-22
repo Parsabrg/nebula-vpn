@@ -14,6 +14,7 @@ from nebula_api import deployment_settings
 from nebula_api.accounts.email_outbox import (
     EmailOutboxRedisClient,
     EmailOutboxUnavailable,
+    email_time,
     stage_email_payload,
 )
 from nebula_api.auth.audit import add_audit_event
@@ -137,6 +138,17 @@ class AccountRequestService:
                 await session.commit()
                 return
             normalized_username = normalize_username(username) if username is not None else None
+            # One nobody decided in time cannot be approved any more, and while
+            # it stayed pending, a new request for the address was dropped.
+            await session.execute(
+                update(AccountRequest)
+                .where(
+                    AccountRequest.email_normalized == normalized_email,
+                    AccountRequest.state == RequestState.PENDING,
+                    AccountRequest.expires_at <= now,
+                )
+                .values(state=RequestState.EXPIRED)
+            )
             account_request_id = uuid4()
             session.add(
                 AccountRequest(
@@ -229,7 +241,10 @@ class AccountRequestService:
             rows = (
                 await session.scalars(
                     select(AccountRequest)
-                    .where(AccountRequest.state == RequestState.PENDING)
+                    .where(
+                        AccountRequest.state == RequestState.PENDING,
+                        AccountRequest.expires_at > self._now(),
+                    )
                     .order_by(AccountRequest.created_at)
                 )
             ).all()
@@ -406,7 +421,7 @@ class AccountRequestService:
             payload={
                 "template_code": "user_activation",
                 "token": raw_token,
-                "expires_at": activation_expires_at.isoformat(),
+                "expires_at": email_time(activation_expires_at),
                 # Both sign-in identifiers, so the activation email can tell
                 # the recipient which account this is and what to sign in as.
                 # A username is optional on a request, so this can be empty --
@@ -551,7 +566,7 @@ class AccountRequestService:
             payload={
                 "template_code": "user_activation",
                 "token": raw_token,
-                "expires_at": expires_at.isoformat(),
+                "expires_at": email_time(expires_at),
                 "username": username or "",
                 "email": recipient,
             },

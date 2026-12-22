@@ -127,8 +127,18 @@ def test_a_healthy_deployment_reads_ok(tmp_path: Path, monkeypatch: Any) -> None
 
     for key in ("database", "schema", "redis", "worker", "usage", "backup", "tls", "keys"):
         assert checks[key].status == "ok", checks[key]
+    # A backup kept only on this server is recorded the same way.
+    assert checks["backup"].detail == "Made 5 h ago"
     assert checks["agent_certificate"].status == "ok"
     assert checks["reconciliation"].detail == "Clean"
+
+
+def test_mail_due_in_a_moment_is_not_a_negative_age(tmp_path: Path, monkeypatch: Any) -> None:
+    answers = {**HEALTHY, "email_deliveries": (1, NOW + timedelta(seconds=30))}
+
+    assert _checks(Scripted(tmp_path, answers), monkeypatch)["worker"].detail == (
+        "1 waiting, oldest 0 s ago"
+    )
 
 
 def test_what_cannot_be_read_is_unknown_not_ok(tmp_path: Path, monkeypatch: Any) -> None:
@@ -198,7 +208,7 @@ class _Admin:
 
 class _Status:
     async def checks(self) -> list[Check]:
-        return [Check("backup", "Last backup", "ok", "Uploaded 5 h ago", NOW)]
+        return [Check("backup", "Last backup", "ok", "Made 5 h ago", NOW)]
 
 
 def _get(service: object | None) -> Any:

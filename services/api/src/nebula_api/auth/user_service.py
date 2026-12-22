@@ -513,11 +513,10 @@ class UserAuthService:
             )
             if user_session is None:
                 return
-            await revoke_session(session, user_session, now=now)
             # Disconnect keeps the device's credentials, so they survive for
             # the next connect and for offline use; signing out is where the
             # device gives them all up.
-            await revoke_device_credentials(session, user_session.device_id, now)
+            await revoke_session(session, user_session, now=now)
             _add_audit(
                 session,
                 actor_kind="user",
@@ -722,7 +721,8 @@ class UserAuthService:
 
         The current password is asked for again: a session left open on a
         borrowed phone must not be enough to lock the owner out. Every other
-        session ends, as after a reset; this one stays signed in.
+        device is signed out and loses its VPN credentials, as after a reset;
+        this one stays signed in and connected.
         """
 
         now = self._now()
@@ -740,29 +740,9 @@ class UserAuthService:
                 )
                 .values(state=TokenState.REVOKED, revoked_at=now)
             )
-            others = (
-                await session.scalars(
-                    select(UserSession.id).where(
-                        UserSession.user_id == user.id,
-                        UserSession.id != principal.session_id,
-                        UserSession.state == LifecycleState.ACTIVE,
-                    )
-                )
-            ).all()
-            if others:
-                await session.execute(
-                    update(UserSession)
-                    .where(UserSession.id.in_(others))
-                    .values(state=LifecycleState.REVOKED, revoked_at=now)
-                )
-                await session.execute(
-                    update(RefreshToken)
-                    .where(
-                        RefreshToken.session_id.in_(others),
-                        RefreshToken.state == TokenState.ACTIVE,
-                    )
-                    .values(state=TokenState.REVOKED, revoked_at=now)
-                )
+            await revoke_all_user_sessions(
+                session, user.id, now=now, keep_device_id=principal.device_id
+            )
             _add_audit(
                 session,
                 actor_kind="user",

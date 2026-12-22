@@ -11,7 +11,7 @@ import asyncio
 import os
 from datetime import UTC, datetime, timedelta
 from typing import cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -172,3 +172,57 @@ def test_concurrent_approvals_create_exactly_one_user_and_activation() -> None:
     assert user_count == 1
     assert activation_count == 1
     assert delivery_count == 1
+
+
+@pytest.mark.skipif(
+    not os.environ.get("NEBULA_DATABASE_URL"), reason="PostgreSQL is not configured"
+)
+def test_a_request_nobody_decided_in_time_gives_way_to_a_new_one() -> None:
+    engine = create_database_engine(os.environ["NEBULA_DATABASE_URL"])
+    now = [datetime.now(UTC)]
+    settings = Settings(env="test")
+    service = AccountRequestService(
+        create_session_factory(engine),
+        cast(RedisAuthState, AlwaysAllowingRedis()),
+        cast(EmailOutboxRedisClient, DiscardingOutboxClient()),
+        _keys(),
+        settings,
+        clock=lambda: now[0],
+    )
+    email = f"late-{uuid4().hex[:12]}@example.com"
+
+    async def submit() -> None:
+        await service.submit_request(
+            email=email, username=None, network_prefix="203.0.113.0/24", request_id=uuid4()
+        )
+
+    async def listed() -> list[UUID]:
+        return [item.id for item in await service.list_pending() if item.email == email]
+
+    async def scenario() -> None:
+        await submit()
+        (first,) = await listed()
+        # Still open: a second one for the address changes nothing.
+        await submit()
+        assert await listed() == [first]
+
+        now[0] += timedelta(days=settings.account_request_ttl_days, seconds=1)
+        # Approving it would be refused, so it is no longer offered.
+        assert await listed() == []
+        await submit()
+        (second,) = await listed()
+        assert second != first
+        async with engine.begin() as connection:
+            states = await connection.execute(
+                text("SELECT id, state FROM account_requests WHERE email_normalized = :email"),
+                {"email": email},
+            )
+            assert {row.id: row.state for row in states} == {first: "expired", second: "pending"}
+
+    async def run() -> None:
+        try:
+            await scenario()
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
