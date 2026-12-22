@@ -182,6 +182,18 @@ remember() {
   sed -i "/^$1=/d" "$STATE"; printf '%s=%q\n' "$1" "$2" >> "$STATE"
 }
 
+# nginx says why it did not start ("Address already in use") only in its
+# journal, and never by whom: name the program holding its ports.
+nginx_up() {
+  systemctl reload-or-restart nginx 2>/dev/null && return
+  local held
+  held=$(ss -Hltnp '( sport = :80 or sport = :443 )' 2>/dev/null | awk '!/"nginx"/ {print "       " $4 "  " $6}')
+  [ -z "$held" ] || die "nginx did not start: another program holds its port. Stop it, then rerun ./install.sh
+$held"
+  journalctl -u nginx --no-pager -n 5 -o cat >&2 || true
+  die "nginx did not start"
+}
+
 # Post-quantum key exchange on every TLS site nginx serves (NEBULA_TLS_PQ):
 # the hybrid X25519MLKEM768 group first, so a recorded session cannot be
 # opened later by a quantum computer, then classical groups for older
@@ -1118,7 +1130,7 @@ if [ ! -f $CERT/fullchain.pem ]; then
   # a server block whose certificate file is missing.
   awk '/^server \{/{n++} n<=1' /etc/nginx/sites-available/nebula > /etc/nginx/sites-available/nebula-acme
   ln -sf /etc/nginx/sites-available/nebula-acme /etc/nginx/sites-enabled/nebula
-  nginx -t >/dev/null 2>&1 && systemctl reload-or-restart nginx
+  nginx -t >/dev/null 2>&1 && nginx_up
   domains=(); for h in "${NAMES[@]}"; do domains+=(-d "$h"); done
   certbot certonly --webroot -w /var/www/nebula-acme --cert-name "$CERTNAME" "${domains[@]}" \
     --email "$NEBULA_ADMIN_EMAIL" --agree-tos --no-eff-email --non-interactive -q \
@@ -1149,7 +1161,7 @@ sed -e "s/vpn.example.com/$NEBULA_DOMAIN/g" -e "s#live/$NEBULA_DOMAIN/#live/$CER
   /etc/nginx/sites-available/nebula /etc/nginx/conf.d/xray-8445.conf
 tls_key_exchange
 nginx -t >/dev/null 2>&1 || { nginx -t; die "nginx rejected the configuration"; }
-systemctl enable -q nginx; systemctl reload-or-restart nginx
+systemctl enable -q nginx; nginx_up
 ok "certificate for ${NAMES[*]}"
 
 # --- VPN engines and agent ----------------------------------------------------

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 import nebula_agent.drivers.cottendns as cottendns
-from nebula_agent.drivers._exec import CompletedRun
+from nebula_agent.drivers._exec import CompletedRun, SubprocessTimeoutError
 from nebula_agent.drivers.cottendns import render_cottendns_config
 from nebula_agent.drivers.fake import FakeXrayRunner
 from nebula_agent.ledger import OperationLedger
@@ -51,10 +51,15 @@ def test_a_listen_address_must_be_ipv4_and_port(tmp_path: Path, listen: str) -> 
 @pytest.fixture
 def systemctl(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     calls: list[list[str]] = []
+    running: set[str] = set()
 
     async def fake_run(argv: list[str], *, timeout_seconds: float) -> CompletedRun:
         del timeout_seconds
+        _, verb, unit = argv
+        if verb == "is-active":
+            return CompletedRun(0 if unit in running else 3, b"", b"")
         calls.append(argv)
+        (running.add if verb == "restart" else running.discard)(unit)
         return CompletedRun(returncode=0, stdout=b"", stderr=b"")
 
     monkeypatch.setattr(cottendns, "run_fixed_argv", fake_run)
@@ -87,6 +92,37 @@ def test_a_tunnel_is_served_then_removed(
     assert not (tmp_path / "server_config.toml").exists()
     assert not (tmp_path / "key").exists()
     assert [argv[1] for argv in systemctl] == ["restart", "stop"]
+
+
+@pytest.mark.parametrize("failure", ["exit code", "timeout"])
+def test_an_engine_that_did_not_start_is_started_by_the_next_push(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    calls: list[str] = []
+    broken = True
+
+    async def fake_run(argv: list[str], *, timeout_seconds: float) -> CompletedRun:
+        del timeout_seconds
+        _, verb, unit = argv
+        if unit != "nebula-cottendns.service":
+            return CompletedRun(3, b"", b"")
+        if verb == "is-active":
+            return CompletedRun(3 if broken else 0, b"", b"")
+        calls.append(verb)
+        if broken and failure == "timeout":
+            raise SubprocessTimeoutError("systemctl did not finish")
+        return CompletedRun(1 if broken else 0, b"", b"")
+
+    monkeypatch.setattr(cottendns, "run_fixed_argv", fake_run)
+    body = {"domains": ["nt.example.org"], "key": KEY}
+    assert client.post("/v1/dns-tunnel", json=body).status_code == 204
+    # The files are already right; the engine is still down.
+    assert client.post("/v1/dns-tunnel", json=body).status_code == 204
+    assert calls == ["restart", "restart"]
+
+    broken = False
+    assert client.post("/v1/dns-tunnel", json=body).status_code == 204
+    assert calls == ["restart", "restart"]
 
 
 @pytest.mark.parametrize(
