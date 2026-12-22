@@ -59,7 +59,7 @@ from nebula_api.agent_client.models import (
     RevokeXrayClientResponse,
 )
 from nebula_api.settings import Settings
-from nebula_api.usage.service import UsageSample
+from nebula_api.usage.service import CounterKey, UsageSample
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -77,9 +77,7 @@ AFTER_CHANGE_READ_PAUSE_SECONDS = 0.5
 class CounterLedger(Protocol):
     async def record(self, samples: list[UsageSample]) -> int: ...
 
-    async def forget_readings(
-        self, gone: list[tuple[str, str]], *, collected_at: datetime
-    ) -> int: ...
+    async def forget_readings(self, gone: list[CounterKey], *, collected_at: datetime) -> int: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,12 +96,13 @@ class CounterReading:
     reserved_ranges: tuple[str, ...] = ()
 
 
-async def read_counters(agent: AgentClient, *, clock: Clock) -> CounterReading:
+async def read_counters(agent: AgentClient, agent_host: str, *, clock: Clock) -> CounterReading:
     collected_at = clock()
     response = await agent.collect_usage(CollectUsageRequest())
     return CounterReading(
         samples=[
             UsageSample(
+                agent_host=agent_host,
                 protocol=sample.protocol,
                 identity=sample.identity,
                 rx_bytes=sample.rx_bytes,
@@ -170,15 +169,14 @@ async def _after_change(
     if after is None:
         return
 
-    present = {(sample.protocol, sample.identity) for sample in after.samples}
+    present = {sample.key for sample in after.samples}
     gone = [
-        (sample.protocol, sample.identity)
+        sample.key
         for sample in before.samples
         # Only from a source this read reached: a counter missing because its
         # source did not answer is not gone, and forgetting its reading would
         # count it twice.
-        if sample.protocol in after.sources_read
-        and (sample.protocol, sample.identity) not in present
+        if sample.protocol in after.sources_read and sample.key not in present
     ]
     await _write(ledger.record(after.samples))
     await _write(ledger.forget_readings(gone, collected_at=after.collected_at))
@@ -227,7 +225,7 @@ class CounterKeepingAgentClient(AgentClient):
     async def _keeping_counters[ResultT](self, change: Callable[[], Awaitable[ResultT]]) -> ResultT:
         return await keep_counters_across(
             change,
-            read=partial(read_counters, self, clock=self._clock),
+            read=partial(read_counters, self, self._agent_host, clock=self._clock),
             ledger=self._ledger,
             sleep=self._sleep,
         )

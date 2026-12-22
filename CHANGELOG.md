@@ -26,6 +26,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   the two. The same goes for an admin's change to an account, a device or a session.
 - After too many wrong codes, an admin sign-in that had already passed the password step is refused
   too, not only new ones.
+- WireGuard traffic is counted once. A device connected to more than one server had the whole of its
+  WireGuard traffic added again at every reading, so an account could show terabytes it never used,
+  and a data allowance could run out by it. Totals already added up stay as they are; granting an
+  allowance again starts its count from zero.
+- Traffic recorded while someone connects is no longer lost to a clash with the regular reading.
 - WireGuard changes on a server are applied one at a time. Before, people connecting or
   disconnecting at the same moment could fail each other's change, drop a device that had just
   connected, or bring back one that had just been removed.
