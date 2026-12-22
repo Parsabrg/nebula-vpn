@@ -81,9 +81,9 @@ HEV_JNI_CLASS = ("dev/amirzr/flutter_v2ray_client/v2ray/services", "TProxyServic
 # four ABIs as executables named like libraries, run as a child process the
 # same way as Hysteria2. Pinned to the release the server half uses.
 COTTENDNS_ZIP = (
-    "https://github.com/WhiteDNS/CottenDNS/releases/download/v2026.11.03.161534-be99443/"
-    "CottenDNS-Android-v2026.11.03.161534-be99443.zip",
-    "cbf12eeebfaa9ec50d07a3195ea9a39b75c5da55f05742db5fa2aeda525665bf",
+    "https://github.com/WhiteDNS/CottenDNS/releases/download/v2026.11.04.181141-ac8e86e/"
+    "CottenDNS-Android-v2026.11.04.181141-ac8e86e.zip",
+    "60d23ef9f909d37c3f46d7a88035a7f2065cc02ab63bb9bf3ff943e8afdf043e",
 )
 
 # StormDNS (MIT) and Soar (Apache-2.0, through Nebula's own build in
@@ -163,8 +163,13 @@ PATCH = HERE / f"{PLUGIN}-{VERSION}.patch"
 
 
 def patch_digest() -> str:
-    """SHA-256 of the patch, line endings normalised as git stores it."""
-    return hashlib.sha256(PATCH.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    """SHA-256 of the patch and of this script, line endings normalised as git
+    stores them. This script holds every engine pin: a copy vendored before a
+    pin moved built fine with the old engine (stock Xray, without the decoy)."""
+    digest = hashlib.sha256()
+    for source in (PATCH, Path(__file__)):
+        digest.update(source.read_bytes().replace(b"\r\n", b"\n"))
+    return digest.hexdigest()
 
 
 def download(url: str) -> bytes:

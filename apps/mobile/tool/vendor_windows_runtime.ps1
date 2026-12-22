@@ -11,8 +11,8 @@ $xrayVersion = 'v26.11.9-nebula.3'
 $xrayHash = 'B8F1BE6E0B9807D93124846B9D011C40251452C0B1C4F670768D636670CEF740'
 $hysteriaHash = 'E7548E893A8AF8E50126595795641201433BA820907BA63E8FD931899B39B84A'
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
-$cottenVersion = 'v2026.11.03.161534-be99443'
-$cottenHash = 'B62C43CA8E75890598F4FAEB4EBCFD3BB0D0709A98B25CD1F3E3A8440B342B43'
+$cottenVersion = 'v2026.11.04.181141-ac8e86e'
+$cottenHash = 'AEEE85C249D9DCAEAFD976B6640ED90BD539C19143858026DD7C359441323C48'
 # The DNS tunnel's other engines, the releases Android ships: StormDNS (MIT)
 # and Nebula's Soar bridge (Apache-2.0, services/soar-bridge).
 $stormVersion = 'v2026.05.13.223445-87348df'

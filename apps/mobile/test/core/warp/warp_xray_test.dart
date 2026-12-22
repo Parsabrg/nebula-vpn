@@ -178,17 +178,10 @@ void main() {
                 as Map<String, dynamic>;
         expect(proxy['protocol'], 'socks');
         final Map<String, dynamic> server =
-            ((proxy['settings'] as Map<String, dynamic>)['servers']
-                        as List<dynamic>)
-                    .single
-                as Map<String, dynamic>;
+            proxy['settings'] as Map<String, dynamic>;
         expect(server['port'], psiphon ? 20446 : 20444);
-        expect(server['users'], <Map<String, dynamic>>[
-          <String, dynamic>{
-            'user': _localProxy.username,
-            'pass': _localProxy.password,
-          },
-        ]);
+        expect(server['user'], _localProxy.username);
+        expect(server['pass'], _localProxy.password);
       }
     },
   );

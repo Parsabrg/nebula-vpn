@@ -141,13 +141,7 @@ void main() {
           (config['outbounds'] as List<dynamic>).first as Map<String, dynamic>;
       expect(proxy['tag'], 'proxy');
       expect(proxy['protocol'], 'socks');
-      expect(
-        (((proxy['settings'] as Map<String, dynamic>)['servers']
-                    as List<dynamic>)
-                .first
-            as Map<String, dynamic>)['port'],
-        20444,
-      );
+      expect((proxy['settings'] as Map<String, dynamic>)['port'], 20444);
       final Map<String, dynamic> aether =
           config['nebulaAether'] as Map<String, dynamic>;
       expect(aether['port'], 20444);

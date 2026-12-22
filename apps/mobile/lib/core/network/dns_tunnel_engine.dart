@@ -158,12 +158,9 @@ String withDnsTunnelConfig(
       jsonDecode(xrayConfigJson) as Map<String, dynamic>;
   final Map<String, dynamic> proxy =
       (config['outbounds'] as List<dynamic>).first as Map<String, dynamic>;
-  final Map<String, dynamic> next =
-      ((proxy['settings'] as Map<String, dynamic>)['vnext'] as List<dynamic>)
-              .first
-          as Map<String, dynamic>;
-  next['address'] = '127.0.0.1';
-  next['port'] = port;
+  final Map<String, dynamic> server = proxy['settings'] as Map<String, dynamic>;
+  server['address'] = '127.0.0.1';
+  server['port'] = port;
   config['nebulaDnsTunnel'] = <String, Object>{
     ...dnsTunnelLaunch(details, port),
     'resolvers': resolvers,

@@ -2,11 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ActionResult } from "@/lib/api/action-result";
-import {
-  checkDnsTunnel,
-  type DnsTunnelEngine,
-  type DnsTunnelStatus,
-} from "@/lib/topology-actions";
+import type { DnsTunnelEngine } from "@/lib/dns-tunnel-engines";
+import { checkDnsTunnel, type DnsTunnelStatus } from "@/lib/topology-actions";
 import { CopyButton } from "./copy-button";
 
 /**

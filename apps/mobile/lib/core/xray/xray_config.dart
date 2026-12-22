@@ -56,18 +56,10 @@ String renderHysteriaDelayProbeConfigJson(
       <String, dynamic>{
         'protocol': 'socks',
         'settings': <String, dynamic>{
-          'servers': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'address': '127.0.0.1',
-              'port': localProxy.port,
-              'users': <Map<String, dynamic>>[
-                <String, dynamic>{
-                  'user': localProxy.username,
-                  'pass': localProxy.password,
-                },
-              ],
-            },
-          ],
+          'address': '127.0.0.1',
+          'port': localProxy.port,
+          'user': localProxy.username,
+          'pass': localProxy.password,
         },
       },
     ],
@@ -649,12 +641,8 @@ String _renderHysteriaClientConfigJson(
       <String, dynamic>{
         'protocol': 'hysteria',
         'settings': <String, dynamic>{
-          'servers': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'address': result.serverAddress,
-              'port': result.port,
-            },
-          ],
+          'address': result.serverAddress,
+          'port': result.port,
         },
       },
     ],
@@ -953,53 +941,24 @@ Map<String, dynamic> _vlessOutbound(XrayClientResult result) {
     // nothing, and the screen reads zero forever.
     'tag': 'proxy',
     'protocol': result.protocol,
-    'settings': switch (result.protocol) {
-      // `servers` for both, as Xray-core's own Trojan and Shadowsocks
-      // outbounds take them.
-      'trojan' => <String, dynamic>{
-        'servers': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'address': result.serverAddress,
-            'port': result.port,
-            'password': result.password,
-          },
-        ],
-      },
-      'shadowsocks' => <String, dynamic>{
-        'servers': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'address': result.serverAddress,
-            'port': result.port,
-            'method': result.method,
-            'password': result.password,
-          },
-        ],
-      },
-      'vmess' => <String, dynamic>{
-        'vnext': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'address': result.serverAddress,
-            'port': result.port,
-            'users': <Map<String, dynamic>>[
-              <String, dynamic>{'id': result.uuid, 'security': 'auto'},
-            ],
-          },
-        ],
-      },
-      _ => <String, dynamic>{
-        'vnext': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'address': result.serverAddress,
-            'port': result.port,
-            'users': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'id': result.uuid,
-                'encryption': result.encryption ?? 'none',
-                'flow': ?result.flow,
-              },
-            ],
-          },
-        ],
+    // Flat on `settings`: Xray-core after 26.11.9 refuses the nested
+    // `vnext` / `servers` lists (XTLS/Xray-core#7505), and 26.11.9 already
+    // reads this form.
+    'settings': <String, dynamic>{
+      'address': result.serverAddress,
+      'port': result.port,
+      ...switch (result.protocol) {
+        'trojan' => <String, dynamic>{'password': result.password},
+        'shadowsocks' => <String, dynamic>{
+          'method': result.method,
+          'password': result.password,
+        },
+        'vmess' => <String, dynamic>{'id': result.uuid, 'security': 'auto'},
+        _ => <String, dynamic>{
+          'id': result.uuid,
+          'encryption': result.encryption ?? 'none',
+          'flow': ?result.flow,
+        },
       },
     },
     'streamSettings': _vlessStreamSettings(result),
@@ -1211,16 +1170,7 @@ bool _vlessEncrypted(Map<String, dynamic> outbound) {
   if (outbound['protocol'] != 'vless' || settings is! Map<String, dynamic>) {
     return false;
   }
-  final Object? vnext = settings['vnext'];
-  if (vnext is! List<dynamic> || vnext.isEmpty) {
-    return false;
-  }
-  final Object? users = (vnext.first as Map<String, dynamic>)['users'];
-  if (users is! List<dynamic> || users.isEmpty) {
-    return false;
-  }
-  final Object? encryption =
-      (users.first as Map<String, dynamic>)['encryption'];
+  final Object? encryption = settings['encryption'];
   return encryption is String && encryption != 'none';
 }
 
@@ -1483,15 +1433,10 @@ Map<String, dynamic> _aetherSocksOutbound(
   'tag': tag,
   'protocol': 'socks',
   'settings': <String, dynamic>{
-    'servers': <Map<String, dynamic>>[
-      <String, dynamic>{
-        'address': '127.0.0.1',
-        'port': port,
-        'users': <Map<String, dynamic>>[
-          <String, dynamic>{'user': account.username, 'pass': account.password},
-        ],
-      },
-    ],
+    'address': '127.0.0.1',
+    'port': port,
+    'user': account.username,
+    'pass': account.password,
   },
 };
 
@@ -1505,18 +1450,10 @@ Map<String, dynamic> _socksOutbound(
   'tag': tag,
   'protocol': 'socks',
   'settings': <String, dynamic>{
-    'servers': <Map<String, dynamic>>[
-      <String, dynamic>{
-        'address': '127.0.0.1',
-        'port': port,
-        'users': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'user': localProxy.username,
-            'pass': localProxy.password,
-          },
-        ],
-      },
-    ],
+    'address': '127.0.0.1',
+    'port': port,
+    'user': localProxy.username,
+    'pass': localProxy.password,
   },
 };
 
