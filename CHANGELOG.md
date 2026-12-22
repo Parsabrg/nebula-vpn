@@ -8,11 +8,6 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
-- WireGuard traffic is counted once. A device connected to more than one server had the whole of its
-  WireGuard traffic added again at every reading, so an account could show terabytes it never used,
-  and a data allowance could run out by it. Totals already added up stay as they are; granting an
-  allowance again starts its count from zero.
-- Traffic recorded while someone connects is no longer lost to a clash with the regular reading.
 - A command that hangs on a server (a slow restart of Xray, Hysteria2 or WireGuard) is handled like
   one that fails: the previous settings are put back and the control plane is told. Before, the
   half-applied change stayed. One slow reading also no longer ends the watch that disconnects
@@ -39,6 +34,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   Audit entries and traffic totals stay.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
+- WireGuard traffic is counted once. A device connected to more than one server had the whole of its
+  WireGuard traffic added again at every reading, so an account could show terabytes it never used,
+  and a data allowance could run out by it. Totals already added up stay as they are; granting an
+  allowance again starts its count from zero.
+- Traffic recorded while someone connects is no longer lost to a clash with the regular reading.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
