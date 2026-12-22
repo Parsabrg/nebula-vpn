@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { assignServer, grantPermissions } from "@/lib/access-actions";
+import { type ActionResult, answered } from "@/lib/api/action-result";
 import { endedSession } from "@/lib/end-session";
 import { StepUpModal } from "./step-up-modal";
 
@@ -33,7 +34,7 @@ export function AccessReadiness({
   const [error, setError] = useState<string | null>(null);
   // The step waiting on a fresh authenticator code, retried once verified.
   const [awaitingCode, setAwaitingCode] = useState<
-    null | (() => Promise<{ ok: boolean; code?: string; message?: string }>)
+    null | (() => Promise<ActionResult<unknown>>)
   >(null);
 
   if (hasProtocol && hasServer) {
@@ -42,12 +43,12 @@ export function AccessReadiness({
 
   async function run(
     which: "protocols" | "servers",
-    step: () => Promise<{ ok: boolean; code?: string; message?: string }>,
+    step: () => Promise<ActionResult<unknown>>,
   ) {
     setWorking(which);
     setPending(true);
     setError(null);
-    const result = await step();
+    const result = await answered(step());
     setPending(false);
     if (!result.ok) {
       if (endedSession(result)) {
@@ -59,7 +60,7 @@ export function AccessReadiness({
         setAwaitingCode(() => step);
         return;
       }
-      setError(result.message ?? "Something went wrong.");
+      setError(result.message);
       return;
     }
     startReload(() => router.refresh());
@@ -106,7 +107,7 @@ export function AccessReadiness({
                     return result;
                   }
                 }
-                return { ok: true };
+                return { ok: true, data: null };
               })
             }
           >

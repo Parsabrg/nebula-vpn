@@ -509,7 +509,9 @@ class UserManagementService:
                 summary = _user_summary(user)
                 await session.commit()
                 return summary
-            if user.state is not AccountState.DISABLED:
+            if user.state is not AccountState.DISABLED or user.email_normalized.endswith(
+                "@deleted.invalid"
+            ):
                 raise UserManagementRejected("Request was not accepted")
             user.state = AccountState.ACTIVE
             user.disabled_at = None

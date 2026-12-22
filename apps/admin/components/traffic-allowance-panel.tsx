@@ -65,8 +65,9 @@ export function TrafficAllowancePanel({
   const unit =
     UNITS.find((candidate) => candidate.label === unitLabel) ?? DEFAULT_UNIT;
   const parsedAmount = Number(amount);
-  const amountIsUsable = Number.isFinite(parsedAmount) && parsedAmount >= 0;
-  const quotaBytes = amountIsUsable ? Math.round(parsedAmount * unit.bytes) : 0;
+  // Number("") is 0, and a grant of 0 cuts the account off at once.
+  const amountIsUsable =
+    amount.trim() !== "" && Number.isFinite(parsedAmount) && parsedAmount >= 0;
 
   const isMetered = allowance.quotaBytes !== null;
   const isCutOff = allowance.exhaustedAt !== null;
@@ -151,7 +152,15 @@ export function TrafficAllowancePanel({
             </p>
           </>
         }
-        action={() => grantTrafficQuota(userId, quotaBytes)}
+        action={() =>
+          amountIsUsable
+            ? grantTrafficQuota(userId, Math.round(parsedAmount * unit.bytes))
+            : Promise.resolve({
+                ok: false as const,
+                code: "unknown" as const,
+                message: "Enter an amount, such as 100. 0 allows nothing.",
+              })
+        }
         onSuccess={(updated) => setAllowance(updated)}
       />
 

@@ -309,7 +309,8 @@ it("shows historical evidence, keeps unknown generations distinct from zero and 
   );
   const table = screen.getByRole("table", { name: "Reconciliation checks" });
   expect(within(table).getByText("0")).toBeVisible();
-  expect(within(table).getAllByText("Unknown")).toHaveLength(2);
+  // The generation nobody could read; a check without an error says "—".
+  expect(within(table).getAllByText("Unknown")).toHaveLength(1);
   expect(within(table).getByText("Repair failed")).toBeVisible();
   expect(within(table).getByTitle("2026-10-02T00:00:00.000Z")).toBeVisible();
   expect(

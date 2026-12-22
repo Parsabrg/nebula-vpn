@@ -49,6 +49,16 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   Audit entries and traffic totals stay.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
+- Admin panel: a change that gets no answer (a dropped connection) says so in its dialog, which
+  stays open. Before, an error replaced the whole page. A session that ended while a check ran goes
+  to the sign-in page, and refused values are named as such, not as "Something went wrong".
+- Admin panel: the Servers page asks each server for its DNS tunnel only when its Manage dialog is
+  open, and refreshes only while the page is in view.
+- Admin panel: granting an empty allowance is refused. Before, it granted 0 bytes and cut the
+  account off.
+- Admin panel: the overview says when one of its checks could not be read, "Grant all" leaves out
+  withdrawn protocols, and an erased account can no longer be edited or reactivated.
+- Admin panel: a crafted sign-in link can no longer lead to another site after the sign-in.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS

@@ -5,6 +5,7 @@ import {
   approveAccountRequest,
   rejectAccountRequest,
 } from "@/lib/account-requests-actions";
+import { answered } from "@/lib/api/action-result";
 import type { AccountRequestListItem } from "@/lib/account-requests";
 import { ConfirmDialog } from "./confirm-dialog";
 import { useAnnounce } from "./decision-notes";
@@ -40,7 +41,7 @@ export function RequestRow({ request }: { request: AccountRequestListItem }) {
 
   function handleApprove() {
     startTransition(async () => {
-      const result = await approveAccountRequest(request.id);
+      const result = await answered(approveAccountRequest(request.id));
       if (result.ok) {
         setApproveOpen(false);
         setDecision("approved");
@@ -53,9 +54,8 @@ export function RequestRow({ request }: { request: AccountRequestListItem }) {
 
   function handleReject() {
     startTransition(async () => {
-      const result = await rejectAccountRequest(
-        request.id,
-        reason.trim() || null,
+      const result = await answered(
+        rejectAccountRequest(request.id, reason.trim() || null),
       );
       if (result.ok) {
         setRejectOpen(false);

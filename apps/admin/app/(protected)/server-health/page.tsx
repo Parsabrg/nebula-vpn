@@ -197,7 +197,15 @@ export default async function ServerHealthPage({
                 </span>,
                 <ServerCheckedText key="checked" serverId={server.id} />,
                 <span key="manage" className="button-row">
+                  {/* Keyed by what is saved: Save must never put back what
+                      someone else has changed since. */}
                   <ServerManage
+                    key={JSON.stringify([
+                      server.displayName,
+                      server.country,
+                      server.state,
+                      dnsTunnels[server.id],
+                    ])}
                     serverId={server.id}
                     code={server.code}
                     name={server.displayName}
@@ -336,7 +344,7 @@ export default async function ServerHealthPage({
               item.desiredGeneration,
               item.observedGeneration ?? "Unknown",
               OUTCOMES[item.outcome] ?? item.outcome,
-              item.errorCode ?? "Unknown",
+              item.errorCode ?? "—",
               // Only where an operator has something to act on.
               item.outcome === "ambiguous" ||
               item.outcome === "repair_failed" ? (

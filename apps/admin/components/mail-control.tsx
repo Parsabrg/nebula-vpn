@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { answered } from "@/lib/api/action-result";
+import { endedSession } from "@/lib/end-session";
 import type { MailSettings } from "@/lib/mail";
 import type { MailChoice } from "@/lib/mail-actions";
 import { resetMail, saveMail, sendTestMail } from "@/lib/mail-actions";
@@ -289,7 +291,8 @@ export function MailControl({ initial }: { initial: MailSettings }) {
         disabled={testing}
         onClick={() =>
           startTest(async () => {
-            const result = await sendTestMail(to);
+            const result = await answered(sendTestMail(to));
+            if (endedSession(result)) return;
             setTestNote(
               result.ok ? `Queued for ${result.data.to}.` : result.message,
             );

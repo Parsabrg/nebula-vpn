@@ -1,5 +1,6 @@
 import "server-only";
 import { apiFetch } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/http-error";
 
 export type UserState =
   "pending_activation" | "active" | "suspended" | "disabled";
@@ -231,7 +232,8 @@ export async function getUserDetail(
       sessions: body.sessions.map(toSessionItem),
       traffic: toTrafficAllowance(body.traffic),
     };
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
   }
 }
