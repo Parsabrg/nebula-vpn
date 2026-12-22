@@ -1,0 +1,133 @@
+<#
+Runs the Windows supervisor (windows_vpn_supervisor.dart) for real, with the
+pinned Xray, and checks that:
+  - a stop undoes everything;
+  - with the kill switch on, its block outlives a dead engine, on every
+    adapter, until the app asks;
+  - what a supervisor ended outright leaves is undone by its clean-up run, and
+    by the next session.
+It changes this machine's routes, DNS policy and firewall for about a minute:
+for CI or a throwaway machine, as administrator, in Windows PowerShell 5.1.
+  powershell -ExecutionPolicy Bypass -File tool\test_windows_supervisor.ps1   (from apps\mobile)
+#>
+$ErrorActionPreference = 'Stop'
+$fw = 'Nebula VPN kill switch'
+$work = Join-Path $env:TEMP ('nebula-supervisor-test-' + [guid]::NewGuid().ToString('N'))
+$runs = Join-Path $env:ProgramData 'NebulaVPN\run'
+New-Item -ItemType Directory $work | Out-Null
+
+$source = [IO.File]::ReadAllText((Resolve-Path 'lib\core\xray\windows_vpn_supervisor.dart'))
+$found = [regex]::Match($source, "(?s)windowsVpnSupervisorScript = r'''(.*?)''';")
+if (-not $found.Success) { throw 'no supervisor script in the Dart source' }
+$script = Join-Path $work 'supervisor.ps1'
+[IO.File]::WriteAllText($script, $found.Groups[1].Value)
+
+$pins = [IO.File]::ReadAllText((Resolve-Path 'tool\vendor_windows_runtime.ps1'))
+$version = [regex]::Match($pins, "xrayVersion = '([^']+)'").Groups[1].Value
+$hash = [regex]::Match($pins, "xrayHash = '([^']+)'").Groups[1].Value
+$zip = Join-Path $work 'xray.zip'
+$ProgressPreference = 'SilentlyContinue'
+Invoke-WebRequest -UseBasicParsing "https://github.com/XTLS/Xray-core/releases/download/$version/Xray-windows-64.zip" -OutFile $zip
+if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $hash) { throw 'the Xray archive is not the pinned one' }
+Expand-Archive $zip (Join-Path $work 'engine')
+$engine = Join-Path $work 'engine\xray.exe'
+
+$owner = Start-Process ping.exe '-n 900 127.0.0.1' -WindowStyle Hidden -PassThru
+function Literal($v) { "'" + ([string]$v).Replace("'", "''") + "'" }
+function Launch([string]$Command) {
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Command))
+  Start-Process powershell.exe "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encoded" -WindowStyle Hidden -PassThru
+}
+function Until([scriptblock]$Test, [int]$Seconds) {
+  $end = (Get-Date).AddSeconds($Seconds)
+  while ((Get-Date) -lt $end) { if (& $Test) { return $true }; Start-Sleep -Milliseconds 250 }
+  return $false
+}
+function Start-Session([string]$Name) {
+  $state = Join-Path $work $Name
+  New-Item -ItemType Directory $state | Out-Null
+  $config = Join-Path $state 'xray.json'
+  [IO.File]::WriteAllText($config, (@{
+    log = @{ loglevel = 'warning' }
+    inbounds = @(@{ tag = 'tun-in'; protocol = 'tun'; settings = @{
+      name = 'Nebula'; desc = 'Nebula VPN'; mtu = 1500; gateway = @('172.19.0.1/30'); dns = @('1.1.1.1')
+      autoSystemRoutingTable = @('0.0.0.0/0'); autoOutboundsInterface = 'auto' } })
+    outbounds = @(@{ tag = 'proxy'; protocol = 'freedom' })
+  } | ConvertTo-Json -Depth 8))
+  # Only 1.1.1.1 and all DNS are blocked, so the machine keeps its own link.
+  $supervisor = Launch ("& $(Literal $script) $(Literal $engine) $(Literal (ConvertTo-Json -Compress @('run', '-c', $config))) $(Literal $state) " +
+    "'192.0.2.10' '[""1.1.1.1""]' $($owner.Id) 'true' 'true' '[""1.1.1.1-1.1.1.1""]'")
+  $out = Join-Path $runs $Name
+  if (-not (Until { (Test-Path "$out\routes-ready") -or (Test-Path "$out\stopped") } 60) -or -not (Test-Path "$out\routes-ready")) {
+    Get-ChildItem $out -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -ErrorAction SilentlyContinue } | Out-Host
+    throw "$Name did not start"
+  }
+  Until { Get-ScheduledTask 'Nebula VPN cleanup' -ErrorAction SilentlyContinue } 10 | Out-Null
+  return @{ State = $state; Out = $out; Supervisor = $supervisor }
+}
+function Rules { @(Get-NetFirewallRule -Group $fw -ErrorAction SilentlyContinue) }
+# What a session changes, empty when all of it is undone.
+function Left {
+  $left = @()
+  if (Rules) { $left += 'kill switch' }
+  if (Get-DnsClientNrptRule | Where-Object Comment -like 'Nebula VPN session *') { $left += 'DNS rule' }
+  if (Get-Process xray -ErrorAction SilentlyContinue) { $left += 'engine' }
+  if (Get-NetAdapter -IncludeHidden | Where-Object { $_.Name -eq 'Nebula' -and $_.Status -eq 'Up' }) { $left += 'adapter' }
+  if (Get-NetRoute '192.0.2.10/32' -ErrorAction SilentlyContinue) { $left += 'host route' }
+  if (Get-ScheduledTask 'Nebula VPN cleanup' -ErrorAction SilentlyContinue) { $left += 'boot task' }
+  return $left -join ', '
+}
+function Reaches {
+  $client = New-Object Net.Sockets.TcpClient
+  try { return $client.ConnectAsync('1.1.1.1', 443).Wait(3000) -and $client.Connected } catch { return $false } finally { $client.Close() }
+}
+function Check([string]$What, [bool]$Ok) {
+  if (-not $Ok) { throw "FAIL: $What (left: $(Left))" }
+  "ok: $What"
+}
+function Stop-Session($s) {
+  New-Item -ItemType File "$($s.State)\stop" -Force | Out-Null
+  Until { Test-Path "$($s.Out)\stopped" } 20 | Out-Null
+  Until { (Left) -eq '' } 5 | Out-Null
+}
+
+try {
+  Check 'the machine starts clean and online' ((Left) -eq '' -and (Reaches))
+
+  $s = Start-Session 'nebula-tun-a'
+  Check 'a session sets up its block and DNS rule' ((Rules).Count -eq 3 -and (Left) -match 'DNS rule' -and (Left) -match 'host route')
+  Stop-Session $s
+  Check 'a stop undoes everything' ((Left) -eq '')
+
+  $s = Start-Session 'nebula-tun-b'
+  Stop-Process -Name xray -Force
+  Check 'a dead engine is reported' (Until { Test-Path "$($s.Out)\runtime.error" } 5)
+  Start-Sleep -Seconds 3
+  Check 'the block outlives the engine' ((Rules).Count -eq 3 -and -not (Reaches))
+  $narrow = @(Rules | Get-NetFirewallInterfaceFilter | Where-Object { $_.InterfaceAlias -ne 'Any' })
+  Check 'and covers every adapter, new ones too' ($narrow.Count -eq 0)
+  Stop-Session $s
+  Check 'a stop then lifts it' ((Left) -eq '' -and (Reaches))
+
+  $s = Start-Session 'nebula-tun-c'
+  Stop-Process -Id $s.Supervisor.Id -Force
+  Start-Sleep -Seconds 1
+  Check 'a supervisor ended outright leaves its session behind' ((Left) -match 'kill switch' -and (Left) -match 'engine')
+  $clean = Launch "& $(Literal $script) -State $(Literal $s.State) -CleanUp true"
+  Check 'the clean-up run finishes' ($clean.WaitForExit(30000))
+  Check 'and undoes all of it' ((Until { (Left) -eq '' } 5) -and (Test-Path "$($s.Out)\stopped") -and (Reaches))
+
+  $s = Start-Session 'nebula-tun-d'
+  Stop-Process -Id $s.Supervisor.Id -Force
+  $s = Start-Session 'nebula-tun-e'
+  Check 'the next session starts over what was left' (@(Get-Process xray).Count -eq 1 -and (Rules).Count -eq 3)
+  Stop-Session $s
+  Check 'and leaves nothing' ((Left) -eq '')
+} finally {
+  Get-Process xray -ErrorAction SilentlyContinue | Where-Object Path -eq $engine | Stop-Process -Force
+  Stop-Process -Id $owner.Id -Force -ErrorAction SilentlyContinue
+  Rules | Remove-NetFirewallRule
+  Get-DnsClientNrptRule | Where-Object Comment -like 'Nebula VPN session *' | ForEach-Object { Remove-DnsClientNrptRule -Name $_.Name -Force }
+  Unregister-ScheduledTask 'Nebula VPN cleanup' -Confirm:$false -ErrorAction SilentlyContinue
+  Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+}
