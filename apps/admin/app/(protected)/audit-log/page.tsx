@@ -122,7 +122,7 @@ function Target({
   name: string | null;
 }) {
   const text = name ?? `${label(kind)} ${shortId(id)}`;
-  if (kind === "user") return <Link href={`/users/${id}`}>{text}</Link>;
+  if (kind === "user") return <Link href={`/users?user=${id}`}>{text}</Link>;
   if (kind === "vpn_server") return <Link href="/server-health">{text}</Link>;
   return <span title={id}>{text}</span>;
 }

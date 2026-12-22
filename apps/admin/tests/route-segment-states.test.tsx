@@ -12,8 +12,6 @@ import EmailDeliveriesLoading from "@/app/(protected)/email-deliveries/loading";
 import EmailDeliveriesError from "@/app/(protected)/email-deliveries/error";
 import UsersLoading from "@/app/(protected)/users/loading";
 import UsersError from "@/app/(protected)/users/error";
-import UserDetailLoading from "@/app/(protected)/users/[userId]/loading";
-import UserDetailError from "@/app/(protected)/users/[userId]/error";
 import ServerHealthLoading from "@/app/(protected)/server-health/loading";
 import ServerHealthError from "@/app/(protected)/server-health/error";
 import PermissionsLoading from "@/app/(protected)/permissions/loading";
@@ -31,7 +29,6 @@ const segments = [
     Error: EmailDeliveriesError,
   },
   { name: "users", Loading: UsersLoading, Error: UsersError },
-  { name: "user detail", Loading: UserDetailLoading, Error: UserDetailError },
   {
     name: "server health",
     Loading: ServerHealthLoading,
