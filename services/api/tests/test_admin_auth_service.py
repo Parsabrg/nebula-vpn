@@ -914,6 +914,22 @@ def test_mfa_challenge_rate_limit_and_missing_challenge_fail_before_database() -
         )
 
 
+def test_a_challenge_from_before_the_lockout_is_refused_during_it() -> None:
+    redis = AdminRedis()
+    redis.locked = True
+    locked, _redis = service(ScriptedFactory(), redis)
+    with pytest.raises(AuthenticationRejected):
+        asyncio.run(
+            locked.verify_mfa(
+                challenge="v1.login",
+                code=current_code(),
+                method="totp",
+                network_prefix="203.0.113.0/24",
+                request_id=uuid4(),
+            )
+        )
+
+
 def test_missing_session_and_csrf_are_rejected_without_database_access() -> None:
     redis = AdminRedis()
     redis.session_available = False

@@ -19,6 +19,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
   Before, it stayed down until the tunnel's settings were changed.
+- Changing a password while another device of the account renews its sign-in no longer fails one of
+  the two. The same goes for an admin's change to an account, a device or a session.
+- After too many wrong codes, an admin sign-in that had already passed the password step is refused
+  too, not only new ones.
 - WireGuard changes on a server are applied one at a time. Before, people connecting or
   disconnecting at the same moment could fail each other's change, drop a device that had just
   connected, or bring back one that had just been removed.
@@ -58,6 +62,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
   there, and the app connected without them and without saying so. Rules Windows refuses for any
   other reason now stop the connection with a message.
+- Linux: opening Nebula while it is already running brings its window forward. Before, it started a
+  second copy, and both controlled the same connection.
 - Windows: when the app's helper process is ended from outside (Task Manager, an antivirus), the
   next connect, or a disconnect, undoes what it left: the VPN engine, the DNS rule, the kill
   switch and the routes. Before, the PC could stay without internet until a restart.

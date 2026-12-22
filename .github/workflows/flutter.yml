@@ -97,6 +97,16 @@ jobs:
       # as a native asset, even for `flutter test` on Linux.
       - name: GTK 3, X11 and Xi headers
         run: sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev
+      # Maven Central refuses (429) runners that fetch everything every time.
+      # Only the downloaded files: what is built from them is built afresh.
+      - name: Keep Gradle's downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ github.job }}-${{ hashFiles('apps/mobile/android/**/*.kts', 'apps/mobile/android/**/*.gradle', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}
+          restore-keys: gradle-${{ github.job }}-
       - name: Install the Android NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" > /dev/null
       - name: Set up Go (Hysteria2 is built from source)
