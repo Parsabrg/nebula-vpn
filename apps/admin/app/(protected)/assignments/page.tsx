@@ -53,7 +53,7 @@ export default async function AssignmentsPage({
             rows={page.items.map((item) => ({
               key: item.id,
               cells: [
-                <Link key={item.id} href={`/users/${item.userId}`}>
+                <Link key={item.id} href={`/users?user=${item.userId}`}>
                   {accountName(item.userEmail)}
                 </Link>,
                 item.serverDisplayName,

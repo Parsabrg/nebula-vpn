@@ -406,6 +406,8 @@
 }
 
 html {
+  /* The sticky header must not cover what a page change scrolls to. */
+  scroll-padding-top: 56px;
   min-width: 320px;
   background:
     var(--background-image, none) fixed,
@@ -3322,5 +3324,66 @@ h2 {
 
   .settings-layout .settings-sections > .setting-card {
     margin-top: 0;
+  }
+}
+
+/* A list beside the entry picked from it, on a big screen. Below that width
+   the entry takes the page and its "back" link returns to the list. */
+.list-detail__list {
+  display: none;
+}
+
+.list-detail__detail {
+  min-width: 0;
+}
+
+@media (min-width: 1440px) {
+  .page-shell:has(.list-detail) {
+    max-width: 1680px;
+  }
+
+  .list-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+
+  /* Scrolls by itself, so picking another entry keeps the place in it. */
+  .list-detail__list {
+    position: sticky;
+    top: 72px;
+    display: block;
+    max-height: calc(100dvh - 88px);
+    padding-right: 8px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* Two short columns fit: rows stay rows here instead of stacking. */
+  .list-detail__list .table-wrap {
+    container-type: normal;
+  }
+
+  .list-detail__list .data-table td {
+    overflow-wrap: anywhere;
+  }
+
+  .list-detail__list .data-table td:last-child {
+    white-space: nowrap;
+  }
+
+  .list-detail__list .filter-bar .field {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+
+  .list-detail__list .filter-bar :is(input, select) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .list-detail__list tr:has(a[aria-current]) {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
   }
 }
