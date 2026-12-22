@@ -89,9 +89,19 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   The next Xray release refuses the old form and would have failed every connection; the
   current one reads both.
 - Updated Aether, the WARP engine, to 2.5.4 on every platform: a longer list of HTTP/3 addresses to try, and Psiphon starts inside the WARP carrier when the app runs Aether behind its own proxy.
-- Windows: Nebula no longer turns off a proxy you set in Windows yourself. Before, every connect
-  and disconnect switched it off, and proxy mode replaced it for good. Proxy mode now puts your
-  setting back when it ends, on Exit, and at the next start after a crash.
+- Windows: Nebula leaves Windows' own proxy setting alone. Before, every connect and disconnect
+  switched off a proxy you had set there, and "Local proxy instead of VPN" replaced it with one that
+  browsers and most apps cannot use, as it asks for a password: they had no internet while it was
+  on. Enter the address, username and password from Connection details in the apps that should use
+  it. A setting left by an earlier version is put back.
+- Linux: the VPN engines no longer run as root. A root helper still sets up the routes; the engine
+  runs as you, allowed only to manage the network.
+- Windows: the elevated step starts a VPN engine, or installs a WireGuard tunnel, only with the exact
+  configuration the app wrote.
+- Windows: the DNS tunnel connects with the kill switch on and more than about 50 resolvers. Before,
+  the command that started it was too long for Windows.
+- Windows and Linux: a configuration left behind by an app that was closed suddenly is removed at the
+  next start. Before, one less than ten minutes old stayed.
 - Windows and Linux: when the DNS tunnel's engine stops, the app notices within seconds and
   reconnects, instead of waiting for the next traffic check.
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,

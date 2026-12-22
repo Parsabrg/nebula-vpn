@@ -86,6 +86,7 @@ void main() {
     final String connect = tunnel.connectScript(
       r'C:\WG\wireguard.exe',
       r'C:\Users\A B\Temp\nebula.conf',
+      <int>[0xab, 0x01],
     );
 
     expect(
@@ -100,6 +101,13 @@ void main() {
         "-Destination '$kept'",
       ),
     );
+    // Checked once it lies where only administrators can change it, and
+    // before anything is installed from it.
+    final int checked = connect.indexOf(
+      "if ((Get-FileHash -LiteralPath '$kept' -Algorithm SHA256).Hash -ne 'ab01')",
+    );
+    expect(checked, greaterThan(connect.indexOf('Copy-Item')));
+    expect(checked, lessThan(connect.indexOf('/installtunnelservice')));
     expect(connect, contains("'\"/installtunnelservice\"', '\"$kept\"'"));
     expect(
       tunnel.disconnectScript(r'C:\WG\wireguard.exe'),
@@ -118,7 +126,7 @@ void main() {
     );
 
     final List<String> lines = tunnel
-        .connectScript(r'C:\WG\wireguard.exe', r'C:\T\nebula.conf')
+        .connectScript(r'C:\WG\wireguard.exe', r'C:\T\nebula.conf', <int>[1])
         .split('\n');
     final int installed = lines.indexWhere(
       (String line) => line.contains('/installtunnelservice'),
@@ -151,7 +159,7 @@ void main() {
       environment: <String, String>{'ProgramFiles': r'D:\Program Files'},
     );
     final List<String> connect = tunnel
-        .connectScript(r'C:\WG\wireguard.exe', r'C:\T\nebula.conf')
+        .connectScript(r'C:\WG\wireguard.exe', r'C:\T\nebula.conf', <int>[1])
         .split('\n');
     final List<String> steps = <String>[
       ...connect,

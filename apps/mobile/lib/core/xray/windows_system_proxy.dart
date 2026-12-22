@@ -2,52 +2,27 @@ import 'dart:io';
 
 import '../diagnostics/debug_log.dart';
 
-/// Points Windows' own proxy setting at the local proxy while proxy mode
-/// runs, and puts back what the person had there.
+/// Undoes what earlier versions did to Windows' own proxy setting.
 ///
-/// Turning the setting off after every session, whether or not it was
-/// Nebula's, turned off a proxy of the person's own on each connect.
+/// Proxy mode used to point it at the local proxy. That proxy asks for a
+/// password, which the setting cannot carry (Windows speaks SOCKS4 there), so
+/// every app following it lost its connection. Proxy mode is for apps given
+/// the address and password themselves; Windows' setting is the person's.
 class WindowsSystemProxy {
   const WindowsSystemProxy();
 
   static const String settingsKey =
       r'HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings';
 
-  /// What was set before Nebula's, in the registry too, so it survives a
-  /// crash or a power cut in proxy mode.
+  /// What was set before Nebula's, as those versions saved it.
   static const String savedKey = r'HKCU\Software\Nebula VPN\ProxyBefore';
 
   static const String _server = 'socks=127.0.0.1:';
   static const String _override =
       '<local>;localhost;127.*;10.*;172.16.*;192.168.*';
 
-  /// Points Windows at the local SOCKS port.
-  static Future<void> enable(
-    int port, {
-    String settings = settingsKey,
-    String saved = savedKey,
-  }) async {
-    if (!Platform.isWindows) return;
-    try {
-      final Map<String, _Value> now = await _read(settings);
-      // Already Nebula's: left by a session that never ended, and what was
-      // saved before that one is still the person's.
-      if (!_isOurs(now)) {
-        await _reg(<String>['delete', saved, '/f']);
-        for (final MapEntry<String, _Value> value in now.entries) {
-          await _write(saved, value.key, value.value);
-        }
-      }
-      await _write(settings, 'ProxyServer', ('REG_SZ', '$_server$port'));
-      await _write(settings, 'ProxyOverride', ('REG_SZ', _override));
-      await _write(settings, 'ProxyEnable', ('REG_DWORD', '1'));
-    } on ProcessException catch (error) {
-      appLog('The Windows proxy setting was not changed: ${error.message}');
-    }
-  }
-
-  /// Puts back what was there before [enable]. Does nothing when the setting
-  /// is not Nebula's: never set, or changed by the person since.
+  /// Puts back what was there before. Does nothing when the setting is not
+  /// Nebula's: never set, or changed by the person since.
   static Future<void> disable({
     String settings = settingsKey,
     String saved = savedKey,
@@ -73,7 +48,7 @@ class WindowsSystemProxy {
     }
   }
 
-  /// Both values as [enable] writes them: another program's local SOCKS
+  /// Both values as those versions wrote them: another program's local SOCKS
   /// proxy has its own exceptions list.
   static bool _isOurs(Map<String, _Value> values) =>
       (values['ProxyServer']?.$2.startsWith(_server) ?? false) &&

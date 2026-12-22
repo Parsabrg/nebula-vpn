@@ -20,7 +20,8 @@ param(
   [string]$BlockedJson = '[]',
   [string]$BypassJson = '[]',
   [string]$BlockedDnsJson = '[]',
-  [string]$CleanUp = 'false'
+  [string]$CleanUp = 'false',
+  [string]$ConfigSha256 = ''
 )
 $ErrorActionPreference = 'Stop'
 # The line above does not reach the network cmdlets (they are functions of a
@@ -221,18 +222,18 @@ try {
   $runtimeDir = Split-Path $Engine -Parent
   $parsedArgs = ConvertFrom-Json -InputObject $ArgumentsJson
   $argsList = @($parsedArgs)
-  # The engine reads its config from the administrators' folder, copied
-  # once, and one naming log files is refused: an engine running as
-  # administrator would write them wherever they point.
+  # The engine runs as administrator and writes files wherever its config
+  # says, so it gets the config the app wrote and no other: read once,
+  # compared, and copied to the administrators' folder. The person's folder
+  # is open to their other programs while the permission prompt waits.
   for ($i = 0; $i -lt $argsList.Count; $i++) {
     $arg = [string]$argsList[$i]
     if ($arg.StartsWith($State + '', [StringComparison]::OrdinalIgnoreCase)) {
-      $item = Get-Item -LiteralPath $arg -Force
-      if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'unsafe config' }
-      $text = [IO.File]::ReadAllText($arg)
-      if ($text -match '"(access|error)"\s*:\s*"(?!(none)?")[^"]*"') { throw 'unsafe config' }
-      $copy = Join-Path $Out $item.Name
-      [IO.File]::WriteAllText($copy, $text)
+      $config = [IO.File]::ReadAllBytes($arg)
+      $sha256 = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($config)).Replace('-', '')
+      if ($sha256 -ne $ConfigSha256) { throw 'unsafe config' }
+      $copy = Join-Path $Out ([IO.Path]::GetFileName($arg))
+      [IO.File]::WriteAllBytes($copy, $config)
       $argsList[$i] = $copy
     }
   }

@@ -86,9 +86,6 @@ Future<void> main(List<String> arguments) async {
         onShowWindow: () => _showWindow(window),
         onExit: () async {
           await stopStaleProbes();
-          // Proxy mode's engine ends with the app; Windows must not be left
-          // sending everything to it.
-          await WindowsSystemProxy.disable();
           await _trayManager?.dispose();
           _exiting = true;
           window.close();
@@ -97,9 +94,8 @@ Future<void> main(List<String> arguments) async {
       await _trayManager!.init();
     }
   }
-  // Left by a crash in proxy mode: no engine outlives the app. Awaited, so it
-  // cannot undo a connection made at launch.
-  await WindowsSystemProxy.disable();
+  // Set by proxy mode in versions before this one.
+  unawaited(WindowsSystemProxy.disable());
   if (Platform.isWindows || Platform.isLinux) {
     // Not awaited: nothing on screen waits for it.
     unawaited(sweepStaleTunnelFolders());

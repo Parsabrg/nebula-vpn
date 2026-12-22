@@ -6,6 +6,7 @@
 #   - with the kill switch on, its block stays until the app asks;
 #   - the next session starts over what is left when even that is killed;
 #   - a session refuses to start while another helper still runs;
+#   - the engine runs as the person, with one right more, never as root;
 #   - a stop undoes everything.
 # Needs root, python3, iproute2, nftables and /dev/net/tun.
 #   sudo bash tool/test_linux_helper.sh     (from apps/mobile)
@@ -15,6 +16,8 @@ command -v nft > /dev/null || { echo "needs nftables"; exit 1; }
 cd "$(dirname "$0")/.." || exit 1
 NS=nebula-helper-test
 W=$(mktemp -d)
+chmod 755 "$W"  # the engine runs as the person, who must reach it
+PERSON=$(id -u nobody)
 OWNER=""
 # Where resolv.conf is a link or a plain file (not systemd-resolved's stub),
 # the helper rewrites the real one, namespace or not: it is put back at the end.
@@ -39,7 +42,8 @@ PY
 mkdir "$W/engine"
 cat > "$W/engine/xray" <<'PY'
 #!/usr/bin/env python3
-import fcntl, os, struct, time
+import fcntl, os, struct, sys, time
+open(sys.argv[-1]).read()  # its config, which it must be able to read
 tun = os.open('/dev/net/tun', os.O_RDWR)
 fcntl.ioctl(tun, 0x400454ca, struct.pack('16sH', b'nebula', 0x0001 | 0x1000))  # TUNSETIFF, IFF_TUN | IFF_NO_PI
 time.sleep(600)
@@ -72,9 +76,9 @@ until_stopped() {
 launch() {
   local state="$W/nebula-tun-$1"
   rm -rf "$state/stop" "$W/$1.pid" "/run/nebula-vpn-out/nebula-tun-$1"
-  [ -d "$state" ] || mkdir -m 700 "$state"
+  [ -d "$state" ] || install -d -m 700 -o "$PERSON" "$state"
   echo '{"log": {"loglevel": "warning"}}' > "$state/xray.json"
-  in_ns env PKEXEC_UID=0 bash -c 'echo $$ > "$1"; shift; exec /bin/bash "$@"' _ \
+  in_ns env PKEXEC_UID="$PERSON" bash -c 'echo $$ > "$1"; shift; exec /bin/bash "$@"' _ \
     "$W/$1.pid" "$W/helper.sh" "$W/engine/xray" "$state/xray.json" "$state" "$OWNER" "$START" 192.0.2.53 "${2:-0}" \
     > "$W/$1.log" 2>&1 &
 }
@@ -90,6 +94,12 @@ ready() {
 }
 
 launch a; ready a
+engine=/proc/$(cat /run/nebula-vpn-out/nebula-tun-a/xray.pid)/status
+[ "$(awk '/^Uid/ {print $2, $3, $4, $5}' "$engine")" = "$PERSON $PERSON $PERSON $PERSON" ] \
+  || fail "the engine does not run as the person: $(grep ^Uid "$engine")"
+[ "$(awk '/^CapEff/ {print $2}' "$engine")" = 0000000000001000 ] \
+  || fail "the engine has other rights than CAP_NET_ADMIN: $(grep ^CapEff "$engine")"
+echo "ok: the engine runs as the person, not as root"
 kill -9 "$(cat "$W/a.pid")"
 until_stopped a
 [ -z "$(left)" ] || fail "a killed helper left: $(left)"

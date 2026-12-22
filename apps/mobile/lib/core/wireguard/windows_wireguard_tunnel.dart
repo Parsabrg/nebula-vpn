@@ -104,8 +104,11 @@ class WindowsWireGuardTunnel {
     final Directory dir = await Directory.systemTemp.createTemp('nebula-wg-');
     final File configFile = File('${dir.path}\\$_tunnelName.conf');
     try {
-      await configFile.writeAsString(configText);
-      await _runElevated(connectScript(wireGuard, configFile.path), 'install');
+      final List<int> hash = await windowsWriteHashed(configFile, configText);
+      await _runElevated(
+        connectScript(wireGuard, configFile.path, hash),
+        'install',
+      );
     } finally {
       await dir.delete(recursive: true);
     }
@@ -135,13 +138,14 @@ class WindowsWireGuardTunnel {
   }
 
   /// The elevated PowerShell that replaces any installed tunnel with the
-  /// one in [configPath], and takes it down again unless its server answers.
+  /// one in [configPath], if that still has [sha256], and takes it down again
+  /// unless its server answers.
   ///
   /// The handshake is checked here because only an elevated process can
   /// read it: `wg.exe` run by the app gets "Access is denied", so the app
   /// could never tell, took the tunnel at its word, and showed Protected
   /// over one that went nowhere -- with this PC's whole connection in it.
-  String connectScript(String wireGuard, String configPath) {
+  String connectScript(String wireGuard, String configPath, List<int> sha256) {
     final String dir = _configDirectory;
     final String kept = '$dir\\$_tunnelName.conf';
     final String wg = windowsPowerShellLiteral(
@@ -161,6 +165,9 @@ class WindowsWireGuardTunnel {
       "icacls.exe ${windowsPowerShellLiteral(dir)} /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null",
       r'if ($LASTEXITCODE) { exit $LASTEXITCODE }',
       'Copy-Item -LiteralPath ${windowsPowerShellLiteral(configPath)} -Destination ${windowsPowerShellLiteral(kept)} -Force',
+      // The copy, which only administrators can change from here on.
+      'if ((Get-FileHash -LiteralPath ${windowsPowerShellLiteral(kept)} -Algorithm SHA256).Hash '
+          "-ne '${windowsHex(sha256)}') { $_removeConfig; exit 5 }",
       _wireGuardStep(wireGuard, <String>['/installtunnelservice', kept]),
       // A failed connect leaves no copy of the private key behind: a later
       // disconnect finds no tunnel installed and would never remove it.

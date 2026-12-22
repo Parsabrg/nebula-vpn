@@ -5,6 +5,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/xray/windows_tunnel_config.dart';
 import 'package:nebula_mobile/core/xray/windows_vpn_supervisor.dart';
+import 'package:nebula_mobile/core/xray/windows_xray_tunnel.dart';
 
 void main() {
   test('never wraps ConvertFrom-Json directly in @()', () {
@@ -67,6 +68,40 @@ void main() {
       final ProcessResult result = await run(script, '"swapped"', "'a'");
       expect(result.stdout, isEmpty);
       expect(result.exitCode, 3);
+    });
+
+    test('runs a script that runs another, as a session does', () async {
+      final File inner = File('${folder.path}\\inner.ps1')
+        ..writeAsStringSync(script);
+      final List<int> hash = (await Sha256().hash(utf8.encode(script))).bytes;
+      final String session =
+          "${windowsCheckedScript(inner.path, hash)} 'a b' -Last yes";
+      final ProcessResult result = await run(session, session, '');
+      expect((result.stdout as String).trim(), 'a b yes');
+      expect(result.exitCode, 7);
+    });
+
+    test('stays within a Windows command line with 64 resolvers', () async {
+      final List<String> resolvers = <String>[
+        for (int i = 0; i < 64; i++) '203.${100 + i}.113.${100 + i}',
+      ];
+      final String arguments = <String>[
+        jsonEncode(resolvers),
+        jsonEncode(windowsKillSwitchBlockedIpv4(resolvers)),
+        jsonEncode(windowsKillSwitchBlockedIpv4(resolvers, local: false)),
+      ].map(windowsPowerShellLiteral).join(' ');
+
+      final String launch = await WindowsXrayRuntime.supervisorLaunch(
+        folder.path,
+        arguments,
+      );
+
+      // CreateProcess takes 32,767 characters.
+      expect(windowsEncodedCommand(launch).length, lessThan(8000));
+      expect(
+        File('${folder.path}\\session.ps1').readAsStringSync(),
+        endsWith(" $arguments"),
+      );
     });
 
     test('the supervisor script parses', () async {
