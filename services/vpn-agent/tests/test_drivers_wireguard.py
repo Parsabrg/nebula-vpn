@@ -9,7 +9,7 @@ import pytest
 
 import nebula_agent.drivers.wireguard as wireguard
 import nebula_agent.settings as settings_module
-from nebula_agent.drivers._exec import CompletedRun
+from nebula_agent.drivers._exec import CompletedRun, SubprocessTimeoutError
 from nebula_agent.drivers.base import (
     DisableDeviceRequest,
     EnableDeviceRequest,
@@ -289,6 +289,31 @@ async def test_provision_device_rolls_back_when_apply_fails(
     assert response.error_code == "apply_failed"
     # Once for the failed apply, once for the rollback re-apply of last-known-good.
     assert calls["syncconf"] == 2
+
+
+@pytest.mark.anyio
+async def test_an_apply_that_hangs_is_rolled_back_and_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    driver = _driver(tmp_path, monkeypatch)
+    syncconfs = 0
+
+    async def hangs_once(
+        argv: list[str], *, timeout_seconds: float, stdin: bytes | None = None
+    ) -> CompletedRun:
+        nonlocal syncconfs
+        if argv[1] == "pubkey":
+            return CompletedRun(0, FAKE_SERVER_PUBLIC_KEY.encode(), b"")
+        syncconfs += 1
+        if syncconfs == 1:
+            raise SubprocessTimeoutError("wg did not finish")
+        return CompletedRun(0, b"", b"")
+
+    monkeypatch.setattr(wireguard, "run_fixed_argv", hangs_once)
+    response = await driver.provision_device(_provision_request())
+
+    assert response.state == "failed"
+    assert syncconfs == 2  # the apply, then the rollback
 
 
 @pytest.mark.anyio

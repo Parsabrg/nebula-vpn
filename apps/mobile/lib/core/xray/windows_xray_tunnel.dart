@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cryptography/cryptography.dart';
+
 import '../diagnostics/debug_log.dart';
 import '../network/dns_tunnel_engine.dart';
 import '../routing/tunnel_routes.dart';
@@ -374,6 +376,12 @@ class WindowsXrayRuntime {
     if (pid != null) {
       try {
         canDeleteState = await _stopElevated(pid, _stateDirectory?.path);
+        if (!canDeleteState && windowsProcessRunning(pid) == false) {
+          // What the session left is still there (the permission to clean up
+          // was declined): remembered, so [stillBlocking] says so and the
+          // next stop asks again.
+          _xraySupervisorPid = pid;
+        }
       } on Object catch (error) {
         _logs.add('Unable to stop VPN supervisor: $error');
         appLog('Unable to stop VPN supervisor: $error');
@@ -397,7 +405,9 @@ class WindowsXrayRuntime {
       await _stopHidden(aether, tree: true);
     }
     final Directory? state = _stateDirectory;
-    _stateDirectory = null;
+    if (_xraySupervisorPid == null) {
+      _stateDirectory = null;
+    }
     if (canDeleteState && state != null && await state.exists()) {
       try {
         await state.delete(recursive: true);
@@ -671,11 +681,8 @@ class WindowsXrayRuntime {
     List<String> killSwitchDnsBlocked = const <String>[],
     List<String> bypass = const <String>[],
   }) async {
-    final File runner = File('$state\\elevated-supervisor.ps1');
-    await runner.writeAsString(windowsVpnSupervisorScript);
     final String invocation = <String>[
-      '&',
-      windowsPowerShellLiteral(runner.path),
+      await _checkedSupervisor(state),
       windowsPowerShellLiteral(engine),
       windowsPowerShellLiteral(jsonEncode(arguments)),
       windowsPowerShellLiteral(state),
@@ -725,6 +732,42 @@ class WindowsXrayRuntime {
     return supervisorPid;
   }
 
+  /// Writes the supervisor script into [state] and returns the PowerShell
+  /// that runs it: only while it is still what was written. That folder is
+  /// the person's own, so another program of theirs could swap the script
+  /// while the permission prompt is open, and have its own run instead.
+  static Future<String> _checkedSupervisor(String state) async {
+    final List<int> script = utf8.encode(windowsVpnSupervisorScript);
+    final File runner = File('$state\\elevated-supervisor.ps1');
+    await runner.writeAsBytes(script, flush: true);
+    return windowsCheckedScript(
+      runner.path,
+      (await Sha256().hash(script)).bytes,
+    );
+  }
+
+  /// Undoes what a supervisor ended outright left behind, which takes one
+  /// more permission prompt. True when nothing is left.
+  Future<bool> _cleanUpAfter(String state) async {
+    final String command = <String>[
+      await _checkedSupervisor(state),
+      '-State',
+      windowsPowerShellLiteral(state),
+      '-CleanUp true',
+    ].join(' ');
+    await Process.run('powershell.exe', <String>[
+      '-NoProfile',
+      '-NonInteractive',
+      '-WindowStyle',
+      'Hidden',
+      '-EncodedCommand',
+      windowsEncodedCommand(
+        '${windowsElevatedLaunch('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand ${windowsEncodedCommand(command)}')} -Wait',
+      ),
+    ]);
+    return File('${windowsSessionOutputs(state)}\\stopped').exists();
+  }
+
   Future<bool> _nativeTunIsReady(Directory state) async {
     final String out = windowsSessionOutputs(state.path);
     debugLog('engine log: $out\\engine.err (kept a day)');
@@ -743,7 +786,8 @@ class WindowsXrayRuntime {
           await _tunAdapterIsUp()) {
         return true;
       }
-      if (await File('$out\\stopped').exists()) {
+      if (await File('$out\\stopped').exists() ||
+          windowsProcessRunning(_xraySupervisorPid!) == false) {
         return false;
       }
       await Future<void>.delayed(const Duration(milliseconds: 250));
@@ -868,7 +912,10 @@ class WindowsXrayRuntime {
       await File('$statePath\\stop').create();
       for (int attempt = 0; attempt < 16; attempt++) {
         if (windowsProcessRunning(pid) == false) {
-          return true;
+          final String out = windowsSessionOutputs(statePath);
+          return await File('$out\\stopped').exists() ||
+              !await File('$out\\supervisor.pid').exists() ||
+              await _cleanUpAfter(statePath);
         }
         await Future<void>.delayed(const Duration(milliseconds: 250));
       }

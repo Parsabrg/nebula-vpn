@@ -63,7 +63,10 @@ def write_findings(path: Path, findings: list[Finding], now: datetime) -> None:
             "findings": [f.model_dump() for f in findings],
         }
     )
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
+    # Root writes here and the agent's user may too: never through a link it
+    # could have left under this name.
+    no_link = getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | no_link, 0o640)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(body)
     # Set, not asked of os.open: the units' UMask=0077 would make it 0600.

@@ -234,6 +234,12 @@ def test_a_failed_send_fails_the_command(tmp_path: Path, monkeypatch: pytest.Mon
     with pytest.raises(SystemExit, match="could not be sent"):
         healthcheck.main()
 
+    # Not counted as sent: the next run mails it, not one a day later.
+    monkeypatch.setattr(alerting, "Mailer", _Mailer)
+    _Mailer.sent = {}
+    healthcheck.main()
+    assert "nebula-xray is failed" in _Mailer.sent["subject"]
+
 
 def test_the_command_does_not_resend_an_unchanged_problem(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
