@@ -54,6 +54,10 @@ async def list_available_servers(
     # which the app's per-protocol test shows, rather than hiding them. A
     # profile that fails here can work from another network, or on another
     # deployment of this server whose address is not blocked.
+    # Only for the servers the CDN reaches, as when a credential is issued
+    # (provisioning/client_credentials.py): the app fetches a credential again
+    # when its port is not the listed one.
+    behind_cdn = request.app.state.settings.behind_cdn
     route = cdn_route_for(request)
     apply_auth_response_headers(response)
     return AvailableServerListResponse(
@@ -74,7 +78,7 @@ async def list_available_servers(
                         ad_block=profile.ad_block,
                         required_port=(
                             CDN_PORT
-                            if route and route.tunnel(profile.transport)
+                            if route and behind_cdn(entry.code) and route.tunnel(profile.transport)
                             else profile.required_port
                         ),
                         requires_udp=profile.requires_udp,
