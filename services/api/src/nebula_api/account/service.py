@@ -11,14 +11,14 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from nebula_api.auth.audit import add_audit_event
 from nebula_api.db.engine import SessionFactory
 from nebula_api.models.identity import Device, User
-from nebula_api.models.provisioning import DeviceProtocolCredential, WireGuardPeer, XrayClient
+from nebula_api.models.provisioning import DeviceProtocolCredential
 from nebula_api.models.topology import VPNServer
 from nebula_api.models.types import LifecycleState, ProvisioningState
+from nebula_api.provisioning.revocation import revoke_device_credentials
 from nebula_api.usage.service import UsageService
 
 # Mirrors user_management's list, and for the same reason: these three are the
@@ -257,7 +257,7 @@ class AccountService:
             device.revoked_at = now
             device.updated_at = now
 
-            await _revoke_device_credentials(session, device_id, now)
+            await revoke_device_credentials(session, device_id, now)
 
             add_audit_event(
                 session,
@@ -271,43 +271,3 @@ class AccountService:
                 reason_code="revoked",
             )
             await session.commit()
-
-
-async def _revoke_device_credentials(session: AsyncSession, device_id: UUID, now: datetime) -> int:
-    """Move every live VPN credential for this device into REVOKING.
-
-    A near-copy of `user_management._revoke_device_credentials`, imported from
-    neither direction: that module is the admin surface and importing it here
-    would drag the whole admin service graph into a user-facing request path.
-    The duplication is the two tables' column names, which are fixed by the
-    schema.
-    """
-
-    # Value-restricted: the two credential tables carry the same columns this
-    # touches but share no base that declares them, so a union of the two
-    # class objects would erase every attribute back to Base.
-    async def revoke_rows[Row: (WireGuardPeer, XrayClient)](model: type[Row]) -> int:
-        rows = (
-            await session.scalars(
-                select(model)
-                .where(
-                    model.device_id == device_id,
-                    model.state.in_(_LIVE_CREDENTIAL_STATES),
-                )
-                .with_for_update()
-            )
-        ).all()
-        for row in rows:
-            row.state = ProvisioningState.REVOKING.value
-            row.updated_at = now
-            credential = await session.scalar(
-                select(DeviceProtocolCredential)
-                .where(DeviceProtocolCredential.id == row.credential_id)
-                .with_for_update()
-            )
-            if credential is not None:
-                credential.state = ProvisioningState.REVOKING.value
-                credential.updated_at = now
-        return len(rows)
-
-    return await revoke_rows(WireGuardPeer) + await revoke_rows(XrayClient)

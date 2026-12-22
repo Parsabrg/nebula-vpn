@@ -141,8 +141,9 @@ class _RowBusy(Exception):
     """Another operation is already in flight for the row being repaired."""
 
 
-# Any fixed key: every pass, scheduled or asked for from the admin panel,
-# takes it, so two never repair the same row at once.
+# Any fixed key: the scheduled sweep and one asked for from the admin panel
+# take it, so they never overlap. The usage job's pass, which must not wait
+# for either, does not: a row another pass is repairing is _RowBusy to it.
 _RECONCILIATION_LOCK_KEY = 0x4E42_5243  # "NBRC"
 
 
