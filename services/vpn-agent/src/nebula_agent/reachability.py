@@ -55,7 +55,7 @@ from pathlib import Path
 from nebula_agent import __version__
 from nebula_agent.alerting import AlertNotSent, Mailer
 from nebula_agent.driver_factory import build_xray_driver
-from nebula_agent.healthcheck import Problem, compose, should_send
+from nebula_agent.healthcheck import Problem, compose, remember_sent, should_send
 from nebula_agent.settings import get_settings
 
 _API = "https://api.globalping.io/v1/measurements"
@@ -281,7 +281,8 @@ def main() -> None:
         )
         for result in blocked
     ]
-    if not should_send(problems, Path(str(settings.reachability_state_file)), now):
+    state_file = Path(str(settings.reachability_state_file))
+    if not should_send(problems, state_file, now):
         return
     if (
         settings.alert_recipient is None
@@ -297,6 +298,7 @@ def main() -> None:
         message_id = mailer.send(subject=subject, body=body)
     except AlertNotSent as error:
         raise SystemExit(f"alert could not be sent: {error}") from error
+    remember_sent(problems, state_file, now)
     print(f"alert sent ({message_id})")
 
 

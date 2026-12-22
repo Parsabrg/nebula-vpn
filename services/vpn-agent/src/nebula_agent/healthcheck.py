@@ -369,16 +369,22 @@ def should_send(problems: list[Problem], state_file: Path, now: datetime) -> boo
     exists to remove.
     """
 
-    fingerprint = "\n".join(sorted(problem.subject for problem in problems))
     previous, sent_at = _read_state(state_file)
-    if fingerprint != previous:
-        _write_state(state_file, fingerprint, now)
+    if _fingerprint(problems) != previous:
         # A transition into healthy is worth one message; staying healthy is not.
         return bool(problems) or bool(previous)
-    if problems and (sent_at is None or now - sent_at >= timedelta(days=1)):
-        _write_state(state_file, fingerprint, now)
-        return True
-    return False
+    return bool(problems) and (sent_at is None or now - sent_at >= timedelta(days=1))
+
+
+def remember_sent(problems: list[Problem], state_file: Path, now: datetime) -> None:
+    """Only once the mail has gone: recorded before it, an alert the mail
+    provider refused was held back for a day as already sent."""
+
+    _write_state(state_file, _fingerprint(problems), now)
+
+
+def _fingerprint(problems: list[Problem]) -> str:
+    return "\n".join(sorted(problem.subject for problem in problems))
 
 
 def _read_state(state_file: Path) -> tuple[str, datetime | None]:
@@ -493,16 +499,19 @@ def main() -> None:
         ping_dead_man_switch(settings.deadman_url, healthy=not problems)
         print(f"dead man's switch pinged ({'ok' if not problems else 'fail'})")
 
-    if not should_send(problems, Path(str(settings.alert_state_file)), now):
+    state_file = Path(str(settings.alert_state_file))
+    if not should_send(problems, state_file, now):
         return
     subject, body = compose(problems, settings.alert_hostname)
     try:
         panel = panel_alert_settings()
         if panel is not None and panel.get("alert_email") == "off":
             print("alerts are turned off in the admin panel; not mailed")
+            remember_sent(problems, state_file, now)
             return
         mailer = panel_mailer(settings, panel)
         if mailer is None:
+            remember_sent(problems, state_file, now)
             raise SystemExit(
                 "there is something to report but no alert recipient is configured; "
                 "set NEBULA_ALERT_RECIPIENT and NEBULA_ALERT_SENDER, with "
@@ -514,6 +523,7 @@ def main() -> None:
         # leaves a failed unit behind. A monitor that cannot report and says
         # nothing is the exact failure mode this whole thing exists to remove.
         raise SystemExit(f"alert could not be sent: {error}") from error
+    remember_sent(problems, state_file, now)
     print(f"alert sent ({message_id})")
 
 
