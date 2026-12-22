@@ -16,6 +16,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
   Before, it stayed down until the tunnel's settings were changed.
+- Changing a password while another device of the account renews its sign-in no longer fails one of
+  the two. The same goes for an admin's change to an account, a device or a session.
+- After too many wrong codes, an admin sign-in that had already passed the password step is refused
+  too, not only new ones.
 - WireGuard changes on a server are applied one at a time. Before, people connecting or
   disconnecting at the same moment could fail each other's change, drop a device that had just
   connected, or bring back one that had just been removed.
@@ -25,9 +29,18 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - An account request nobody decided within its 7 days leaves the panel's list, and the person can ask
   again. Before, it stayed there with an Approve button that was refused, and a new request from the
   same address was dropped without a word.
+- Adding a server: a join key is refused when the name it gives belongs to another server, in capitals
+  or not. Before, only the exact spelling was refused, and the key's holder could get a certificate
+  for that server's name. A second key made for the same new server is refused too, instead of
+  ending in an error.
 - The main server's port 8444 answers only the panel's and the API's names. Any other name, or
   none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
   sign-in page and a certificate listing the server's names.
+- Access that was taken away always reaches the server. Signing out while a connection was being set
+  up could leave its key working, and with more than 500 keys in use a removal could wait for good
+  behind them.
+- A protocol's ad-blocking copy keeps working for an account that has the protocol itself. Before,
+  the upkeep sweep took the copy's keys away minutes after connecting.
 - The 15-minute upkeep sweep runs every step even when one server is out of reach. Before, the
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
@@ -58,6 +71,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
   there, and the app connected without them and without saying so. Rules Windows refuses for any
   other reason now stop the connection with a message.
+- Linux: opening Nebula while it is already running brings its window forward. Before, it started a
+  second copy, and both controlled the same connection.
 - Windows: when the app's helper process is ended from outside (Task Manager, an antivirus), the
   next connect, or a disconnect, undoes what it left: the VPN engine, the DNS rule, the kill
   switch and the routes. Before, the PC could stay without internet until a restart.
@@ -72,6 +87,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   The next Xray release refuses the old form and would have failed every connection; the
   current one reads both.
 - Updated Aether, the WARP engine, to 2.5.4 on every platform: a longer list of HTTP/3 addresses to try, and Psiphon starts inside the WARP carrier when the app runs Aether behind its own proxy.
+- Windows: Nebula no longer turns off a proxy you set in Windows yourself. Before, every connect
+  and disconnect switched it off, and proxy mode replaced it for good. Proxy mode now puts your
+  setting back when it ends, on Exit, and at the next start after a crash.
+- Windows and Linux: when the DNS tunnel's engine stops, the app notices within seconds and
+  reconnects, instead of waiting for the next traffic check.
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
   no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
   (less memory for idle connections, unanswered UDP released sooner).

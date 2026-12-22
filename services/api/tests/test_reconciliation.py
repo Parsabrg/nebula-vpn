@@ -293,6 +293,20 @@ def test_applying_peer_in_sync_promotes_to_active() -> None:
     assert operation.state == OperationState.SUCCEEDED.value
 
 
+def test_a_peer_marked_for_removal_after_the_agent_answered_is_not_called_removed() -> None:
+    asked = _peer(state=ProvisioningState.APPLYING.value)
+    now_revoking = _peer(state=ProvisioningState.REVOKING.value)
+    session = make_session(
+        {WireGuardPeer: [asked], VPNServer: [_server()]}, {WireGuardPeer: now_revoking}
+    )
+    agent = FakeAgentClient(reconcile=_reconcile_response(outcome="in_sync"))
+
+    _run(session, agent)
+
+    # "Present" was the answer; the next sweep removes it from the server.
+    assert now_revoking.state == ProvisioningState.REVOKING.value
+
+
 def test_revoking_peer_drift_detected_promotes_to_revoked() -> None:
     peer = _peer(state=ProvisioningState.REVOKING.value)
     credential = _credential(state=ProvisioningState.REVOKING.value)
@@ -766,7 +780,7 @@ def test_a_target_narrows_the_pass_to_that_peer() -> None:
     )
 
     statements = [str(call.args[0]) for call in session.scalars.call_args_list]
-    batch = next(s for s in statements if "ORDER BY wireguard_peers.updated_at" in s)
+    batch = next(s for s in statements if "ORDER BY CASE" in s)
     assert "wireguard_peers.id = " in batch
 
 

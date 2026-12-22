@@ -70,6 +70,7 @@ from nebula_api.models.types import (
     ServerState,
 )
 from nebula_api.provisioning.allocator import IPAddress, allocate_next_address
+from nebula_api.provisioning.revocation import unless_revoking
 from nebula_api.provisioning.wireguard_psk import (
     PresharedKey,
     PresharedKeyUnreadable,
@@ -122,7 +123,7 @@ _ERROR_CODE_FALLBACK = "agent_error"
 # every lookup pays for the attempt before falling back. Same reasoning as
 # the Xray client's own resolver list (apps/mobile/lib/core/xray/xray_config.dart).
 _AD_BLOCK_DNS_SERVER = "94.140.14.14"
-_AD_BLOCK_SUFFIX = "-adblock"
+AD_BLOCK_SUFFIX = "-adblock"
 
 
 class ProvisioningError(Exception):
@@ -1324,10 +1325,10 @@ class ProvisioningService:
         # A protocol's "-adblock" copy is allowed wherever the protocol is:
         # the apps block ads with a setting of their own now and the panel no
         # longer grants copies, but older apps still ask for them.
-        if profile.code.endswith(_AD_BLOCK_SUFFIX):
+        if profile.code.endswith(AD_BLOCK_SUFFIX):
             base = await session.scalar(
                 select(ProtocolProfile.id).where(
-                    ProtocolProfile.code == profile.code.removesuffix(_AD_BLOCK_SUFFIX)
+                    ProtocolProfile.code == profile.code.removesuffix(AD_BLOCK_SUFFIX)
                 )
             )
             if base is not None and await self._permitted(session, user_id, base, now):
@@ -1482,10 +1483,9 @@ class ProvisioningService:
             peer, credential, operation = await self._lock_triple(
                 session, peer_id, credential_id, operation_id
             )
-            peer.state = ProvisioningState.ACTIVE.value
+            peer.state = credential.state = unless_revoking(peer, ProvisioningState.ACTIVE)
             peer.applied_generation = response.applied_generation
             peer.applied_at = now
-            credential.state = ProvisioningState.ACTIVE.value
             operation.state = OperationState.SUCCEEDED.value
             operation.finished_at = now
             self._audit_transition(
@@ -1568,7 +1568,7 @@ class ProvisioningService:
             pending_state = (
                 ProvisioningState.REVOKING.value
                 if removal_pending
-                else ProvisioningState.FAILED.value
+                else unless_revoking(peer, ProvisioningState.FAILED)
             )
             peer.state = pending_state
             credential.state = pending_state
@@ -1649,10 +1649,9 @@ class ProvisioningService:
                 # this profile, so any device's apply refreshes it.
                 capability.client_endpoint = _stored_endpoint(response)
                 capability.client_endpoint_at = now
-            client.state = ProvisioningState.ACTIVE.value
+            client.state = credential.state = unless_revoking(client, ProvisioningState.ACTIVE)
             client.applied_generation = response.applied_generation
             client.applied_at = now
-            credential.state = ProvisioningState.ACTIVE.value
             operation.state = OperationState.SUCCEEDED.value
             operation.finished_at = now
             self._audit_transition(
@@ -1760,7 +1759,7 @@ class ProvisioningService:
             pending_state = (
                 ProvisioningState.REVOKING.value
                 if removal_pending
-                else ProvisioningState.FAILED.value
+                else unless_revoking(client, ProvisioningState.FAILED)
             )
             client.state = pending_state
             credential.state = pending_state
