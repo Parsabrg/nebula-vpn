@@ -238,7 +238,7 @@ export function RelayRealityToggle({
           </p>
           <p>
             Turn it on only if {viaName}&apos;s traffic is unmetered or large,
-            and watch its traffic on Server health for the first days.
+            and watch its traffic on the Servers page for the first days.
           </p>
         </>
       }
