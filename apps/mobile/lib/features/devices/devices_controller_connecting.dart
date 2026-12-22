@@ -427,6 +427,7 @@ mixin _Connecting on _DevicesCore {
   /// what it got as far as. Waiting for that instead would keep somebody who
   /// pressed Cancel looking at Connecting for as long as a slow network takes
   /// to answer, which is exactly when they press it.
+  @override
   void cancelConnect() {
     if (_liveAttempt == 0) {
       return;
@@ -1279,7 +1280,11 @@ mixin _Connecting on _DevicesCore {
         // over the next one (a CDN, a web-host front), the API hands out a
         // tunnel through that one instead -- the way past an address that is
         // throttled rather than blocked.
+        // Not for the DNS tunnel: every route hands out the same tunnel, so
+        // each move only repeated a two-and-a-half-minute try (a Soar
+        // connect that carried nothing sat at Connecting for ten minutes).
         if (online &&
+            !isDnsTunnelProfile(protocolProfileCode) &&
             ref.read(moveApiRouteProvider)() &&
             !_cancelled(attempt)) {
           await _connectXray(

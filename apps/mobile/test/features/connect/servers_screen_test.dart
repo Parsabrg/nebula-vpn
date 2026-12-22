@@ -82,9 +82,16 @@ Future<void> _pump(
   List<AvailableServer> servers, {
   Map<String, ServerLatency>? latency,
   String? selected,
+  FakeServerRepository? repository,
+  String? deviceId,
+  List<Override> extra = const <Override>[],
 }) async {
-  final FakeServerRepository repository = FakeServerRepository()
-    ..servers = servers;
+  repository ??= FakeServerRepository();
+  repository.servers = servers;
+  final InMemoryDeviceIdStore deviceIds = InMemoryDeviceIdStore();
+  if (deviceId != null) {
+    await deviceIds.write(deviceId);
+  }
   // Tall enough for both lists and the footer button, as on a phone.
   tester.view.physicalSize = const Size(800, 1400);
   tester.view.devicePixelRatio = 1;
@@ -95,8 +102,8 @@ Future<void> _pump(
     ProviderScope(
       overrides: <Override>[
         serverRepositoryProvider.overrideWithValue(repository),
-        // A tap on a place connects: no device id here, so it only chooses.
-        deviceIdStoreProvider.overrideWithValue(InMemoryDeviceIdStore()),
+        deviceIdStoreProvider.overrideWithValue(deviceIds),
+        ...extra,
         // The devices controller remembers the last choice, which reaches
         // SharedPreferences. Overriding the store keeps this a widget test.
         selectionStoreProvider.overrideWithValue(InMemorySelectionStore()),
@@ -259,9 +266,27 @@ void main() {
     expect(find.text('PROTOCOL · GERMANY'), findsOneWidget);
     // Automatic first, then the server's three.
     expect(find.byType(Radio<String>), findsNWidgets(4));
-    // A protocol picked by hand gets the button that uses it.
-    expect(find.text('Use Germany'), findsOneWidget);
   });
+
+  testWidgets(
+    'a protocol tapped under Advanced is kept without another button',
+    (WidgetTester tester) async {
+      // The bug this prevents: the pick lived only on this screen until a
+      // "Use Germany" button, so going back and tapping Connect lost it.
+      await _pump(tester, <AvailableServer>[
+        _frankfurt,
+        _helsinki,
+      ], selected: 'de-fra-1');
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('vless-xhttp'));
+      await tester.pumpAndSettle();
+
+      expect(_devices(tester).selectedServerCode, 'de-fra-1');
+      expect(_devices(tester).selectedProfileCode, 'vless-xhttp');
+      expect(find.text('Use Germany'), findsNothing);
+    },
+  );
 
   testWidgets('switching servers clears a protocol the new one lacks', (
     WidgetTester tester,
@@ -276,8 +301,6 @@ void main() {
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('vless-xhttp'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Use Germany'));
     await tester.pumpAndSettle();
     expect(_devices(tester).selectedProfileCode, 'vless-xhttp');
 
@@ -313,6 +336,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(_devices(tester).selectedServerCode, 'fi-hel-1');
     expect(_devices(tester).autoServer, isFalse);
+  });
+
+  testWidgets('a tap on a location does not connect', (
+    WidgetTester tester,
+  ) async {
+    // It used to connect at once; the person taps Connect on Connect.
+    final FakeServerRepository repository = FakeServerRepository();
+    final _CountingDevices devices = _CountingDevices();
+    await _pump(
+      tester,
+      <AvailableServer>[_frankfurt, _helsinki],
+      repository: repository,
+      deviceId: 'device-1',
+      extra: <Override>[devicesControllerProvider.overrideWith(() => devices)],
+    );
+    await tester.tap(find.text('Finland'));
+    await tester.pumpAndSettle();
+    expect(_devices(tester).selectedServerCode, 'fi-hel-1');
+    expect(_devices(tester).isSubmitting, isFalse);
+    expect(_devices(tester).isConnected, isFalse);
+    expect(devices.connects, 0);
+    expect(repository.requestXrayClientCalls, 0);
+    expect(repository.requestPeerCalls, 0);
   });
 
   testWidgets('a long list can be searched', (WidgetTester tester) async {
@@ -416,4 +462,14 @@ void main() {
     expect(find.text('--'), findsOneWidget);
     expect(find.textContaining('ms'), findsNothing);
   });
+}
+
+/// Counts connects: the picker must leave connecting to the Connect page.
+class _CountingDevices extends DevicesController {
+  int connects = 0;
+
+  @override
+  Future<void> connect(String deviceId) async {
+    connects++;
+  }
 }

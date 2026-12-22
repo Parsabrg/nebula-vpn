@@ -59,9 +59,6 @@ class ServersScreen extends ConsumerStatefulWidget {
 }
 
 class _ServersScreenState extends ConsumerState<ServersScreen> {
-  String? _serverCode;
-  String? _profileCode;
-  bool? _fastest;
   bool? _advancedOpen;
   bool? _dnsTunnelOpen;
   bool _refreshing = false;
@@ -114,9 +111,9 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     }
   }
 
-  /// The new layout: a tap on a place uses it and connects at once, the
-  /// way back to Connect shows it coming up.
-  void _connectTo(String? code) {
+  /// A tap on a place selects it and goes back to Connect, where the
+  /// person taps Connect. It used to connect at once.
+  void _pick(String? code) {
     final DevicesController controller = ref.read(
       devicesControllerProvider.notifier,
     );
@@ -125,10 +122,16 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     } else {
       controller.choose(code, automaticProfileCode);
     }
-    final String? deviceId = ref.read(deviceIdStoreProvider).read();
-    if (deviceId != null) {
-      unawaited(controller.connect(deviceId));
-    }
+    Navigator.of(context).maybePop();
+  }
+
+  /// A protocol picked under Advanced is kept the same way: chosen at once,
+  /// then back to Connect. Held on this screen until a separate button, it
+  /// was lost when the person went back and tapped Connect.
+  void _pickProtocol(String serverCode, String profileCode) {
+    ref
+        .read(devicesControllerProvider.notifier)
+        .choose(serverCode, profileCode);
     Navigator.of(context).maybePop();
   }
 
@@ -162,12 +165,12 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         s.displayName.toLowerCase().contains(query);
 
     final bool fastestOffered = state.servers.any(fastestCandidate);
-    final bool fastest = fastestOffered && (_fastest ?? state.autoServer);
-    final String? serverCode = _serverCode ?? state.selectedServerCode;
+    final bool fastest = fastestOffered && state.autoServer;
+    final String? serverCode = state.selectedServerCode;
     final AvailableServer? server = _serverIn(state, serverCode);
     final String? profileCode = fastest
         ? automaticProfileCode
-        : _profileCode ?? state.selectedProfileCode;
+        : state.selectedProfileCode;
     final bool advancedOpen =
         _advancedOpen ??
         (profileCode != null && profileCode != automaticProfileCode);
@@ -230,7 +233,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
       label: labels[candidate.code]!,
       reading: latency.forServer(candidate.code),
       selected: !fastest && candidate.code == serverCode,
-      onTap: candidate.maintenance ? null : () => _connectTo(candidate.code),
+      onTap: candidate.maintenance ? null : () => _pick(candidate.code),
     );
 
     final List<AvailableServer> shownPlaces = places.where(matches).toList();
@@ -254,25 +257,12 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                   : Icon(Icons.refresh, color: palette.textMuted),
             )
           : null,
-      // The new layout connects on a tap; the button stays only for a
-      // protocol picked by hand under Advanced.
-      footer: !(advancedOpen && server != null && !fastest)
-          ? null
-          : NebulaButton(
-              label: text.useNamedServer(labels[server.code]!.title),
-              onPressed: () {
-                ref
-                    .read(devicesControllerProvider.notifier)
-                    .choose(server.code, profileCode);
-                Navigator.of(context).maybePop();
-              },
-            ),
       children: <Widget>[
         if (fastestOffered) ...<Widget>[
           const SizedBox(height: 8),
           _FastestCard(
             selected: fastest,
-            onTap: () => _connectTo(null),
+            onTap: () => _pick(null),
             note: quickestNow(),
           ),
         ],
@@ -420,7 +410,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
               groupValue: profileCode,
               onChanged: (String? code) {
                 if (code != null) {
-                  setState(() => _profileCode = code);
+                  _pickProtocol(server.code, code);
                 }
               },
               child: NebulaRowGroup(
@@ -432,7 +422,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                     title: text.protocolAutomatic,
                     selected: profileCode == automaticProfileCode,
                     onTap: () =>
-                        setState(() => _profileCode = automaticProfileCode),
+                        _pickProtocol(server.code, automaticProfileCode),
                   ),
                   for (final AvailableProfile profile in orderedProfiles(
                     server.profiles,
@@ -456,8 +446,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                                 null => null,
                               },
                         selected: profile.code == profileCode,
-                        onTap: () =>
-                            setState(() => _profileCode = profile.code),
+                        onTap: () => _pickProtocol(server.code, profile.code),
                       ),
                   // The DNS tunnel's engines as one family, folded: each is
                   // slow and for when nothing else gets through.
@@ -519,7 +508,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
             code: profile.code,
             title: kDnsTunnelEngineName[dnsTunnelEngineOf(profile.code)]!,
             selected: profile.code == profileCode,
-            onTap: () => setState(() => _profileCode = profile.code),
+            onTap: () => _pickProtocol(server.code, profile.code),
           ),
     ];
   }
