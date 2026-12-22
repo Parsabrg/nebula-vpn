@@ -96,6 +96,12 @@ try {
   Check 'the machine starts clean and online' ((Left) -eq '' -and (Reaches))
 
   $s = Start-Session 'nebula-tun-a'
+  # DEBUG
+  Get-NetFirewallRule -Group $fw -ErrorAction Continue 2>&1 | Out-String | Out-Host
+  Get-NetFirewallRule | Where-Object { $_.DisplayName -like 'Nebula*' } | Select-Object DisplayName, Group, Enabled, PolicyStoreSource | Out-String | Out-Host
+  Get-NetFirewallProfile | Select-Object Name, Enabled | Out-String | Out-Host
+  Get-NetAdapter -IncludeHidden | Select-Object Name, Status, Hidden | Out-String | Out-Host
+  Get-ChildItem $s.Out | Out-String | Out-Host
   Check 'a session sets up its block and DNS rule' ((Rules).Count -eq 3 -and (Left) -match 'DNS rule' -and (Left) -match 'host route')
   Stop-Session $s
   Check 'a stop undoes everything' ((Left) -eq '')
