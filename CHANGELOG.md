@@ -123,6 +123,20 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   to Connecting for some seconds and then showed an error.
 - Disconnect in the notification ends a connect that is still under way. Before, Automatic went on to
   the next protocol and connected again.
+- Your links: one link that cannot be read no longer makes a whole subscription look out of reach;
+  the rest are listed.
+- Your links: two links to one server that connect differently (encryption, obfuscation, ECH) are
+  both listed. Before, only the first was.
+- Your links: a subscription server that never finishes its answer is given up on. Before, it held
+  up every later refresh until the app was restarted.
+- Your links: a name given to a subscription while it refreshes is kept.
+- Your links are not written over when the phone's secure storage could not be read.
+- Servers and Your links: leaving the screen while a link is added, removed or refreshed still
+  updates the list.
+- Opening the app while the server is restarting shows the servers it last knew, as it does without
+  a connection.
+- Deleting the account ends the connection and signs out even when its screen is left before the
+  server answers.
 - Cancelling a connect keeps the keys the device already had, as Disconnect does. The next connect
   needs no answer from the server, which may be out of reach. The same goes for a saved WireGuard key
   that gets no answer while the server cannot be asked for another.

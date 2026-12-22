@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nebula_mobile/core/free/free_mode.dart';
+import 'package:nebula_mobile/core/free/subscriptions.dart';
 import 'package:nebula_mobile/core/servers/server_latency.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/device_id_store.dart';
@@ -17,6 +21,7 @@ import 'package:nebula_mobile/features/connect/servers_screen.dart';
 import 'package:nebula_mobile/features/devices/devices_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_state.dart';
 import 'package:nebula_mobile/features/devices/profile_order.dart';
+import 'package:nebula_mobile/features/free/free_mode_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/localised_app.dart';
@@ -446,6 +451,55 @@ void main() {
     );
   });
 
+  for (final (Widget screen, bool tap) in <(Widget, bool)>[
+    (const ServersScreen(), true),
+    // Refreshes what is due on its own.
+    (const FreeModeScreen(ownLinks: true), false),
+  ]) {
+    testWidgets('left while subscriptions refresh, $screen still updates the '
+        'list', (WidgetTester tester) async {
+      _HeldSubscriptions.gate = Completer<void>();
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final FakeServerRepository repository = FakeServerRepository()
+        ..servers = <AvailableServer>[_frankfurt];
+      final ProviderContainer container = ProviderContainer(
+        overrides: <Override>[
+          serverRepositoryProvider.overrideWithValue(repository),
+          deviceIdStoreProvider.overrideWithValue(InMemoryDeviceIdStore()),
+          selectionStoreProvider.overrideWithValue(InMemorySelectionStore()),
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          xrayTunnelControllerProvider.overrideWithValue(
+            FakeXrayTunnelController(),
+          ),
+          tunnelControllerProvider.overrideWithValue(FakeTunnelController()),
+          freeLinkStoreProvider.overrideWithValue(InMemoryFreeLinkStore()),
+          subscriptionsProvider.overrideWith(_HeldSubscriptions.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      Widget app(Widget home) => UncontrolledProviderScope(
+        container: container,
+        child: localisedApp(home),
+      );
+      await tester.pumpWidget(app(screen));
+      await tester.pump(const Duration(seconds: 1));
+      if (tap) {
+        await tester.tap(find.byIcon(Icons.refresh));
+        await tester.pump();
+      }
+
+      // Back to Connect before the lists have answered.
+      await tester.pumpWidget(app(const SizedBox()));
+      repository.servers = <AvailableServer>[_frankfurt, _helsinki];
+      _HeldSubscriptions.gate.complete();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(container.read(devicesControllerProvider).servers, hasLength(2));
+    });
+  }
+
   testWidgets('a server nothing can measure shows no figure', (
     WidgetTester tester,
   ) async {
@@ -462,6 +516,19 @@ void main() {
     expect(find.text('--'), findsOneWidget);
     expect(find.textContaining('ms'), findsNothing);
   });
+}
+
+/// A refresh that ends when the test says so.
+class _HeldSubscriptions extends SubscriptionsNotifier {
+  static Completer<void> gate = Completer<void>();
+
+  @override
+  Future<List<Subscription>> build() async => const <Subscription>[
+    Subscription(url: 'https://lists.example.test/s'),
+  ];
+
+  @override
+  Future<void> refresh({bool force = false, String? only}) => gate.future;
 }
 
 /// Counts connects: the picker must leave connecting to the Connect page.

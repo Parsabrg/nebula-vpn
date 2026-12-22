@@ -31,6 +31,7 @@ const Map<String, Object> _list = <String, Object>{
 /// Answers with the list, or refuses the connection once [up] is false.
 class _Server implements HttpClientAdapter {
   bool up = true;
+  int status = 200;
   Map<String, dynamic> lastQuery = <String, dynamic>{};
 
   @override
@@ -47,8 +48,8 @@ class _Server implements HttpClientAdapter {
       );
     }
     return ResponseBody.fromString(
-      jsonEncode(_list),
-      200,
+      status == 200 ? jsonEncode(_list) : '{"detail":"no"}',
+      status,
       headers: <String, List<String>>{
         Headers.contentTypeHeader: <String>['application/json'],
       },
@@ -83,6 +84,24 @@ void main() {
 
     expect(servers.single.code, 'study-lab-1');
     expect(servers.single.profiles.single.code, 'vless-ws-tls');
+  });
+
+  test('so does one that fails, but not one that says no', () async {
+    final (DioServerRepository repository, _Server server) =
+        await _repository();
+    await repository.listAvailableServers();
+
+    server.status = 502;
+    expect(
+      (await repository.listAvailableServers()).single.code,
+      'study-lab-1',
+    );
+
+    server.status = 403;
+    await expectLater(
+      repository.listAvailableServers(),
+      throwsA(isA<NebulaApiException>()),
+    );
   });
 
   test('with no earlier list, unreachable is still unreachable', () async {

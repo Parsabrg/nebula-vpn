@@ -99,9 +99,14 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
   /// where their servers are picked, not only under Your links.
   Future<void> _refreshSubscriptions() async {
     setState(() => _refreshing = true);
+    // Taken first: gone back to Connect meanwhile, `ref` no longer works,
+    // and the list there was left as it was.
+    final DevicesController devices = ref.read(
+      devicesControllerProvider.notifier,
+    );
     try {
       await ref.read(subscriptionsProvider.notifier).refresh(force: true);
-      await ref.read(devicesControllerProvider.notifier).load();
+      await devices.load();
     } catch (_) {
       // A list that could not be refreshed keeps its last good copy.
     } finally {
@@ -880,8 +885,11 @@ class _RemoveFailed extends ConsumerWidget {
           if (!sure) {
             return;
           }
+          final DevicesController devices = ref.read(
+            devicesControllerProvider.notifier,
+          );
           await ref.read(freeProfilesProvider.notifier).removeCodes(failed);
-          await ref.read(devicesControllerProvider.notifier).load();
+          await devices.load();
         },
       ),
     );
