@@ -314,6 +314,19 @@ String windowsEncodedCommand(String command) {
 String windowsPowerShellLiteral(String value) =>
     "'${value.replaceAll("'", "''")}'";
 
+/// PowerShell that runs the script at [path], followed by its arguments, only
+/// if its SHA-256 is still [sha256]; exit code 3 otherwise. Read once: what
+/// was checked is what runs.
+String windowsCheckedScript(String path, List<int> sha256) {
+  final String hash = sha256
+      .map((int byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '\$b = [IO.File]::ReadAllBytes(${windowsPowerShellLiteral(path)}); '
+      '\$h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash(\$b)); '
+      "if (\$h.Replace('-', '') -ne '$hash') { exit 3 }; "
+      '& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString(\$b)))';
+}
+
 /// The Start-Process call that runs PowerShell with [powershellArguments]
 /// as administrator, by way of this app's own executable.
 ///

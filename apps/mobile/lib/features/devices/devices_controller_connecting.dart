@@ -62,6 +62,9 @@ mixin _Connecting on _DevicesCore {
           return;
         }
         state = state.copyWith(isSubmitting: false);
+        if (state.internetBlocked) {
+          return;
+        }
       }
 
       if (rank && profileCode == automaticProfileCode) {
