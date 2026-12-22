@@ -16,6 +16,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
   Before, it stayed down until the tunnel's settings were changed.
+- The server list gives each protocol the port its server really uses. With a CDN in front of one
+  server, the others were listed at the CDN's port too, so every protocol test fetched new credentials
+  and the speed shown for a server could be a wrong "no answer".
 - Changing a password while another device of the account renews its sign-in no longer fails one of
   the two. The same goes for an admin's change to an account, a device or a session.
 - After too many wrong codes, an admin sign-in that had already passed the password step is refused
@@ -26,9 +29,6 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
-- The server list gives each protocol the port its server really uses. With a CDN in front of one
-  server, the others were listed at the CDN's port too, so every protocol test fetched new credentials
-  and the speed shown for a server could be a wrong "no answer".
 - Adding a server: a join key is refused when the name it gives belongs to another server, in capitals
   or not. Before, only the exact spelling was refused, and the key's holder could get a certificate
   for that server's name. A second key made for the same new server is refused too, instead of
