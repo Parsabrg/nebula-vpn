@@ -27,7 +27,8 @@ $version = [regex]::Match($pins, "xrayVersion = '([^']+)'").Groups[1].Value
 $hash = [regex]::Match($pins, "xrayHash = '([^']+)'").Groups[1].Value
 $zip = Join-Path $work 'xray.zip'
 $ProgressPreference = 'SilentlyContinue'
-Invoke-WebRequest -UseBasicParsing "https://github.com/XTLS/Xray-core/releases/download/$version/Xray-windows-64.zip" -OutFile $zip
+$url = [regex]::Match($pins, '"(https://[^"]+/Xray-windows-64\.zip)"').Groups[1].Value.Replace('$xrayVersion', $version)
+Invoke-WebRequest -UseBasicParsing $url -OutFile $zip
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $hash) { throw 'the Xray archive is not the pinned one' }
 Expand-Archive $zip (Join-Path $work 'engine')
 $engine = Join-Path $work 'engine\xray.exe'
