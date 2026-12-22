@@ -24,6 +24,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
   2026.11.04. Base images: Python 3.14.11, Node.js 24.24.0, PostgreSQL 17.12, Redis 8.12.2.
+- Running the installer again brings an older Hysteria2 up to the pinned release, as it already
+  did for Xray. Before, only a new install got the pinned release, so a server that already
+  had Hysteria2 kept its old one.
 - Updated server libraries, among them FastAPI 0.168, Uvicorn 0.58 and Next.js 16.5.3, and
   their indirect dependencies.
 
