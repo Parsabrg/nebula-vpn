@@ -8,6 +8,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- Access that was taken away always reaches the server. Signing out while a connection was being set
+  up could leave its key working, and with more than 500 keys in use a removal could wait for good
+  behind them.
+- A protocol's ad-blocking copy keeps working for an account that has the protocol itself. Before,
+  the upkeep sweep took the copy's keys away minutes after connecting.
 - A command that hangs on a server (a slow restart of Xray, Hysteria2 or WireGuard) is handled like
   one that fails: the previous settings are put back and the control plane is told. Before, the
   half-applied change stayed. One slow reading also no longer ends the watch that disconnects
