@@ -16,6 +16,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
   Before, it stayed down until the tunnel's settings were changed.
+- Changing a password while another device of the account renews its sign-in no longer fails one of
+  the two. The same goes for an admin's change to an account, a device or a session.
+- After too many wrong codes, an admin sign-in that had already passed the password step is refused
+  too, not only new ones.
 - WireGuard changes on a server are applied one at a time. Before, people connecting or
   disconnecting at the same moment could fail each other's change, drop a device that had just
   connected, or bring back one that had just been removed.

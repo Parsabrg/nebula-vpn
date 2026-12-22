@@ -16,7 +16,12 @@ from nebula_api.auth.access_tokens import AccessTokenClaims, decode_access_token
 from nebula_api.auth.denial_audit import first_denial
 from nebula_api.auth.device_identity import hardware_id_matches, hash_hardware_id
 from nebula_api.auth.key_material import AuthKeyMaterial
-from nebula_api.auth.opaque_tokens import OpaqueTokenError, digest_opaque_token, issue_opaque_token
+from nebula_api.auth.opaque_tokens import (
+    OpaqueTokenDigest,
+    OpaqueTokenError,
+    digest_opaque_token,
+    issue_opaque_token,
+)
 from nebula_api.auth.redis_state import RateBucket, RedisAuthState
 from nebula_api.auth.session_revocation import (
     revoke_active_device_sessions,
@@ -338,6 +343,7 @@ class UserAuthService:
             raise AuthenticationRejected("Authentication was not accepted") from None
 
         async with self._session_factory() as session:
+            await self._lock_token_owner(session, digest)
             token = await session.scalar(
                 select(RefreshToken)
                 .where(
@@ -441,6 +447,26 @@ class UserAuthService:
             access_expires_in=self._settings.access_token_ttl_seconds,
         )
 
+    async def _lock_token_owner(self, session: AsyncSession, digest: OpaqueTokenDigest) -> None:
+        """Lock the account [digest] belongs to, before its token and session.
+
+        A sign-in, a password change and an admin's change all lock the
+        account first and its sessions after. Taken the other way round here,
+        a refresh at the same moment deadlocked with them, and PostgreSQL
+        failed one of the two.
+        """
+
+        await session.execute(
+            select(User.id)
+            .join(UserSession, UserSession.user_id == User.id)
+            .join(RefreshToken, RefreshToken.session_id == UserSession.id)
+            .where(
+                RefreshToken.key_version == digest.key_version,
+                RefreshToken.token_digest == digest.value,
+            )
+            .with_for_update(of=User)
+        )
+
     async def _lost_answer(self, session: AsyncSession, token: RefreshToken, now: datetime) -> bool:
         """Whether [token], used once already, is the same client retrying a
         rotation whose answer was lost: within a minute, and its successor never
@@ -473,6 +499,7 @@ class UserAuthService:
         except (OpaqueTokenError, ValueError):
             return
         async with self._session_factory() as session:
+            await self._lock_token_owner(session, digest)
             token = await session.scalar(
                 select(RefreshToken).where(
                     RefreshToken.key_version == digest.key_version,
