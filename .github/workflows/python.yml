@@ -8,6 +8,7 @@ on:
         "services/vpn-agent/**",
         "services/worker/**",
         "infrastructure/postgres/**",
+        "infrastructure/configure/**",
         ".github/workflows/python.yml",
       ]
   push:
@@ -18,6 +19,7 @@ on:
         "services/vpn-agent/**",
         "services/worker/**",
         "infrastructure/postgres/**",
+        "infrastructure/configure/**",
         ".github/workflows/python.yml",
       ]
 
@@ -48,6 +50,7 @@ jobs:
     # GitHub-hosted: the repository is public, so these are free, and no job
     # ever runs on the project's own servers.
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container: python:3.14.11-slim-trixie
     services:
       postgres:
@@ -150,6 +153,7 @@ jobs:
     # does not have, and they create WireGuard interfaces -- on a host
     # that is already serving WireGuard to real users.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # actions/checkout v7.0.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

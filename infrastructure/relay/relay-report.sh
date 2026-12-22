@@ -13,8 +13,10 @@ WANT=/var/lib/nebula/relay/relay.env
 ANSWER=$(mktemp)
 trap 'rm -f "$ANSWER"' EXIT
 
+# The token goes in through stdin: on the command line, any process can read it.
 post() {
-  curl -fsS -m 8 -o "$ANSWER" -X POST -H "Authorization: Bearer $(cat "$TOKEN_FILE")" "$@" "$URL"
+  printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")" \
+    | curl -fsS -m 8 -o "$ANSWER" -X POST -H @- "$@" "$URL"
 }
 # The system resolver (Google's, from Iran) fails some evenings for a while:
 # from 2026-11-21 14:00 UTC about half of these reports, and the relay showed
@@ -24,11 +26,13 @@ post() {
 if ! post; then
   host=${URL#https://}
   host=${host%%/*}
+  port=443
+  [[ $host != *:* ]] || { port=${host##*:}; host=${host%:*}; }
   sent=0
   for server in "-p 5354 @127.0.0.1" "@1.1.1.1" "@9.9.9.9"; do
     # shellcheck disable=SC2086 # the port and server are two words
     address=$(grep -Em1 '^[0-9.]+$' <<<"$(dig +short +time=2 +tries=1 $server "$host" A 2> /dev/null)") || continue
-    if post --resolve "$host:443:$address"; then
+    if post --resolve "$host:$port:$address"; then
       sent=1
       break
     fi

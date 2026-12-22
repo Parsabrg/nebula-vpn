@@ -84,6 +84,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - A deleted account no longer stays in the Users list as an empty "Erased account": once every server
   has confirmed its keys are gone, usually within a minute, the account and its devices are removed too.
   Audit entries and traffic totals stay.
+- A relay whose own name lookup fails still checks in when the control plane is on port 8444. Before,
+  the fallback only worked on 443, and the relay showed as under maintenance. The relay's token no
+  longer appears in the server's process list.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
 - When an email cannot be sent, the worker's log and the installer's test email say why: a sender
