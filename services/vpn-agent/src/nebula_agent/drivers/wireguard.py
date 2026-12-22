@@ -147,12 +147,18 @@ class NativeWireGuardDriver:
         candidate = self._config_store.write_candidate_atomically(
             self._config_store.rollback_text(self._interface_identity())
         )
+        try:
+            await self._syncconf(candidate)
+        except ApplyError as error:
+            raise RollbackFailedError(str(error)) from error
+
+    async def _syncconf(self, candidate: Path) -> None:
         result = await run_fixed_argv(
             build_syncconf_argv(self._settings, candidate),
             timeout_seconds=_SYNCCONF_TIMEOUT_SECONDS,
         )
         if result.returncode != 0:
-            raise RollbackFailedError(result.stderr.decode(errors="replace").strip())
+            raise ApplyError(result.stderr.decode(errors="replace").strip())
 
     async def _apply_delta(self, desired: DesiredInterfaceState) -> None:
         """Render and apply -- on any apply failure, roll back to the
@@ -173,13 +179,11 @@ class NativeWireGuardDriver:
         text = self._config_store.render_candidate(desired, self._interface_identity())
         candidate = self._config_store.write_candidate_atomically(text)
 
-        apply_result = await run_fixed_argv(
-            build_syncconf_argv(self._settings, candidate),
-            timeout_seconds=_SYNCCONF_TIMEOUT_SECONDS,
-        )
-        if apply_result.returncode != 0:
+        try:
+            await self._syncconf(candidate)
+        except ApplyError:
             await self._rollback()
-            raise ApplyError(apply_result.stderr.decode(errors="replace").strip())
+            raise
 
         self._config_store.promote_candidate_to_last_known_good(candidate)
 

@@ -135,6 +135,17 @@ def test_a_truncated_final_line_does_not_prevent_startup(tmp_path: Path) -> None
 
     assert reloaded.lookup(good_key) is not None
 
+    # What is recorded next must not land on the cut-off line.
+    next_key = uuid4()
+    reloaded.record(
+        idempotency_key=next_key,
+        operation_kind="provision_device",
+        target_id=uuid4(),
+        applied_generation=1,
+        response_json='{"state": "active"}',
+    )
+    assert _store(tmp_path).lookup(next_key) is not None
+
 
 def test_entries_with_unexpected_fields_are_skipped(tmp_path: Path) -> None:
     """A ledger written by a build with different fields must not abort

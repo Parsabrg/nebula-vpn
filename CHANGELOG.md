@@ -8,6 +8,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- A command that hangs on a server (a slow restart of Xray, Hysteria2 or WireGuard) is handled like
+  one that fails: the previous settings are put back and the control plane is told. Before, the
+  half-applied change stayed. One slow reading also no longer ends the watch that disconnects
+  removed users.
+- A DNS tunnel engine that failed to start is started again by the control plane's next push.
+  Before, it stayed down until the tunnel's settings were changed.
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
