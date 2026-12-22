@@ -117,7 +117,7 @@ export default async function EmailDeliveriesPage({
             cells: [
               // The recipient leads to the user the email was about.
               item.subjectKind === "user" ? (
-                <Link key="to" href={`/users/${item.subjectId}`}>
+                <Link key="to" href={`/users?user=${item.subjectId}`}>
                   {item.recipientAddress}
                 </Link>
               ) : (

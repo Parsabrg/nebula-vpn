@@ -21,6 +21,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
   fails, and alerts, at the end.
+- Admin panel: on a big screen, picking a user opens the details beside the list, which keeps its
+  place and filters. On a phone or laptop the details take the page, as before.
 - A deleted account no longer stays in the Users list as an empty "Erased account": once every server
   has confirmed its keys are gone, usually within a minute, the account and its devices are removed too.
   Audit entries and traffic totals stay.
