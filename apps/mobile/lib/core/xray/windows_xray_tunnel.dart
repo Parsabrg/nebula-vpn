@@ -823,6 +823,7 @@ class WindowsXrayRuntime {
       ?_xraySupervisorPid,
       ?_xrayPid,
       ?_hysteriaPid,
+      ?_dnsTunnelPid,
       ?_aetherPid,
     ];
     if (pids.isEmpty) {
@@ -840,16 +841,6 @@ class WindowsXrayRuntime {
   Future<bool> _processIsRunning(int pid) async =>
       windowsProcessRunning(pid) ?? true;
 
-  /// Starts one of the bundled engines with no window and no pipes back to
-  /// this app, and returns its process id.
-  ///
-  /// It used to go through a PowerShell script that could never have worked:
-  /// its `$Error` parameter is PowerShell's own read-only variable, so the
-  /// script failed before starting anything, and local proxy mode on Windows
-  /// never ran. Once that was fixed the call hung instead -- the engine
-  /// inherited PowerShell's output pipe and kept it open for as long as it
-  /// ran. Detached, Windows gives the engine no console and nothing to
-  /// inherit, and Dart quotes each argument itself.
   /// Writes the DNS tunnel's config (it holds the tunnel key) and resolver
   /// list into this session's folder, starts the engine, and waits until it
   /// accepts on its port: it tests its resolvers first, which takes seconds.
@@ -897,6 +888,16 @@ class WindowsXrayRuntime {
     throw StateError('The DNS tunnel found no working resolver.');
   }
 
+  /// Starts one of the bundled engines with no window and no pipes back to
+  /// this app, and returns its process id.
+  ///
+  /// It used to go through a PowerShell script that could never have worked:
+  /// its `$Error` parameter is PowerShell's own read-only variable, so the
+  /// script failed before starting anything, and local proxy mode on Windows
+  /// never ran. Once that was fixed the call hung instead -- the engine
+  /// inherited PowerShell's output pipe and kept it open for as long as it
+  /// ran. Detached, Windows gives the engine no console and nothing to
+  /// inherit, and Dart quotes each argument itself.
   Future<int> _startHidden(String executable, List<String> arguments) async {
     final Process process = await Process.start(
       executable,

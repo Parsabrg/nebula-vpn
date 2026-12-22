@@ -356,9 +356,14 @@ class LinuxXrayRuntime {
               .readAsString()
               .catchError((Object _) => ''),
         );
-    final Process? aether = _aether;
-    if (aether != null && !await Directory('/proc/${aether.pid}').exists()) {
-      return false;
+    for (final int? child in <int?>[
+      _aether?.pid,
+      _dnsTunnelPid,
+      _hysteriaFrontPid,
+    ]) {
+      if (child != null && !await Directory('/proc/$child').exists()) {
+        return false;
+      }
     }
     return enginePid == null ? null : Directory('/proc/$enginePid').exists();
   }
