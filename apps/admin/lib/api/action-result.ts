@@ -50,6 +50,14 @@ export async function toActionResult<T>(
             "Too many changes in a short time. Wait a few minutes, then try again.",
         };
       }
+      if (error.status === 422) {
+        return {
+          ok: false,
+          code: "unknown",
+          message:
+            "The server did not accept these values. Check them, then try again.",
+        };
+      }
       if (error.status === 404) {
         return { ok: false, code: "not_found", message: error.message };
       }
@@ -59,5 +67,23 @@ export async function toActionResult<T>(
       }
     }
     return { ok: false, code: "unknown", message: "Something went wrong." };
+  }
+}
+
+export const NO_ANSWER =
+  "The panel did not answer. Check your connection, then try again.";
+
+/**
+ * For the browser: a Server Action's answer, also when the request never got
+ * through. Unhandled, that error replaced the whole page, or left a button
+ * saying "Checking…" for good.
+ */
+export async function answered<T>(
+  call: Promise<ActionResult<T>>,
+): Promise<ActionResult<T>> {
+  try {
+    return await call;
+  } catch {
+    return { ok: false, code: "unknown", message: NO_ANSWER };
   }
 }

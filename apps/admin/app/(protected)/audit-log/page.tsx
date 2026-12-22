@@ -137,8 +137,8 @@ interface AuditLogSearchParams {
 
 /** The badge colour for an outcome: green, red or amber. */
 const OUTCOME_TONE: Record<string, string> = {
-  success: "active",
-  failure: "failed",
+  succeeded: "active",
+  failed: "failed",
   denied: "pending",
 };
 

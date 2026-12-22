@@ -31,6 +31,14 @@ function Harness() {
 }
 
 describe("ConfirmDialog", () => {
+  // A dialog on the Servers page ran live checks although nobody opened it.
+  it("has nothing inside it until it is opened", async () => {
+    render(<Harness />);
+    expect(screen.queryByText("Are you sure?")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open" }));
+    expect(screen.getByText("Are you sure?")).toBeVisible();
+  });
+
   it("closes via a keyboard-activated Cancel button without confirming", async () => {
     const user = userEvent.setup();
     render(<Harness />);

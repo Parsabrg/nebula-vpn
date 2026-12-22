@@ -12,6 +12,7 @@ import {
   type LiveServerHealth,
   loadServerHealth,
 } from "@/lib/topology-actions";
+import { endedSession } from "@/lib/end-session";
 
 type Live =
   | { status: "checking" }
@@ -29,13 +30,16 @@ const REFRESH_MS = 30_000;
  * Asking every agent takes as long as the slowest one, and an agent across a
  * slow international link once took six seconds: with the page
  * waiting for it, clicks elsewhere seemed to do nothing. The page shows at
- * once; these fill in when they arrive, and again every 30 seconds.
+ * once; these fill in when they arrive, and again every 30 seconds while the
+ * page is in view: from a forgotten tab, each request asked every server
+ * again and kept the admin session from ever running out.
  */
 export function ServerHealthLive({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<Live>({ status: "checking" });
   const refresh = useCallback(async () => {
     try {
       const result = await loadServerHealth();
+      if (endedSession(result)) return;
       setLive(
         result.ok
           ? { status: "ready", data: result.data, at: Date.now() }
@@ -49,7 +53,9 @@ export function ServerHealthLive({ children }: { children: ReactNode }) {
     // Fetching on mount is the point: the page is already on screen.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
-    const timer = setInterval(() => void refresh(), REFRESH_MS);
+    const timer = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [refresh]);
   return <LiveContext value={live}>{children}</LiveContext>;

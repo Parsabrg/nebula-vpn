@@ -45,10 +45,14 @@ export function AddRelayForm({
   const [ports, setPorts] = useState<Record<string, string>>(startPorts);
 
   const chosen: Record<string, number> = {};
+  let badPort: string | null = null;
   for (const [code, value] of Object.entries(ports)) {
+    if (!value.trim()) continue;
     const port = Number(value);
-    if (value.trim() && Number.isInteger(port) && port >= 1 && port <= 65535) {
+    if (Number.isInteger(port) && port >= 1 && port <= 65535) {
       chosen[code] = port;
+    } else {
+      badPort = value.trim();
     }
   }
   const ready =
@@ -56,7 +60,8 @@ export function AddRelayForm({
     host.trim() !== "" &&
     exitId !== "" &&
     viaId !== "" &&
-    exitId !== viaId;
+    exitId !== viaId &&
+    badPort === null;
 
   return (
     <div className="auth-form">
@@ -148,6 +153,9 @@ export function AddRelayForm({
       </details>
       {exitId !== "" && exitId === viaId ? (
         <p role="alert">The exit and the relay must be different servers.</p>
+      ) : null}
+      {badPort !== null ? (
+        <p role="alert">Not a port (1 to 65535): {badPort}</p>
       ) : null}
       {ready ? (
         <MutationButton

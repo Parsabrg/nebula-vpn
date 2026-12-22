@@ -34,7 +34,7 @@ export default async function AssignmentsPage({
       </section>
 
       {page.items.length === 0 ? (
-        <EmptyState title="Server assignments" status="not-connected">
+        <EmptyState title="Server assignments">
           <p>
             No users have been assigned to a VPN server yet. Assign one from a
             user&rsquo;s detail page.

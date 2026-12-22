@@ -50,6 +50,18 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
   fails, and alerts, at the end.
+- Admin panel: a change that gets no answer (a dropped connection) says so in its dialog, which
+  stays open. Before, an error replaced the whole page. A session that ended while a check ran goes
+  to the sign-in page, and refused values are named as such, not as "Something went wrong".
+- Admin panel: the Servers page asks each server for its DNS tunnel only when its Manage dialog is
+  open, and refreshes only while the page is in view.
+- Admin panel: granting an empty allowance is refused. Before, it granted 0 bytes and cut the
+  account off.
+- Admin panel: the overview says when one of its checks could not be read, "Grant all" leaves out
+  withdrawn protocols, and an erased account can no longer be edited or reactivated.
+- Admin panel: a crafted sign-in link can no longer lead to another site after the sign-in.
+- Admin panel: text fields show the same focus ring as every other control, and an empty list no
+  longer says "Not connected" beside its title.
 - Admin panel: on a big screen, picking a user opens the details beside the list, which keeps its
   place and filters. On a phone or laptop the details take the page, as before.
 - A deleted account no longer stays in the Users list as an empty "Erased account": once every server

@@ -208,7 +208,6 @@ export async function setDeviceDnsProfile(
   );
 }
 
-/** How many devices the account may have active at once (1-100). */
 /** Correct the email or username; a field left out stays as it is. */
 export async function changeIdentity(
   userId: string,
@@ -222,6 +221,7 @@ export async function changeIdentity(
   );
 }
 
+/** How many devices the account may have active at once (1-100). */
 export async function setDeviceLimit(
   userId: string,
   deviceLimit: number,

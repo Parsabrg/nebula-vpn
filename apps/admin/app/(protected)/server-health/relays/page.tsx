@@ -34,7 +34,7 @@ export default async function RelaysPage() {
       </section>
 
       {relays.length === 0 ? (
-        <EmptyState title="No relays yet" status="not-connected">
+        <EmptyState title="No relays yet">
           <p>Add one below.</p>
         </EmptyState>
       ) : (
