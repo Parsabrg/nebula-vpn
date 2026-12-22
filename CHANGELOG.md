@@ -55,6 +55,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
   there, and the app connected without them and without saying so. Rules Windows refuses for any
   other reason now stop the connection with a message.
+- Linux: opening Nebula while it is already running brings its window forward. Before, it started a
+  second copy, and both controlled the same connection.
 - Windows: when the app's helper process is ended from outside (Task Manager, an antivirus), the
   next connect, or a disconnect, undoes what it left: the VPN engine, the DNS rule, the kill
   switch and the routes. Before, the PC could stay without internet until a restart.
