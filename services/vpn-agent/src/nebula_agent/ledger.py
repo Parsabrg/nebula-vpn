@@ -54,6 +54,8 @@ class OperationLedger:
         self._max_entries = max_entries
         self._entries: dict[str, LedgerEntry] = {}
         self._order: list[str] = []
+        # The file ends mid-line: the next entry must start on a new one.
+        self._cut_off = False
         self._load()
 
     def _load(self) -> None:
@@ -71,7 +73,9 @@ class OperationLedger:
         if not self._path.exists():
             return
         skipped = 0
-        for line in self._path.read_text().splitlines():
+        text = self._path.read_text()
+        self._cut_off = bool(text) and not text.endswith("\n")
+        for line in text.splitlines():
             if not line.strip():
                 continue
             entry = _parse_entry(line)
@@ -114,7 +118,8 @@ class OperationLedger:
     def _append_to_disk(self, entry: LedgerEntry) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with self._path.open("a") as handle:
-            handle.write(json.dumps(asdict(entry)) + "\n")
+            handle.write(("\n" if self._cut_off else "") + json.dumps(asdict(entry)) + "\n")
+        self._cut_off = False
 
     def _compact_if_needed(self) -> None:
         if len(self._order) <= self._max_entries:

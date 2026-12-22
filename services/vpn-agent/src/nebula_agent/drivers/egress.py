@@ -41,6 +41,7 @@ BLOCKED_DESTINATIONS: tuple[str, ...] = (
     "198.18.0.0/15",  # benchmarking range, routable-looking but not routed
     "224.0.0.0/4",  # multicast
     "240.0.0.0/4",  # reserved
+    "::/128",  # Linux connects this to the host itself, like 0.0.0.0
     "::1/128",
     "fc00::/7",
     "fe80::/10",

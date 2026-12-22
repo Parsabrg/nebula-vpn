@@ -33,10 +33,15 @@ def _settings(tmp_path: Path, **overrides: object) -> Settings:
 @pytest.fixture
 def systemctl(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     calls: list[list[str]] = []
+    running: set[str] = set()
 
     async def fake_run(argv: list[str], *, timeout_seconds: float) -> CompletedRun:
         del timeout_seconds
+        _, verb, unit = argv
+        if verb == "is-active":
+            return CompletedRun(0 if unit in running else 3, b"", b"")
         calls.append(argv)
+        (running.add if verb == "restart" else running.discard)(unit)
         return CompletedRun(returncode=0, stdout=b"", stderr=b"")
 
     monkeypatch.setattr(cottendns, "run_fixed_argv", fake_run)

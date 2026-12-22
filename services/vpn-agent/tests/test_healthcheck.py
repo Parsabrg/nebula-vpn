@@ -14,7 +14,13 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from nebula_agent import healthcheck
-from nebula_agent.healthcheck import Problem, check_timers_are_still_firing, compose, should_send
+from nebula_agent.healthcheck import (
+    Problem,
+    check_timers_are_still_firing,
+    compose,
+    remember_sent,
+    should_send,
+)
 from nebula_agent.settings import Settings
 
 NOW = datetime(2026, 9, 4, 12, 0, tzinfo=UTC)
@@ -120,7 +126,7 @@ def test_a_new_problem_is_sent(tmp_path: Path) -> None:
 
 def test_the_same_problem_is_not_sent_again_twenty_minutes_later(tmp_path: Path) -> None:
     state = tmp_path / "state"
-    should_send([Problem("xray down", "")], state, NOW)
+    remember_sent([Problem("xray down", "")], state, NOW)
 
     assert should_send([Problem("xray down", "")], state, NOW + timedelta(minutes=20)) is False
 
@@ -129,7 +135,7 @@ def test_a_standing_problem_is_repeated_once_a_day(tmp_path: Path) -> None:
     """A fault reported once at 3am and never again is one nobody acts on."""
 
     state = tmp_path / "state"
-    should_send([Problem("xray down", "")], state, NOW)
+    remember_sent([Problem("xray down", "")], state, NOW)
 
     assert should_send([Problem("xray down", "")], state, NOW + timedelta(days=1)) is True
 
@@ -139,7 +145,7 @@ def test_a_changed_problem_set_is_sent_immediately(tmp_path: Path) -> None:
     swallowed by the daily suppression."""
 
     state = tmp_path / "state"
-    should_send([Problem("xray down", "")], state, NOW)
+    remember_sent([Problem("xray down", "")], state, NOW)
 
     assert (
         should_send(
@@ -156,7 +162,7 @@ def test_recovery_is_reported(tmp_path: Path) -> None:
     learn is to go and look, which is the habit this exists to remove."""
 
     state = tmp_path / "state"
-    should_send([Problem("xray down", "")], state, NOW)
+    remember_sent([Problem("xray down", "")], state, NOW)
 
     assert should_send([], state, NOW + timedelta(minutes=20)) is True
 
