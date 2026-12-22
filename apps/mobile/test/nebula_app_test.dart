@@ -6,6 +6,7 @@ import 'package:nebula_mobile/core/auth/auth_state.dart';
 import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/storage/secure_token_store.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
+import 'package:nebula_mobile/core/updates/update_check.dart';
 import 'package:nebula_mobile/features/devices/devices_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_state.dart';
 import 'package:nebula_mobile/features/splash/splash_screen.dart';
@@ -51,6 +52,8 @@ Future<({_Devices devices, _Auth auth})> _pumpApp(
         secureTokenStoreProvider.overrideWithValue(InMemorySecureTokenStore()),
         devicesControllerProvider.overrideWith(() => devices),
         authNotifierProvider.overrideWith(() => auth),
+        // Home asks for a newer release over the network.
+        availableUpdateProvider.overrideWith((_) async => null),
         ...extra,
       ],
       child: const NebulaApp(),
