@@ -26,6 +26,15 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
+- Running the installer again no longer undoes what was changed since: XHTTP's port moved with
+  `--configure` stays (nginx went back to the old one while apps were sent to the new one), and
+  gRPC, WebSocket, TCP or Hysteria2 turned off on the main server is no longer offered again.
+- A DNS tunnel engine the installer updates is restarted. Before, the old version kept running.
+- The installer opens the firewall for every port SSH listens on, not only the last one.
+- The installer says at which command it stopped. Before, most failures ended it without a word.
+  The admin panel shows the reason a protocol change failed; it always pointed to the log.
+- Renewing the certificate of another site on the same server no longer disconnects everyone.
+- For a domain such as `example.co.uk`, the installer suggests names under it, not under `co.uk`.
 - The main server's port 8444 answers only the panel's and the API's names. Any other name, or
   none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
   sign-in page and a certificate listing the server's names.
