@@ -1,6 +1,7 @@
 """Stdlib-only Resend HTTP adapter (no SDK dependency for one JSON POST)."""
 
 import asyncio
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -16,6 +17,16 @@ _RESEND_ENDPOINT = "https://api.resend.com/emails"
 # against a real deployment, isolated by reproducing the exact same request
 # with and without this header. Any identifying, non-default value avoids it.
 _USER_AGENT = f"nebula-worker/{__version__}"
+
+
+def _refusal(error: urllib.error.HTTPError) -> str:
+    """Resend's own words, such as an unverified sender domain, and the status."""
+
+    try:
+        said = " ".join(str(json.loads(error.read(2000))["message"]).split())
+    except Exception:
+        return f"HTTP {error.code}"
+    return f"HTTP {error.code}, {said[:300]}"
 
 
 class ResendAdapter:
@@ -51,8 +62,10 @@ class ResendAdapter:
         try:
             with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
                 body_bytes = response.read()
-        except (urllib.error.URLError, TimeoutError) as error:
-            raise EmailSendError("Resend delivery failed") from error
+        except urllib.error.HTTPError as error:
+            raise EmailSendError(f"Resend refused it: {_refusal(error)}") from error
+        except (OSError, http.client.HTTPException) as error:
+            raise EmailSendError(f"Resend did not answer: {error}") from error
         try:
             decoded = json.loads(body_bytes)
             message_id = decoded["id"]

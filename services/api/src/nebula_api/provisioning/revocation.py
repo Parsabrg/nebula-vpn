@@ -91,6 +91,16 @@ async def revoke_credential_row(
         credential.state = ProvisioningState.REVOKING.value
 
 
+def unless_revoking(row: WireGuardPeer | XrayClient, reached: ProvisioningState) -> str:
+    """The state an attempt leaves [row] in: [reached], unless the row was
+    marked for removal while the agent was being asked. The attempt knows
+    nothing of that mark, and overwriting it kept the credential working."""
+
+    if row.state == ProvisioningState.REVOKING.value:
+        return row.state
+    return reached.value
+
+
 async def credentials_awaiting_removal(session_factory: SessionFactory) -> bool:
     """Whether any credential is marked REVOKING and not yet off its server.
 
