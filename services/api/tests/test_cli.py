@@ -470,6 +470,7 @@ def _patch_collect_usage_dependencies(
     monkeypatch.setattr(
         cli_module, "credentials_awaiting_removal", AsyncMock(return_value=awaiting_removal)
     )
+    monkeypatch.setattr(cli_module, "remove_erased_accounts", AsyncMock(return_value=0))
     # Anything waiting to be removed is taken off the servers in the same run.
     # Real reconciliation would drive the mocked session; the tests about that
     # replace these with their own.
@@ -615,6 +616,17 @@ def test_lapsed_access_is_reported(
     asyncio.run(cli_module.run_collect_usage())
 
     assert "Ended lapsed access: 3 credential(s) across 2 account(s)." in capsys.readouterr().out
+
+
+def test_removed_erased_accounts_are_reported(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _patch_collect_usage_dependencies(monkeypatch, _collect_usage_summary())
+    monkeypatch.setattr(cli_module, "remove_erased_accounts", AsyncMock(return_value=2))
+
+    asyncio.run(cli_module.run_collect_usage())
+
+    assert "Removed 2 erased account(s)." in capsys.readouterr().out
 
 
 def test_run_collect_usage_disposes_the_engine_even_when_the_poll_raises(

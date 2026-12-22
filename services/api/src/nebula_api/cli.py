@@ -11,7 +11,7 @@ import sys
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, NoReturn, cast
 from uuid import UUID
@@ -31,6 +31,7 @@ from nebula_api import (
     server_problems,
 )
 from nebula_api.access.expiry import ExpirySummary, enforce_access_expiry
+from nebula_api.account_erasure import remove_erased_accounts
 from nebula_api.accounts.email_outbox import EmailOutboxRedisClient
 from nebula_api.accounts.service import (
     AccountRequestService,
@@ -1406,6 +1407,7 @@ class _UsagePass:
     enforcement: EnforcementSummary
     expiry: ExpirySummary
     cut_off: list[ReconciliationSummary]
+    accounts_removed: int = 0
 
     @property
     def had_problems(self) -> bool:
@@ -1471,7 +1473,12 @@ async def _collect_usage_once(
         cut_off.append(
             await run_xray_reconciliation(create_session_factory(engine), agents, settings, keys)
         )
-    return _UsagePass(summary, enforcement, expiry, cut_off)
+    # After the servers confirmed the removals above, an erased account's rows
+    # have nothing left to track.
+    accounts_removed = await remove_erased_accounts(
+        create_session_factory(engine), now=datetime.now(UTC)
+    )
+    return _UsagePass(summary, enforcement, expiry, cut_off, accounts_removed)
 
 
 def _report_usage_pass(outcome: _UsagePass) -> None:
@@ -1499,6 +1506,8 @@ def _report_usage_pass(outcome: _UsagePass) -> None:
         removed = sum(pass_.repaired for pass_ in cut_off)
         failed = sum(pass_.repair_failed + pass_.errored for pass_ in cut_off)
         print(f"Taken off the servers now: {removed} credential(s), {failed} failed.")
+    if outcome.accounts_removed:
+        print(f"Removed {outcome.accounts_removed} erased account(s).")
     if enforcement.already_enforced:
         print(f"Still cut off: {enforcement.already_enforced} account(s).")
     if summary.sources_failed:
