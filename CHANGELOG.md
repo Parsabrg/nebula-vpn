@@ -21,6 +21,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   one that fails: the previous settings are put back and the control plane is told. Before, the
   half-applied change stayed. One slow reading also no longer ends the watch that disconnects
   removed users.
+- **A rebuilt server gets its users back by itself.** After **Rebuild** in Add
+  server, its Xray and Hysteria2 connections stayed off until somebody
+  connected with a new one: the agent took its missing first config for an
+  unreadable one, and the control plane then sent it nothing.
 - An alert the mail provider refused is sent by the next check, 20 minutes later. Before, it was
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
