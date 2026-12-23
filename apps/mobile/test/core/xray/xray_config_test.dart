@@ -246,7 +246,10 @@ void main() {
 
       final List<dynamic> rules =
           (config['routing'] as Map<String, dynamic>)['rules'] as List<dynamic>;
-      expect((rules.first as Map<String, dynamic>)['outboundTag'], 'ad-block');
+      expect(
+        rules.map((dynamic r) => (r as Map<String, dynamic>)['outboundTag']),
+        <String>['dns-out', 'ad-block'],
+      );
     });
 
     test('renders a vless/xhttp/tls outbound with the given peer fields', () {
@@ -260,6 +263,7 @@ void main() {
         transport: 'xhttp',
         transportSecurity: 'tls',
         path: '/xhttp-path',
+        clientDns: <String>['198.18.0.53'],
       );
 
       final Map<String, dynamic> config = jsonDecode(
@@ -312,6 +316,7 @@ void main() {
         transport: 'xhttp',
         transportSecurity: 'none',
         path: '/xhttp-path',
+        clientDns: <String>['198.18.0.53'],
       );
 
       final Map<String, dynamic> config = jsonDecode(
@@ -407,6 +412,7 @@ void main() {
         transport: 'grpc',
         transportSecurity: 'tls',
         serviceName: 'grpc',
+        clientDns: <String>['198.18.0.53'],
       );
 
       final Map<String, dynamic> config = jsonDecode(
@@ -435,6 +441,7 @@ void main() {
         transport: 'websocket',
         transportSecurity: 'tls',
         path: '/ws',
+        clientDns: <String>['198.18.0.53'],
       );
 
       final Map<String, dynamic> config = jsonDecode(
@@ -462,6 +469,7 @@ void main() {
         adBlock: false,
         transport: 'raw',
         transportSecurity: 'tls',
+        clientDns: <String>['198.18.0.53'],
       );
 
       final Map<String, dynamic> config = jsonDecode(
@@ -722,15 +730,15 @@ void main() {
         // default route, so a blackhole in that position would drop everything.
         final List<dynamic> outbounds = config['outbounds'] as List<dynamic>;
         expect((outbounds.first as Map<String, dynamic>)['protocol'], 'vless');
-        final Map<String, dynamic> blackhole =
-            outbounds.last as Map<String, dynamic>;
+        final Map<String, dynamic> blackhole = outbounds
+            .cast<Map<String, dynamic>>()
+            .singleWhere((Map<String, dynamic> o) => o['tag'] == 'ad-block');
         expect(blackhole['protocol'], 'blackhole');
-        expect(blackhole['tag'], 'ad-block');
 
         final Map<String, dynamic> routing =
             config['routing'] as Map<String, dynamic>;
         final Map<String, dynamic> rule =
-            (routing['rules'] as List<dynamic>).single as Map<String, dynamic>;
+            (routing['rules'] as List<dynamic>).last as Map<String, dynamic>;
         expect(rule['outboundTag'], 'ad-block');
         expect(rule['domain'], contains('domain:doubleclick.net'));
       },
@@ -747,6 +755,7 @@ void main() {
         transport: 'xhttp',
         transportSecurity: 'tls',
         path: '/xhttp-path',
+        clientDns: <String>['198.18.0.53'],
       );
 
       final Map<String, dynamic> config = jsonDecode(

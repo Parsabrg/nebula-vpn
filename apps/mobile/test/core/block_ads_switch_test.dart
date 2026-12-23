@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
 import 'package:nebula_mobile/core/wireguard/wireguard_config.dart';
+import 'package:nebula_mobile/core/xray/linux_tunnel_config.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
+import 'package:nebula_mobile/core/xray/windows_tunnel_config.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
 
 const LocalProxy _localProxy = LocalProxy(
@@ -55,6 +57,60 @@ void main() {
     expect((on['dns'] as Map<String, dynamic>)['servers'], <String>[
       adBlockResolver,
     ]);
+  });
+
+  test('a resolver that is not the server\'s own gives IPv4 answers only', () {
+    bool answersDns(Map<String, dynamic> config) =>
+        jsonEncode(config['routing'] ?? '').contains('"dns-out"') &&
+        jsonEncode(config['outbounds']).contains('"dns-out"');
+    const XrayClientResult withOwnDns = XrayClientResult(
+      clientId: 'client-1',
+      uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
+      serverAddress: 'ams-1.example.test',
+      port: 8443,
+      sni: 'ams-1.example.test',
+      adBlock: false,
+      transport: 'xhttp',
+      transportSecurity: 'tls',
+      clientDns: <String>['198.18.0.53'],
+    );
+    Map<String, dynamic> render(AdvancedSettings settings) => jsonDecode(
+      renderXrayClientConfigJson(
+        withOwnDns,
+        localProxy: _localProxy,
+        settings: settings,
+      ),
+    ) as Map<String, dynamic>;
+
+    for (final Map<String, dynamic> config in <Map<String, dynamic>>[
+      render(AdvancedSettings.defaults.copyWith(blockAds: true)),
+      render(
+        AdvancedSettings.defaults.copyWith(dnsServers: <String>['9.9.9.9']),
+      ),
+      _xray(AdvancedSettings.defaults),
+    ]) {
+      expect(
+        (config['dns'] as Map<String, dynamic>)['queryStrategy'],
+        'UseIPv4',
+      );
+      expect(answersDns(config), isTrue);
+      for (final Map<String, dynamic> tun in <Map<String, dynamic>>[
+        windowsXrayTunConfig(config),
+        linuxXrayTunConfig(config, windowsTunnelDnsServers(config)),
+      ]) {
+        expect(
+          (tun['dns'] as Map<String, dynamic>)['queryStrategy'],
+          'UseIPv4',
+        );
+      }
+    }
+
+    // The server's own resolver already knows what the server reaches.
+    final Map<String, dynamic> own = render(AdvancedSettings.defaults);
+    expect(own['dns'], <String, dynamic>{
+      'servers': <String>['198.18.0.53'],
+    });
+    expect(answersDns(own), isFalse);
   });
 
   test('Block ads gives WireGuard the filtering resolver', () {
