@@ -111,8 +111,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Running the installer again brings an older Hysteria2 up to the pinned release, as it already
   did for Xray. Before, only a new install got the pinned release, so a server that already
   had Hysteria2 kept its old one.
-- Updated server libraries, among them FastAPI 0.168, Uvicorn 0.58 and Next.js 16.5.3, and
-  their indirect dependencies.
+- Updated server libraries, among them FastAPI 0.168, Uvicorn 0.58, webauthn 3.1 and Next.js
+  16.5.3, and their indirect dependencies.
 
 ### Apps
 - Android: an engine that stops while it starts (WARP finding no way through, a DNS tunnel that
