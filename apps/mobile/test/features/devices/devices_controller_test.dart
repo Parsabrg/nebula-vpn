@@ -5684,6 +5684,8 @@ void _cancelTests() {
     expect(notifier.canCancelConnect, isTrue);
 
     notifier.cancelConnect();
+    // A tunnel start under way is told, not left to finish behind the screen.
+    expect(harness.xrayTunnel.abandonCalls, 1);
 
     // Off straight away, not when the slow answer arrives.
     final DevicesState cancelled = harness.container.read(

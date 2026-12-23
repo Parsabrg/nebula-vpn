@@ -115,6 +115,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- Windows: Cancel stops a connection that is still starting. Before, the window said Off while the
+  tunnel came up behind it, on a slow PC a minute later.
+- Windows: the first connection after an install sets every route it should. The new network adapter
+  refuses them for a moment, and two were left out.
+- Windows: a slow PC gets the time it needs to start and stop the VPN.
 - Android: an engine that stops while it starts (WARP finding no way through, a DNS tunnel that
   exits) ends that try at once, and Automatic goes on to the next way. The app used to wait up to
   160 seconds for it.

@@ -37,6 +37,9 @@ class MacosXrayTunnelController implements XrayTunnelController {
   }) => _runtime.start(xrayConfigJson, proxyOnly: proxyOnly, routes: routes);
 
   @override
+  void abandonStart() {}
+
+  @override
   Future<void> disconnect() => _runtime.stop();
 
   @override

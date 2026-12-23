@@ -42,6 +42,9 @@ class LinuxXrayTunnelController implements XrayTunnelController {
   );
 
   @override
+  void abandonStart() {}
+
+  @override
   Future<void> disconnect() => _runtime.stop();
 
   @override
