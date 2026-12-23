@@ -15,6 +15,8 @@ import {
   type AdminRole,
   type AdminSessionItem,
 } from "@/lib/admins-shape";
+import { answered } from "@/lib/api/action-result";
+import { endedSession } from "@/lib/end-session";
 import { CopyButton } from "./copy-button";
 import { LocalTime } from "./local-time";
 import { MutationButton } from "./mutation-button";
@@ -181,11 +183,11 @@ function AdminSessions({ adminId }: { adminId: string }) {
 
   const load = () =>
     start(async () => {
-      const result = await loadAdminSessions(adminId);
+      const result = await answered(loadAdminSessions(adminId));
       if (result.ok) {
         setSessions(result.data);
         setError(null);
-      } else {
+      } else if (!endedSession(result)) {
         setError(result.message);
       }
     });

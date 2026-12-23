@@ -6,7 +6,7 @@ is removed and re-added. This service is the only place that knows how to
 survive that, and it does it by remembering the last raw reading alongside the
 running total.
 
-The rule, per credential and per direction:
+The rule, per server, credential and direction:
 
     reading >= last_reading   ->  a normal interval; add the difference
     reading <  last_reading   ->  the source restarted; add the whole reading
@@ -31,11 +31,14 @@ just before a restart and was recorded just after would count it twice.
 
 import hashlib
 import logging
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import batched, groupby
+from operator import itemgetter
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -73,8 +76,15 @@ def usage_digest(identity: str) -> str:
     return hashlib.sha256(identity.encode()).hexdigest()
 
 
+# Whose counter: the server's agent address, the source, the credential.
+CounterKey = tuple[str, str, str]
+
+
 @dataclass(frozen=True, slots=True)
 class UsageSample:
+    # Where it was read. A device keeps one WireGuard key on every server, so
+    # the key alone does not say which counter this is.
+    agent_host: str
     protocol: str
     identity: str
     rx_bytes: int
@@ -84,6 +94,10 @@ class UsageSample:
     # The control plane's clock: when it asked. What readings of one row are
     # ordered by, because every one of them was asked for by this deployment.
     collected_at: datetime
+
+    @property
+    def key(self) -> CounterKey:
+        return (self.agent_host, self.protocol, self.identity)
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,65 +181,15 @@ class UsageLedger:
 
         moved = 0
         async with self._session_factory() as session:
+            rows = await _locked_rows(session, {sample.key for sample in samples}, create=True)
             for sample in samples:
-                if await self._apply(session, sample):
+                row = rows.get(sample.key)
+                if row is not None and _fold(row, sample):
                     moved += 1
             await session.commit()
         return moved
 
-    async def _apply(self, session: AsyncSession, sample: UsageSample) -> bool:
-        # Insert-then-lock rather than lock-then-insert: two pollers racing on
-        # a credential's first ever sample would both find no row, and one of
-        # the two inserts would violate the unique constraint and abort the
-        # whole poll. ON CONFLICT DO NOTHING makes the row's existence
-        # something we can rely on before locking it.
-        await session.execute(
-            postgres_insert(CredentialUsage)
-            .values(
-                id=uuid4(),
-                protocol=sample.protocol,
-                identity=sample.identity,
-                rx_bytes=0,
-                tx_bytes=0,
-                last_rx_reading=0,
-                last_tx_reading=0,
-            )
-            .on_conflict_do_nothing(index_elements=["protocol", "identity"])
-        )
-
-        row = await session.scalar(
-            select(CredentialUsage)
-            .where(
-                CredentialUsage.protocol == sample.protocol,
-                CredentialUsage.identity == sample.identity,
-            )
-            .with_for_update()
-        )
-        if row is None:
-            return False
-        if _older(sample.collected_at, row.last_collected_at):
-            # Read before the reading this row already holds, and recorded
-            # after it. Applying it would put an earlier figure back as the
-            # last reading; if a restart came in between, the next reading
-            # would then count that process's traffic a second time.
-            return False
-
-        rx_delta = _delta(reading=sample.rx_bytes, last_reading=row.last_rx_reading)
-        tx_delta = _delta(reading=sample.tx_bytes, last_reading=row.last_tx_reading)
-
-        row.rx_bytes += rx_delta
-        row.tx_bytes += tx_delta
-        row.last_rx_reading = sample.rx_bytes
-        row.last_tx_reading = sample.tx_bytes
-        row.last_collected_at = sample.collected_at
-        row.updated_at = sample.sampled_at
-
-        if rx_delta or tx_delta:
-            row.last_active_at = sample.sampled_at
-            return True
-        return False
-
-    async def forget_readings(self, gone: list[tuple[str, str]], *, collected_at: datetime) -> int:
+    async def forget_readings(self, gone: list[CounterKey], *, collected_at: datetime) -> int:
         """Set these credentials' last readings back to zero.
 
         For counters a read at `collected_at` no longer found: the process
@@ -235,8 +199,8 @@ class UsageLedger:
         ordinary rule would subtract the old reading from it for as long as it
         stayed above that figure.
 
-        `gone` is `(protocol, identity)` pairs. A credential with no row has no
-        reading to forget and gets none. Returns the number of rows changed.
+        A credential with no row has no reading to forget and gets none.
+        Returns the number of rows changed.
         """
 
         if not gone:
@@ -244,16 +208,8 @@ class UsageLedger:
 
         forgotten = 0
         async with self._session_factory() as session:
-            for protocol, identity in gone:
-                row = await session.scalar(
-                    select(CredentialUsage)
-                    .where(
-                        CredentialUsage.protocol == protocol,
-                        CredentialUsage.identity == identity,
-                    )
-                    .with_for_update()
-                )
-                if row is None or _older(collected_at, row.last_collected_at):
+            for row in (await _locked_rows(session, set(gone))).values():
+                if _older(collected_at, row.last_collected_at):
                     continue
                 row.last_rx_reading = 0
                 row.last_tx_reading = 0
@@ -334,17 +290,18 @@ class UsageService(UsageLedger):
                     )
                 )
             ).all()
-        by_digest = {row.identity: row for row in rows}
+        # One row per server the credential has been on.
+        by_digest: defaultdict[str, list[CredentialUsage]] = defaultdict(list)
+        for row in rows:
+            by_digest[row.identity].append(row)
         activity: dict[UUID, DeviceActivity] = {}
         for device_id, digest in owners:
-            row = by_digest.get(digest)
-            if row is None:
-                continue
-            seen = activity.get(device_id, DeviceActivity())
-            activity[device_id] = DeviceActivity(
-                tunnel_active_at=_latest(seen.tunnel_active_at, row.last_active_at),
-                tunnel_checked_at=_latest(seen.tunnel_checked_at, row.last_collected_at),
-            )
+            for row in by_digest[digest]:
+                seen = activity.get(device_id, DeviceActivity())
+                activity[device_id] = DeviceActivity(
+                    tunnel_active_at=_latest(seen.tunnel_active_at, row.last_active_at),
+                    tunnel_checked_at=_latest(seen.tunnel_checked_at, row.last_collected_at),
+                )
         return activity
 
 
@@ -354,6 +311,82 @@ def _latest(a: datetime | None, b: datetime | None) -> datetime | None:
     if b is None:
         return a
     return max(a, b)
+
+
+async def _locked_rows(
+    session: AsyncSession, keys: set[CounterKey], *, create: bool = False
+) -> dict[CounterKey, CredentialUsage]:
+    """These counters' rows, locked for update; [create] makes missing ones.
+
+    Always locked in the same order. The poll and a connect record the same
+    server at the same moment, and each used to lock rows in the order its
+    reading listed them: they deadlocked, and one of the two was lost.
+    """
+
+    columns = (CredentialUsage.agent_host, CredentialUsage.protocol, CredentialUsage.identity)
+    rows: dict[CounterKey, CredentialUsage] = {}
+    # Batched for the 65,535 parameters one statement may have.
+    for batch in batched(sorted(keys), 1000):
+        if create:
+            for agent_host, own in groupby(batch, key=itemgetter(0)):
+                # A row from before figures were kept per server.
+                await session.execute(
+                    update(CredentialUsage)
+                    .where(
+                        CredentialUsage.agent_host.is_(None),
+                        tuple_(CredentialUsage.protocol, CredentialUsage.identity).in_(
+                            [key[1:] for key in own]
+                        ),
+                    )
+                    .values(agent_host=agent_host)
+                    .execution_options(synchronize_session=False)
+                )
+            # Insert, then lock: two readings of a credential's first ever
+            # sample would both find no row, and one insert would fail.
+            await session.execute(
+                postgres_insert(CredentialUsage)
+                .values(
+                    [
+                        {"id": uuid4(), "agent_host": host, "protocol": name, "identity": identity}
+                        for host, name, identity in batch
+                    ]
+                )
+                .on_conflict_do_nothing(index_elements=["agent_host", "protocol", "identity"])
+            )
+        for row in await session.scalars(
+            select(CredentialUsage)
+            .where(tuple_(*columns).in_(batch))
+            .order_by(*columns)
+            .with_for_update()
+        ):
+            rows[(str(row.agent_host), row.protocol, row.identity)] = row
+    return rows
+
+
+def _fold(row: CredentialUsage, sample: UsageSample) -> bool:
+    """Add a reading to its row's totals. Whether they moved."""
+
+    if _older(sample.collected_at, row.last_collected_at):
+        # Read before the reading this row already holds, and recorded
+        # after it. Applying it would put an earlier figure back as the
+        # last reading; if a restart came in between, the next reading
+        # would then count that process's traffic a second time.
+        return False
+
+    rx_delta = _delta(reading=sample.rx_bytes, last_reading=row.last_rx_reading)
+    tx_delta = _delta(reading=sample.tx_bytes, last_reading=row.last_tx_reading)
+
+    row.rx_bytes += rx_delta
+    row.tx_bytes += tx_delta
+    row.last_rx_reading = sample.rx_bytes
+    row.last_tx_reading = sample.tx_bytes
+    row.last_collected_at = sample.collected_at
+    row.updated_at = sample.sampled_at
+
+    if rx_delta or tx_delta:
+        row.last_active_at = sample.sampled_at
+        return True
+    return False
 
 
 def _delta(*, reading: int, last_reading: int) -> int:

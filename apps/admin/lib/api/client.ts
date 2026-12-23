@@ -19,7 +19,9 @@ interface ApiRequestOptions {
    * A GET refused as signed out goes to sign-in, as the protected layout
    * does: a page renders alongside its layout, so an expired session reached
    * the page's own request first and showed "could not be loaded". The
-   * session check itself passes false, to answer null.
+   * session check itself passes false, to answer null. In a Server Action the
+   * error is thrown instead: toActionResult says "signed_out", and a redirect
+   * there would be caught as "Something went wrong".
    */
   signInWhenSignedOut?: boolean;
 }
@@ -96,7 +98,8 @@ export async function apiFetch<T>(
   const headers: Record<string, string> = {
     Cookie: await forwardedCookieHeader(),
   };
-  const client = forwardedClient((await requestHeaders()).get("x-real-ip"));
+  const incoming = await requestHeaders();
+  const client = forwardedClient(incoming.get("x-real-ip"));
   if (client) {
     headers["X-Forwarded-For"] = client;
   }
@@ -134,9 +137,10 @@ export async function apiFetch<T>(
     if (
       response.status === 401 &&
       method === "GET" &&
-      options.signInWhenSignedOut !== false
+      options.signInWhenSignedOut !== false &&
+      !incoming.has("next-action")
     ) {
-      const path = (await requestHeaders()).get("x-nebula-path");
+      const path = incoming.get("x-nebula-path");
       redirect(
         path
           ? `/login?reason=expired&next=${encodeURIComponent(path)}`

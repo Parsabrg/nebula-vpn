@@ -1,6 +1,7 @@
 <#
 Runs the Windows supervisor (windows_vpn_supervisor.dart) for real, with the
 pinned Xray, and checks that:
+  - a config other than the one the app wrote is refused;
   - a stop undoes everything;
   - with the kill switch on, its block outlives a dead engine, on every
     adapter, until the app asks;
@@ -44,7 +45,7 @@ function Until([scriptblock]$Test, [int]$Seconds) {
   while ((Get-Date) -lt $end) { if (& $Test) { return $true }; Start-Sleep -Milliseconds 250 }
   return $false
 }
-function Start-Session([string]$Name) {
+function Start-Session([string]$Name, [switch]$Swapped) {
   $state = Join-Path $work $Name
   New-Item -ItemType Directory $state | Out-Null
   $config = Join-Path $state 'xray.json'
@@ -55,10 +56,16 @@ function Start-Session([string]$Name) {
       autoSystemRoutingTable = @('0.0.0.0/0'); autoOutboundsInterface = 'auto' } })
     outbounds = @(@{ tag = 'proxy'; protocol = 'freedom' })
   } | ConvertTo-Json -Depth 8))
+  $sha256 = (Get-FileHash $config -Algorithm SHA256).Hash
+  if ($Swapped) { [IO.File]::AppendAllText($config, ' ') }
   # Only 1.1.1.1 and all DNS are blocked, so the machine keeps its own link.
   $supervisor = Launch ("& $(Literal $script) $(Literal $engine) $(Literal (ConvertTo-Json -Compress @('run', '-c', $config))) $(Literal $state) " +
-    "'192.0.2.10' '[""1.1.1.1""]' $($owner.Id) 'true' 'true' '[""1.1.1.1-1.1.1.1""]'")
+    "'192.0.2.10' '[""1.1.1.1""]' $($owner.Id) 'true' 'true' '[""1.1.1.1-1.1.1.1""]' -ConfigSha256 $sha256")
   $out = Join-Path $runs $Name
+  if ($Swapped) {
+    Until { Test-Path "$out\stopped" } 60 | Out-Null
+    return @{ State = $state; Out = $out; Supervisor = $supervisor }
+  }
   if (-not (Until { (Test-Path "$out\routes-ready") -or (Test-Path "$out\stopped") } 60) -or -not (Test-Path "$out\routes-ready")) {
     Get-ChildItem $out -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -ErrorAction SilentlyContinue } | Out-Host
     throw "$Name did not start"
@@ -94,6 +101,10 @@ function Stop-Session($s) {
 
 try {
   Check 'the machine starts clean and online' ((Left) -eq '' -and (Reaches))
+
+  $s = Start-Session 'nebula-tun-swapped' -Swapped
+  Check 'a config changed after the app wrote it is refused' ((Test-Path "$($s.Out)\startup.error") -and
+    -not (Test-Path "$($s.Out)\xray.pid") -and -not (Test-Path "$($s.Out)\xray.json") -and (Left) -eq '')
 
   $s = Start-Session 'nebula-tun-a'
   Check 'a session sets up its block and DNS rule' ((Rules).Count -eq 3 -and (Left) -match 'DNS rule' -and (Left) -match 'host route')

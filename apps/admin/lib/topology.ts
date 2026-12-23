@@ -1,14 +1,6 @@
 import "server-only";
 import { apiFetch } from "@/lib/api/client";
 
-export interface ProtocolListItem {
-  id: string;
-  code: string;
-  displayName: string;
-  engine: string;
-  isUserSelectable: boolean;
-}
-
 export interface ProtocolProfileListItem {
   id: string;
   protocolId: string;
@@ -216,14 +208,6 @@ export async function getVpnServerReconciliation(): Promise<
   }));
 }
 
-interface ProtocolListItemBody {
-  id: string;
-  code: string;
-  display_name: string;
-  engine: string;
-  is_user_selectable: boolean;
-}
-
 interface ProtocolProfileListItemBody {
   id: string;
   protocol_id: string;
@@ -258,19 +242,6 @@ interface VpnServerHealthItemBody {
   agent_version: string | null;
   interface_up: boolean | null;
   peer_count: number | null;
-}
-
-export async function listProtocols(): Promise<ProtocolListItem[]> {
-  const body = await apiFetch<{ items: ProtocolListItemBody[] }>(
-    "/v1/admin/protocols",
-  );
-  return body.items.map((item) => ({
-    id: item.id,
-    code: item.code,
-    displayName: item.display_name,
-    engine: item.engine,
-    isUserSelectable: item.is_user_selectable,
-  }));
 }
 
 /**

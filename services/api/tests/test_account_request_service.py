@@ -1,4 +1,5 @@
 import asyncio
+import json
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -8,7 +9,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy.exc import IntegrityError
 
-from nebula_api.accounts.email_outbox import EmailOutboxRedisClient
+from nebula_api.accounts.email_outbox import EmailOutboxRedisClient, email_time
 from nebula_api.accounts.service import (
     AccountRequestConflict,
     AccountRequestRateLimited,
@@ -697,6 +698,9 @@ class TestReissuingAnActivation:
         assert delivery.recipient_address == user.email
         assert delivery.template_code == "user_activation"
         assert outbox.staged, "the token never reached the worker"
+        # As a person reads it, like the reset email; not 2026-07-19T12:00:00.123456+00:00.
+        assert json.loads(outbox.staged[0][1])["expires_at"] == email_time(expires_at)
+        assert email_time(expires_at) == f"{expires_at:%Y-%m-%d %H:%M} UTC"
 
     def test_the_token_is_never_returned(self) -> None:
         # It sets a password, so it is the whole account. It goes to the

@@ -61,11 +61,15 @@ WireGuardPeerResult _peerResult() {
   );
 }
 
-XrayClientResult _xrayClientResult() {
-  return const XrayClientResult(
+XrayClientResult _xrayClientResult({
+  String address = 'ams-1.example.test',
+  String? realityKey,
+}) {
+  return XrayClientResult(
     clientId: 'client-1',
     uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
-    serverAddress: 'ams-1.example.test',
+    serverAddress: address,
+    realityPublicKey: realityKey,
     port: 443,
     sni: 'ams-1.example.test',
     transport: 'xhttp',
@@ -171,6 +175,61 @@ typedef _Harness = ({
   InMemoryAdvancedSettingsStore advanced,
 });
 
+/// What a connect over the DNS tunnel needs: its details and a resolver list.
+Future<List<Override>> _dnsTunnelOverrides() async {
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  final SharedPreferences preferences = await SharedPreferences.getInstance();
+  return <Override>[
+    dnsTunnelStoreProvider.overrideWithValue(
+      InMemoryDnsTunnelStore()
+        ..tunnels = const <DnsTunnelDetails>[
+          DnsTunnelDetails(
+            domains: <String>['nt.example.test'],
+            key: '0123456789abcdef0123456789abcdef',
+            encryptionMethod: 5,
+            serverCode: 'ams-2',
+          ),
+        ],
+    ),
+    dnsTunnelResolversProvider.overrideWithValue(
+      DnsTunnelResolvers(
+        preferences,
+        platform: _ScannedDnsPlatform(),
+        bundled: () async => '1.0.0.1\n',
+        pollEvery: Duration.zero,
+      ),
+    ),
+  ];
+}
+
+Future<DevicesController> _selectDnsTunnel(_Harness harness) async {
+  harness.repository
+    ..servers = <AvailableServer>[
+      const AvailableServer(
+        code: 'ams-2',
+        displayName: 'Amsterdam 2',
+        publicHost: 'ams-2.example.test',
+        profiles: <AvailableProfile>[
+          AvailableProfile(
+            code: 'vless-enc-dns',
+            displayName: 'DNS tunnel',
+            protocolId: 'protocol-2',
+            protocolCode: 'vless',
+            adBlock: false,
+          ),
+        ],
+      ),
+    ]
+    ..requestXrayClientResult = _xrayClientResult();
+  final DevicesController notifier = harness.container.read(
+    devicesControllerProvider.notifier,
+  );
+  await notifier.load();
+  notifier.selectServer('ams-2');
+  notifier.selectProfile('vless-enc-dns');
+  return notifier;
+}
+
 _Harness _harness({
   InMemorySelectionStore? selections,
   Duration? watchInterval,
@@ -180,7 +239,8 @@ _Harness _harness({
   FakeAccountRepository? accounts,
   InMemoryTunnelRestoreStore? restores,
   Future<bool> Function(LocalProxy?, {bool slow})? tunnelCarries,
-  Future<bool> Function(LocalProxy, InternetAddress)? tunnelResolves,
+  Future<bool> Function(LocalProxy, InternetAddress, {bool slow})?
+  tunnelResolves,
   bool Function()? moveRoute,
   Future<bool> Function()? online,
   ServerReachCheck? reach,
@@ -318,7 +378,7 @@ _Harness _harness({
         tunnelCarries ?? (_, {bool slow = false}) async => true,
       ),
       tunnelResolvesProvider.overrideWithValue(
-        tunnelResolves ?? (_, _) async => true,
+        tunnelResolves ?? (_, _, {bool slow = false}) async => true,
       ),
       // The API's other routes; none unless a test gives one.
       moveApiRouteProvider.overrideWithValue(moveRoute ?? () => false),
@@ -2499,19 +2559,32 @@ void main() {
     test('a tunnel that carries nothing is asked for again over the next '
         'route', () async {
       int moves = 0;
+      late final FakeServerRepository repository;
+      late final FakeXrayTunnelController xray;
       final harness = _harness(
-        // The first tunnel carries nothing; the one through the next route
-        // does.
-        tunnelCarries: (_, {bool slow = false}) async => moves > 0,
-        moveRoute: () => ++moves == 1,
+        // The first tunnel carries nothing; the one the third route hands
+        // out does. The second hands out the first one again.
+        tunnelCarries: (_, {bool slow = false}) async =>
+            xray.lastConnectConfig!.contains('cdn.example.test'),
+        moveRoute: () {
+          if (++moves == 2) {
+            repository.requestXrayClientResult = _xrayClientResult(
+              address: 'cdn.example.test',
+            );
+          }
+          return moves <= 2;
+        },
       );
+      repository = harness.repository;
+      xray = harness.xrayTunnel;
       addTearDown(harness.container.dispose);
       final DevicesController notifier = await setUpXraySelection(harness);
       harness.repository.requestXrayClientResult = _xrayClientResult();
 
       await notifier.connect(_deviceId);
 
-      expect(moves, 1);
+      expect(moves, 2);
+      // Not a third time: the same credential would carry nothing again.
       expect(harness.xrayTunnel.connectCalls, 2);
       expect(
         harness.container.read(devicesControllerProvider).tunnelEstablished,
@@ -2524,60 +2597,16 @@ void main() {
       // Every route hands out the same DNS tunnel: moving only repeated a
       // long try, and the connect sat at Connecting for ten minutes.
       int moves = 0;
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final SharedPreferences preferences =
-          await SharedPreferences.getInstance();
-      final InMemoryDnsTunnelStore tunnels = InMemoryDnsTunnelStore()
-        ..tunnels = const <DnsTunnelDetails>[
-          DnsTunnelDetails(
-            domains: <String>['nt.example.test'],
-            key: '0123456789abcdef0123456789abcdef',
-            encryptionMethod: 5,
-            serverCode: 'ams-2',
-          ),
-        ];
       final harness = _harness(
         tunnelCarries: (_, {bool slow = false}) async => false,
         moveRoute: () {
           moves++;
           return true;
         },
-        extra: <Override>[
-          dnsTunnelStoreProvider.overrideWithValue(tunnels),
-          dnsTunnelResolversProvider.overrideWithValue(
-            DnsTunnelResolvers(
-              preferences,
-              platform: _ScannedDnsPlatform(),
-              bundled: () async => '1.0.0.1\n',
-              pollEvery: Duration.zero,
-            ),
-          ),
-        ],
+        extra: await _dnsTunnelOverrides(),
       );
       addTearDown(harness.container.dispose);
-      harness.repository.servers = <AvailableServer>[
-        const AvailableServer(
-          code: 'ams-2',
-          displayName: 'Amsterdam 2',
-          publicHost: 'ams-2.example.test',
-          profiles: <AvailableProfile>[
-            AvailableProfile(
-              code: 'vless-enc-dns',
-              displayName: 'DNS tunnel',
-              protocolId: 'protocol-2',
-              protocolCode: 'vless',
-              adBlock: false,
-            ),
-          ],
-        ),
-      ];
-      final DevicesController notifier = harness.container.read(
-        devicesControllerProvider.notifier,
-      );
-      await notifier.load();
-      notifier.selectServer('ams-2');
-      notifier.selectProfile('vless-enc-dns');
-      harness.repository.requestXrayClientResult = _xrayClientResult();
+      final DevicesController notifier = await _selectDnsTunnel(harness);
 
       await notifier.connect(_deviceId);
 
@@ -3652,7 +3681,7 @@ void _tunnelHonestyTests() {
 
     // Torn down underneath the app, as the plugin's late shutdown did.
     harness.tunnel.vpnOwner = VpnOwner.none;
-    await Future<void>.delayed(interval * 10);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
@@ -3705,7 +3734,7 @@ void _tunnelHonestyTests() {
       // The engine unknown (a tunnel adopted from an earlier run): the
       // adapter's reading stands.
       harness.tunnel.vpnOwner = VpnOwner.none;
-      await Future<void>.delayed(interval * 10);
+      await _untilOff(harness.container, interval);
 
       expect(
         harness.container.read(devicesControllerProvider).tunnelEstablished,
@@ -3724,7 +3753,7 @@ void _tunnelHonestyTests() {
     // v2rayNG connecting: Android revokes this tunnel and the VPN that is up
     // is now another app's.
     harness.tunnel.vpnOwner = VpnOwner.other;
-    await Future<void>.delayed(interval * 10);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
@@ -3745,7 +3774,7 @@ void _tunnelHonestyTests() {
     );
 
     harness.tunnel.vpnOwner = VpnOwner.other;
-    await Future<void>.delayed(interval * 10);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
@@ -3794,7 +3823,7 @@ void _tunnelHonestyTests() {
       const Duration(minutes: 10),
     );
 
-    await Future<void>.delayed(interval * 40);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
@@ -3841,7 +3870,7 @@ void _tunnelHonestyTests() {
     harness.xrayTunnel.engineAlive = false;
     harness.xrayTunnel.engineAliveAfterConnect = true;
 
-    await Future<void>.delayed(interval * 40);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
@@ -4025,6 +4054,74 @@ void _tunnelHonestyTests() {
     },
   );
 
+  group('a DNS tunnel that stops answering', () {
+    Future<({_Harness harness, List<bool> slowLookups})> connected({
+      required bool Function() carries,
+      required bool Function() clientListens,
+    }) async {
+      final List<bool> slowLookups = <bool>[];
+      final harness = _harness(
+        watchInterval: interval,
+        trafficInterval: interval,
+        trafficRecheck: interval,
+        portProbe: (_) async => clientListens(),
+        tunnelCarries: (_, {bool slow = false}) async => carries(),
+        tunnelResolves: (_, _, {bool slow = false}) async {
+          slowLookups.add(slow);
+          return true;
+        },
+        extra: await _dnsTunnelOverrides(),
+      );
+      addTearDown(harness.container.dispose);
+      final DevicesController notifier = await _selectDnsTunnel(harness);
+      harness.xrayTunnel.sharedVpn = harness.tunnel;
+      await notifier.connect(_deviceId);
+      return (harness: harness, slowLookups: slowLookups);
+    }
+
+    // Many times the window that ends any other tunnel (40 ms here).
+    const Duration longSilence = Duration(milliseconds: 400);
+
+    test('stays on, says so, and clears once it answers', () async {
+      bool carries = true;
+      final tunnel = await connected(
+        carries: () => carries,
+        clientListens: () => true,
+      );
+      DevicesState now() =>
+          tunnel.harness.container.read(devicesControllerProvider);
+      await Future<void>.delayed(interval * 10);
+      expect(tunnel.slowLookups, isNotEmpty);
+      expect(tunnel.slowLookups, everyElement(isTrue));
+
+      carries = false;
+      await Future<void>.delayed(longSilence);
+      expect(now().tunnelEstablished, isTrue);
+      expect(now().stall, TunnelStall.dnsTunnelSilent);
+
+      carries = true;
+      await Future<void>.delayed(interval * 20);
+      expect(now().stall, isNull);
+    });
+
+    test('is turned off when its client is gone', () async {
+      bool alive = true;
+      final tunnel = await connected(
+        carries: () => alive,
+        clientListens: () => alive,
+      );
+      alive = false;
+
+      await _untilOff(tunnel.harness.container, interval);
+      expect(
+        tunnel.harness.container
+            .read(devicesControllerProvider)
+            .tunnelEstablished,
+        isFalse,
+      );
+    });
+  });
+
   test('one miss before leaving the app and one on return is no minute '
       'without an answer', () async {
     // It ended a working tunnel the moment the app was opened again.
@@ -4035,7 +4132,7 @@ void _tunnelHonestyTests() {
       trafficInterval: const Duration(hours: 1),
       deadWindow: window,
       onResume: onResume,
-      tunnelResolves: (_, _) async => asked++ == 0,
+      tunnelResolves: (_, _, {bool slow = false}) async => asked++ == 0,
       extra: <Override>[readingGapProvider.overrideWithValue(window)],
     );
     addTearDown(harness.container.dispose);
@@ -4293,7 +4390,7 @@ void _tunnelHonestyTests() {
     final harness = _harness(
       watchInterval: interval,
       trafficInterval: interval,
-      tunnelResolves: (_, InternetAddress dns) async {
+      tunnelResolves: (_, InternetAddress dns, {bool slow = false}) async {
         asked.add(dns);
         return resolves;
       },
@@ -4501,6 +4598,32 @@ void _notificationDisconnectTests() {
 
     expect(harness.xrayTunnel.disconnectCalls, 1);
     expect(harness.repository.revokeXrayClientCalls, 0);
+  });
+
+  test('a session lost before this run knew the tunnel stops it', () async {
+    // The password was changed elsewhere while the app was closed: it opens
+    // on sign-in, where nothing else could turn the tunnel off.
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    harness.tunnel.vpnOwner = VpnOwner.own;
+
+    await harness.container
+        .read(devicesControllerProvider.notifier)
+        .endAfterSessionLost();
+
+    expect(harness.xrayTunnel.disconnectCalls, 1);
+  });
+
+  test('a lost session leaves another app\'s VPN alone', () async {
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    harness.tunnel.vpnOwner = VpnOwner.other;
+
+    await harness.container
+        .read(devicesControllerProvider.notifier)
+        .endAfterSessionLost();
+
+    expect(harness.xrayTunnel.disconnectCalls, 0);
   });
 
   test('opening the app to disconnect does not connect it', () async {
@@ -5692,6 +5815,211 @@ void _cancelTests() {
     expect(after.tunnelEstablished, isTrue);
   });
 
+  test('cancelling while a failed try is taken down stays Off', () async {
+    final harness = _harness(
+      tunnelCarries: (_, {bool slow = false}) async => false,
+    );
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _xrayOnlyServer,
+      profile: 'vless-xhttp-tls',
+    );
+    harness.repository.requestXrayClientResult = _xrayClientResult();
+    final Completer<void> stopping = Completer<void>();
+    harness.xrayTunnel.disconnectGate = stopping;
+
+    final Future<void> connecting = notifier.connect(_deviceId);
+    await until(() => harness.xrayTunnel.disconnectCalls == 1);
+    notifier.cancelConnect();
+    final List<DevicesState> shown = <DevicesState>[];
+    harness.container.listen(
+      devicesControllerProvider,
+      (_, DevicesState now) => shown.add(now),
+    );
+    stopping.complete();
+    await connecting;
+
+    expect(shown.where((DevicesState s) => s.isSubmitting), isEmpty);
+    final DevicesState after = harness.container.read(
+      devicesControllerProvider,
+    );
+    expect(after.isConnected, isFalse);
+    expect(after.actionErrorMessage, isNull);
+  });
+
+  test('cancelling keeps the credential the device already held', () async {
+    Completer<bool>? answer;
+    final harness = _harness(
+      tunnelCarries: (_, {bool slow = false}) async =>
+          await answer?.future ?? true,
+    );
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _xrayOnlyServer,
+      profile: 'vless-xhttp-tls',
+    );
+    harness.repository.requestXrayClientResult = _xrayClientResult();
+    await notifier.connect(_deviceId);
+    await notifier.disconnect(_deviceId);
+
+    answer = Completer<bool>();
+    final Future<void> connecting = notifier.connect(_deviceId);
+    await until(() => harness.xrayTunnel.connectCalls == 2);
+    notifier.cancelConnect();
+    answer.complete(true);
+    await connecting;
+
+    // The next connect may have no API to ask for another.
+    expect(harness.repository.revokeXrayClientCalls, 0);
+    expect(
+      await harness.container
+          .read(xrayCredentialStoreProvider)
+          .read(serverCode: 'ams-2', profileCode: 'vless-xhttp-tls'),
+      isNotNull,
+    );
+  });
+
+  test('Disconnect in the notification ends a connect under way', () async {
+    // Automatic: the first protocol carries nothing, and the second one,
+    // tried after the tap, would have put the connection back.
+    final Completer<void> tapped = Completer<void>();
+    late final FakeXrayTunnelController xray;
+    final harness = _harness(
+      tunnelCarries: (_, {bool slow = false}) async {
+        if (xray.connectCalls == 1) {
+          await tapped.future;
+          return false;
+        }
+        return true;
+      },
+    );
+    xray = harness.xrayTunnel;
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _manyXrayServer,
+      profile: automaticProfileCode,
+    );
+    harness.repository.requestXrayClientResult = _xrayClientResult();
+
+    final Future<void> connecting = notifier.connect(_deviceId);
+    await until(() => harness.xrayTunnel.connectCalls == 1);
+    final Future<void> disconnecting = notifier.disconnectFromNotification(
+      _deviceId,
+    );
+    tapped.complete();
+    await disconnecting;
+    await connecting;
+
+    expect(harness.xrayTunnel.connectCalls, 1);
+    final DevicesState after = harness.container.read(
+      devicesControllerProvider,
+    );
+    expect(after.isConnected, isFalse);
+    expect(after.isSubmitting, isFalse);
+  });
+
+  test('a tunnel that could not be stopped is not shown as Off', () async {
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _wireGuardOnlyServer,
+      profile: 'wg-default',
+    );
+    harness.repository.requestPeerResult = _peerResult();
+    await notifier.connect(_deviceId);
+    const String refused = 'Windows VPN permission was not granted.';
+    harness.tunnel.disconnectError = StateError(refused);
+
+    await notifier.disconnect(_deviceId);
+
+    DevicesState state = harness.container.read(devicesControllerProvider);
+    expect(state.tunnelEstablished, isTrue);
+    expect(state.isSubmitting, isFalse);
+    expect(state.actionErrorMessage, refused);
+
+    harness.tunnel.disconnectError = null;
+    await notifier.disconnect(_deviceId);
+    state = harness.container.read(devicesControllerProvider);
+    expect(state.isConnected, isFalse);
+  });
+
+  test('a saved WireGuard peer that does not answer is kept while the server '
+      'gives no other', () async {
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _wireGuardOnlyServer,
+      profile: 'wg-default',
+    );
+    harness.repository.requestPeerResult = _peerResult();
+    await notifier.connect(_deviceId);
+    await notifier.disconnect(_deviceId);
+
+    // A network that blocks WireGuard and the API.
+    harness.tunnel.handshake = false;
+    harness.repository.requestPeerError = const NebulaConnectivityException(
+      'offline',
+    );
+    await notifier.connect(_deviceId);
+    expect(
+      harness.container.read(devicesControllerProvider).isConnected,
+      isFalse,
+    );
+
+    // Another that lets WireGuard through, the API still blocked.
+    harness.tunnel.handshake = true;
+    await notifier.connect(_deviceId);
+    expect(
+      harness.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+  });
+
+  test('a saved credential with a REALITY key the server changed is replaced '
+      'in the same connect', () async {
+    late final FakeXrayTunnelController xray;
+    int stale = 0;
+    final harness = _harness(
+      tunnelCarries: (_, {bool slow = false}) async =>
+          xray.connectCalls != stale,
+    );
+    xray = harness.xrayTunnel;
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await ready(
+      harness.container,
+      harness.repository,
+      server: _xrayOnlyServer,
+      profile: 'vless-xhttp-tls',
+    );
+    harness.repository.requestXrayClientResult = _xrayClientResult(
+      realityKey: 'before',
+    );
+    await notifier.connect(_deviceId);
+    await notifier.disconnect(_deviceId);
+    harness.repository.requestXrayClientResult = _xrayClientResult(
+      realityKey: 'after',
+    );
+    stale = 2;
+
+    await notifier.connect(_deviceId);
+
+    expect(harness.xrayTunnel.connectCalls, 3);
+    expect(
+      harness.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+  });
+
   test('there is nothing to cancel when no connect is in flight', () async {
     final harness = _harness();
     addTearDown(harness.container.dispose);
@@ -6192,16 +6520,15 @@ void _automaticWarpTests() {
     },
   );
 
-  test('a later retry runs the last route, not the ladder again', () async {
-    // Nothing carries: the three routes, the four other names over
-    // HTTP/2, then one retry over the next API route. Before, that retry started
-    // the whole ladder and every name again.
+  test('ends after the last route and name', () async {
+    // Nothing carries: the three routes, then the four other names over
+    // HTTP/2. No try over the API's next route: WARP does not come from it.
     int moves = 0;
     final w = await warp(carries: (_) => false, moveRoute: () => moves++ == 0);
 
     await w.notifier.connect(freeDeviceId);
 
-    expect(w.ran, <String>['h3', 'h2', 'wg', 'h2', 'h2', 'h2', 'h2', 'h2']);
+    expect(w.ran, <String>['h3', 'h2', 'wg', 'h2', 'h2', 'h2', 'h2']);
     expect(
       w.container.read(devicesControllerProvider).tunnelEstablished,
       isFalse,

@@ -251,6 +251,47 @@ def test_through_the_cdn_every_profile_is_listed() -> None:
     assert front_profiles == cdn_profiles
 
 
+def test_a_server_the_cdn_does_not_reach_is_listed_at_its_own_port() -> None:
+    # As when a credential is issued. Listed at the CDN's port, the app took
+    # every saved credential for out of date and fetched it again on each
+    # protocol test, and timed a port the server does not answer on.
+    service = FakeServerDiscoveryService()
+    service.entries = [
+        AvailableServerEntry(
+            code=code,
+            display_name=code,
+            public_host=f"{code}.example.test",
+            profiles=[
+                AvailableProfileEntry(
+                    code="vless-ws-tls",
+                    display_name="VLESS WebSocket",
+                    protocol_id=uuid4(),
+                    protocol_code="vless",
+                    ad_block=False,
+                    required_port=8448,
+                    transport="websocket",
+                )
+            ],
+        )
+        for code in ("home-1", "far-1")
+    ]
+    settings = Settings(env="test", cdn_host="cdn.example.test", cdn_servers="home-1")
+    app = FastAPI()
+    app.state.settings = settings
+    app.state.user_auth_service = cast(UserAuthService, FakeUserAuthService())
+    app.state.server_discovery_service = cast(ServerDiscoveryService, service)
+    install_auth_http_safeguards(app, settings)
+    app.include_router(router)
+
+    with TestClient(app) as client:
+        items = client.get("/v1/servers/", headers=AUTH_HEADERS).json()["items"]
+
+    assert {item["code"]: item["profiles"][0]["required_port"] for item in items} == {
+        "home-1": 443,
+        "far-1": 8448,
+    }
+
+
 def test_maintenance_servers_are_listed_only_when_asked_for_and_flagged() -> None:
     service = FakeServerDiscoveryService()
     service.entries = [

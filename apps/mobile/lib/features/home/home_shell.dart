@@ -71,9 +71,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final StatefulNavigationShell navigationShell = widget.navigationShell;
     final NebulaPalette palette = context.palette;
 
-    // The session ended without this device asking: revoked by an admin,
-    // or the account disabled. The router leaves for sign-in; the tunnel
-    // must not stay up behind it, carrying nothing.
     final bool free = ref.watch(freeModeProvider);
     ref.listen<AuthState>(authNotifierProvider, (
       AuthState? previous,
@@ -82,11 +79,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       // With no server there is no session to lose.
       if (free) {
         return;
-      }
-      if (next is AuthSessionExpired || next is AuthUnauthenticated) {
-        unawaited(
-          ref.read(devicesControllerProvider.notifier).endAfterSessionLost(),
-        );
       }
       // The server answers again: a tunnel raised from a saved credential
       // while it could not be reached is replaced by a fresh one.

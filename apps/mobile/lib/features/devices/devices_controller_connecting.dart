@@ -452,8 +452,10 @@ mixin _Connecting on _DevicesCore {
   bool _cancelled(int attempt) => attempt != _liveAttempt;
 
   /// Undoes what a cancelled connect got as far as: the tunnel, if it had
-  /// started, and the credential, if the server had issued one -- so nothing
-  /// is left live on a server for a connection nobody wanted.
+  /// started, and the credential, if the server [issued] one for it -- so
+  /// nothing is left live on a server for a connection nobody wanted. One
+  /// this device already held stays, as after a disconnect: without it, the
+  /// next connect needs the API, which may be out of reach.
   ///
   /// Never touches the screen. Cancel already put it back to Off, and a
   /// connect started since may own it by now.
@@ -463,6 +465,7 @@ mixin _Connecting on _DevicesCore {
     required String profileCode,
     required bool xray,
     required bool tunnelStarted,
+    required bool issued,
   }) async {
     if (tunnelStarted) {
       try {
@@ -478,7 +481,7 @@ mixin _Connecting on _DevicesCore {
         // Revoke regardless.
       }
     }
-    if (!ref.mounted) {
+    if (!ref.mounted || !issued) {
       return;
     }
     try {
@@ -577,6 +580,7 @@ mixin _Connecting on _DevicesCore {
           profileCode: protocolProfileCode,
           xray: false,
           tunnelStarted: false,
+          issued: saved == null,
         );
         return;
       }
@@ -641,20 +645,16 @@ mixin _Connecting on _DevicesCore {
         if (!ref.mounted) {
           return;
         }
-        state = state.copyWith(isSubmitting: false, tunnelEstablished: true);
-        await disconnect(deviceId);
-        // A peer that did not answer is not started from again.
-        try {
-          await peers.forget(
-            serverCode: serverCode,
-            profileCode: protocolProfileCode,
-          );
-        } on Object {
-          // Then the next connect tries it, fails, and asks again.
-        }
-        if (saved != null && ref.mounted && !_cancelled(attempt)) {
+        state = state.copyWith(tunnelEstablished: true);
+        await disconnect(deviceId, keepConnecting: true);
+        if (saved != null) {
+          if (!ref.mounted || _cancelled(attempt)) {
+            return;
+          }
           // The saved peer may be one the server has since removed: ask for
-          // a fresh one, once, before saying the server does not answer.
+          // a fresh one, once, before saying the server does not answer. The
+          // answer replaces the saved one, which stays when there is none: on
+          // a network that blocks both, it is what another network needs.
           return await _connectWireGuard(
             attempt: attempt,
             deviceId: deviceId,
@@ -663,8 +663,13 @@ mixin _Connecting on _DevicesCore {
             trySaved: false,
           );
         }
-        // A fresh peer that never answered is undone on the server too.
+        // A fresh peer that never answered is undone on the server too, and
+        // not started from again.
         try {
+          await peers.forget(
+            serverCode: serverCode,
+            profileCode: protocolProfileCode,
+          );
           await _repository.revokePeer(
             deviceId: deviceId,
             serverCode: serverCode,
@@ -672,8 +677,9 @@ mixin _Connecting on _DevicesCore {
         } catch (_) {
           // The server prunes a peer nobody connects with.
         }
-        if (ref.mounted) {
+        if (ref.mounted && !_cancelled(attempt)) {
           state = state.copyWith(
+            isSubmitting: false,
             actionErrorMessage: () =>
                 ref.read(appTextProvider).errorWireguardNoHandshake,
           );
@@ -690,6 +696,7 @@ mixin _Connecting on _DevicesCore {
           profileCode: protocolProfileCode,
           xray: false,
           tunnelStarted: tunnelUp,
+          issued: saved == null,
         );
         return;
       }
@@ -815,7 +822,7 @@ mixin _Connecting on _DevicesCore {
       InternetAddress.loopbackIPv4,
       0,
     );
-    final int port = probe.port;
+    final int port = _dnsTunnelPort = probe.port;
     await probe.close();
     return withDnsTunnelConfig(
       config,
@@ -900,6 +907,7 @@ mixin _Connecting on _DevicesCore {
           fromSavedCredential = true;
         }
       }
+      final bool issued = !usedSaved && !fromSavedCredential;
       if (!ref.mounted) {
         return;
       }
@@ -910,6 +918,7 @@ mixin _Connecting on _DevicesCore {
           profileCode: protocolProfileCode,
           xray: true,
           tunnelStarted: false,
+          issued: issued,
         );
         return;
       }
@@ -1137,6 +1146,20 @@ mixin _Connecting on _DevicesCore {
         // route). Shown as Off in between, every first connect after a
         // server change flashed Off for a second.
         await disconnect(deviceId, keepConnecting: true);
+        if (!ref.mounted) {
+          return;
+        }
+        if (_cancelled(attempt)) {
+          await _undoCancelledConnect(
+            deviceId: deviceId,
+            serverCode: serverCode,
+            profileCode: protocolProfileCode,
+            xray: true,
+            tunnelStarted: false,
+            issued: issued,
+          );
+          return;
+        }
         // Some MASQUE server names are cut only after the handshake: the
         // check before the connect passed this one, the traffic did not.
         final String sni = ref
@@ -1295,14 +1318,25 @@ mixin _Connecting on _DevicesCore {
         // The tunnel's address came from the API's route in use. Asked again
         // over the next one (a CDN, a web-host front), the API hands out a
         // tunnel through that one instead -- the way past an address that is
-        // throttled rather than blocked.
+        // throttled rather than blocked. Only then is it tried: the same
+        // credential over again would carry nothing over again.
         // Not for the DNS tunnel: every route hands out the same tunnel, so
         // each move only repeated a two-and-a-half-minute try (a Soar
         // connect that carried nothing sat at Connecting for ten minutes).
-        if (online &&
+        while (online &&
             !isDnsTunnelProfile(protocolProfileCode) &&
-            ref.read(moveApiRouteProvider)() &&
-            !_cancelled(attempt)) {
+            ref.mounted &&
+            !_cancelled(attempt) &&
+            ref.read(moveApiRouteProvider)()) {
+          if (!await _serverChangedCredential(
+                deviceId: deviceId,
+                serverCode: serverCode,
+                profileCode: protocolProfileCode,
+                saved: result,
+              ) ||
+              _cancelled(attempt)) {
+            continue;
+          }
           await _connectXray(
             attempt: attempt,
             deviceId: deviceId,
@@ -1319,7 +1353,7 @@ mixin _Connecting on _DevicesCore {
         final ServerReach reach = online && inFront
             ? await ref.read(serverReachProvider)(result)
             : ServerReach.reachable;
-        if (ref.mounted) {
+        if (ref.mounted && !_cancelled(attempt)) {
           final AppText text = ref.read(appTextProvider);
           state = state.copyWith(
             isSubmitting: false,
@@ -1346,6 +1380,7 @@ mixin _Connecting on _DevicesCore {
           profileCode: protocolProfileCode,
           xray: true,
           tunnelStarted: tunnelUp,
+          issued: issued,
         );
         return;
       }
@@ -1550,15 +1585,28 @@ mixin _Connecting on _DevicesCore {
           await _tunnel.disconnect();
         }
         await _forgetConnection();
-      } catch (_) {
-        // The server is still told below.
+      } catch (error) {
+        _mark(
+          'disconnect: the tunnel did not stop cleanly: ${error.runtimeType}',
+        );
+        if (!keepConnecting && await _stillUp()) {
+          // Windows' permission prompt answered with No, say: everything
+          // still goes through the tunnel, so the screen must not say Off.
+          state = state.copyWith(
+            isSubmitting: false,
+            actionErrorMessage: () =>
+                userFacingErrorMessage(error, ref.read(appTextProvider)),
+          );
+          return;
+        }
       }
     }
     // Off on screen as soon as traffic has stopped. Waiting for the server
     // made a disconnect take as long as the link to the control plane, which
     // on a slow day was seconds: v2rayNG's is instant.
     state = state.withoutConnection(
-      isSubmitting: keepConnecting,
+      // Cancel may have been pressed while the tunnel was coming down.
+      isSubmitting: keepConnecting && _liveAttempt != 0,
       actionErrorMessage: state.actionErrorMessage,
     );
     _mark('disconnect: off');
@@ -1566,6 +1614,14 @@ mixin _Connecting on _DevicesCore {
     // both kept, so the next connect starts from the saved copy at once. The
     // server removes them on sign-out, by an admin, or when the account's
     // access or data runs out -- for every credential the device holds.
+  }
+
+  Future<bool> _stillUp() async {
+    try {
+      return await _tunnel.activeVpn() == VpnOwner.own;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Looks up the currently selected server's profile to find which

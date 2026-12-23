@@ -15,7 +15,8 @@ import 'linux_tunnel_config.dart';
 /// `wg`. Every argument is
 /// checked before anything runs as root: the engine must be this app's
 /// xray, the config and state must belong to the person who asked, the DNS
-/// servers and WireGuard addresses must be addresses.
+/// servers and WireGuard addresses must be addresses. The engine itself runs
+/// as that person, allowed only to manage the network.
 ///
 /// It brings up the `nebula` interface, routes everything without the
 /// tunnel's mark into it (xray and Hysteria2: everything, IPv4 and IPv6,
@@ -121,6 +122,7 @@ if [ "$ENGINE" = wireguard ]; then
 else
   case "$engine_name" in xray|hysteria) ;; *) fail "Linux refused an unexpected VPN engine." ;; esac
   [ -x "$ENGINE" ] || fail "Linux could not find the VPN engine."
+  command -v setpriv > /dev/null 2>&1 || fail "Linux needs setpriv to start the VPN engine. Install util-linux."
   if [ "$0" = /usr/lib/nebula-vpn/nebula-vpn-helper ] && [ "$ENGINE" != "/opt/nebula-vpn/data/flutter_assets/assets/linux_runtime/$engine_name" ]; then
     fail "Linux refused an unexpected VPN engine."
   fi
@@ -178,33 +180,11 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' TERM INT HUP
 
-# Root reads the config once, into a file only root can open, and refuses
-# one that names log files: xray running as root would write them anywhere.
-# Hysteria reads its config's format from the name.
+# The config is read once, here. Hysteria reads its format from the name.
 suffix=.json
 [ "$engine_name" = hysteria ] && suffix=.yaml
 run_config="$(mktemp --suffix="$suffix" /run/nebula-vpn-XXXXXX)" || fail "Linux could not prepare the VPN configuration."
 cat "$CONFIG" > "$run_config"
-# A text match on the key names was not enough: JSON spells a key with
-# escapes too (\u0061ccess), which a decoder reads as "access" (audit
-# AUD-016). Xray's log section is rebuilt here from the level alone, after
-# a real JSON parse; without python3 an escape is refused outright.
-if [ "$engine_name" = xray ] && command -v python3 > /dev/null 2>&1; then
-  python3 - "$run_config" <<'PY' || fail "Linux refused an unexpected VPN configuration."
-import json, sys
-path = sys.argv[1]
-with open(path, encoding='utf-8') as handle:
-    config = json.load(handle)
-log = config.get('log')
-level = log.get('loglevel') if isinstance(log, dict) else None
-config['log'] = {'loglevel': level if level in ('debug', 'info', 'warning', 'error', 'none') else 'warning'}
-with open(path, 'w', encoding='utf-8') as handle:
-    json.dump(config, handle)
-PY
-elif grep -q '\\u' "$run_config" \
-  || grep -Eo '"(access|error)"[[:space:]]*:[[:space:]]*"[^"]*"' "$run_config" | grep -Evq ':[[:space:]]*"(none)?"$'; then
-  fail "Linux refused an unexpected VPN configuration."
-fi
 
 # --- one session at a time ----------------------------------------------
 # The lock is held until this helper exits, however it exits: the kernel
@@ -227,10 +207,12 @@ if command -v flock > /dev/null 2>&1; then
 else
   drop_interface_rules
 fi
-# The engine ends with this helper, however the helper ends; it does not
-# inherit the lock.
-pdeath=""
-command -v setpriv > /dev/null 2>&1 && pdeath="setpriv --pdeathsig KILL --"
+# The engine runs as the person, with one right more: managing the network,
+# to open the tunnel's interface and mark its sockets. Never as root: the
+# config is the person's, and Xray writes files wherever its config says. It
+# ends with this helper, however the helper ends, and does not inherit the
+# lock.
+as_person="setpriv --reuid $owner_uid --regid $(id -g "$owner_uid") --init-groups --inh-caps=-all,+net_admin --ambient-caps=-all,+net_admin --pdeathsig KILL --"
 
 # --- the interface ------------------------------------------------------
 if [ "$ENGINE" = wireguard ]; then
@@ -267,11 +249,13 @@ else
     # one the app pinned on the server line -- is kept out by a rule.
     server_ip="$(sed -n 's/^server:[[:space:]]*\([0-9.]*\):[0-9,-]*[[:space:]]*$/\1/p' "$run_config" | head -1)"
     [[ "$server_ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || fail "Linux refused a VPN server that is not an address."
+    chown "$owner_uid" "$run_config"
     # Its TUN gives itself its address; the routes are the helper's.
-    $pdeath "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
+    $as_person "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
   else
+    chown "$owner_uid" "$run_config"
     # pkexec starts in root's home: the geo files are found beside the engine.
-    XRAY_LOCATION_ASSET="$(dirname "$ENGINE")" $pdeath "$ENGINE" run -format=json -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
+    XRAY_LOCATION_ASSET="$(dirname "$ENGINE")" $as_person "$ENGINE" run -format=json -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
   fi
   child=$!
   printf '%s' "$child" > "$OUT/xray.pid"

@@ -16,6 +16,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
@@ -63,7 +64,7 @@ jobs:
             esac
             for a in $arches; do
               want=$(grep " nebula-soar-$a\$" "$sums" | cut -d' ' -f1)
-              grep -qi "$want" "$f" || { echo "$f does not pin nebula-soar-$a $want"; exit 1; }
+              [ -n "$want" ] && grep -qi "$want" "$f" || { echo "$f does not pin nebula-soar-$a $want"; exit 1; }
             done
           done
       - name: Publish

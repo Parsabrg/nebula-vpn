@@ -27,14 +27,15 @@ about.
 """
 
 import logging
+from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from hashlib import sha256
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, text
+from sqlalchemy import ColumnElement, case, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,6 +75,7 @@ from nebula_api.models.types import (
     OperationState,
     ProvisioningState,
 )
+from nebula_api.provisioning.revocation import unless_revoking
 from nebula_api.provisioning.wireguard_psk import PresharedKeyUnreadable, read_preshared_key
 from nebula_api.provisioning.xray_credentials import (
     EncryptedXrayCredential,
@@ -118,6 +120,13 @@ _LIVE_STATES = (
 # would eventually breach the constraint if it were not clamped.
 _MAX_ATTEMPT_COUNT = 100
 
+# Requests one server may leave unanswered before a pass goes on without it.
+# Each costs the whole request timeout, so asking a hung server about every
+# credential it holds outlasted the sweep's time limit, and the steps after it
+# never ran for any server. More than one, because a single slow answer says
+# little about the server.
+_MAX_UNANSWERED = 3
+
 
 @dataclass(slots=True)
 class ReconciliationSummary:
@@ -130,6 +139,10 @@ class ReconciliationSummary:
     # Taken by a provisioning request mid-sweep: that request finishes the
     # job and the next sweep checks it, so it is not a problem.
     busy: int = 0
+    # Left for the next pass because their server stopped answering this one.
+    # The unanswered requests themselves are counted as problems above.
+    skipped: int = 0
+    unanswered: Counter[UUID] = field(default_factory=Counter, init=False)
 
     @property
     def had_problems(self) -> bool:
@@ -140,8 +153,9 @@ class _RowBusy(Exception):
     """Another operation is already in flight for the row being repaired."""
 
 
-# Any fixed key: every pass, scheduled or asked for from the admin panel,
-# takes it, so two never repair the same row at once.
+# Any fixed key: the scheduled sweep and one asked for from the admin panel
+# take it, so they never overlap. The usage job's pass, which must not wait
+# for either, does not: a row another pass is repairing is _RowBusy to it.
 _RECONCILIATION_LOCK_KEY = 0x4E42_5243  # "NBRC"
 
 
@@ -202,7 +216,7 @@ async def run_reconciliation(
     clock: Clock = lambda: datetime.now(UTC),
     target_id: UUID | None = None,
 ) -> ReconciliationSummary:
-    """Reconcile up to `settings.reconciliation_batch_size` peers, oldest
+    """Reconcile up to `settings.reconciliation_batch_size` peers, removals
     first, across every active VPN server -- or only the peer `target_id`,
     for an operator checking one again (same rules, same records)."""
 
@@ -220,7 +234,7 @@ async def run_reconciliation(
                     WireGuardPeer.state.in_(_CANDIDATE_STATES),
                     *([WireGuardPeer.id == target_id] if target_id is not None else []),
                 )
-                .order_by(WireGuardPeer.updated_at)
+                .order_by(*_most_pressing_first(WireGuardPeer))
                 .limit(settings.reconciliation_batch_size)
             )
         ).all()
@@ -233,6 +247,9 @@ async def run_reconciliation(
         }
 
     for peer in peers:
+        if summary.unanswered[peer.vpn_server_id] >= _MAX_UNANSWERED:
+            summary.skipped += 1
+            continue
         summary.checked += 1
         try:
             await _reconcile_one(
@@ -252,6 +269,27 @@ async def run_reconciliation(
             summary.errored += 1
             _LOGGER.exception("reconciliation failed unexpectedly for peer %s", peer.id)
     return summary
+
+
+def _most_pressing_first(
+    model: type[WireGuardPeer] | type[XrayClient],
+) -> tuple[ColumnElement[int], ColumnElement[float]]:
+    """Removals, then attempts left in flight, then the rest.
+
+    Oldest first starved removals: a row in sync is not touched, so the same
+    ones filled every batch, and one just marked for removal came last. Past
+    a batch of live credentials it was never reached and kept working. The
+    rest go in random order, so that each is checked sooner or later.
+    """
+
+    return (
+        case(
+            (model.state == ProvisioningState.REVOKING.value, 0),
+            (model.state == ProvisioningState.APPLYING.value, 1),
+            else_=2,
+        ),
+        func.random(),
+    )
 
 
 async def _mark_orphaned_revoking[Row: (WireGuardPeer, XrayClient)](
@@ -344,6 +382,7 @@ async def _reconcile_one(
             )
     except (AgentUnreachable, AgentResponseAmbiguous, AgentResponseInvalid, AgentRejected) as error:
         summary.ambiguous += 1
+        _count_unanswered(summary, server, _reconciliation_error_code(error))
         _LOGGER.warning("reconciliation could not reach peer %s: %s", peer.id, error)
         await _record(
             session_factory,
@@ -407,6 +446,7 @@ async def _reconcile_one(
     except _RowBusy:
         summary.busy += 1
         return
+    _count_unanswered(summary, server, error_code)
     if outcome == "repair_succeeded":
         summary.repaired += 1
     elif outcome == "repair_failed":
@@ -467,6 +507,13 @@ def _reconciliation_error_code(
     return "agent_response_invalid"
 
 
+def _count_unanswered(
+    summary: ReconciliationSummary, server: VPNServer, error_code: str | None
+) -> None:
+    if error_code in ("agent_unreachable", "agent_response_ambiguous"):
+        summary.unanswered[server.id] += 1
+
+
 async def _recover_if_stuck(
     session_factory: SessionFactory,
     peer: WireGuardPeer,
@@ -480,7 +527,8 @@ async def _recover_if_stuck(
         fresh_peer = await session.scalar(
             select(WireGuardPeer).where(WireGuardPeer.id == peer.id).with_for_update()
         )
-        if fresh_peer is None or fresh_peer.state not in _RUNNING_STUCK_STATES:
+        # Moved on since the agent was asked: its answer was about the old state.
+        if fresh_peer is None or fresh_peer.state != peer.state:
             return
         credential = await session.scalar(
             select(DeviceProtocolCredential)
@@ -649,11 +697,11 @@ async def _finalize_repair(
         operation = await _running_operation(session, peer.id)
         if succeeded:
             if wants_present:
-                peer.state = ProvisioningState.ACTIVE.value
+                peer.state = unless_revoking(peer, ProvisioningState.ACTIVE)
                 peer.applied_generation = applied_generation or peer.applied_generation
                 peer.applied_at = now
                 if credential is not None:
-                    credential.state = ProvisioningState.ACTIVE.value
+                    credential.state = peer.state
             else:
                 peer.state = ProvisioningState.REVOKED.value
                 peer.revoked_at = now
@@ -663,7 +711,7 @@ async def _finalize_repair(
         else:
             # Removal stays pending for the next sweep after a known failure.
             pending_state = (
-                ProvisioningState.FAILED.value
+                unless_revoking(peer, ProvisioningState.FAILED)
                 if wants_present
                 else ProvisioningState.REVOKING.value
             )
@@ -736,7 +784,7 @@ async def run_xray_reconciliation(
     target_id: UUID | None = None,
 ) -> ReconciliationSummary:
     """Reconcile up to `settings.reconciliation_batch_size` Xray clients,
-    oldest first, across every active VPN server -- or only `target_id`."""
+    removals first, across every active VPN server -- or only `target_id`."""
 
     summary = ReconciliationSummary()
     await _mark_orphaned_revoking(session_factory, XrayClient, clock)
@@ -752,7 +800,7 @@ async def run_xray_reconciliation(
                     XrayClient.state.in_(_CANDIDATE_STATES),
                     *([XrayClient.id == target_id] if target_id is not None else []),
                 )
-                .order_by(XrayClient.updated_at)
+                .order_by(*_most_pressing_first(XrayClient))
                 .limit(settings.reconciliation_batch_size)
             )
         ).all()
@@ -765,6 +813,9 @@ async def run_xray_reconciliation(
         }
 
     for client, profile_code, agent_profile_code in rows:
+        if summary.unanswered[client.vpn_server_id] >= _MAX_UNANSWERED:
+            summary.skipped += 1
+            continue
         summary.checked += 1
         try:
             await _reconcile_one_xray_client(
@@ -901,6 +952,7 @@ async def _reconcile_one_xray_client(
             )
     except (AgentUnreachable, AgentResponseAmbiguous, AgentResponseInvalid, AgentRejected) as error:
         summary.ambiguous += 1
+        _count_unanswered(summary, server, _reconciliation_error_code(error))
         _LOGGER.warning("reconciliation could not reach xray client %s: %s", client.id, error)
         await _record(
             session_factory,
@@ -971,6 +1023,7 @@ async def _reconcile_one_xray_client(
     except _RowBusy:
         summary.busy += 1
         return
+    _count_unanswered(summary, server, error_code)
     if outcome == "repair_succeeded":
         summary.repaired += 1
     elif outcome == "repair_failed":
@@ -1056,7 +1109,8 @@ async def _recover_stuck_xray_client(
         fresh = await session.scalar(
             select(XrayClient).where(XrayClient.id == client.id).with_for_update()
         )
-        if fresh is None or fresh.state not in _RUNNING_STUCK_STATES:
+        # Moved on since the agent was asked: its answer was about the old state.
+        if fresh is None or fresh.state != client.state:
             return
         credential = await session.scalar(
             select(DeviceProtocolCredential)
@@ -1229,11 +1283,11 @@ async def _finalize_xray_repair(
         operation = await _running_xray_operation(session, client.id)
         if succeeded:
             if wants_present:
-                client.state = ProvisioningState.ACTIVE.value
+                client.state = unless_revoking(client, ProvisioningState.ACTIVE)
                 client.applied_generation = applied_generation or client.applied_generation
                 client.applied_at = now
                 if credential is not None:
-                    credential.state = ProvisioningState.ACTIVE.value
+                    credential.state = client.state
             else:
                 client.state = ProvisioningState.REVOKED.value
                 client.revoked_at = now
@@ -1243,7 +1297,7 @@ async def _finalize_xray_repair(
         else:
             # Removal stays pending for the next sweep after a known failure.
             pending_state = (
-                ProvisioningState.FAILED.value
+                unless_revoking(client, ProvisioningState.FAILED)
                 if wants_present
                 else ProvisioningState.REVOKING.value
             )

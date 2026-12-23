@@ -381,6 +381,9 @@ class ConnectStateBlock extends StatelessWidget {
         switch (view) {
           ConnectView.protected when state.stall == TunnelStall.noNetwork =>
             text.statusWaitingForNetwork,
+          ConnectView.protected
+              when state.stall == TunnelStall.dnsTunnelSilent =>
+            text.statusDnsTunnelSilent,
           ConnectView.protected when state.stall != null =>
             text.statusRecovering,
           ConnectView.protected when state.localProxy != null =>

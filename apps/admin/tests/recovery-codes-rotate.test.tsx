@@ -35,10 +35,22 @@ describe("RecoveryCodesRotate", () => {
     );
   });
 
-  it("says what to do when the session needs a fresh code", async () => {
+  it("asks for a fresh code when one is needed, then replaces them", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(new Response("{}", { status: 403 })),
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ detail: "step_up_required" }), {
+            status: 403,
+          }),
+        )
+        .mockResolvedValueOnce(new Response("{}", { status: 200 }))
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ recovery_codes: ["v1.new"] }), {
+            status: 200,
+          }),
+        ),
     );
     const user = userEvent.setup();
     render(<RecoveryCodesRotate />);
@@ -46,8 +58,11 @@ describe("RecoveryCodesRotate", () => {
       screen.getByRole("button", { name: "Generate new recovery codes" }),
     );
     await user.click(screen.getByRole("button", { name: "Replace my codes" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Sign in again with your authenticator code",
+    await user.type(
+      await screen.findByLabelText("Authentication code"),
+      "123456",
     );
+    await user.click(screen.getByRole("button", { name: "Verify" }));
+    expect(await screen.findByText("v1.new")).toBeVisible();
   });
 });

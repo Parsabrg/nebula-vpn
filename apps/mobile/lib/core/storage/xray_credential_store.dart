@@ -39,6 +39,12 @@ abstract interface class XrayCredentialStore {
   Future<void> clear();
 }
 
+/// Whether [a] and [b] make the same connection: all of a credential but
+/// the id the server keeps it under.
+bool sameXrayConnection(XrayClientResult a, XrayClientResult b) =>
+    jsonEncode(_encode(a)..remove('client_id')) ==
+    jsonEncode(_encode(b)..remove('client_id'));
+
 Map<String, dynamic> _encode(XrayClientResult c) => <String, dynamic>{
   'client_id': c.clientId,
   'uuid': c.uuid,

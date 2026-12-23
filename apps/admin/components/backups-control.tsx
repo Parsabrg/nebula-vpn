@@ -6,10 +6,11 @@ import type { BackupSettings } from "@/lib/backups";
 import type { BackupChoice } from "@/lib/backups-actions";
 import { resetBackups, saveBackups } from "@/lib/backups-actions";
 import { CheckRow, Field, useFieldErrors } from "./field";
+import { LocalTime } from "./local-time";
 import { MutationButton } from "./mutation-button";
 
-function when(iso: string | null): string {
-  return iso === null ? "never" : new Date(iso).toLocaleString();
+function When({ at }: { at: string | null }) {
+  return at === null ? "never" : <LocalTime value={at} />;
 }
 
 /** Where the nightly backup is copied off this server, or nowhere. */
@@ -55,9 +56,9 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
   return (
     <>
       <p className="setting-note">
-        Last backup: {when(initial.last_backup)}
+        Last backup: <When at={initial.last_backup} />
         <br />
-        Last copy off this server: {when(initial.last_offsite)}
+        Last copy off this server: <When at={initial.last_offsite} />
       </p>
       {initial.saved ? null : (
         <p className="setting-note">

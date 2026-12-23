@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/free/free_mode.dart';
 import '../../core/free/subscriptions.dart';
+import '../../core/network/error_copy.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/warp/warp_settings.dart';
@@ -63,11 +64,10 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
   }
 
   Future<void> _refreshDue() async {
+    final DevicesController devices = _devices;
     try {
       await ref.read(subscriptionsProvider.notifier).refresh();
-      if (mounted) {
-        await _reload();
-      }
+      await devices.load();
     } catch (_) {
       // A list that could not be refreshed keeps its last good copy.
     }
@@ -75,9 +75,10 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
 
   Future<void> _refreshSubscriptions({required bool force}) async {
     setState(() => _refreshing = true);
+    final DevicesController devices = _devices;
     try {
       await ref.read(subscriptionsProvider.notifier).refresh(force: force);
-      await _reload();
+      await devices.load();
     } finally {
       if (mounted) {
         setState(() => _refreshing = false);
@@ -87,17 +88,19 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
 
   Future<void> _addSubscription() async {
     setState(() => _refreshing = true);
+    final DevicesController devices = _devices;
     try {
       final bool taken = await ref
           .read(subscriptionsProvider.notifier)
           .add(_subscriptionField.text);
-      if (!mounted) {
-        return;
+      if (mounted) {
+        setState(() => _subscriptionInvalid = !taken);
+        if (taken) {
+          _subscriptionField.clear();
+        }
       }
-      setState(() => _subscriptionInvalid = !taken);
       if (taken) {
-        _subscriptionField.clear();
-        await _reload();
+        await devices.load();
       }
     } finally {
       if (mounted) {
@@ -140,18 +143,20 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
       ),
     );
     field.dispose();
-    if (name == null) {
+    if (name == null || !mounted) {
       return;
     }
+    final DevicesController devices = _devices;
     await ref
         .read(subscriptionsProvider.notifier)
         .rename(subscription.url, name);
-    await _reload();
+    await devices.load();
   }
 
   Future<void> _removeSubscription(Subscription subscription) async {
+    final DevicesController devices = _devices;
     await ref.read(subscriptionsProvider.notifier).remove(subscription.url);
-    await _reload();
+    await devices.load();
   }
 
   String _subscriptionStatus(AppText text, Subscription s) {
@@ -184,8 +189,11 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
   }
 
   /// The connect screen's list is the controller's; it is read again so a
-  /// relay added here is there to choose.
-  Future<void> _reload() => ref.read(devicesControllerProvider.notifier).load();
+  /// relay added here is there to choose. Taken before anything is waited
+  /// for: with this screen left meanwhile, `ref` no longer works, and what
+  /// was added did not show up in Servers.
+  DevicesController get _devices =>
+      ref.read(devicesControllerProvider.notifier);
 
   Future<void> _add() async {
     // A subscription's address pasted here: added as one, not refused.
@@ -196,29 +204,31 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
       await _addSubscription();
       return;
     }
+    final DevicesController devices = _devices;
     final bool taken = await ref
         .read(freeProfilesProvider.notifier)
         .add(_field.text);
-    if (!mounted) {
-      return;
+    if (mounted) {
+      setState(() => _invalid = !taken);
+      if (taken) {
+        _field.clear();
+      }
     }
-    setState(() => _invalid = !taken);
     if (taken) {
-      _field.clear();
-      await _reload();
+      await devices.load();
     }
   }
 
   Future<void> _remove(FreeProfile profile) async {
+    final DevicesController devices = _devices;
     await ref.read(freeProfilesProvider.notifier).remove(profile.link);
-    await _reload();
+    await devices.load();
   }
 
   Future<void> _leave() async {
-    await ref
-        .read(devicesControllerProvider.notifier)
-        .disconnectBeforeSignOut();
-    await ref.read(freeModeProvider.notifier).leave();
+    final FreeModeNotifier mode = ref.read(freeModeProvider.notifier);
+    await _devices.disconnectBeforeSignOut();
+    await mode.leave();
   }
 
   /// Paste or Scan: an https address is a subscription, anything else a
@@ -231,12 +241,20 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
       return;
     }
     final bool subscription = value.startsWith('https://');
-    if (subscription) {
-      _subscriptionField.text = value;
-      await _addSubscription();
-    } else {
-      _field.text = value;
-      await _add();
+    try {
+      if (subscription) {
+        _subscriptionField.text = value;
+        await _addSubscription();
+      } else {
+        _field.text = value;
+        await _add();
+      }
+    } catch (error) {
+      // Not saved: a keyring left locked, say.
+      if (mounted) {
+        showNebulaSnackbar(context, userFacingErrorMessage(error, text));
+      }
+      return;
     }
     if (mounted && (subscription ? _subscriptionInvalid : _invalid)) {
       showNebulaSnackbar(

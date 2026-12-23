@@ -293,6 +293,20 @@ def test_applying_peer_in_sync_promotes_to_active() -> None:
     assert operation.state == OperationState.SUCCEEDED.value
 
 
+def test_a_peer_marked_for_removal_after_the_agent_answered_is_not_called_removed() -> None:
+    asked = _peer(state=ProvisioningState.APPLYING.value)
+    now_revoking = _peer(state=ProvisioningState.REVOKING.value)
+    session = make_session(
+        {WireGuardPeer: [asked], VPNServer: [_server()]}, {WireGuardPeer: now_revoking}
+    )
+    agent = FakeAgentClient(reconcile=_reconcile_response(outcome="in_sync"))
+
+    _run(session, agent)
+
+    # "Present" was the answer; the next sweep removes it from the server.
+    assert now_revoking.state == ProvisioningState.REVOKING.value
+
+
 def test_revoking_peer_drift_detected_promotes_to_revoked() -> None:
     peer = _peer(state=ProvisioningState.REVOKING.value)
     credential = _credential(state=ProvisioningState.REVOKING.value)
@@ -500,6 +514,54 @@ def test_one_failing_peer_does_not_abort_the_rest_of_the_batch() -> None:
     assert summary.in_sync == 1
     assert summary.had_problems
     assert calls == [first.id, second.id]
+
+
+@pytest.mark.parametrize(
+    "silence", [AgentUnreachable("timed out"), AgentResponseAmbiguous("read timeout")]
+)
+def test_a_server_that_does_not_answer_does_not_hold_up_the_others(silence: Exception) -> None:
+    """Each unanswered request costs the whole timeout: with one per
+    credential, a hung server used up the sweep's time for every server."""
+
+    hung, well = _server(), _server()
+    hung.id, hung.agent_host = uuid4(), "hung.internal"
+    peers: list[Any] = [_peer(state=ProvisioningState.ACTIVE.value) for _ in range(9)]
+    for index, peer in enumerate(peers):
+        peer.id = uuid4()
+        peer.vpn_server_id = hung.id if index < 6 else well.id
+    session = make_session(
+        {WireGuardPeer: [*peers], VPNServer: [hung, well]}, {WireGuardPeer: peers[-1]}
+    )
+    agents = {
+        hung.agent_host: FakeAgentClient(reconcile=silence),
+        well.agent_host: FakeAgentClient(reconcile=_reconcile_response(outcome="in_sync")),
+    }
+
+    summary = asyncio.run(
+        run_reconciliation(
+            make_session_factory(cast(AsyncSession, session)),
+            lambda agent_host, agent_port: cast(AgentClient, agents[agent_host]),
+            Settings(env="test"),
+            _keys(),
+        )
+    )
+
+    assert len(agents[hung.agent_host].reconcile_calls) == 3
+    assert (summary.ambiguous, summary.skipped, summary.in_sync) == (3, 3, 3)
+    assert summary.had_problems
+
+
+def test_a_server_that_refuses_requests_is_still_asked_about_every_peer() -> None:
+    peers: list[Any] = [_peer(state=ProvisioningState.ACTIVE.value) for _ in range(5)]
+    session = make_session(
+        {WireGuardPeer: [*peers], VPNServer: [_server()]}, {WireGuardPeer: peers[0]}
+    )
+    agent = FakeAgentClient(reconcile=AgentRejected(503, "engine is off"))
+
+    summary = _run(session, agent)
+
+    assert len(agent.reconcile_calls) == 5
+    assert summary.skipped == 0
 
 
 def test_reconciliation_skips_servers_that_are_not_active() -> None:
@@ -766,7 +828,7 @@ def test_a_target_narrows_the_pass_to_that_peer() -> None:
     )
 
     statements = [str(call.args[0]) for call in session.scalars.call_args_list]
-    batch = next(s for s in statements if "ORDER BY wireguard_peers.updated_at" in s)
+    batch = next(s for s in statements if "ORDER BY CASE" in s)
     assert "wireguard_peers.id = " in batch
 
 

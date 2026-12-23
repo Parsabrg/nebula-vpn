@@ -84,8 +84,9 @@ def test_the_installer_gets_only_what_was_asked(tmp_path: Path) -> None:
 
 
 def test_only_the_installer_s_error_line_is_passed_on() -> None:
-    log = "==> Protocols\nsecret stuff\nerror: '99999' is not a port\x1b[0m\n"
-    assert wrapper.last_error(log) == "'99999' is not a port[0m"
+    # As install.sh's die() writes it, colours included.
+    log = "\x1b[1m==> Protocols\x1b[0m\nsecret stuff\n\x1b[31merror:\x1b[0m '99999' is not a port\n"
+    assert wrapper.last_error(log) == "'99999' is not a port"
     assert "configure.log" in wrapper.last_error("nothing useful")
 
 

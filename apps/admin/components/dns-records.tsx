@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { ActionResult } from "@/lib/api/action-result";
+import { type ActionResult, answered } from "@/lib/api/action-result";
+import { endedSession } from "@/lib/end-session";
 import {
   applyDnsRecords,
   checkDnsRecords,
@@ -52,19 +53,19 @@ export function DnsRecordsView() {
       setItems(result.data.items);
       setProvider(result.data.provider);
       setError(null);
-    } else {
+    } else if (!endedSession(result)) {
       setError(result.message);
     }
   }, []);
 
   useEffect(() => {
-    void checkDnsRecords().then(show);
+    void answered(checkDnsRecords()).then(show);
   }, [show]);
 
   const run = () => {
     setBusy(true);
     setApplied([]);
-    void checkDnsRecords().then(show);
+    void answered(checkDnsRecords()).then(show);
   };
 
   const toFix = (items ?? []).filter((item) => !item.ok);

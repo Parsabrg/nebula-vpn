@@ -325,11 +325,13 @@ class _SignOutButton extends ConsumerWidget {
         if (!ok) {
           return;
         }
+        // Read before the wait: this button can be gone when it ends.
+        final AuthNotifier auth = ref.read(authNotifierProvider.notifier);
         // Disconnect while the session can still tell the server.
         await ref
             .read(devicesControllerProvider.notifier)
             .disconnectBeforeSignOut();
-        await ref.read(authNotifierProvider.notifier).logout();
+        await auth.logout();
       },
     );
   }

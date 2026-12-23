@@ -355,7 +355,7 @@ class DioServerRepository implements ServerRepository {
   static const String cachedListKey = 'nebula.servers_cache';
 
   /// The server list, or the last one the server sent when it cannot be
-  /// reached.
+  /// reached or fails (a 5xx: restarting, or its database down).
   ///
   /// Without the copy, a phone that cannot reach the API has no list, so the
   /// Connect screen offers "Try again" instead of Connect -- and the saved
@@ -382,7 +382,8 @@ class DioServerRepository implements ServerRepository {
       return await _withDnsTunnel(servers);
     } on DioException catch (error) {
       final Object translated = translateDioException(error);
-      if (translated is NebulaConnectivityException) {
+      if (translated is NebulaConnectivityException ||
+          (error.response?.statusCode ?? 0) >= 500) {
         final List<AvailableServer>? cached = _cachedServers();
         if (cached != null) {
           return _withDnsTunnel(cached);

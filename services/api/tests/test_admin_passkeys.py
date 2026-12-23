@@ -158,6 +158,9 @@ class Redis:
             NOW if self.stepped_up else None,
         )
 
+    async def lockout_status(self, _account: str) -> LockoutState:
+        return LockoutState(False, 0)
+
     async def peek_preauth(self, _token: str, *, purpose: str, context: str) -> UUID | None:
         assert purpose == "login" and context
         return self.peeked

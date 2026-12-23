@@ -254,6 +254,7 @@ def read_request(path: Path) -> object:
 def last_error(log: str) -> str:
     """The installer's own `error:` line, the only part of its output passed on."""
 
+    log = re.sub(r"\x1b\[[0-9;]*m", "", log)  # it writes the word in red
     lines = [line for line in log.splitlines() if line.startswith("error: ")]
     reason = (
         lines[-1][len("error: ") :]

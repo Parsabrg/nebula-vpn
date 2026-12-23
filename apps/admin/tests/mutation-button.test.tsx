@@ -19,6 +19,26 @@ vi.mock("@/components/step-up-modal", () => ({
 }));
 
 describe("MutationButton", () => {
+  it("keeps the dialog and says so when the request does not get through", async () => {
+    const user = userEvent.setup();
+    render(
+      <MutationButton
+        triggerLabel="Edit"
+        triggerClassName="button"
+        confirmTitle="Edit"
+        confirmLabel="Save"
+        confirmBody={<p>Body</p>}
+        action={() => Promise.reject(new TypeError("Failed to fetch"))}
+        onSuccess={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("did not answer");
+    expect(alert.closest("dialog")).toHaveAttribute("open");
+  });
+
   it("shows why an action was refused after the code was asked for", async () => {
     const action = vi
       .fn()

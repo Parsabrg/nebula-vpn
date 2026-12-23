@@ -71,10 +71,6 @@ updates:
       # intl 0.20.2, so a newer intl cannot resolve until Flutter itself
       # moves it. It changes with a Flutter upgrade, not on its own.
       - dependency-name: "intl"
-      # 0.7 and later need Dart 3.13; Flutter 3.44 ships 3.12. Lift this
-      # with the next Flutter upgrade.
-      - dependency-name: "tray_manager"
-        versions: [">=0.7.0"]
 
   # The images the Compose files pull (Postgres, Redis, AdGuard, nginx):
   # the root has no Dockerfile, so the plain docker updater found nothing.

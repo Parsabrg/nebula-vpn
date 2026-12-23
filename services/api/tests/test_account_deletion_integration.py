@@ -154,6 +154,14 @@ def test_deleting_an_account_leaves_nothing_that_names_the_person(by_admin: bool
             # A second deletion is refused, so the log shows only one.
             with pytest.raises(UserManagementRejected):
                 await admin.delete_user(user_id=user_id, admin_id=uuid4(), request_id=uuid4())
+            # Nor can it be brought back: there is nobody left to sign in.
+            with pytest.raises(UserManagementRejected):
+                await admin.reactivate_user(
+                    user_id=user_id,
+                    admin_id=uuid4(),
+                    network_prefix="192.0.2.0/24",
+                    request_id=uuid4(),
+                )
         else:
             await auth.delete_account(principal=principal, password=PASSWORD, request_id=uuid4())
 

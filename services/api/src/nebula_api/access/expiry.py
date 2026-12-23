@@ -22,12 +22,17 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import Select, and_, exists, or_, select
+from sqlalchemy.orm import aliased
 
 from nebula_api.auth.audit import add_audit_event
 from nebula_api.db.engine import SessionFactory
 from nebula_api.models.identity import Device, User
 from nebula_api.models.provisioning import WireGuardPeer, XrayClient
-from nebula_api.models.topology import UserProtocolPermission, UserServerAssignment
+from nebula_api.models.topology import (
+    ProtocolProfile,
+    UserProtocolPermission,
+    UserServerAssignment,
+)
 from nebula_api.models.types import (
     AccountState,
     CapabilityState,
@@ -35,6 +40,7 @@ from nebula_api.models.types import (
     ProvisioningState,
 )
 from nebula_api.provisioning.revocation import revoke_credential_row
+from nebula_api.provisioning.service import AD_BLOCK_SUFFIX
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -105,9 +111,14 @@ def _lapsed[Row: (WireGuardPeer, XrayClient)](model: type[Row], now: datetime) -
         UserServerAssignment.state == LifecycleState.ACTIVE.value,
         or_(UserServerAssignment.expires_at.is_(None), UserServerAssignment.expires_at > now),
     )
+    # A protocol's "-adblock" copy is allowed by the protocol's own permission
+    # too, as when connecting.
+    used, granted = aliased(ProtocolProfile), aliased(ProtocolProfile)
     has_permission = exists().where(
         UserProtocolPermission.user_id == User.id,
-        UserProtocolPermission.protocol_profile_id == model.protocol_profile_id,
+        UserProtocolPermission.protocol_profile_id == granted.id,
+        used.id == model.protocol_profile_id,
+        or_(granted.id == used.id, granted.code + AD_BLOCK_SUFFIX == used.code),
         UserProtocolPermission.state == CapabilityState.ENABLED.value,
         or_(
             UserProtocolPermission.expires_at.is_(None),

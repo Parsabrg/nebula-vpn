@@ -451,45 +451,9 @@ button:focus-visible,
   transform: translateY(0);
 }
 
-.site-header {
-  border-bottom: 1px solid var(--border);
-  background: var(--background);
-}
-
-.site-header__inner,
-.page-shell,
-.site-footer {
+.page-shell {
   width: min(72rem, calc(100% - 2rem));
   margin-inline: auto;
-}
-
-/* Brand and account on one row, the navigation on its own row below.
-   Eight links beside the brand did not fit at laptop widths -- they
-   squeezed until "Server health" broke over two lines -- and on a phone
-   they wrapped into three rows of their own. One row of links that
-   scrolls sideways when it runs out of room works at every width. */
-.site-header__inner {
-  display: grid;
-  grid-template-areas:
-    "brand account"
-    "nav nav";
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  padding-top: 0.9rem;
-  gap: 0.6rem 1rem;
-}
-
-.site-header__inner > .brand {
-  grid-area: brand;
-}
-
-.site-header__inner > nav {
-  grid-area: nav;
-  min-width: 0;
-}
-
-.site-header__inner > .admin-header__account {
-  grid-area: account;
 }
 
 .brand {
@@ -565,19 +529,8 @@ button:focus-visible,
   margin-top: 2.5rem;
 }
 
-.hero,
 .page-heading {
   max-width: 50rem;
-}
-
-.eyebrow {
-  margin: 0 0 0.6rem;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 h1,
@@ -614,8 +567,7 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.hero__summary,
-.page-heading > p:not(.eyebrow, .notice) {
+.page-heading > p:not(.notice) {
   color: var(--muted);
   font-size: 1.02rem;
 }
@@ -650,103 +602,8 @@ h2 {
   background: var(--surface);
 }
 
-.status-card__heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 .status-card h2 {
   margin-bottom: 1rem;
-}
-
-.status-card__body,
-.status-card__body p {
-  margin-bottom: 0;
-  color: var(--muted);
-}
-
-.status-pill {
-  flex: none;
-  padding: 0.2rem 0.5rem;
-  border: 1px solid currentcolor;
-  border-radius: 999px;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.status-pill--scaffolded {
-  color: var(--accent);
-}
-
-.status-pill--not-connected {
-  color: var(--warning);
-}
-
-.status-pill--not-implemented {
-  color: var(--danger);
-}
-
-.next-step {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 3rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--border);
-  gap: 2rem;
-}
-
-.next-step h2,
-.next-step p {
-  margin-bottom: 0;
-}
-
-.next-step > div > p:last-child {
-  color: var(--muted);
-}
-
-.button-link {
-  flex: none;
-  padding: 0.7rem 1rem;
-  border-radius: 0.5rem;
-  color: var(--accent-ink);
-  background: var(--accent);
-  font-weight: 800;
-  text-decoration: none;
-}
-
-@media (hover: hover) {
-  .button-link:hover {
-    background: var(--accent-text);
-  }
-}
-
-.prose {
-  max-width: 46rem;
-}
-
-.prose h2 {
-  margin-top: 2rem;
-}
-
-.prose li + li {
-  margin-top: 0.35rem;
-}
-
-.site-footer {
-  padding-block: 1.5rem;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.site-footer p {
-  margin: 0;
 }
 
 .button {
@@ -879,7 +736,6 @@ h2 {
 .field select:focus,
 .field textarea:focus {
   border-color: var(--accent);
-  outline: none;
 }
 
 .field textarea {
@@ -1137,18 +993,6 @@ h2 {
   background: var(--surface);
 }
 
-.empty-state__heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.empty-state__heading h2 {
-  margin-bottom: 0;
-  font-size: 1.1rem;
-}
-
 .empty-state__body {
   margin-top: 0.75rem;
   color: var(--muted);
@@ -1196,11 +1040,6 @@ h2 {
 }
 
 @media (max-width: 48rem) {
-  .next-step {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
   /* Every table scrolls sideways inside its own box on a narrow screen,
      as the design keeps them, instead of widening the page. */
   .detail-grid {
@@ -1222,7 +1061,6 @@ h2 {
 
 @media (prefers-reduced-motion: no-preference) {
   .skip-link,
-  .button-link,
   .nav-list a {
     transition:
       color 150ms ease,
@@ -1237,79 +1075,6 @@ h2 {
       background-color 150ms ease,
       border-color 150ms ease;
   }
-}
-
-/* Server health: a card per server rather than five wide tables of the same
-   servers (2026-10-29: "too crowded"). */
-.server-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-  gap: 1rem;
-  margin: 1.5rem 0 2.5rem;
-}
-
-.server-card__head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem 1rem;
-}
-
-/* The state badge and its Change button stay together. */
-.server-card__state {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Name and address take the room; the state badge and Change wrap under
-   them when the card is narrow, instead of spilling out of it. */
-.server-card__head > div:first-child {
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-
-.server-card__head h2 {
-  margin: 0;
-}
-
-.server-card__host {
-  margin: 0.25rem 0 0;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.server-card__verdict {
-  margin: 1rem 0 0.75rem;
-  font-weight: 600;
-}
-
-.server-card__verdict.is-ok {
-  color: var(--ok);
-}
-
-.server-card__verdict.is-bad {
-  color: var(--danger-text);
-}
-
-.server-card__facts,
-.facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.35rem 1rem;
-  margin: 0;
-}
-
-.server-card__facts dt,
-.facts dt {
-  color: var(--muted);
-}
-
-.server-card__facts dd,
-.facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
 .section-note {
@@ -1340,13 +1105,6 @@ h2 {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: all;
-}
-
-.server-card__name {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
 }
 
 /* A few buttons side by side that wrap on a phone. */
@@ -1458,15 +1216,9 @@ h2 {
   white-space: nowrap;
 }
 
-/* A server card while its agent's answer is on its way. */
-.server-card__verdict.is-checking {
-  color: var(--muted);
-}
-
 /* A press that shows: buttons and tiles sink a little under the pointer,
    so a click never feels like it went nowhere. */
 .button,
-.button-link,
 .stat-tile,
 .nav-list a {
   transition:
@@ -1477,7 +1229,6 @@ h2 {
 }
 
 .button:active:not(:disabled),
-.button-link:active,
 .stat-tile:active {
   transform: scale(0.97);
 }
@@ -1508,14 +1259,12 @@ h2 {
 
 @media (prefers-reduced-motion: reduce) {
   .button,
-  .button-link,
   .stat-tile,
   .nav-list a {
     transition: none;
   }
 
   .button:active:not(:disabled),
-  .button-link:active,
   .stat-tile:active,
   .nav-list a:active {
     transform: none;
@@ -1611,35 +1360,6 @@ textarea:focus-visible,
   .admin-header__menu:hover {
     background: var(--hover);
   }
-}
-
-/* Three bars, drawn rather than an icon font the CSP would refuse. */
-.admin-header__menu-icon,
-.admin-header__menu-icon::before,
-.admin-header__menu-icon::after {
-  display: block;
-  width: 18px;
-  height: 2px;
-  border-radius: 1px;
-  background: currentColor;
-}
-
-.admin-header__menu-icon {
-  position: relative;
-}
-
-.admin-header__menu-icon::before,
-.admin-header__menu-icon::after {
-  position: absolute;
-  content: "";
-}
-
-.admin-header__menu-icon::before {
-  top: -6px;
-}
-
-.admin-header__menu-icon::after {
-  top: 6px;
 }
 
 .admin-shell__body {
@@ -1795,7 +1515,7 @@ h1 {
   letter-spacing: -0.5px;
 }
 
-.page-heading > p:not(.eyebrow, .notice) {
+.page-heading > p:not(.notice) {
   max-width: 720px;
   color: var(--muted);
   font-size: 14px;
@@ -1816,8 +1536,7 @@ h2 {
    borderless at 18, Expressive tonal at 24; 20 px inside. */
 .status-card,
 .stat-tile,
-.empty-state,
-.next-step {
+.empty-state {
   padding: 20px;
   border: var(--card-border);
   border-radius: var(--card-radius);
@@ -2009,59 +1728,6 @@ h2 {
 
 .notice {
   border-radius: 10px;
-}
-
-/* The Appearance page's choices. */
-.appearance-choices {
-  display: grid;
-  margin: 0 0 20px;
-  padding: 0;
-  border: 0;
-  gap: 8px;
-}
-
-.appearance-choices legend {
-  margin-bottom: 8px;
-  padding: 0;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.appearance-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.appearance-option {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--button-radius);
-  cursor: pointer;
-  gap: 8px;
-}
-
-.appearance-option:has(input:checked) {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
-.appearance-option:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.appearance-option input {
-  accent-color: var(--accent);
-}
-
-.appearance-swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
 }
 
 /* Overview's "Needs attention". */
@@ -2341,11 +2007,6 @@ h2 {
 .notice--warning {
   border-color: color-mix(in srgb, var(--warning-text) 35%, var(--surface));
   background: color-mix(in srgb, var(--warning-text) 12%, var(--surface));
-}
-
-.notice--danger {
-  border-color: color-mix(in srgb, var(--danger-text) 35%, var(--surface));
-  background: color-mix(in srgb, var(--danger-text) 12%, var(--surface));
 }
 
 /* A table cell holding a name and the code under it. */

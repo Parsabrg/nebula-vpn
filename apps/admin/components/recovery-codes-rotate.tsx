@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { readCsrfCookie } from "@/lib/csrf-client";
 import { RecoveryCodeActions } from "./login-flow";
+import { useSteppedUpPost } from "./own-sign-in";
 
 /**
  * New single-use recovery codes, replacing the old ones. There was no way to
@@ -10,39 +10,29 @@ import { RecoveryCodeActions } from "./login-flow";
  * valid with nothing an admin could do about it.
  */
 export function RecoveryCodesRotate() {
+  const { post, run, modal } = useSteppedUpPost();
   const [codes, setCodes] = useState<string[] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function rotate() {
-    setPending(true);
+  function rotate() {
     setError(null);
-    const headers: HeadersInit = { "Content-Type": "application/json" };
-    const csrfToken = readCsrfCookie();
-    if (csrfToken) {
-      headers["X-CSRF-Token"] = csrfToken;
-    }
-    try {
-      const response = await fetch("/api/admin/auth/recovery-codes/rotate", {
-        method: "POST",
-        headers,
-        body: "{}",
-      });
-      if (!response.ok) {
-        setError(
-          response.status === 403
-            ? "Sign in again with your authenticator code, then try again."
-            : "The codes could not be replaced. Try again.",
+    run(async () => {
+      setPending(true);
+      try {
+        const sent = await post<{ recovery_codes: string[] }>(
+          "/api/admin/auth/recovery-codes/rotate",
+          {},
         );
-        return;
+        if (sent === null) return false;
+        if (sent.ok) setCodes(sent.body.recovery_codes);
+        else setError(sent.message);
+        return true;
+      } finally {
+        setPending(false);
       }
-      const body = (await response.json()) as { recovery_codes: string[] };
-      setCodes(body.recovery_codes);
-      setConfirming(false);
-    } finally {
-      setPending(false);
-    }
+    });
   }
 
   if (codes) {
@@ -97,6 +87,7 @@ export function RecoveryCodesRotate() {
         </button>
       )}
       {error ? <p role="alert">{error}</p> : null}
+      {modal}
     </div>
   );
 }

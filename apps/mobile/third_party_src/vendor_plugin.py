@@ -113,23 +113,23 @@ STORMDNS_ARCHIVES = {
         "2945f2ed03ce17d38a1c5759aa1f2d1ea4399401e7cb21d91e14d3d4a75613e9",
     ),
 }
-SOAR_RELEASE = "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v0.2.6/"
+SOAR_RELEASE = "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v0.2.8/"
 SOAR_BINARIES = {
     "arm64-v8a": (
         "nebula-soar-linux-arm64",
-        "f8dfcf45bfaadd8e2bb367ce6f91e2ecfa80744ccf56b230e93c274e4b292309",
+        "d72ce52953505f8dbcd4b1e031b667ee6a218d4ae60e6eb024b29937c92304b8",
     ),
     "armeabi-v7a": (
         "nebula-soar-linux-armv7",
-        "ff8afe2824393962fc8bc07b1ab036ca36e4492bbde21667548a9140100ede9d",
+        "5afda086f027b2b31c51ba0ef928da291bf90b4cabd308c1933adb77ecc7d8f6",
     ),
     "x86_64": (
         "nebula-soar-linux-amd64",
-        "300450172c760759a0264c5ee1d59420a4a61f15daf268e9cdc6a85f74b24c17",
+        "bdaa5ebe0aeb546f84ee28c4df65da9e307a9358113191c3447ff76629c39b97",
     ),
     "x86": (
         "nebula-soar-linux-386",
-        "aa1ca904cfc00d44db5d06c6fcda585ec5f01bcad84d147593c6e0eaedf4f328",
+        "d8107ce3f1f54d39f25c1c24a9891ba31456c671084ed03c3d24a3f266c2a4e2",
     ),
 }
 
@@ -190,8 +190,8 @@ def download(url: str) -> bytes:
 
 def pub_cache_source() -> Path:
     for root in (
+        Path(os.environ.get("PUB_CACHE") or Path.home() / ".pub-cache"),
         Path.home() / "AppData" / "Local" / "Pub" / "Cache",
-        Path.home() / ".pub-cache",
     ):
         candidate = root / "hosted" / "pub.dev" / f"{PLUGIN}-{VERSION}"
         if candidate.is_dir():

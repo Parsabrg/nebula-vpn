@@ -194,6 +194,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// The tunnel's byte counters while connected. See _watchStall.
   StreamSubscription<TunnelTraffic>? _stallReadings;
   Timer? _stallPoll;
+
+  /// The DNS tunnel client's loopback port, from the last connect over it.
+  int? _dnsTunnelPort;
   TrafficMark? _lastReceived;
   DateTime _lastStallCheck = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -471,8 +474,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// on record to revoke.
   Future<void> disconnectFromNotification(String? deviceId) async {
     _launchConnectConsidered = true;
-    // A connect still in flight finishes first. Its result landing after
-    // the disconnect would put back what the tap took away.
+    // A connect still in flight stands down: the notification is there from
+    // the moment its engine starts, and its result, or Automatic's next
+    // protocol, landing after the disconnect would put back what the tap
+    // took away.
+    cancelConnect();
+    await _attemptRun;
     final Duration step = ref.read(tunnelSettleStepProvider);
     for (int waited = 0; waited < 100 && state.isSubmitting; waited++) {
       await Future<void>.delayed(step);
@@ -1102,8 +1109,7 @@ final stillSignedInProvider = Provider<bool Function()>(
 /// mobile data or a blip on the line all recover well inside it, and Xray
 /// redials by itself -- it used to be three requests five seconds apart,
 /// which ended connections v2rayNG rode out.
-/// Replaced in tests. The DNS tunnel gets three times as long: slow by
-/// nature, each of its requests may take 30 s.
+/// Never applied to the DNS tunnel. Replaced in tests.
 final deadTunnelWindowProvider = Provider<Duration>(
   (Ref ref) => const Duration(minutes: 1),
 );
@@ -1201,11 +1207,25 @@ const Duration slowTrafficProbe = Duration(seconds: 30);
 /// tunnel's proxy over UDP. Android only: elsewhere this app's own traffic is
 /// inside the tunnel, so the plain request already takes the apps' path.
 final tunnelResolvesProvider =
-    Provider<Future<bool> Function(LocalProxy through, InternetAddress dns)>(
+    Provider<
+      Future<bool> Function(
+        LocalProxy through,
+        InternetAddress dns, {
+        bool slow,
+      })
+    >(
       (Ref ref) =>
-          (LocalProxy through, InternetAddress dns) async =>
+          (
+            LocalProxy through,
+            InternetAddress dns, {
+            bool slow = false,
+          }) async =>
               defaultTargetPlatform != TargetPlatform.android ||
-              await resolvesThroughSocks(through, dns),
+              await resolvesThroughSocks(
+                through,
+                dns,
+                timeout: slow ? slowTrafficProbe : const Duration(seconds: 6),
+              ),
     );
 
 /// Which step to the server fails, from outside the tunnel. See

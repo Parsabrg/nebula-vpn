@@ -88,6 +88,17 @@ wg_settings
 # /tmp that another local user could plant a symlink at (AUD-023). Left
 # behind on failure for its logs; removed at the end.
 WORK=$(mktemp -d /tmp/nebula-install.XXXXXX)
+# set -e ends the run at any command that fails, and most of them print
+# nothing: say where, unless die already said why.
+SAID="" RESTORE_DIR=""
+leaving() {
+  [ -z "$RESTORE_DIR" ] || rm -rf "$RESTORE_DIR"
+  if [ "$1" = 0 ]; then rm -rf "$WORK"; return; fi
+  rmdir "$WORK" 2>/dev/null || true
+  [ -n "$SAID" ] || [ "$1" = 130 ] || printf '%serror:%s stopped at: %s%s\n' "${red:-}" "${reset:-}" "${2%%$'\n'*}" \
+    "$([ ! -d "$WORK" ] || echo " (logs in $WORK)")" >&2
+}
+trap 'leaving "$?" "$BASH_COMMAND"' EXIT
 STATE=$ETC/install.conf
 COMPOSE_FILE=$REPO/infrastructure/compose/production.yaml
 PROJECT=nebula-production
@@ -126,10 +137,10 @@ declare -A STORMDNS_SHA=(
   [amd64]=a643b7aec20e0a1022541ef785de9c82b9aefbad15b8753366adc3253dd2113b
   [arm64]=1d761b2d5315fba571448eb433399a68b3cb0507b50498bfe6e8fa0cd31bd6e5
 )
-SOAR_BRIDGE_VERSION=0.2.6
+SOAR_BRIDGE_VERSION=0.2.8
 declare -A SOAR_BRIDGE_SHA=(
-  [amd64]=300450172c760759a0264c5ee1d59420a4a61f15daf268e9cdc6a85f74b24c17
-  [arm64]=f8dfcf45bfaadd8e2bb367ce6f91e2ecfa80744ccf56b230e93c274e4b292309
+  [amd64]=bdaa5ebe0aeb546f84ee28c4df65da9e307a9358113191c3447ff76629c39b97
+  [arm64]=d72ce52953505f8dbcd4b1e031b667ee6a218d4ae60e6eb024b29937c92304b8
 )
 COTTENROUTER_VERSION=1.2.26
 declare -A COTTENROUTER_SHA=(
@@ -141,7 +152,7 @@ bold=$'\e[1m'; green=$'\e[32m'; yellow=$'\e[33m'; red=$'\e[31m'; reset=$'\e[0m'
 step() { printf '\n%s==> %s%s\n' "$bold" "$*" "$reset"; }
 ok() { printf '%s  ok%s %s\n' "$green" "$reset" "$*"; }
 warn() { printf '%s  warning:%s %s\n' "$yellow" "$reset" "$*"; }
-die() { printf '%serror:%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
+die() { printf '%serror:%s %s\n' "$red" "$reset" "$*" >&2; SAID=1; exit 1; }
 
 # ask VAR "Prompt" [default] [secret]: keeps a value already set (environment
 # or a previous run), otherwise prompts.
@@ -176,6 +187,10 @@ confirm() {
   local answer; read -rp "$1 [Y/n]: " answer
   [[ ! $answer =~ ^[Nn] ]]
 }
+
+# Whether [$1] is a domain of its own rather than a name under one: example.com,
+# example.co.uk. ponytail: the usual two-part endings, not the public suffix list.
+is_apex() { [[ $1 != *.*.* || $1 =~ ^[^.]+\.(ac|co|com|edu|gov|id|ne|net|or|org|sch)\.[a-z]{2}$ ]]; }
 
 remember() {
   touch "$STATE"; chmod 0600 "$STATE"
@@ -417,6 +432,7 @@ if [ "${1:-}" = --update ]; then
   g log --oneline --no-decorate HEAD.."refs/tags/$tag" | awk 'NR <= 40'
   echo "Release notes: $REPO/CHANGELOG.md"
   g -c advice.detachedHead=false checkout -q "refs/tags/$tag"
+  rm -rf "$WORK"
   exec "$REPO/install.sh"
 fi
 if [ "${1:-}" = --uninstall ]; then
@@ -507,7 +523,6 @@ if [ "${1:-}" = --new-backup-key ]; then
   hand_over_key "$key"
   exit 0
 fi
-RESTORE_DIR=""
 if [ "${1:-}" = --restore ]; then
   backup=${2:?usage: sudo ./install.sh --restore <backup file>}
   [ -f "$backup" ] || die "no backup at $backup"
@@ -526,9 +541,9 @@ if [ "${1:-}" = --restore ]; then
     read -rsp "Backup key (the AGE-SECRET-KEY-... line you saved): " secret; echo
     key=$(mktemp); printf '%s\n' "$secret" > "$key"; unset secret
   fi
+  # The decrypted database and keys: gone however the run ends (leaving; a
+  # retry decrypts again).
   RESTORE_DIR=$(mktemp -d /root/nebula-restore.XXXXXX)
-  # The decrypted database and keys: gone however the run ends (a retry decrypts again).
-  trap 'rm -rf "$RESTORE_DIR"' EXIT
   opened=1
   age --decrypt -i "$key" "$backup" | tar -xzf - -C "$RESTORE_DIR" || opened=""
   # Not kept on the server, even when it did not fit: encrypting needs only
@@ -612,10 +627,10 @@ if [ -z "$JOIN_URL" ]; then
     # One label under the zone: Cloudflare's free certificate covers
     # *.<zone> and nothing deeper. vpn.example.org -> cdn-vpn.example.org;
     # a domain that is itself the zone (example.org) -> cdn.example.org.
-    if [[ $NEBULA_DOMAIN == *.*.* ]]; then
-      NEBULA_CDN_NAME=cdn-${NEBULA_DOMAIN%%.*}.${NEBULA_DOMAIN#*.}
-    else
+    if is_apex "$NEBULA_DOMAIN"; then
       NEBULA_CDN_NAME=cdn.$NEBULA_DOMAIN
+    else
+      NEBULA_CDN_NAME=cdn-${NEBULA_DOMAIN%%.*}.${NEBULA_DOMAIN#*.}
     fi
   fi
   if [ -n "${NEBULA_CDN_NAME:-}" ]; then
@@ -637,7 +652,8 @@ else
   XPORT=${NEBULA_XRAY_PUBLIC_PORT:-443}
   [[ $XPORT =~ ^(443|8445)$ ]] || die "NEBULA_XRAY_PUBLIC_PORT is 443 or 8445"
 fi
-if [ "$XPORT" = 443 ]; then WEB=""; else WEB=":8444"; fi
+# The panel and API stay on 443 when XHTTP alone is moved off it (--configure).
+if [ "$XPORT" = 443 ] || grep -qsx 'NEBULA_ADMIN_PUBLIC_URL=https://[^:]*' $ETC/compose.env; then WEB=""; else WEB=":8444"; fi
 # The bundle's panel image carries no public address of its own, which only
 # a panel on 443 does without. A joined server has no panel.
 [ -z "$BUNDLE" ] || [ -z "$WEB" ] || [ -n "$JOIN_URL" ] \
@@ -684,7 +700,7 @@ case $NEBULA_EMAIL_MODE in
     # Resend sends only from a domain verified in the Resend account, and
     # fails every email otherwise. People usually verify the parent domain.
     echo "The sender must be on a domain verified in your Resend account (Domains page)."
-    parent=${NEBULA_DOMAIN#*.}; [[ $parent == *.* ]] || parent=$NEBULA_DOMAIN
+    parent=$NEBULA_DOMAIN; is_apex "$parent" || parent=${parent#*.}
     ask NEBULA_EMAIL_FROM "Send emails from" "Nebula VPN <no-reply@$parent>" ;;
   *) NEBULA_EMAIL_FROM=${NEBULA_EMAIL_FROM:-"Nebula VPN <no-reply@$NEBULA_DOMAIN>"} ;;
 esac
@@ -1070,7 +1086,7 @@ EOF
   read -rp "Press Enter once they are saved (it can take a few minutes), or type skip: " answer
   [ "$answer" = skip ] && break
 done
-ok "names point at $PUBLIC_IP"
+! dns_ok >/dev/null || ok "names point at $PUBLIC_IP"
 
 step "Certificate"
 # The certificate's check arrives on port 80. The firewall step below opens
@@ -1156,9 +1172,17 @@ cp "$REPO/infrastructure/nginx/cloudflare-real-ip.conf" /etc/nginx/snippets/
 sed -e "s/vpn.example.com/$NEBULA_DOMAIN/g" -e "s#live/$NEBULA_DOMAIN/#live/$CERTNAME/#g" -e "s/ cdn.example.com/${CDN:+ $CDN}/" \
   -e "s#location /xhttp {#location $XHTTP_PATH {#" -e "s#location /ws {#location $WS_PATH {#" -e "s#location /grpc/ {#location /$GRPC_NAME/ {#" \
   "$REPO/infrastructure/nginx/xray-8445.conf" > /etc/nginx/conf.d/xray-8445.conf
-# Each TLS site also on 443; nginx chooses between them by the name asked for.
-[ "$XPORT" != 443 ] || sed -i -E 's/^( *)listen (\[::\]:)?(8444|8445) ssl http2;/&\n\1listen \2443 ssl http2;/' \
-  /etc/nginx/sites-available/nebula /etc/nginx/conf.d/xray-8445.conf
+# The TLS sites in the files after $1 also on port $1; nginx chooses between
+# them by the name asked for. 8445 stays: the CDN route and relays use it.
+also_listen() {
+  local port=$1 file; shift
+  for file; do
+    grep -q "listen $port ssl" "$file" \
+      || sed -i -E "s/^( *)listen (\[::\]:)?(8444|8445) ssl http2;/&\n\1listen \2$port ssl http2;/" "$file"
+  done
+}
+[ -n "$WEB" ] || also_listen 443 /etc/nginx/sites-available/nebula /etc/nginx/conf.d/xray-8445.conf
+also_listen "$XPORT" /etc/nginx/conf.d/xray-8445.conf
 tls_key_exchange
 nginx -t >/dev/null 2>&1 || { nginx -t; die "nginx rejected the configuration"; }
 systemctl enable -q nginx; nginx_up
@@ -1181,6 +1205,8 @@ install -d -o root -g nebula-agent -m 2770 /var/lib/nebula/alerts
 install -d -o root -g nebula-agent -m 2770 /var/lib/nebula/configure
 install -d -o nebula-agent -g nebula-agent -m 0750 /etc/nebula/xray
 install -d -o nebula-agent -g root -m 2750 /etc/nebula/hysteria
+# An engine that is running goes on with its old binary until it is restarted.
+restart_running() { ! systemctl is-active -q "$1" || systemctl restart "$1"; }
 # A rerun brings an older Xray up to the pinned one, never down: a server
 # updated by hand to a newer release keeps it. install(1) replaces the file
 # rather than writing into the running binary.
@@ -1192,7 +1218,7 @@ if [ -z "$XRAY_HAVE" ] ||
   echo "${XRAY_SHA[$ARCH]}  $WORK/xray.zip" | sha256sum -c --quiet || die "Xray download failed its checksum"
   rm -rf $WORK/xray-new; unzip -oq $WORK/xray.zip xray -d $WORK/xray-new
   install -m 0755 $WORK/xray-new/xray /usr/local/bin/xray
-  ! systemctl is-active -q nebula-xray || systemctl restart nebula-xray
+  restart_running nebula-xray
 fi
 # Hysteria2 the same way. It prints "Version: v2.14.1".
 HYSTERIA_HAVE=$(/usr/local/bin/hysteria version 2>/dev/null | awk '$1 == "Version:" {sub(/^v/, "", $2); print $2}' || true)
@@ -1201,7 +1227,7 @@ if [ -z "$HYSTERIA_HAVE" ] ||
   get $WORK/hysteria "https://github.com/apernet/hysteria/releases/download/app/v$HYSTERIA_VERSION/hysteria-linux-$ARCH"
   echo "${HYSTERIA_SHA[$ARCH]}  $WORK/hysteria" | sha256sum -c --quiet || die "Hysteria2 download failed its checksum"
   install -m 0755 $WORK/hysteria /usr/local/bin/hysteria
-  ! systemctl is-active -q nebula-hysteria || systemctl restart nebula-hysteria
+  restart_running nebula-hysteria
 fi
 # Xray and the agent read the certificate as themselves, not as root.
 for u in nebula-xray nebula-agent; do
@@ -1210,10 +1236,12 @@ for u in nebula-xray nebula-agent; do
 done
 install -m 0644 "$REPO/infrastructure/polkit/49-nebula-xray-agent.rules" /etc/polkit-1/rules.d/
 install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
-cat > /etc/letsencrypt/renewal-hooks/deploy/nebula.sh <<'EOF'
+cat > /etc/letsencrypt/renewal-hooks/deploy/nebula.sh <<EOF
 #!/bin/sh
-# Xray and Hysteria2 read the certificate only when they start.
-systemctl reload nginx; systemctl restart nebula-xray nebula-hysteria
+# Xray and Hysteria2 read the certificate only when they start. A restart
+# disconnects everyone, so only for theirs, not another site's on this server.
+systemctl reload nginx
+[ "\${RENEWED_LINEAGE:-$CERT}" != "$CERT" ] || systemctl restart nebula-xray nebula-hysteria
 EOF
 chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/nebula.sh
 if [ ! -f "/etc/wireguard/$WGIF.conf" ]; then
@@ -1283,6 +1311,7 @@ if [ "$(cat /usr/local/lib/nebula-cottendns.version 2>/dev/null)" != "$COTTENDNS
   install -d /usr/local/share/doc/nebula-cottendns
   cp $WORK/cottendns-new/*LICENSE* /usr/local/share/doc/nebula-cottendns/ 2>/dev/null || true
   install -d /usr/local/lib && echo "$COTTENDNS_VERSION" > /usr/local/lib/nebula-cottendns.version
+  restart_running nebula-cottendns
 fi
 system_user nebula-cottendns
 # setgid: the agent's config and key files take this folder's group, which CottenDNS reads.
@@ -1297,18 +1326,21 @@ if [ "$(cat /usr/local/lib/nebula-stormdns.version 2>/dev/null)" != "$STORMDNS_V
   rm -rf $WORK/stormdns-new; mkdir $WORK/stormdns-new; tar -xzf $WORK/StormDNS_Server_Linux_$SARCH.tar.gz -C $WORK/stormdns-new
   install -m 0755 $WORK/stormdns-new/StormDNS_Server_Linux_${SARCH}_v"$STORMDNS_VERSION" /usr/local/bin/stormdns-server
   echo "$STORMDNS_VERSION" > /usr/local/lib/nebula-stormdns.version
+  restart_running nebula-stormdns
 fi
 if [ "$(cat /usr/local/lib/nebula-soar.version 2>/dev/null)" != "$SOAR_BRIDGE_VERSION" ]; then
   get $WORK/nebula-soar-linux-$ARCH "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v$SOAR_BRIDGE_VERSION/nebula-soar-linux-$ARCH"
   echo "${SOAR_BRIDGE_SHA[$ARCH]}  $WORK/nebula-soar-linux-$ARCH" | sha256sum -c --quiet || die "nebula-soar download failed its checksum"
   install -m 0755 $WORK/nebula-soar-linux-$ARCH /usr/local/bin/nebula-soar
   echo "$SOAR_BRIDGE_VERSION" > /usr/local/lib/nebula-soar.version
+  restart_running nebula-soar
 fi
 if [ "$(cat /usr/local/lib/nebula-dnsrouter.version 2>/dev/null)" != "$COTTENROUTER_VERSION" ]; then
   get $WORK/cottenrouter-linux-$ARCH "https://github.com/TaJirax/CottenRouter/releases/download/v$COTTENROUTER_VERSION/cottenrouter-linux-$ARCH"
   echo "${COTTENROUTER_SHA[$ARCH]}  $WORK/cottenrouter-linux-$ARCH" | sha256sum -c --quiet || die "CottenRouter download failed its checksum"
   install -m 0755 $WORK/cottenrouter-linux-$ARCH /usr/local/bin/cottenrouter
   echo "$COTTENROUTER_VERSION" > /usr/local/lib/nebula-dnsrouter.version
+  restart_running nebula-dnsrouter
 fi
 for engine in stormdns soar dnsrouter; do
   system_user nebula-$engine
@@ -1352,15 +1384,17 @@ ok "Xray $(/usr/local/bin/xray version | awk 'NR==1{print $2}'), Hysteria2, Wire
 step "Firewall"
 # awk reads to the end: one that exits early SIGPIPEs sshd, and pipefail
 # then ends the whole install.
-# sshd -T can fail (exit 255 with no /run/sshd, e.g. socket-activated ssh);
-# then the Port lines of its config decide, so a custom port stays open.
-SSH_PORT=$(sshd -T 2>/dev/null | awk '/^port /{p=$2} END{print p}' || true)
-[ -n "$SSH_PORT" ] || SSH_PORT=$(cat /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null \
-  | awk 'tolower($1)=="port"{p=$2} END{print p}' || true)
-SSH_PORT=${SSH_PORT:-22}
-ufw allow "$SSH_PORT/tcp" comment ssh >/dev/null
-for p in 80/tcp 8445/tcp 8447/tcp 8448/tcp 8449/tcp 8450/udp "$WGPORT/udp"; do ufw allow $p comment nebula >/dev/null; done
-[ "$XPORT" != 443 ] || { ufw allow 443/tcp comment nebula >/dev/null; ufw allow 443/udp comment nebula >/dev/null; }
+# Every port sshd listens on, from its addresses: there can be several Port
+# lines, or a port in ListenAddress alone. sshd -T can fail (exit 255 with no
+# /run/sshd, e.g. socket-activated ssh); then the Port lines of its config
+# decide, so a custom port stays open.
+SSH_PORTS=$(sshd -T 2>/dev/null | awk '/^listenaddress /{sub(/.*:/, "", $2); print $2}' | sort -un || true)
+[ -n "$SSH_PORTS" ] || SSH_PORTS=$(cat /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null \
+  | awk 'tolower($1)=="port"{print $2}' | sort -un || true)
+SSH_PORTS=${SSH_PORTS:-22}
+for p in $SSH_PORTS; do ufw allow "$p/tcp" comment ssh >/dev/null; done
+for p in 80/tcp 8445/tcp "$XPORT/tcp" 8447/tcp 8448/tcp 8449/tcp 8450/udp "$WGPORT/udp"; do ufw allow $p comment nebula >/dev/null; done
+[ -n "$WEB" ] || { ufw allow 443/tcp comment nebula >/dev/null; ufw allow 443/udp comment nebula >/dev/null; }
 [ -z "$DNS_TUNNEL_PORT" ] || { ufw allow 53/udp comment "nebula dns tunnel" >/dev/null; ufw allow 53/tcp comment "nebula dns tunnel" >/dev/null; }
 if [ -n "$JOIN_URL" ]; then
   # The control plane reaches this agent over the internet; only it may.
@@ -1433,8 +1467,8 @@ ufw route allow in on "$WGIF" out on "$WAN" comment nebula-wireguard >/dev/null
 nat_live_clear /etc/ufw/before.rules
 ufw --force enable >/dev/null; ufw reload >/dev/null
 if [ -n "$JOIN_URL" ]; then opened="9443 from $CONTROL_IP"; else opened="8444"; fi
-[ "$XPORT" != 443 ] || opened="443, 443/udp, $opened"
-ok "open: ssh ($SSH_PORT), 80, $opened, 8445, 8447-8449, 8450/udp${HOP:+ (and $HOP/udp to ${HYPORT:-8450})}, $WGPORT/udp"
+[ -n "$WEB" ] || opened="443, 443/udp, $opened"
+ok "open: ssh (${SSH_PORTS//$'\n'/, }), 80, $opened, 8445, 8447-8449, 8450/udp${HOP:+ (and $HOP/udp to ${HYPORT:-8450})}, $WGPORT/udp"
 
 step "VPN agent"
 # Made again when it no longer runs: a release upgrade replaces the system
@@ -1685,9 +1719,10 @@ if [ -n "$CONFIGURE" ]; then
   echo "XHTTP"; ask_port xhttp "${NEBULA_XRAY_PUBLIC_PORT:-$oldxhttp}"
   if [ "$xhttp" != "$oldxhttp" ]; then
     agentset NEBULA_XRAY_PUBLIC_PORT "$xhttp"
-    sed -i "s/listen \(\[::\]:\)\?$oldxhttp ssl/listen \1$xhttp ssl/" /etc/nginx/conf.d/xray-8445.conf
-    # 443 also carries the panel and API, so it stays open.
-    [ "$oldxhttp" = 443 ] || CLOSE_PORTS+=("$oldxhttp/tcp")
+    also_listen "$xhttp" /etc/nginx/conf.d/xray-8445.conf
+    # 443 also carries the panel and API, 8445 the CDN route: both stay open.
+    [[ $oldxhttp =~ ^(443|8445)$ ]] || {
+      sed -i "/listen \(\[::\]:\)\?$oldxhttp ssl/d" /etc/nginx/conf.d/xray-8445.conf; CLOSE_PORTS+=("$oldxhttp/tcp"); }
     OPEN_PORTS+=("$xhttp/tcp")
   fi
   oldwg=$(agentget NEBULA_WG_LISTEN_PORT); oldwg=${oldwg:-51820}
@@ -1761,11 +1796,17 @@ for s in wireguard-protocol wireguard-adblock-profile vless-xhttp-protocol vless
   api "seed-$s" >/dev/null
 done
 server=$(compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select code from vpn_servers order by created_at limit 1"' | tr -d '\r')
-for p in wireguard-native wireguard-native-adblock vless-xhttp-tls vless-xhttp-tls-adblock vless-grpc-tls vless-grpc-tls-adblock \
-         vless-ws-tls vless-ws-tls-adblock vless-tcp-tls vless-tcp-tls-adblock hysteria2 hysteria2-adblock; do
+# gRPC, WebSocket, TCP and Hysteria2 (the first four) only while they are on
+# here: a rerun must not offer apps what --configure or the panel turned off.
+offered=(wireguard-native wireguard-native-adblock vless-xhttp-tls vless-xhttp-tls-adblock)
+for entry in "${PROTOCOLS[@]:0:4}"; do
+  IFS='|' read -r _ key _ _ _ code <<<"$entry"
+  [ "$(agentget "$key")" != true ] || offered+=("$code" "$code-adblock")
+done
+for p in "${offered[@]}"; do
   api enable-server-capability --server-code "$server" --protocol-profile-code "$p" >/dev/null
 done
-ok "12 protocol profiles on server $server"
+ok "${#offered[@]} protocol profiles on server $server"
 fi
 if [ -n "$CONFIGURE" ] && [ -z "$JOIN_URL" ]; then
   server=$(compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select code from vpn_servers where agent_host = '"'"'172.30.101.1'"'"' limit 1"' | tr -d '\r')

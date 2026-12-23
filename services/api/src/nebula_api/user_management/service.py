@@ -19,6 +19,7 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from nebula_api.account_erasure import erase_account
 from nebula_api.auth import session_revocation
@@ -44,11 +45,6 @@ class UserManagementRejected(Exception):
 
 class IdentityNotChanged(Exception):
     """An email or username the admin cannot set, and why (safe to show)."""
-
-
-# States in which a credential is still served by the VPN server. Matches
-# provisioning/reconciliation.py's own _LIVE_STATES; kept in step deliberately
-# rather than imported, since that module imports from here.
 
 
 @dataclass(frozen=True, slots=True)
@@ -513,7 +509,9 @@ class UserManagementService:
                 summary = _user_summary(user)
                 await session.commit()
                 return summary
-            if user.state is not AccountState.DISABLED:
+            if user.state is not AccountState.DISABLED or user.email_normalized.endswith(
+                "@deleted.invalid"
+            ):
                 raise UserManagementRejected("Request was not accepted")
             user.state = AccountState.ACTIVE
             user.disabled_at = None
@@ -543,6 +541,7 @@ class UserManagementService:
     ) -> DeviceSummary:
         now = self._now()
         async with self._session_factory() as session:
+            await _lock_account(session, user_id)
             device = await session.scalar(
                 select(Device)
                 .where(Device.id == device_id, Device.user_id == user_id)
@@ -584,6 +583,7 @@ class UserManagementService:
     ) -> UserSessionSummary:
         now = self._now()
         async with self._session_factory() as session:
+            await _lock_account(session, user_id)
             user_session = await session.scalar(
                 select(UserSession)
                 .where(UserSession.id == session_id, UserSession.user_id == user_id)
@@ -616,6 +616,13 @@ class UserManagementService:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("user-management clock must be timezone aware")
         return value.astimezone(UTC)
+
+
+async def _lock_account(session: AsyncSession, user_id: UUID) -> None:
+    """The account before its devices and sessions, as a refresh takes them:
+    the other way round the two deadlock, and PostgreSQL fails one."""
+
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
 def _user_summary(row: User) -> UserSummary:

@@ -118,11 +118,12 @@ func client(args []string) {
 	}
 	log := logger(*verbose)
 	c, err := soar.NewClient(soar.Config{
-		Zone:      *zone,
-		ServerKey: ed25519.PublicKey(key),
-		Resolvers: list,
-		TCP:       *tcpMode,
-		Logger:    log,
+		Zone:         *zone,
+		ServerKey:    ed25519.PublicKey(key),
+		Resolvers:    list,
+		TCP:          *tcpMode,
+		ListenPacket: listenFreshPorts,
+		Logger:       log,
 	})
 	check(err)
 	defer c.Close()

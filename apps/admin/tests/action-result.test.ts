@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toActionResult } from "@/lib/api/action-result";
+import { NO_ANSWER, answered, toActionResult } from "@/lib/api/action-result";
 import { ApiError, StepUpRequiredError } from "@/lib/api/http-error";
 
 describe("toActionResult", () => {
@@ -73,6 +73,22 @@ describe("toActionResult", () => {
       Promise.reject(new ApiError(409, message, message)),
     );
     expect(result).toEqual({ ok: false, code: "conflict", message });
+  });
+
+  it("says that values were refused, never the field names behind it", async () => {
+    const result = await toActionResult(
+      Promise.reject(new ApiError(422, null, "Request was not accepted")),
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("did not accept these values"),
+    });
+  });
+
+  it("answers for a request that never got through", async () => {
+    expect(
+      await answered(Promise.reject(new TypeError("Failed to fetch"))),
+    ).toEqual({ ok: false, code: "unknown", message: NO_ANSWER });
   });
 
   it("maps any other error to unknown with a generic message", async () => {

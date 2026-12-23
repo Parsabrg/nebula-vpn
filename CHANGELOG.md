@@ -8,6 +8,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- A joined server that hangs no longer holds up the regular check of the others. The check waited for
+  it once per key, ran out of time, and the steps after it (removing leftover keys, sending DNS
+  tunnels and relays again) did not run for any server. Cutting off a spent data allowance could
+  wait the same way.
+- A device that is signed out loses its VPN access with it. Changing or resetting the password, or
+  ending a session from the panel, used to leave the device's VPN keys working. The device the
+  password is changed on stays connected; the others need to sign in again.
 - A command that hangs on a server (a slow restart of Xray, Hysteria2 or WireGuard) is handled like
   one that fails: the previous settings are put back and the control plane is told. Before, the
   half-applied change stayed. One slow reading also no longer ends the watch that disconnects
@@ -16,26 +23,81 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
   Before, it stayed down until the tunnel's settings were changed.
+- The server list gives each protocol the port its server really uses. With a CDN in front of one
+  server, the others were listed at the CDN's port too, so every protocol test fetched new credentials
+  and the speed shown for a server could be a wrong "no answer".
+- Changing a password while another device of the account renews its sign-in no longer fails one of
+  the two. The same goes for an admin's change to an account, a device or a session.
+- After too many wrong codes, an admin sign-in that had already passed the password step is refused
+  too, not only new ones.
+- WireGuard traffic is counted once. A device connected to more than one server had the whole of its
+  WireGuard traffic added again at every reading, so an account could show terabytes it never used,
+  and a data allowance could run out by it. Totals already added up stay as they are; granting an
+  allowance again starts its count from zero.
+- Traffic recorded while someone connects is no longer lost to a clash with the regular reading.
 - WireGuard changes on a server are applied one at a time. Before, people connecting or
   disconnecting at the same moment could fail each other's change, drop a device that had just
   connected, or bring back one that had just been removed.
 - The account's usage figure, which the apps ask for every 30 seconds, is read in one database
   query instead of one for each connection credential the account has held. On an account with
   over a thousand it took about a second; the query now takes a few milliseconds.
+- Running the installer again no longer undoes what was changed since: XHTTP's port moved with
+  `--configure` stays (nginx went back to the old one while apps were sent to the new one), and
+  gRPC, WebSocket, TCP or Hysteria2 turned off on the main server is no longer offered again.
+- A DNS tunnel engine the installer updates is restarted. Before, the old version kept running.
+- The installer opens the firewall for every port SSH listens on, not only the last one.
+- The installer says at which command it stopped. Before, most failures ended it without a word.
+  The admin panel shows the reason a protocol change failed; it always pointed to the log.
+- Renewing the certificate of another site on the same server no longer disconnects everyone.
+- For a domain such as `example.co.uk`, the installer suggests names under it, not under `co.uk`.
+- An account request nobody decided within its 7 days leaves the panel's list, and the person can ask
+  again. Before, it stayed there with an Approve button that was refused, and a new request from the
+  same address was dropped without a word.
+- Adding a server: a join key is refused when the name it gives belongs to another server, in capitals
+  or not. Before, only the exact spelling was refused, and the key's holder could get a certificate
+  for that server's name. A second key made for the same new server is refused too, instead of
+  ending in an error.
 - The main server's port 8444 answers only the panel's and the API's names. Any other name, or
   none, has its TLS handshake refused. Before, a scan of the server's address got the panel's
   sign-in page and a certificate listing the server's names.
+- Admin panel: the Security page says when the last backup was made, not that it was uploaded; a
+  backup can be kept on the server only.
+- Access that was taken away always reaches the server. Signing out while a connection was being set
+  up could leave its key working, and with more than 500 keys in use a removal could wait for good
+  behind them.
+- A protocol's ad-blocking copy keeps working for an account that has the protocol itself. Before,
+  the upkeep sweep took the copy's keys away minutes after connecting.
 - The 15-minute upkeep sweep runs every step even when one server is out of reach. Before, the
   first failing step ended it: with one server down, the DNS tunnel and relay pushes, the usage
   poll and the orphaned-credential cleanup stopped on every other server too. The sweep still
   fails, and alerts, at the end.
+- Admin panel: a change that gets no answer (a dropped connection) says so in its dialog, which
+  stays open. Before, an error replaced the whole page. A session that ended while a check ran goes
+  to the sign-in page, and refused values are named as such, not as "Something went wrong".
+- Admin panel: the Servers page asks each server for its DNS tunnel only when its Manage dialog is
+  open, and refreshes only while the page is in view.
+- Admin panel: granting an empty allowance is refused. Before, it granted 0 bytes and cut the
+  account off.
+- Admin panel: the overview says when one of its checks could not be read, "Grant all" leaves out
+  withdrawn protocols, and an erased account can no longer be edited or reactivated.
+- Admin panel: a crafted sign-in link can no longer lead to another site after the sign-in.
+- Admin panel: text fields show the same focus ring as every other control, and an empty list no
+  longer says "Not connected" beside its title.
 - Admin panel: on a big screen, picking a user opens the details beside the list, which keeps its
   place and filters. On a phone or laptop the details take the page, as before.
 - A deleted account no longer stays in the Users list as an empty "Erased account": once every server
   has confirmed its keys are gone, usually within a minute, the account and its devices are removed too.
   Audit entries and traffic totals stay.
+- A relay whose own name lookup fails still checks in when the control plane is on port 8444. Before,
+  the fallback only worked on 443, and the relay showed as under maintenance. The relay's token no
+  longer appears in the server's process list.
 - Admin panel: a page opened after the sign-in expired goes to the sign-in page and back, instead
   of showing "could not be loaded".
+- When an email cannot be sent, the worker's log and the installer's test email say why: a sender
+  domain that is not verified, a wrong key or password, a refused recipient. The test email is sent
+  with the settings saved in the panel, when there are any.
+- The activation email shows when its code expires the way the reset email does
+  ("2026-10-13 12:00 UTC"), not as a machine-readable time.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
@@ -54,17 +116,57 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The protocol test dials exactly as a connection does: a chosen clean IP and the other ways of
   reaching a server through Cloudflare now count in the test too. Before, a protocol could fail
   the test and still connect, or pass it and not connect.
+- The tunnel stops whenever the session has ended, also when the app finds out as it starts or while
+  another page covers Home. The sign-in screen then says that the session ended.
+- The DNS tunnel is no longer turned off for not answering. It is slow by nature and often the last
+  way out, so the app says it is not answering and leaves it on until you turn it off. On Android
+  its DNS check also gets the same long wait as its other check, where a slow tunnel failed it.
 - Windows: the kill switch works on PCs with a network adapter that has no IP address of its own,
   such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
   there, and the app connected without them and without saying so. Rules Windows refuses for any
   other reason now stop the connection with a message.
+- Linux: opening Nebula while it is already running brings its window forward. Before, it started a
+  second copy, and both controlled the same connection.
 - Windows: when the app's helper process is ended from outside (Task Manager, an antivirus), the
   next connect, or a disconnect, undoes what it left: the VPN engine, the DNS rule, the kill
   switch and the routes. Before, the PC could stay without internet until a restart.
 - Windows: with the kill switch on and the VPN stopped, an adapter plugged in later is blocked too.
+- Cancel, pressed just as a try that failed is being undone, stays Off. Before, the screen went back
+  to Connecting for some seconds and then showed an error.
+- Disconnect in the notification ends a connect that is still under way. Before, Automatic went on to
+  the next protocol and connected again.
+- Your links: one link that cannot be read no longer makes a whole subscription look out of reach;
+  the rest are listed.
+- Your links: two links to one server that connect differently (encryption, obfuscation, ECH) are
+  both listed. Before, only the first was.
+- Your links: a subscription server that never finishes its answer is given up on. Before, it held
+  up every later refresh until the app was restarted.
+- Your links: a name given to a subscription while it refreshes is kept.
+- Your links are not written over when the phone's secure storage could not be read.
+- Servers and Your links: leaving the screen while a link is added, removed or refreshed still
+  updates the list.
+- Opening the app while the server is restarting shows the servers it last knew, as it does without
+  a connection.
+- Deleting the account ends the connection and signs out even when its screen is left before the
+  server answers.
+- Cancelling a connect keeps the keys the device already had, as Disconnect does. The next connect
+  needs no answer from the server, which may be out of reach. The same goes for a saved WireGuard key
+  that gets no answer while the server cannot be asked for another.
+- Windows: Disconnect answered with No at the permission prompt no longer shows Off while WireGuard
+  is still on.
+- A saved protocol whose keys changed on the server (REALITY's, the obfuscation's, the encryption's)
+  connects at the first try instead of the second.
+- A connect that got nothing through is tried over the API's next address only when that hands out
+  something different. Before, the same connection was tried again, once per address.
 - Windows and Linux: with the kill switch on, the internet stays blocked when the VPN stops by
   itself, until you connect again or press "Unblock the internet". Before, the app lifted the
   block a few seconds after the VPN stopped, and traffic went out directly.
+- Android: stopping a connection that is still starting and connecting again at once no longer ends
+  the new one a moment later. With Hysteria2, the notification's speed is right when the screen
+  comes back on.
+- Android: with "Reconnect after restart" on, the app no longer crashes when the phone starts and
+  Android refuses to say which VPN is up. The list of apps for split tunnelling loads without
+  holding up the screen.
 - Windows: Settings > Advanced > "SNI spoofing", as on Android and Linux. The Windows engine is
   now Xray v26.11.9 with the decoy handshake; elevated, as the Windows tunnel runs it, it sends
   the decoy through a packet driver it carries (WinDivert 2.2.2, signed, unmodified).
@@ -72,12 +174,30 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   The next Xray release refuses the old form and would have failed every connection; the
   current one reads both.
 - Updated Aether, the WARP engine, to 2.5.4 on every platform: a longer list of HTTP/3 addresses to try, and Psiphon starts inside the WARP carrier when the app runs Aether behind its own proxy.
+- Windows: Nebula leaves Windows' own proxy setting alone. Before, every connect and disconnect
+  switched off a proxy you had set there, and "Local proxy instead of VPN" replaced it with one that
+  browsers and most apps cannot use, as it asks for a password: they had no internet while it was
+  on. Enter the address, username and password from Connection details in the apps that should use
+  it. A setting left by an earlier version is put back.
+- Linux: the VPN engines no longer run as root. A root helper still sets up the routes; the engine
+  runs as you, allowed only to manage the network.
+- Windows: the elevated step starts a VPN engine, or installs a WireGuard tunnel, only with the exact
+  configuration the app wrote.
+- Windows: the DNS tunnel connects with the kill switch on and more than about 50 resolvers. Before,
+  the command that started it was too long for Windows.
+- Windows and Linux: a configuration left behind by an app that was closed suddenly is removed at the
+  next start. Before, one less than ten minutes old stayed.
+- Windows and Linux: when the DNS tunnel's engine stops, the app notices within seconds and
+  reconnects, instead of waiting for the next traffic check.
 - Updated engines in the apps: Hysteria2 2.14.1 on every platform (fewer needless reconnects,
   no leak when port hopping closes a connection), and on Android hev-socks5-tunnel 2.21.0
   (less memory for idle connections, unanswered UDP released sooner).
 - Picking a server or protocol no longer connects by itself: the app goes back to Connect with the new choice, and you tap Connect. A protocol picked under Advanced is kept the same way; before, it needed a separate "Use" button and was lost if you went back and tapped Connect. A pick while connected or connecting stops that connection; before, a connect under way went on and came up as Protected on the old choice. A DNS tunnel that carries nothing now stops with a message instead of trying again over each of the app's routes, which kept the screen at Connecting for many minutes.
 - The DNS tunnel's CottenDNS client is 2026.11.04 on every platform, the release the servers
   run. It fixes client connection regressions in the release before.
+- The DNS tunnel's Soar engine sends every query from a new port, on every platform. Some networks let
+  only a handful of answers through to one port, whichever resolver they come from, and Soar kept one
+  port for the whole connection: it came up and then carried nothing.
 - Windows and Linux: the DNS tunnel has StormDNS and Soar beside CottenDNS, as on Android.
   The server picker offers each engine the app carries.
 - Windows and Linux: the app keeps a small log of its connections (when it connected, its checks,

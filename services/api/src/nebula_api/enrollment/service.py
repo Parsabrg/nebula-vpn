@@ -18,7 +18,8 @@ from datetime import UTC, datetime, timedelta
 from ipaddress import IPv4Address, IPv4Network
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy.exc import IntegrityError
 
 from nebula_api.auth.audit import add_audit_event
 from nebula_api.auth.opaque_tokens import (
@@ -232,13 +233,11 @@ class EnrollmentService:
             # has, which would let one token holder stand in for it (AUD-011).
             if not (_HOST.match(public_host) and _HOST.match(agent_host)):
                 raise EnrollmentRejected()
+            public_host, agent_host = public_host.lower(), agent_host.lower()
             rebuilt = row.vpn_server_id
             taken = await session.scalar(
                 select(VPNServer.id).where(
-                    or_(
-                        VPNServer.public_host.in_((public_host, agent_host)),
-                        VPNServer.agent_host.in_((public_host, agent_host)),
-                    ),
+                    _named(public_host, agent_host),
                     # A rebuilt server may come back at its own address.
                     *([VPNServer.id != rebuilt] if rebuilt is not None else []),
                 )
@@ -297,7 +296,14 @@ class EnrollmentService:
                     country=country,
                 )
                 session.add(server)
-            await session.flush()
+            label = row.label
+            try:
+                await session.flush()
+            except IntegrityError:
+                # Another key made for the same new server was used first, or
+                # an address the table does not take.
+                _LOGGER.warning("the database refused to enroll %r", label, exc_info=True)
+                raise EnrollmentRejected() from None
             add_audit_event(
                 session,
                 # The token holder, not yet anyone the control plane knows.
@@ -396,7 +402,7 @@ class EnrollmentService:
         async with self._session_factory() as session:
             taken = await session.scalar(
                 select(VPNServer.id).where(
-                    or_(VPNServer.public_host == name, VPNServer.agent_host == name),
+                    _named(name),
                     *([VPNServer.id != except_server] if except_server is not None else []),
                 )
             )
@@ -448,6 +454,17 @@ _HOST = re.compile(
     r"^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
     r"|^[0-9A-Fa-f:.]{2,45}$"
 )
+
+
+def _named(*hosts: str) -> ColumnElement[bool]:
+    """A server that goes by any of [hosts], in any case: a certificate for a
+    name in capitals is one for that name."""
+
+    names = [host.lower() for host in hosts]
+    return or_(
+        func.lower(VPNServer.public_host).in_(names),
+        func.lower(VPNServer.agent_host).in_(names),
+    )
 
 
 def certificate_hostnames(public_host: str, agent_host: str) -> list[str]:

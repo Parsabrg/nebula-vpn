@@ -23,6 +23,7 @@ import 'core/storage/storage_providers.dart';
 import 'core/tunnel/windows_temp_sweep.dart';
 import 'core/window/desktop_tray_manager.dart';
 import 'core/window/login_item.dart';
+import 'core/xray/windows_system_proxy.dart';
 import 'l10n/app_localizations.dart';
 import 'src/nebula_app.dart';
 
@@ -93,6 +94,8 @@ Future<void> main(List<String> arguments) async {
       await _trayManager!.init();
     }
   }
+  // Set by proxy mode in versions before this one.
+  unawaited(WindowsSystemProxy.disable());
   if (Platform.isWindows || Platform.isLinux) {
     // Not awaited: nothing on screen waits for it.
     unawaited(sweepStaleTunnelFolders());

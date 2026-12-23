@@ -110,9 +110,10 @@ void main() {
 
       await harness.container.read(authNotifierProvider.notifier).bootstrap();
 
+      // Not plain signed out: the sign-in screen says the session ended.
       expect(
         harness.container.read(authNotifierProvider),
-        isA<AuthUnauthenticated>(),
+        isA<AuthSessionExpired>(),
       );
       expect(await harness.tokenStore.readRefreshToken(), isNull);
     });
@@ -246,7 +247,7 @@ void main() {
 
       expect(
         harness.container.read(authNotifierProvider),
-        isA<AuthUnauthenticated>(),
+        isA<AuthSessionExpired>(),
       );
       expect(await harness.tokenStore.readRefreshToken(), isNull);
     });
