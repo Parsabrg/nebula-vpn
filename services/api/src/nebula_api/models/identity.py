@@ -77,7 +77,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         server_default=AccountState.PENDING_ACTIVATION.value,
     )
     device_limit: Mapped[int] = mapped_column(Integer, nullable=False)
-    # Which resolver this account's tunnels are given (roadmap 13): "default"
+    # Which resolver this account's tunnels are given: "default"
     # (the deployment's own), "ads" or "family". See dns_profiles.py.
     dns_profile: Mapped[str] = mapped_column(
         String(16), nullable=False, default="default", server_default="default"

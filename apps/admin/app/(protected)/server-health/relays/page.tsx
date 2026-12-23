@@ -29,7 +29,7 @@ export default async function RelaysPage() {
           A relay is a server that forwards to another one, for networks that
           reach the relay but not the other server: for example a server in Iran
           forwarding to one abroad. The app lists it as a server of its own,
-          such as &ldquo;Germany via Tehran&rdquo;.
+          such as &ldquo;Main server via relay&rdquo;.
         </p>
       </section>
 

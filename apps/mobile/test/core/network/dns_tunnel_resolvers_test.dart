@@ -7,7 +7,7 @@ const DnsTunnelDetails _details = DnsTunnelDetails(
   domains: <String>['nt.example.test'],
   key: '0123456789abcdef0123456789abcdef',
   encryptionMethod: 5,
-  serverCode: 'study-lab-1',
+  serverCode: 'server-1',
 );
 
 /// An engine where resolvers ending in a digit < [goodBelow] work, and

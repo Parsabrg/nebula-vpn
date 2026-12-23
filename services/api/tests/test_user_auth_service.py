@@ -1010,7 +1010,7 @@ class TestDeletingTheAccount:
 
 
 def test_sign_ins_beyond_the_slots_are_refused_before_taking_a_connection() -> None:
-    # A burst held every pooled connection while it waited to hash (AUD-004).
+    # A burst held every pooled connection while it waited to hash.
     from nebula_api.auth import user_service
 
     async def burst() -> None:

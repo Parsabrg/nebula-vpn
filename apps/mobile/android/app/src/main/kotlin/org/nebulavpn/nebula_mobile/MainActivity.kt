@@ -232,8 +232,8 @@ class MainActivity : FlutterActivity() {
 
     /**
      * A credential on the clipboard, marked sensitive: Android 13 and later
-     * keep it out of the clipboard preview and keyboard suggestions
-     * (review S-07). Cleared after a minute from Dart.
+     * keep it out of the clipboard preview and keyboard suggestions.
+     * Cleared after a minute from Dart.
      */
     private fun copySensitive(text: String) {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return

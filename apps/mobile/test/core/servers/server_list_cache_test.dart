@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const Map<String, Object> _list = <String, Object>{
   'items': <Object>[
     <String, Object?>{
-      'code': 'study-lab-1',
+      'code': 'server-1',
       'display_name': 'Example VPS',
       'public_host': 'api.example.test',
       'profiles': <Object>[
@@ -82,7 +82,7 @@ void main() {
     final List<AvailableServer> servers = await repository
         .listAvailableServers();
 
-    expect(servers.single.code, 'study-lab-1');
+    expect(servers.single.code, 'server-1');
     expect(servers.single.profiles.single.code, 'vless-ws-tls');
   });
 
@@ -92,10 +92,7 @@ void main() {
     await repository.listAvailableServers();
 
     server.status = 502;
-    expect(
-      (await repository.listAvailableServers()).single.code,
-      'study-lab-1',
-    );
+    expect((await repository.listAvailableServers()).single.code, 'server-1');
 
     server.status = 403;
     await expectLater(

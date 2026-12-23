@@ -451,7 +451,7 @@ const AvailableServer _mixedServer = AvailableServer(
 );
 
 /// A network the way the app meets one in Iran: one switch per hostile
-/// condition of roadmap section 74. A connection is described by the Xray
+/// failure condition. A connection is described by the Xray
 /// config the app writes for it, so the model judges exactly what the app
 /// would send -- the address it dials, the TLS name it shows, UDP or not.
 class _HostileNetwork {
@@ -5724,6 +5724,8 @@ void _cancelTests() {
     expect(notifier.canCancelConnect, isTrue);
 
     notifier.cancelConnect();
+    // A tunnel start under way is told, not left to finish behind the screen.
+    expect(harness.xrayTunnel.abandonCalls, 1);
 
     // Off straight away, not when the slow answer arrives.
     final DevicesState cancelled = harness.container.read(
@@ -6084,7 +6086,7 @@ void _cancelTests() {
   });
 }
 
-/// Roadmap section 74, one condition per test, each driving the real
+/// Tunnel failures, one condition per test, each driving the real
 /// connect, fallback and protocol-test logic against [_HostileNetwork].
 /// Conditions answered elsewhere: DNS poisoning and transparent DNS
 /// interception (the leak test, test/core/diagnostics/leak_test_test.dart),

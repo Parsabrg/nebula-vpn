@@ -6,7 +6,7 @@ import java.security.SecureRandom
 
 /**
  * The checks on what reaches this app from outside it, kept free of Android
- * so they can be tested on a plain JVM (review Q-07).
+ * so they can be tested on a plain JVM.
  */
 object GuardedInputs {
     /** What the notification's button and the tile ask the activity for. */

@@ -360,7 +360,7 @@ Future<Map<String, Object?>> fetchPairingRecord(
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       final HttpClientResponse response = await request.close();
       // Read up to a bound: the answer is a few kilobytes, and it comes
-      // from a server not yet trusted (audit AUD-026).
+      // from a server not yet trusted.
       final BytesBuilder body = BytesBuilder(copy: false);
       await for (final List<int> chunk in response) {
         body.add(chunk);

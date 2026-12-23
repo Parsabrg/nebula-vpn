@@ -33,10 +33,7 @@ jobs:
           detect --source=/repo --config=/repo/.gitleaks.toml --redact --verbose
 
   containers:
-    # Deliberately not the self-hosted runner. It builds four images
-    # per run, and the Trivy step mounts /var/run/docker.sock, which
-    # on that host is the *production* daemon -- the runner uses a
-    # rootless one precisely so a CI step cannot reach it.
+    # The Trivy step mounts the Docker socket: never on a server in use.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

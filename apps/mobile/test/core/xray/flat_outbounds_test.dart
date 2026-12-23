@@ -179,7 +179,7 @@ void main() {
         domains: <String>['nt.example.test'],
         key: '0123456789abcdef0123456789abcdef',
         encryptionMethod: 5,
-        serverCode: 'study-lab-1',
+        serverCode: 'server-1',
       ),
       port: 5300,
       resolvers: '1.1.1.1',

@@ -689,8 +689,8 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       _recordWriting = writing;
       await writing;
     } catch (error) {
-      // Not fatal, but a stale record is what a later launch adopts
-      // (review Q-04): said in the log, by type only.
+      // Not fatal, but a stale record is what a later launch adopts:
+      // said in the log, by type only.
       _mark('connection record not saved: ${error.runtimeType}');
     }
   }

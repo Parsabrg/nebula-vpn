@@ -22,7 +22,7 @@ class OutboxUnavailable(RuntimeError):
 
 async def forget_email_payload(client: OutboxRedisClient, delivery_id: UUID) -> None:
     """Delete a sent email's one-time link from Redis (and so from its
-    append-only file) rather than leave it until it expires (AUD-022).
+    append-only file) rather than leave it until it expires.
     Best effort: it expires anyway."""
 
     delete = getattr(client, "delete", None)
@@ -43,7 +43,7 @@ async def read_email_payload(client: OutboxRedisClient, delivery_id: UUID) -> di
 
     Raises `OutboxUnavailable` when Redis cannot be asked: "could not read" is
     not "not there", and treating it so dropped activation and reset mail for
-    good on a Redis restart (audit AUD-006).
+    good on a Redis restart.
     """
 
     try:

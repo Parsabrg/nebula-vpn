@@ -213,7 +213,7 @@ export async function UserDetail({
           {devices.length === 0 ? (
             <p role="status">This user has no devices.</p>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap table-wrap--wide">
               <table className="data-table" aria-label="Devices">
                 <thead>
                   <tr>

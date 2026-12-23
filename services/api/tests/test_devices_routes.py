@@ -649,7 +649,7 @@ def test_request_xray_client_through_the_cdn_leaves_a_non_http_transport_alone()
 
 
 def test_the_deployments_resolver_is_handed_to_xray_clients() -> None:
-    # Roadmap 26: the agent redirects this address to the server's own
+    # The agent redirects this address to the server's own
     # resolver, so the app is told to use it.
     with _cdn_client(FakeProvisioningService(), xray_client_dns="198.18.0.53") as client:
         response = client.post(
@@ -692,7 +692,7 @@ def test_no_resolver_configured_hands_out_none() -> None:
     ],
 )
 def test_the_accounts_dns_profile_decides_the_resolver(profile: str, expected: list[str]) -> None:
-    # Roadmap 13: an account (or a device) with the ads or family profile gets
+    # An account (or a device) with the ads or family profile gets
     # a filtering resolver; default gets the deployment's own.
     service = FakeProvisioningService()
     service.dns_profile = profile

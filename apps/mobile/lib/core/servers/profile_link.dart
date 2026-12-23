@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'server_repository.dart';
 
 /// A connection somebody made elsewhere and shared as a link: a Cloudflare
-/// Worker's `vless://`, typically (roadmap 28), or a line of a subscription.
+/// Worker's `vless://`, typically, or a line of a subscription.
 typedef ImportedProfile = ({String name, XrayClientResult client});
 
 final RegExp _uuid = RegExp(
@@ -42,7 +42,7 @@ const Map<String, String> _ssMethods = <String, String>{
 /// asking for `insecure`/`allowInsecure` is refused rather than obeyed.
 ImportedProfile? parseLink(String text) {
   // Control characters, literal or percent-encoded, have no place in a
-  // share link and were a way into the configs built from it (AUD-015).
+  // share link and were a way into the configs built from it.
   // The `fm` value is JSON and is decoded and encoded again before it is
   // used, so its line breaks (v2rayNG keeps a mask as typed) are let through.
   if (RegExp(r'[\x00-\x1f\x7f]|%(0[0-9a-fA-F]|1[0-9a-fA-F]|7[fF])')

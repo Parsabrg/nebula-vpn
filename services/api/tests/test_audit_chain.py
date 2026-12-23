@@ -111,7 +111,7 @@ def pruned_export(entries: list[AuditLogEntry], pruned: int) -> list[str]:
 
 
 def test_an_older_export_still_verifies_after_a_prune() -> None:
-    # AUD-009: pruning made legitimate retention look like tampering.
+    # Pruning made legitimate retention look like tampering.
     events = [entry(minute) for minute in range(10)]
     older = export(events[:6])
 

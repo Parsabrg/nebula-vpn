@@ -1,4 +1,4 @@
-# Nebula's own resolver for tunnelled clients (roadmap 26): AdGuard Home
+# Nebula's own resolver for tunnelled clients: AdGuard Home
 # v0.107.79, the file as that version writes it after setup, then changed
 # where noted. Copied to /etc/nebula/adguard/conf/ on the VPS -- AdGuard Home
 # rewrites its config file, so the container never mounts this one.
@@ -43,8 +43,8 @@ dns:
   refuse_any: true
   # Encrypted, so the hosting network sees neither the names nor the answers
   # (plain DNS to a public resolver showed both). Named by address: finding
-  # an upstream by name first takes a plain lookup, which can be forged
-  # inside Iran (Tehran answered 10.10.34.35 for www.youtube.com).
+  # an upstream by name first takes a plain lookup, which a filtered
+  # network can forge.
   upstream_dns:
     - https://1.1.1.1/dns-query
     - https://9.9.9.9/dns-query

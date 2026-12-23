@@ -229,7 +229,7 @@ def test_submit_request_creates_pending_request_and_notifies_admins() -> None:
 
 
 def test_submit_request_skips_review_emails_sent_within_the_window() -> None:
-    # AUD-017: a recent review email means no new round; the request is kept.
+    # A recent review email means no new round; the request is kept.
     session = ScriptedSession(scalar_values=[uuid4()])
     factory = ScriptedFactory(session)
     instance, _redis, outbox = service(factory)

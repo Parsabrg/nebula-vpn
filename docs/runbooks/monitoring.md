@@ -248,9 +248,6 @@ The account has to be yours -- I cannot create one.
       `systemctl start nebula-healthcheck.service` to ping immediately.
       The check returns to green.
 
-   Done on 2026-09-04 and it behaved exactly so: green, amber, red with the
-   alert, then green again on the first ping back.
-
 **Treat the ping URL as a secret.** It is a capability: anyone holding it can
 keep the switch alive while the host is dead, which is worse than not having
 one. It is never logged, and failures deliberately do not print it.
@@ -263,7 +260,7 @@ alive. There is no reason to hand a third party anything else.
 The VPS makes an outbound HTTPS request to the monitoring provider every 20
 minutes, which tells that provider this IP exists and is running something
 being monitored. For a censorship-circumvention host that is worth naming,
-though it is a small addition to what Hetzner, Cloudflare, Let's Encrypt and
+though it is a small addition to what the hosting provider, Cloudflare, Let's Encrypt and
 Resend already know. Self-hosting the receiving end on a second machine avoids
 it, and is the better answer if one is ever available.
 
@@ -307,7 +304,7 @@ you when one has certainly stopped.
 The first version of this check reported every transport blocked, from
 everywhere, permanently. An HTTPS request to a VLESS inbound is correctly
 refused by the server, and that refusal was being read as censorship. A
-control run from Germany returned the identical result, which is what caught
+control run from an unfiltered network returned the identical result, which is what caught
 it before it shipped.
 
 So the verdict requires both halves: unreachable from Iran **and** reachable
@@ -316,10 +313,8 @@ check already reports and this must not duplicate as a censorship alarm.
 Unusable measurement service is a third state again -- it fails the unit and
 never sends a blocking alert, because not knowing is not the same as blocked.
 
-Measured on 2026-09-04: 5/5 Iranian probes reached the server on 8445, 8447,
-8448 and 8449. The control scored 2-3 of 4, which is traceroute noise from
-control probes -- and the reason a blocking verdict needs only one control
-probe to succeed rather than all of them.
+Traceroute from control probes is noisy, so a blocking verdict needs only one
+control probe to succeed rather than all of them.
 
 Run it by hand:
 

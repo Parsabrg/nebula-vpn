@@ -71,8 +71,8 @@ services:
   redis:
     image: redis:8.12.2-alpine3.23
     # The password reaches redis-server through a config file, not its
-    # command line, which any process on the host can read with ps (audit
-    # AUD-020); redis-cli takes it from REDISCLI_AUTH.
+    # command line, which any process on the host can read with ps;
+    # redis-cli takes it from REDISCLI_AUTH.
     environment:
       REDISCLI_AUTH: ${NEBULA_REDIS_PASSWORD:?NEBULA_REDIS_PASSWORD must be set}
     command:
@@ -256,7 +256,7 @@ services:
       # subnet is pinned below.
       # And the admin panel (fixed below), which passes on the address nginx
       # gave it: without it every administrator shared one rate bucket and
-      # five requests from anyone locked them all out (audit AUD-002).
+      # five requests from anyone locked them all out.
       FORWARDED_ALLOW_IPS: 172.30.100.1,172.30.100.10
     volumes:
       - /etc/nebula/secrets:/etc/nebula/secrets:ro
@@ -347,8 +347,8 @@ services:
       NEBULA_RESEND_API_KEY_FILE: /etc/nebula/secrets/resend_api_key
       # Opens the password or key saved in the admin panel (Settings > Email).
       NEBULA_SETTINGS_ENCRYPTION_KEY_FILE: /etc/nebula/secrets/settings_encryption_key
-    # Only the files it reads, not the JWT key, peppers and the rest
-    # (AUD-020). install.sh creates each, empty if unused, so no mount
+    # Only the files it reads, not the JWT key, peppers and the rest.
+    # install.sh creates each, empty if unused, so no mount
     # source is ever missing.
     volumes:
       - /etc/nebula/secrets/smtp_password:/etc/nebula/secrets/smtp_password:ro
@@ -507,7 +507,7 @@ services:
     restart: "no"
 
   dns:
-    # Nebula's own resolver for tunnelled Xray clients (roadmap 26): AdGuard
+    # Nebula's own resolver for tunnelled Xray clients: AdGuard
     # Home, no filtering, nothing logged, upstream over DNS-over-HTTPS. Xray
     # on the host redirects the clients' DNS address to 127.0.0.1:5354; see
     # infrastructure/adguard/README.md. Pinned by digest (v0.107.79).

@@ -192,7 +192,7 @@ class AdminAuthService:
             account_key = str(admin.id) if admin is not None else normalized
             # The account's bucket is per network too: keyed on the account
             # alone, five requests from anywhere naming an admin kept that
-            # admin from signing in (audit AUD-005). The second factor is
+            # admin from signing in. The second factor is
             # what stands between a guessed password and a session.
             allowed = await self._redis.rate_limit(
                 (
@@ -235,7 +235,7 @@ class AdminAuthService:
             if not eligible:
                 # A wrong password no longer counts toward the lockout: anyone
                 # could then lock an admin out by name. Only second-factor
-                # failures, after the password was proven, do (AUD-005).
+                # failures, after the password was proven, do.
                 add_audit_event(
                     session,
                     actor_kind="anonymous",

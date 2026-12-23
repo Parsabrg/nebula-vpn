@@ -3,7 +3,7 @@
 - Status: accepted in part (2026-10-30). Built: Xray as the engine for the TCP
   transports, Hysteria2 on its own reference binary (D4, D5), hev-socks5-tunnel
   as the TUN bridge, and "connected" checked by real traffic (D6). The DNS
-  tunnel engine was built and then removed (archive #301, 2026-10-08); bringing
+  tunnel engine was built and then removed (2026-10-08); bringing
   it back as a last-resort route is a separate plan.
 - Date: 2026-09-03
 
@@ -182,8 +182,7 @@ Hysteria2 is **not** an Xray transport here. Xray-core accepts
 deliberately wrong Salamander password authenticates successfully -- so an
 inbound configured for obfuscation has none, and a client applying real
 Salamander cannot talk to it at all. Its Hysteria bandwidth fields are ignored
-the same way, which the core reports at every startup. ADR 0003 has the
-measurements.
+the same way, which the core reports at every startup.
 
 Hysteria2 therefore runs on the standalone reference binary, server-side under
 `nebula-hysteria.service`, and needs a real Hysteria2 implementation on the
@@ -265,7 +264,7 @@ which is the leak the kill switch exists to prevent.
 ### D9. Observability is a requirement, not a debugging aid
 
 Every engine emits logs at a configurable level, and the level is reachable
-from the UI without a rebuild. ADR 0003 took four investigations largely
+from the UI without a rebuild. Hysteria2 took four investigations largely
 because the core had never been asked to speak. Per-engine byte counters are
 exposed so the UI can show movement rather than a state word.
 
@@ -283,7 +282,7 @@ version and checksum; nothing is ported. **Nothing** is taken from
 WhiteDNS-Android (code, resolver lists or assets): its licence is proprietary
 ("source-available, not open-source").
 
-**Server (the German VPS).**
+**Server.**
 - A new CottenDNS backend just for Nebula, behind an existing
   CottenRouter on port 53, on a name under a separate domain. The operator adds the
   router rule and the DNS records (an NS record and its glue A record, DNS only,
@@ -315,7 +314,7 @@ repository (MIT, and its bundled QUIC-GO, QPACK and SOAR licences);
 `docs/privacy.md` says DNS queries go through resolvers in Iran, with their
 contents encrypted and their volume and timing visible.
 
-**Before release.** Tested on MCI, Irancell and home internet with public
+**Before release.** Tested on mobile and home networks with public
 resolvers blocked, and compared with the WhiteDNS app on the same server.
 
 ## What this replaces
@@ -378,7 +377,7 @@ Native cores are per-ABI; APK size and whether to split per ABI must be
 revisited once a second core lands.
 
 Every transport is re-verified on a real device after any change to the packet
-path or socket exemption. ADR 0003's lesson is binding: provisioning success
+path or socket exemption. The lesson from Hysteria2 is binding: provisioning success
 and a connected state prove nothing; only counters on the server do.
 
 ## Sequencing
