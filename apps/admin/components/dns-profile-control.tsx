@@ -9,7 +9,7 @@ import { MutationButton } from "./mutation-button";
 const PROFILES: DnsProfile[] = ["default", "ads", "family"];
 
 /**
- * Which resolver a tunnel is given (roadmap 13), for an account or, with
+ * Which resolver a tunnel is given, for an account or, with
  * `deviceId`, one of its devices -- where "Follow the account" clears it.
  * Applies from each device's next connection.
  */

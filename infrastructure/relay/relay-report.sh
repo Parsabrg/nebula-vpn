@@ -18,9 +18,8 @@ post() {
   printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")" \
     | curl -fsS -m 8 -o "$ANSWER" -X POST -H @- "$@" "$URL"
 }
-# The system resolver (Google's, from Iran) fails some evenings for a while:
-# from 2026-11-21 14:00 UTC about half of these reports, and the relay showed
-# "under maintenance" in the app though it worked. Then the name is looked
+# The system resolver can fail for a while, and
+# the relay then shows "under maintenance" though it works. Then the name is looked
 # up elsewhere -- the node's own resolver, then two public ones -- and
 # pinned for this one request.
 if ! post; then

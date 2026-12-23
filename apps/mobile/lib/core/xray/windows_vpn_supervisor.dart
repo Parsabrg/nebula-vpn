@@ -34,8 +34,6 @@ $child = $null
 $adapter = $null
 $ownedRoute = $null
 $bypassRoutes = @()
-$tunRoute0 = $null
-$tunRoute128 = $null
 $nrptName = $null
 $dnsConfigured = $false
 $ownerStart = $null
@@ -266,8 +264,16 @@ try {
 
   if ($isXrayFlag) {
     $stage = 'routing traffic through the VPN adapter'
-    $tunRoute0 = New-NetRoute -DestinationPrefix '0.0.0.0/1' -InterfaceIndex $adapter.ifIndex -NextHop '0.0.0.0' -RouteMetric 5 -PolicyStore ActiveStore -ErrorAction SilentlyContinue
-    $tunRoute128 = New-NetRoute -DestinationPrefix '128.0.0.0/1' -InterfaceIndex $adapter.ifIndex -NextHop '0.0.0.0' -RouteMetric 5 -PolicyStore ActiveStore -ErrorAction SilentlyContinue
+    # An adapter whose driver was installed a moment ago refuses routes for a
+    # second or two, and the first connection went without these.
+    foreach ($half in @('0.0.0.0/1', '128.0.0.0/1')) {
+      for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        if (-not (Test-SessionAlive)) { throw 'session stopped' }
+        if ($null -ne (New-NetRoute -DestinationPrefix $half -InterfaceIndex $adapter.ifIndex -NextHop '0.0.0.0' `
+          -RouteMetric 5 -PolicyStore ActiveStore -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 250
+      }
+    }
   }
 
   $stage = 'configuring DNS through the VPN'

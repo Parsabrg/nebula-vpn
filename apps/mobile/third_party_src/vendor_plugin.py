@@ -413,7 +413,7 @@ def main() -> None:
     if result.returncode != 0 or "Skipped patch" in result.stderr:
         raise SystemExit(f"patch failed:\n{result.stderr}")
     # Which patch this copy was made from: the Android build compares it
-    # with the patch in the tree and refuses a stale copy (review Q-06; a
+    # with the patch in the tree and refuses a stale copy (a
     # copy from before the Aether hunks built fine and lacked them).
     (TARGET / ".patch-sha256").write_text(patch_digest() + "\n", encoding="ascii")
 

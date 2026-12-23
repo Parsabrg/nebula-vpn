@@ -21,7 +21,7 @@ import '../devices/devices_state.dart';
 const int _scanSize = 100;
 
 /// Finds a Cloudflare address that works from this network for the CDN
-/// route, and uses it from the next connection (roadmap 11).
+/// route, and uses it from the next connection.
 ///
 /// Scans only while disconnected: through the tunnel it would measure the
 /// VPN server's network, not the person's. The route's name is learned

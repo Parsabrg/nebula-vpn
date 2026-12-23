@@ -1,4 +1,4 @@
-# Nebula's own resolver (roadmap 26)
+# Nebula's own resolver
 
 AdGuard Home answers the DNS of tunnelled Xray clients, so their lookups no
 longer go to a public resolver chosen by the app. It filters nothing (the
@@ -9,7 +9,7 @@ answers.
 
 ## Every server has one
 
-`install.sh` sets it up on every server, since 2026-11-04:
+`install.sh` sets it up on every server:
 
 - **Control plane:** AdGuard Home in the compose stack (`dns`), from
   `AdGuardHome.yaml` when the server has no config of its own yet.
@@ -26,9 +26,8 @@ answers.
 
 Upstreams are DNS over HTTPS **named by address** (`https://1.1.1.1/dns-query`
 and others): finding an upstream by name takes a plain lookup first, and
-inside Iran plain DNS is forged (from Tehran, `www.youtube.com` came back as
-10.10.34.35). From Tehran only 1.1.1.1 answered over HTTPS on 2026-11-04;
-`dnsproxy` asks all of them at once and takes the first answer.
+a filtered network can forge plain DNS. `dnsproxy`
+asks all of them at once and takes the first answer.
 
 The API hands out the address only for servers whose agent last reported its
 resolver answering (the usage source `dns`); elsewhere `client_dns` is empty
@@ -52,8 +51,7 @@ resolver blackholed every lookup through it.
 Hysteria2 runs outside Xray. Its clients get the same `client_dns`; the
 agent's Hysteria2 rules let `198.18.0.53` port 53 through, and `install.sh`
 adds a kernel rule (marked `nebula-local-dns` in `before.rules`) that sends
-this host's own connections to `198.18.0.53:53` to `127.0.0.1:5354`. Before
-(2026-11-04) their lookups left the server in plain text, forged in Iran.
+this host's own connections to `198.18.0.53:53` to `127.0.0.1:5354`.
 
 ## Deploying
 

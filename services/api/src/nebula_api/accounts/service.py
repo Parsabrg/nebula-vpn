@@ -182,7 +182,7 @@ class AccountRequestService:
             )
             # One round of review emails per window, however many requests
             # arrive: unlimited networks times requests times admins could
-            # flood the admins' inboxes and the provider's quota (AUD-017).
+            # flood the admins' inboxes and the provider's quota.
             # The panel lists every pending request either way.
             recently_told = await session.scalar(
                 select(EmailDelivery.id)

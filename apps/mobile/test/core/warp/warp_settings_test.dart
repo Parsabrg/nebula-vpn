@@ -96,6 +96,14 @@ void main() {
     });
   });
 
+  test('every fingerprint keeps the server name in the first packet', () {
+    for (final WarpFingerprint fingerprint in WarpFingerprint.values) {
+      final List<String> args = fingerprint.arguments;
+      expect(args, contains('--disable-extension-permutation'));
+      expect(args, isNot(contains('--tls-server-padding')));
+    }
+  });
+
   group('WARP settings', () {
     test('round-trip, and fall back field by field on bad values', () {
       const WarpSettings custom = WarpSettings(

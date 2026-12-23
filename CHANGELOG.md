@@ -10,6 +10,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Servers
 - A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
   until somebody corrected them under Server health, DNS records.
+- Changing a protocol in the admin panel no longer needs the image registry. The change rebuilt the
+  server's images, so it failed while the registry was out of reach, and always on a server installed
+  from the offline bundle. It is quicker too.
 - A joined server that hangs or goes offline no longer holds up the regular check of the others.
   The check waited for it once per key, ran out of time, and the steps after it (removing leftover
   keys, sending DNS tunnels and relays again) did not run for any server. Cutting off a spent data
@@ -37,6 +40,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   and the speed shown for a server could be a wrong "no answer".
 - Changing a password while another device of the account renews its sign-in no longer fails one of
   the two. The same goes for an admin's change to an account, a device or a session.
+- The VPN is back sooner after a restart on servers whose image runs a network service it does not
+  use. Each start waited two minutes for it. The installer now turns that wait off.
 - After too many wrong codes, an admin sign-in that had already passed the password step is refused
   too, not only new ones.
 - WireGuard traffic is counted once. A device connected to more than one server had the whole of its
@@ -127,6 +132,16 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- WARP no longer fails to connect now and then with the Chrome fingerprint, the default. The start of
+  its connection takes two packets, and about half the time the server name was in the second. Some
+  networks drop those, and each one cost a 30-second wait.
+- Windows: Cancel stops a connection that is still starting. Before, the window said Off while the
+  tunnel came up behind it, on a slow PC a minute later.
+- Windows: the first connection after an install sets every route it should. The new network adapter
+  refuses them for a moment, and two were left out.
+- Windows: a slow PC gets the time it needs to start and stop the VPN.
+- StormDNS connects 10 seconds sooner. The engine asked a question in a terminal nobody sees and
+  waited that long for an answer.
 - Android: an engine that stops while it starts (WARP finding no way through, a DNS tunnel that
   exits) ends that try at once, and Automatic goes on to the next way. The app used to wait up to
   160 seconds for it.
@@ -135,7 +150,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - DNS tunnel resolvers are tested through the server you chose. The test always used the first
   server with a DNS tunnel, so while that one was down no resolver seemed to work for any server.
   Stopping the test no longer says that no resolver works.
-- The settings search finds SNI spoofing and Check for updates. Windows, Linux and macOS no longer
+- The settings search finds SNI spoofing and Check for updates. Windows and Linux no longer
   offer "Speed in notification", which did nothing there.
 - Reset in Tunnel options resets the tuning only. It also erased the websites that skip the VPN,
   turned off Block ads and Iranian sites skip the VPN, and forgot the chosen clean IP.
@@ -249,7 +264,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - With Iranian sites skipping the VPN, sites whose names exist only in Iran's DNS (such as
   www.varzesh3.com) now open: a name the usual resolver says does not exist is asked of an
   Iranian resolver over the device's own connection, which answers only with Iranian addresses
-  and only for IPv4. Android, Windows, Linux and macOS, every protocol.
+  and only for IPv4. Android, Windows and Linux, every protocol.
 - Android: updating the app and opening it could leave two copies running, each with its own
   connection. The app now runs as a single window.
 - Windows and Linux: new versions are offered again. The app read its own version through a call
@@ -376,7 +391,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The subscription link dialog shows the link already made instead of making a new one, which
   stopped the old link in every app that used it. New link makes another, after a warning.
 - Devices: each device row names the servers it is set up on as places (Germany, not
-  study-lab-1), leaves relays out, and no longer says "peer". Linux registers as Linux.
+  the server's code), leaves relays out, and no longer says "peer". Linux registers as Linux.
 - Server flags come from the country the server list sends, and for a relay the country it is
   entered in; the name is read only when there is none.
 - WireGuard connections use a preshared key, so traffic recorded today stays
@@ -749,7 +764,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - A device's server list names the relays of the servers it holds a credential on, so the
   app no longer ends a relay tunnel with "Your access to this server has ended".
 - Relays: a joined server can forward chosen ports to another server, and the app
-  lists it as a server of its own ("Germany via Tehran") with the device's existing
+  lists it as a server of its own ("Main server via relay") with the device's existing
   credential on the exit. Forwarded by the kernel, never logged; listed as under
   maintenance while the relay cannot reach the exit. Off until the operator sets it up
   (`docs/runbooks/relay.md`).

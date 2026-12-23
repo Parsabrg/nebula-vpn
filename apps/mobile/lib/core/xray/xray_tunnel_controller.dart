@@ -6,7 +6,6 @@ import 'package:flutter_v2ray_client/flutter_v2ray.dart';
 
 import '../tunnel/tunnel_traffic.dart';
 import 'linux_xray_tunnel.dart';
-import 'macos_xray_tunnel.dart';
 import 'windows_xray_tunnel.dart';
 
 /// Establishes/tears down the real local Xray tunnel -- kept separate from
@@ -38,6 +37,11 @@ abstract interface class XrayTunnelController {
     bool proxyOnly = false,
     bool killSwitch = false,
   });
+
+  /// Tells a [connect] still under way that nobody wants it any more. It
+  /// fails at its next step instead of bringing the tunnel up behind a screen
+  /// that says Off. Nothing where a start takes a second or two.
+  void abandonStart();
 
   Future<void> disconnect();
 
@@ -248,6 +252,9 @@ class AndroidXrayTunnelController implements XrayTunnelController {
   }
 
   @override
+  void abandonStart() {}
+
+  @override
   Future<void> disconnect() => _v2ray.stopV2Ray();
 
   @override
@@ -323,6 +330,9 @@ class UnsupportedXrayTunnelController implements XrayTunnelController {
   }
 
   @override
+  void abandonStart() {}
+
+  @override
   Future<void> disconnect() async {}
 
   @override
@@ -360,9 +370,6 @@ final xrayTunnelControllerProvider = Provider<XrayTunnelController>((Ref ref) {
   }
   if (Platform.isLinux) {
     return LinuxXrayTunnelController();
-  }
-  if (Platform.isMacOS) {
-    return MacosXrayTunnelController();
   }
   return const UnsupportedXrayTunnelController();
 });

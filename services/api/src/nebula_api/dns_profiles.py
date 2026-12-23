@@ -1,4 +1,4 @@
-"""DNS profiles (roadmap 13; 108 D27-D29): the resolver a tunnel is given.
+"""DNS profiles: the resolver a tunnel is given.
 
 An account has one; a device may override it. Handed to Xray clients as
 `client_dns`, which the app puts in the tunnel's DNS settings. An ad-blocking

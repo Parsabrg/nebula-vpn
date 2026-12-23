@@ -12,7 +12,6 @@ analyzer:
     - android/**
     - windows/**
     - linux/**
-    - macos/**
   language:
     strict-casts: true
     strict-inference: true

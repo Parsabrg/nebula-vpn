@@ -465,7 +465,7 @@ Map<String, dynamic> _withCdnRoute(
 /// How a tunnel through Cloudflare is dialled. The firewalls in front of
 /// Iran's two mobile operators each let a different shape through, and which
 /// one a network uses changes (a Hamrah-e-Avval SIM can sit behind the
-/// Irancell firewall), so the app tries them in turn and remembers the one
+/// mobile firewall), so the app tries them in turn and remembers the one
 /// that carried traffic.
 enum CdnDial {
   /// As the server hands it out: Encrypted Client Hello. Iran stopped
@@ -477,7 +477,7 @@ enum CdnDial {
   /// in 4, and whole downloads) when nothing else through Cloudflare does.
   plain,
 
-  /// The "F&F" shape reported to pass the Irancell firewall: a clean
+  /// The "F&F" shape reported to pass a mobile firewall: a clean
   /// Cloudflare address, the TLS hello split with a zero-length first piece
   /// (PattNG's "tlshello-0-len" finalMask), the `unsafe` fingerprint with
   /// Python's cipher order ("semi-python"), and the transport's own ALPN.
@@ -662,7 +662,7 @@ String _renderHysteriaClientConfigJson(
 
 /// [value] as a quoted YAML scalar. These fields can come from a pasted link
 /// or a subscription: a newline in one added keys of its author's choosing,
-/// such as `insecure: true` or another listener (audit AUD-015).
+/// such as `insecure: true` or another listener.
 String _yamlString(String value) {
   if (value.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
     throw const FormatException('control character in a tunnel setting');

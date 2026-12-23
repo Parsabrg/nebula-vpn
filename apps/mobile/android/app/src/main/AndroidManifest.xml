@@ -91,7 +91,7 @@
             <!-- No android.net.VpnService intent-filter: GoBackend starts this
                  service by name, and with the filter Android's always-on VPN
                  had two of this app's services to choose from, and only the
-                 Xray one restores a saved tunnel (review S-04). -->
+                 Xray one restores a saved tunnel. -->
         </service>
         <!-- Not exported: both are system broadcasts, which reach it anyway. -->
         <receiver

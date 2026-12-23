@@ -85,7 +85,7 @@ wg_settings() {
 }
 wg_settings
 # Working files and logs: a fresh private directory, not fixed names in
-# /tmp that another local user could plant a symlink at (AUD-023). Left
+# /tmp that another local user could plant a symlink at. Left
 # behind on failure for its logs; removed at the end.
 WORK=$(mktemp -d /tmp/nebula-install.XXXXXX)
 # set -e ends the run at any command that fails, and most of them print
@@ -269,6 +269,21 @@ EOF
 }
 
 compose() { docker compose -p "$PROJECT" --env-file "$ETC/compose.env" -f "$COMPOSE_FILE" "$@"; }
+
+# Some images set the network up with ifupdown or NetworkManager and leave
+# systemd-networkd on with nothing to manage. Its wait-online then never
+# succeeds, and every start of the server holds the VPN back for two minutes.
+# Left alone unless the service that does run the network is there to wait for.
+network_wait() {
+  local unit=systemd-networkd-wait-online.service links
+  systemctl is-enabled -q "$unit" 2>/dev/null || return 0
+  systemctl is-active -q networking || systemctl is-active -q NetworkManager || return 0
+  links=$(networkctl list --no-legend --no-pager 2>/dev/null) || return 0
+  [ -n "$links" ] && ! awk '$NF != "unmanaged" {found=1} END {exit !found}' <<<"$links" || return 0
+  systemctl disable -q --now "$unit" 2>/dev/null || return 0
+  systemctl reset-failed "$unit" 2>/dev/null || true
+  ok "the server no longer waits two minutes at start for a network service it does not use"
+}
 
 # Adds WireGuard's NAT and client restrictions to a ufw before.rules file,
 # once (marked), leaving everything else in it as it was. $1 is the outgoing
@@ -823,7 +838,7 @@ if [ -z "$JOIN_URL" ]; then
   if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
     # The distribution's own signed packages: its mirrors answer where
     # Docker's download site may not, and get.docker.com was the one
-    # download run unverified (audit AUD-023).
+    # download run unverified.
     apt-get -qq install -y docker.io docker-compose-v2 >$WORK/get-docker.log 2>&1 \
       || die "Docker install failed (see $WORK/get-docker.log); install Docker Engine with the compose plugin, then rerun"
   fi
@@ -971,7 +986,25 @@ build() {
     ${NEBULA_INSTALL_PROXY:+--build-arg HTTP_PROXY=$NEBULA_INSTALL_PROXY --build-arg HTTPS_PROXY=$NEBULA_INSTALL_PROXY} \
     "$@" "$context" >$WORK/nebula-build.log 2>&1 || { tail -n 30 $WORK/nebula-build.log; die "building $tag failed"; }
 }
-if [ -n "$BUNDLE" ]; then
+# What the images were made from, and which images those are. Settings are not
+# in them, so --configure (a protocol changed in the admin panel) keeps images
+# whose code is unchanged: building asks the image registry even when nothing
+# changed, which fails while it is out of reach, and always on a server
+# installed from the offline bundle.
+IMAGES_STAMP=/var/lib/nebula/images.stamp
+images_stamp() {
+  { for dir in services/api services/worker apps/admin; do
+      tar -C "$REPO/$dir" --exclude=node_modules --exclude=.next --exclude=.venv --exclude=__pycache__ \
+        --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - .
+    done
+    echo "https://$PANEL$WEB"
+    docker image inspect -f '{{.Id}}' $PROJECT-api $PROJECT-worker $PROJECT-admin || true
+  } 2>/dev/null | sha256sum | cut -d' ' -f1
+}
+IMAGES_DONE=${BUNDLE:+loaded}; IMAGES_DONE=${IMAGES_DONE:-built}
+if [ -n "$CONFIGURE" ] && [ -z "$BUNDLE" ] && [ -f $IMAGES_STAMP ] && [ "$(cat $IMAGES_STAMP)" = "$(images_stamp)" ]; then
+  IMAGES_DONE="kept, their code has not changed"
+elif [ -n "$BUNDLE" ]; then
   # Built by the release, with every third-party image the stack runs.
   docker load -q -i $PAYLOAD/images.tar >/dev/null || die "loading the bundle's images failed"
 else
@@ -981,7 +1014,8 @@ else
     --build-arg NEBULA_ADMIN_ORIGIN="https://$PANEL$WEB"
 fi
 for alias in migrate usage prune; do docker tag $PROJECT-api $PROJECT-$alias; done
-ok "images ${BUNDLE:+loaded}${BUNDLE:-built}"
+mkdir -p /var/lib/nebula; images_stamp > $IMAGES_STAMP
+ok "images $IMAGES_DONE"
 
 keygen() { docker run --rm --user 0 --entrypoint nebula-api -v $SECRETS:/out $PROJECT-api "$@" >/dev/null; }
 [ -f $SECRETS/jwt_private_key ] || keygen generate-jwt-signing-key --private-key-out /out/jwt_private_key --public-key-out /out/jwt_public_key
@@ -1191,6 +1225,7 @@ ok "certificate for ${NAMES[*]}"
 # --- VPN engines and agent ----------------------------------------------------
 
 step "VPN engines"
+network_wait
 system_user nebula-agent
 system_user nebula-xray
 usermod -aG nebula-secrets nebula-agent; usermod -aG nebula-agent nebula-xray
@@ -1261,9 +1296,8 @@ fi
 systemctl enable --now "wg-quick@$WGIF" >/dev/null 2>&1
 # A joined server's resolver for the tunnels, on 127.0.0.1:5354 like the
 # control plane's. Resolvers named by address, asked in parallel: DNS over
-# HTTPS, and plain DNS over TCP for a server inside Iran, where DNS over HTTPS
-# (and TLS, QUIC) to them is reset and plain UDP answers are forged
-# (10.10.34.x); over TCP they were real (Tehran, 2026-11-30). No query log.
+# HTTPS, and plain DNS over TCP for networks that reset DNS over HTTPS
+# (and TLS, QUIC) and forge plain UDP answers. No query log.
 # NEBULA_DNS_UPSTREAMS (dnsproxy -u options) replaces the list.
 DNS_UPSTREAMS_OLD='-u https://1.1.1.1/dns-query -u https://8.8.8.8/dns-query -u https://9.9.9.9/dns-query'
 DNS_UPSTREAMS=${NEBULA_DNS_UPSTREAMS:-"$DNS_UPSTREAMS_OLD -u tcp://1.1.1.1:53 -u tcp://8.8.8.8:53"}

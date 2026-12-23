@@ -73,7 +73,7 @@ export function AddRelayForm({
           id="relay-name"
           value={name}
           maxLength={96}
-          placeholder="e.g. Germany via Tehran"
+          placeholder="e.g. Main server via relay"
           onChange={(event) => setName(event.target.value)}
         />
       </div>

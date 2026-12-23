@@ -31,8 +31,8 @@ Bug reports and pull requests are welcome. For a security problem, see
 
 ## Notes
 
-- "archive #N" in the docs is a pull request in the private history this
-  repository was published from; plain "#N" is one here.
+- Text in the repository is for people who use or change Nebula. Plans, to-do
+  lists, audit notes and details of one deployment stay out of it.
 - Never commit secrets, server addresses, or anything that identifies users.
   CI runs gitleaks on every pull request.
 - Contributions are under the GPL-3.0 licence of this repository.
