@@ -118,6 +118,14 @@ DnsTunnelDetails? dnsTunnelFor(
   return null;
 }
 
+/// The tunnel that resolvers are tested with: that of the chosen server, or
+/// the first there is. With always the first, one server being down made
+/// every resolver look dead for the others too.
+DnsTunnelDetails? resolverTester(
+  List<DnsTunnelDetails> tunnels,
+  String? chosenServer,
+) => dnsTunnelFor(tunnels, chosenServer) ?? dnsTunnelFor(tunnels);
+
 /// The keys are secrets, so they live in the Keystore/DPAPI-backed store.
 /// One tunnel per server at most.
 abstract interface class DnsTunnelStore {

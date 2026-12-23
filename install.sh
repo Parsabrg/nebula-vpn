@@ -270,6 +270,21 @@ EOF
 
 compose() { docker compose -p "$PROJECT" --env-file "$ETC/compose.env" -f "$COMPOSE_FILE" "$@"; }
 
+# Some images set the network up with ifupdown or NetworkManager and leave
+# systemd-networkd on with nothing to manage. Its wait-online then never
+# succeeds, and every start of the server holds the VPN back for two minutes.
+# Left alone unless the service that does run the network is there to wait for.
+network_wait() {
+  local unit=systemd-networkd-wait-online.service links
+  systemctl is-enabled -q "$unit" 2>/dev/null || return 0
+  systemctl is-active -q networking || systemctl is-active -q NetworkManager || return 0
+  links=$(networkctl list --no-legend --no-pager 2>/dev/null) || return 0
+  [ -n "$links" ] && ! awk '$NF != "unmanaged" {found=1} END {exit !found}' <<<"$links" || return 0
+  systemctl disable -q --now "$unit" 2>/dev/null || return 0
+  systemctl reset-failed "$unit" 2>/dev/null || true
+  ok "the server no longer waits two minutes at start for a network service it does not use"
+}
+
 # Adds WireGuard's NAT and client restrictions to a ufw before.rules file,
 # once (marked), leaving everything else in it as it was. $1 is the outgoing
 # interface, $2 the file.
@@ -1191,6 +1206,7 @@ ok "certificate for ${NAMES[*]}"
 # --- VPN engines and agent ----------------------------------------------------
 
 step "VPN engines"
+network_wait
 system_user nebula-agent
 system_user nebula-xray
 usermod -aG nebula-secrets nebula-agent; usermod -aG nebula-agent nebula-xray

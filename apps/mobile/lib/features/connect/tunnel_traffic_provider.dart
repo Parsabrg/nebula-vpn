@@ -124,9 +124,15 @@ Stream<TunnelTraffic?> _sessionScoped(
       start = reading;
       onBaseline?.call(reading);
     }
+    // Reset underneath us: from here the counter is this session's alone.
+    // Kept as zero, or the figure dropped once it passed the old baseline.
+    start = TunnelTraffic(
+      rxBytes: reading.rxBytes < start.rxBytes ? 0 : start.rxBytes,
+      txBytes: reading.txBytes < start.txBytes ? 0 : start.txBytes,
+    );
     yield TunnelTraffic(
-      rxBytes: _sinceBaseline(reading.rxBytes, start.rxBytes),
-      txBytes: _sinceBaseline(reading.txBytes, start.txBytes),
+      rxBytes: reading.rxBytes - start.rxBytes,
+      txBytes: reading.txBytes - start.txBytes,
       // This clock rather than the backend's own, for the same reason the
       // bytes are baselined. Null when this process did not see the tunnel
       // come up, which is a real answer rather than a missing one.
@@ -134,15 +140,6 @@ Stream<TunnelTraffic?> _sessionScoped(
     );
   }
 }
-
-/// How much of a reading belongs to this session.
-///
-/// A reading below the baseline means the counter reset underneath us -- the
-/// engine restarted mid-session -- so the whole reading is new. Subtracting
-/// would give a negative figure, which reads as a bug in the arithmetic
-/// rather than in the counter it came from.
-int _sinceBaseline(int reading, int baseline) =>
-    reading >= baseline ? reading - baseline : reading;
 
 Stream<TunnelTraffic> _poll(Future<TunnelTraffic?> Function() read) async* {
   // A first reading immediately, then on the interval. Waiting a whole tick

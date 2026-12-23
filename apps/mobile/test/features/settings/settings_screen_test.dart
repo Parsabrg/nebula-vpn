@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,41 @@ void main() {
     expect(find.text('Liquid glass'), findsOneWidget);
     expect(find.text('System · violet'), findsOneWidget);
   });
+
+  for (final (TargetPlatform platform, bool notification)
+      in <(TargetPlatform, bool)>[
+        (TargetPlatform.android, true),
+        (TargetPlatform.windows, false),
+      ]) {
+    testWidgets('the search on ${platform.name} finds what is there', (
+      WidgetTester tester,
+    ) async {
+      final ProviderContainer container = await _containerWithPreferences();
+      addTearDown(container.dispose);
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: localisedApp(const SettingsScreen()),
+          ),
+        );
+        for (final (String query, String title, bool there)
+            in <(String, String, bool)>[
+              ('sni', 'SNI spoofing', true),
+              ('check for', 'Check for updates', true),
+              // Only Android has a notification that shows the speed.
+              ('in notification', 'Speed in notification', notification),
+            ]) {
+          await tester.enterText(find.byType(TextField), query);
+          await tester.pumpAndSettle();
+          expect(find.text(title), there ? findsOneWidget : findsNothing);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 
   testWidgets('a look, an accent and Reduce transparency persist at once', (
     WidgetTester tester,

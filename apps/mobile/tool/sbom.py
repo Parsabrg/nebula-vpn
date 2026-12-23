@@ -106,7 +106,7 @@ def android_engines() -> list[dict[str, Any]]:
             "library",
             "AndroidLibXrayLite",
             aar_version,
-            f"pkg:github/2dust/AndroidLibXrayLite@{aar_version}",
+            f"pkg:github/{_github_owner(aar_url)}/AndroidLibXrayLite@{aar_version}",
             "app-android",
             aar_hash,
             aar_url,
@@ -126,7 +126,32 @@ def android_engines() -> list[dict[str, Any]]:
                 f"{plugin.HYSTERIA_REPO}/tree/{plugin.HYSTERIA_COMMIT}",
             )
         )
-    # The DNS tunnel's other engines, downloaded per ABI and pinned by digest.
+    # The packet bridge, built from source like Hysteria2.
+    components.append(
+        _component(
+            "library",
+            "hev-socks5-tunnel",
+            plugin.HEV_TAG,
+            f"pkg:github/heiher/hev-socks5-tunnel@{plugin.HEV_COMMIT}",
+            "app-android",
+            None,
+            f"{plugin.HEV_REPO}/tree/{plugin.HEV_COMMIT}",
+        )
+    )
+    # The DNS tunnel's engines, downloaded and pinned by digest.
+    cotten_url, cotten_hash = plugin.COTTENDNS_ZIP
+    cotten_version = cotten_url.split("/download/")[1].split("/")[0]
+    components.append(
+        _component(
+            "application",
+            "cottendns client (all ABIs, archive)",
+            cotten_version,
+            f"pkg:github/{_github_owner(cotten_url)}/CottenDNS@{cotten_version}",
+            "app-android",
+            cotten_hash,
+            cotten_url,
+        )
+    )
     for abi, (name, digest) in plugin.STORMDNS_ARCHIVES.items():
         components.append(
             _component(
@@ -152,6 +177,20 @@ def android_engines() -> list[dict[str, Any]]:
                 f"{plugin.SOAR_RELEASE}{name}",
             )
         )
+    # Cloudflare WARP, with the Psiphon its archive carries.
+    aether_version = plugin.AETHER_RELEASE.rstrip("/").rsplit("/", 1)[1]
+    for abi, (name, digest) in plugin.AETHER_ARCHIVES.items():
+        components.append(
+            _component(
+                "application",
+                f"aether ({abi}, archive)",
+                aether_version,
+                f"pkg:github/{_github_owner(plugin.AETHER_RELEASE)}/Aether@{aether_version}?arch={abi}",
+                "app-android",
+                digest,
+                f"{plugin.AETHER_RELEASE}{name}",
+            )
+        )
     gradle = (MOBILE / "android" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
     wireguard = re.search(r'"com\.wireguard\.android:tunnel:([^"]+)"', gradle)
     if wireguard:
@@ -165,6 +204,11 @@ def android_engines() -> list[dict[str, Any]]:
             )
         )
     return components
+
+
+def _github_owner(url: str) -> str:
+    """The account a pinned GitHub release is downloaded from."""
+    return url.split("github.com/")[1].split("/")[0]
 
 
 def _xray_owner(version: str) -> str:

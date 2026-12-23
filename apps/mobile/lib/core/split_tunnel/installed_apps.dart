@@ -87,11 +87,11 @@ final Provider<InstalledAppCatalogue> installedAppCatalogueProvider =
       return const PlatformInstalledAppCatalogue();
     });
 
-/// The list, fetched once and held. Enumerating every package and reading its
-/// label is a few hundred binder calls, which is not something to repeat each
-/// time the picker rebuilds.
+/// The list, fetched once per visit to the picker: a few hundred binder calls,
+/// not something to repeat on every rebuild. Held after it, an app installed
+/// since the first visit was missing until Nebula restarted.
 final FutureProvider<List<InstalledApp>> installedAppsProvider =
-    FutureProvider<List<InstalledApp>>((Ref ref) {
+    FutureProvider.autoDispose<List<InstalledApp>>((Ref ref) {
       return ref.watch(installedAppCatalogueProvider).list();
     });
 

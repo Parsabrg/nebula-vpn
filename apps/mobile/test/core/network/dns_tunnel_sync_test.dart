@@ -93,6 +93,10 @@ void main() {
     ]);
     expect(dnsTunnelFor(store.tunnels)!.serverCode, 'server-1');
     expect(dnsTunnelFor(store.tunnels, 'tehran'), isNull);
+    // Resolvers are tested through the chosen server; another one may be down.
+    expect(resolverTester(store.tunnels, 'nl')!.serverCode, 'nl');
+    expect(resolverTester(store.tunnels, 'tehran')!.serverCode, 'study-lab-1');
+    expect(resolverTester(store.tunnels, null)!.serverCode, 'study-lab-1');
   });
 
   test('a copy an older app saved (one tunnel) still reads', () {

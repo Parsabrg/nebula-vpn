@@ -72,12 +72,18 @@ class DesktopDnsTunnelPlatform implements DnsTunnelPlatform {
         '-scan-only',
       ],
     );
-    final Process process = await Process.start(
-      command,
-      arguments,
-      workingDirectory: _runtime,
-      mode: ProcessStartMode.detachedWithStdio,
-    );
+    final Process process;
+    try {
+      process = await Process.start(
+        command,
+        arguments,
+        workingDirectory: _runtime,
+        mode: ProcessStartMode.detachedWithStdio,
+      );
+    } on Object {
+      await folder.delete(recursive: true).catchError((Object _) => folder);
+      rethrow;
+    }
     final _Scan scan = _Scan(
       process,
       const LineSplitter().convert(resolvers).where((String l) {

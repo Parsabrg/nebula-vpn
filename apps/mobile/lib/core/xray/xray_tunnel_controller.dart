@@ -6,7 +6,6 @@ import 'package:flutter_v2ray_client/flutter_v2ray.dart';
 
 import '../tunnel/tunnel_traffic.dart';
 import 'linux_xray_tunnel.dart';
-import 'macos_xray_tunnel.dart';
 import 'windows_xray_tunnel.dart';
 
 /// Establishes/tears down the real local Xray tunnel -- kept separate from
@@ -107,12 +106,14 @@ class AndroidXrayTunnelController implements XrayTunnelController {
   /// field ('CONNECTED'/'DISCONNECTED'/...), confirmed against the plugin's
   /// own V2RayStatus model -- awaiting startV2Ray alone and declaring
   /// success let the app report "Connected" with no VpnService ever
-  /// registered on a real device. Only a real 'CONNECTED' event resolves
-  /// this; every other state is treated as "not yet known" rather than a
-  /// definitive failure, since a transient DISCONNECTED can appear during
-  /// the plugin's own startup sequence before it settles -- a stuck
-  /// connection attempt still surfaces, via the timeout in [connect].
+  /// registered on a real device. Only a real 'CONNECTED' event completes
+  /// this, and only a DISCONNECTED after a CONNECTING fails it: one before
+  /// that is the previous tunnel going. Anything else is "not yet known",
+  /// and a stuck attempt still surfaces, via the timeout in [connect].
   Completer<void>? _connectCompleter;
+
+  /// This connect's engine has said that it is starting.
+  bool _starting = false;
 
   /// Broadcast: the connect screen subscribes and unsubscribes as it is
   /// shown and hidden, and the controller outlives it.
@@ -128,8 +129,18 @@ class AndroidXrayTunnelController implements XrayTunnelController {
 
   void _handleStatusChanged(V2RayStatus status) {
     _lastState = status.state;
-    if (status.state == 'CONNECTED') {
-      _connectCompleter?.complete();
+    final Completer<void>? connecting = _connectCompleter;
+    if (connecting != null && !connecting.isCompleted) {
+      switch (status.state) {
+        case 'CONNECTED':
+          connecting.complete();
+        case 'CONNECTING':
+          _starting = true;
+        // The engine gave up and the plugin took everything down: known now,
+        // not when the minutes a slow engine may take are over.
+        case 'DISCONNECTED' when _starting:
+          connecting.completeError(const TunnelStartTimeout());
+      }
     }
     if (_traffic.hasListener) {
       _traffic.add(
@@ -197,6 +208,10 @@ class AndroidXrayTunnelController implements XrayTunnelController {
   }) async {
     await _ensureInitialized();
     final Completer<void> completer = Completer<void>();
+    // It can fail while the start below is still awaited; that is not an
+    // unhandled error, the wait after it sees it.
+    completer.future.ignore();
+    _starting = false;
     _connectCompleter = completer;
     try {
       await _v2ray.startV2Ray(
@@ -345,15 +360,12 @@ final xrayTunnelControllerProvider = Provider<XrayTunnelController>((Ref ref) {
   if (Platform.isLinux) {
     return LinuxXrayTunnelController();
   }
-  if (Platform.isMacOS) {
-    return MacosXrayTunnelController();
-  }
   return const UnsupportedXrayTunnelController();
 });
 
-/// The engine never reported the tunnel up: for Hysteria2, its client never
-/// finished the handshake (a network that drops UDP), and the native side
-/// tore it down. Said as a protocol that did not get through, not as
+/// The engine never reported the tunnel up, or gave up: for Hysteria2, its
+/// client never finished the handshake (a network that drops UDP), and the
+/// native side tore it down. Said as a protocol that did not get through, not as
 /// "something went wrong".
 class TunnelStartTimeout implements Exception {
   const TunnelStartTimeout();

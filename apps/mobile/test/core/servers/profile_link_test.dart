@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/servers/profile_link.dart';
 import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
@@ -319,6 +320,10 @@ void main() {
       expect(profile?.client.transportSecurity, 'none');
       expect(profile?.client.port, 8880);
       expect(profile?.client.path, '/vm-ws');
+      expect(
+        LocalServerRepository.displayNameOf(profile!.client),
+        'VMess WebSocket',
+      );
     });
 
     test('a link with TLS keeps its name check', () {

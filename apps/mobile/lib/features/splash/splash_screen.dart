@@ -118,17 +118,3 @@ class _BootTrackState extends State<_BootTrack>
     );
   }
 }
-
-/// The server could not be reached, and the session is kept.
-///
-/// Laid out like the Connect screen's own unreachable state, so the two read
-/// as the same situation. Retries on its own every so often, because the
-/// usual cause -- no network -- fixes itself without anyone pressing a button.
-/// The next attempt is timed from the end of the last one rather than on a
-/// fixed beat: an attempt can take the whole ten-second connect timeout, and
-/// on a fifteen-second beat that left Try again disabled most of the time.
-///
-/// Offers to turn the VPN off when this app's tunnel is up: a tunnel that
-/// is up but carrying nothing is itself a reason the server cannot be
-/// reached, and its Disconnect button is behind the session this screen is
-/// waiting for.
