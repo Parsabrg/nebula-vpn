@@ -71,4 +71,29 @@ void main() {
     expect(read?.obfsPacketSize, '900-1200');
     expect(read?.finalMask, '{"tcp":[{"type":"fragment"}]}');
   });
+
+  test('a saved credential of another shape reads as none', () async {
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    final FlutterSecureXrayCredentialStore store =
+        FlutterSecureXrayCredentialStore();
+    await store.write(
+      serverCode: 'node-1',
+      profileCode: 'p',
+      credential: const XrayClientResult(
+        clientId: 'client-1',
+        uuid: 'u',
+        serverAddress: '203.0.113.7',
+        port: 443,
+        sni: 'a.example',
+        transport: 'xhttp',
+        transportSecurity: 'tls',
+        adBlock: false,
+      ),
+    );
+    const FlutterSecureStorage storage = FlutterSecureStorage();
+    final String key = (await storage.readAll()).keys.single;
+    await storage.write(key: key, value: '{"client_id": 5}');
+
+    expect(await store.read(serverCode: 'node-1', profileCode: 'p'), isNull);
+  });
 }

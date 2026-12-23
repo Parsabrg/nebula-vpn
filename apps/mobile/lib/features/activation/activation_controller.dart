@@ -22,8 +22,14 @@ class ActivationController extends Notifier<SubmissionState> {
             .read(authRepositoryProvider)
             .activateAccount(token: token, newPassword: newPassword),
       );
+      if (!ref.mounted) {
+        return;
+      }
       state = const SubmissionSuccess();
     } catch (error) {
+      if (!ref.mounted) {
+        return;
+      }
       state = SubmissionFailure(
         userFacingErrorMessage(error, ref.read(appTextProvider)),
       );
@@ -31,7 +37,9 @@ class ActivationController extends Notifier<SubmissionState> {
   }
 }
 
+/// Gone when its screen closes, so the next visit starts with an empty form
+/// rather than the last visit's result.
 final activationControllerProvider =
-    NotifierProvider<ActivationController, SubmissionState>(
+    NotifierProvider.autoDispose<ActivationController, SubmissionState>(
       ActivationController.new,
     );
