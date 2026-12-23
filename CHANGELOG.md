@@ -8,10 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
-- A joined server that hangs or goes offline no longer holds up the regular check of the others. The check waited for
-  it once per key, ran out of time, and the steps after it (removing leftover keys, sending DNS
-  tunnels and relays again) did not run for any server. Cutting off a spent data allowance could
-  wait the same way.
+- A joined server that hangs or goes offline no longer holds up the regular check of the others.
+  The check waited for it once per key, ran out of time, and the steps after it (removing leftover
+  keys, sending DNS tunnels and relays again) did not run for any server. Cutting off a spent data
+  allowance could wait the same way.
 - A device that is signed out loses its VPN access with it. Changing or resetting the password, or
   ending a session from the panel, used to leave the device's VPN keys working. The device the
   password is changed on stays connected; the others need to sign in again.
@@ -123,6 +123,15 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   Stopping the test no longer says that no resolver works.
 - The settings search finds SNI spoofing and Check for updates. Windows, Linux and macOS no longer
   offer "Speed in notification", which did nothing there.
+- Reset in Tunnel options resets the tuning only. It also erased the websites that skip the VPN,
+  turned off Block ads and Iranian sites skip the VPN, and forgot the chosen clean IP.
+- Forgot password and Request access open with an empty form. After one request they showed the
+  last answer until the app was restarted.
+- Your links names each connection by its protocol instead of repeating its name, and VMess links
+  are no longer called VLESS.
+- The list of apps for split tunneling includes apps installed since it was last opened.
+- In right-to-left languages the back button on the sign-in pages is no longer pushed against the
+  edge of the screen.
 - The protocol test dials exactly as a connection does: a chosen clean IP and the other ways of
   reaching a server through Cloudflare now count in the test too. Before, a protocol could fail
   the test and still connect, or pass it and not connect.
