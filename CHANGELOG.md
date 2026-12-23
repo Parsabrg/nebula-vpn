@@ -192,6 +192,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Picking a server or protocol no longer connects by itself: the app goes back to Connect with the new choice, and you tap Connect. A protocol picked under Advanced is kept the same way; before, it needed a separate "Use" button and was lost if you went back and tapped Connect. A pick while connected or connecting stops that connection; before, a connect under way went on and came up as Protected on the old choice. A DNS tunnel that carries nothing now stops with a message instead of trying again over each of the app's routes, which kept the screen at Connecting for many minutes.
 - The DNS tunnel's CottenDNS client is 2026.11.04 on every platform, the release the servers
   run. It fixes client connection regressions in the release before.
+- The DNS tunnel's Soar engine sends every query from a new port, on every platform. Some networks let
+  only a handful of answers through to one port, whichever resolver they come from, and Soar kept one
+  port for the whole connection: it came up and then carried nothing.
 - Windows and Linux: the DNS tunnel has StormDNS and Soar beside CottenDNS, as on Android.
   The server picker offers each engine the app carries.
 - Windows and Linux: the app keeps a small log of its connections (when it connected, its checks,
