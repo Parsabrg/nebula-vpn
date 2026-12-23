@@ -131,6 +131,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Windows: the first connection after an install sets every route it should. The new network adapter
   refuses them for a moment, and two were left out.
 - Windows: a slow PC gets the time it needs to start and stop the VPN.
+- StormDNS connects 10 seconds sooner. The engine asked a question in a terminal nobody sees and
+  waited that long for an answer.
 - Android: an engine that stops while it starts (WARP finding no way through, a DNS tunnel that
   exits) ends that try at once, and Automatic goes on to the next way. The app used to wait up to
   160 seconds for it.

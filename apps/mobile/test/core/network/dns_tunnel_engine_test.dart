@@ -206,6 +206,8 @@ void main() {
     expect(stormLaunch['config'], contains('LISTEN_PORT = 41000'));
     expect(stormLaunch['config'], contains('DOMAINS = ["s.example.test"]'));
     expect(stormLaunch['config'], contains('LOG_TO_FILE = false'));
+    // Otherwise it prompts, and every connect waits 10 seconds for nobody.
+    expect(stormLaunch['config'], contains('STARTUP_MODE = "resolvers"'));
 
     final Map<String, Object> soarLaunch = dnsTunnelLaunch(soar, 41001);
     expect(soarLaunch['binary'], 'libnebula_soar.so');
