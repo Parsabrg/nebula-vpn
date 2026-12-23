@@ -57,6 +57,44 @@ def test_a_new_server_gets_its_tunnel_and_records(monkeypatch: pytest.MonkeyPatc
     assert applied == []
 
 
+def test_a_rebuilt_server_keeps_its_tunnels_and_their_records_move(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server_id = uuid4()
+    applied: list[Any] = []
+
+    async def give(*_: object) -> list[TunnelEntry]:
+        raise AssertionError("a rebuilt server is never given new tunnels")
+
+    async def existing(_sessions: object) -> list[TunnelEntry]:
+        return [
+            TunnelEntry(server_id, "nl", "nl.example.org", ["t1.example.org"], "k"),
+            TunnelEntry(uuid4(), "de", "de.example.org", ["t2.example.org"], "k"),
+        ]
+
+    async def a_token(_settings: Settings, _sessions: object) -> str:
+        return "secret"
+
+    async def apply(_secret: str, records: list[Any], **_: object) -> list[Any]:
+        applied.extend(records)
+        return [SimpleNamespace(record=r, detail="updated") for r in records]
+
+    monkeypatch.setattr(dns_tunnels, "give_default", give)
+    monkeypatch.setattr(dns_tunnels, "list_tunnels", existing)
+    monkeypatch.setattr(routes, "current_token", a_token)
+    monkeypatch.setattr(dns_provider, "apply", apply)
+
+    asyncio.run(
+        routes._give_dns_tunnel(
+            _request(object()), SETTINGS, server_id, "203.0.113.9", rebuilt=True
+        )
+    )
+    assert [(r.name, r.type, r.value) for r in applied] == [
+        ("t1.example.org", "NS", "ns-t1.example.org"),
+        ("ns-t1.example.org", "A", "203.0.113.9"),
+    ]
+
+
 def test_a_failure_never_fails_the_enrollment(monkeypatch: pytest.MonkeyPatch) -> None:
     async def broken(*_: object) -> None:
         raise RuntimeError("database away")
