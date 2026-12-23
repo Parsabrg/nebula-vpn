@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
+  until somebody corrected them under Server health, DNS records.
 - A joined server that hangs or goes offline no longer holds up the regular check of the others.
   The check waited for it once per key, ran out of time, and the steps after it (removing leftover
   keys, sending DNS tunnels and relays again) did not run for any server. Cutting off a spent data

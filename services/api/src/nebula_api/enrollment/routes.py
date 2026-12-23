@@ -117,9 +117,10 @@ async def enroll_node(
             status_code=status.HTTP_400_BAD_REQUEST, detail=_GENERIC_DETAIL
         ) from None
 
-    if enrolled.created:
-        address = payload.agent_host or (request.client.host if request.client else "")
-        await _give_dns_tunnel(request, settings, enrolled.server_id, address)
+    address = payload.agent_host or (request.client.host if request.client else "")
+    await _give_dns_tunnel(
+        request, settings, enrolled.server_id, address, rebuilt=not enrolled.created
+    )
     return EnrollNodeResponse(
         server_id=enrolled.server_id,
         label=enrolled.label,
@@ -129,17 +130,26 @@ async def enroll_node(
 
 
 async def _give_dns_tunnel(
-    request: Request, settings: Settings, server_id: UUID, address: str
+    request: Request, settings: Settings, server_id: UUID, address: str, *, rebuilt: bool = False
 ) -> None:
     """A new server's own DNS tunnel and, with a Cloudflare token, its two
-    records. Never fails the enrollment: what is missing shows in the panel
+    records. A rebuilt server keeps the tunnels it had (never given new ones:
+    one may have been removed on purpose), and their records move to its new
+    address. Never fails the enrollment: what is missing shows in the panel
     (Servers, DNS tunnel; Server health, DNS records) to be fixed there."""
 
     sessions = cast(SessionFactory | None, getattr(request.app.state, "dns_tunnel_sessions", None))
     if sessions is None:
         return
     try:
-        tunnels = await dns_tunnels.give_default(sessions, settings, server_id)
+        if rebuilt:
+            tunnels = [
+                entry
+                for entry in await dns_tunnels.list_tunnels(sessions)
+                if entry.server_id == server_id
+            ]
+        else:
+            tunnels = await dns_tunnels.give_default(sessions, settings, server_id)
         agents = cast(
             AgentClientBuilder | None, getattr(request.app.state, "dns_tunnel_agents", None)
         )
