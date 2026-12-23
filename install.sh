@@ -986,7 +986,25 @@ build() {
     ${NEBULA_INSTALL_PROXY:+--build-arg HTTP_PROXY=$NEBULA_INSTALL_PROXY --build-arg HTTPS_PROXY=$NEBULA_INSTALL_PROXY} \
     "$@" "$context" >$WORK/nebula-build.log 2>&1 || { tail -n 30 $WORK/nebula-build.log; die "building $tag failed"; }
 }
-if [ -n "$BUNDLE" ]; then
+# What the images were made from, and which images those are. Settings are not
+# in them, so --configure (a protocol changed in the admin panel) keeps images
+# whose code is unchanged: building asks the image registry even when nothing
+# changed, which fails while it is out of reach, and always on a server
+# installed from the offline bundle.
+IMAGES_STAMP=/var/lib/nebula/images.stamp
+images_stamp() {
+  { for dir in services/api services/worker apps/admin; do
+      tar -C "$REPO/$dir" --exclude=node_modules --exclude=.next --exclude=.venv --exclude=__pycache__ \
+        --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - .
+    done
+    echo "https://$PANEL$WEB"
+    docker image inspect -f '{{.Id}}' $PROJECT-api $PROJECT-worker $PROJECT-admin || true
+  } 2>/dev/null | sha256sum | cut -d' ' -f1
+}
+IMAGES_DONE=${BUNDLE:+loaded}; IMAGES_DONE=${IMAGES_DONE:-built}
+if [ -n "$CONFIGURE" ] && [ -z "$BUNDLE" ] && [ -f $IMAGES_STAMP ] && [ "$(cat $IMAGES_STAMP)" = "$(images_stamp)" ]; then
+  IMAGES_DONE="kept, their code has not changed"
+elif [ -n "$BUNDLE" ]; then
   # Built by the release, with every third-party image the stack runs.
   docker load -q -i $PAYLOAD/images.tar >/dev/null || die "loading the bundle's images failed"
 else
@@ -996,7 +1014,8 @@ else
     --build-arg NEBULA_ADMIN_ORIGIN="https://$PANEL$WEB"
 fi
 for alias in migrate usage prune; do docker tag $PROJECT-api $PROJECT-$alias; done
-ok "images ${BUNDLE:+loaded}${BUNDLE:-built}"
+mkdir -p /var/lib/nebula; images_stamp > $IMAGES_STAMP
+ok "images $IMAGES_DONE"
 
 keygen() { docker run --rm --user 0 --entrypoint nebula-api -v $SECRETS:/out $PROJECT-api "$@" >/dev/null; }
 [ -f $SECRETS/jwt_private_key ] || keygen generate-jwt-signing-key --private-key-out /out/jwt_private_key --public-key-out /out/jwt_public_key

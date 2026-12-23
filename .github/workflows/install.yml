@@ -217,6 +217,8 @@ jobs:
           sudo grep -q '"state": "done"' /tmp/configure-result.json
           sudo grep -q '"enabled": \["vmess-raw", "vmess-ws"\]' /tmp/configure-result.json
           sudo grep -q '^NEBULA_XRAY_VMESS_ENABLED=true' /etc/nebula/agent.env
+          # The images did not change, so the image registry was not needed.
+          sudo grep -q 'images kept' /var/log/nebula-configure.log
           for _ in $(seq 1 20); do ss -ltn | grep -q ':8454 ' && break; sleep 3; done
           ss -ltn | grep -q ':8454 '
           [ "$(sudo stat -c %a /tmp/configure-result.json)" = 640 ]
@@ -364,6 +366,14 @@ jobs:
             --resolve api.$NEBULA_DOMAIN:443:127.0.0.1 https://api.$NEBULA_DOMAIN/v1/routes/)
           echo "API answered $code"; [ "$code" = 401 ]
           sudo NEBULA_CHECK_CA=/usr/local/share/ca-certificates/nebula-ci.crt python3 /tmp/src/nebula/infrastructure/check-protocols.py
+      - name: A protocol changed later, with nothing to download from
+        # As the admin panel does it: no bundle named.
+        run: |
+          set -eu
+          sudo -E env NEBULA_PROTOCOLS="grpc ws tcp hysteria ss2022 vlessenc reality vmess" /tmp/src/nebula/install.sh --configure </dev/null >/tmp/configure.log 2>&1 \
+            || { tail -n 40 /tmp/configure.log; exit 1; }
+          grep -q 'images kept' /tmp/configure.log
+          sudo grep -q '^NEBULA_XRAY_VMESS_ENABLED=true' /etc/nebula/agent.env
       - name: Logs on failure
         if: failure()
         run: |

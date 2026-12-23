@@ -10,6 +10,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Servers
 - A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
   until somebody corrected them under Server health, DNS records.
+- Changing a protocol in the admin panel no longer needs the image registry. The change rebuilt the
+  server's images, so it failed while the registry was out of reach, and always on a server installed
+  from the offline bundle. It is quicker too.
 - A joined server that hangs or goes offline no longer holds up the regular check of the others.
   The check waited for it once per key, ran out of time, and the steps after it (removing leftover
   keys, sending DNS tunnels and relays again) did not run for any server. Cutting off a spent data
@@ -129,6 +132,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - WARP no longer fails to connect now and then with the Chrome fingerprint, the default. The start of
   its connection takes two packets, and about half the time the server name was in the second. Some
   networks drop those, and each one cost a 30-second wait.
+- Windows: Cancel stops a connection that is still starting. Before, the window said Off while the
+  tunnel came up behind it, on a slow PC a minute later.
+- Windows: the first connection after an install sets every route it should. The new network adapter
+  refuses them for a moment, and two were left out.
+- Windows: a slow PC gets the time it needs to start and stop the VPN.
 - StormDNS connects 10 seconds sooner. The engine asked a question in a terminal nobody sees and
   waited that long for an answer.
 - Android: an engine that stops while it starts (WARP finding no way through, a DNS tunnel that
