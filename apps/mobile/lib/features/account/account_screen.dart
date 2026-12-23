@@ -314,6 +314,11 @@ class _SignOutButton extends ConsumerWidget {
       label: text.signOut,
       icon: Icons.logout,
       onPressed: () async {
+        // Read before the waits: this button can be gone when they end.
+        final AuthNotifier auth = ref.read(authNotifierProvider.notifier);
+        final DevicesController devices = ref.read(
+          devicesControllerProvider.notifier,
+        );
         final bool ok = await showNebulaConfirm(
           context,
           title: text.signOutConfirmTitle,
@@ -325,12 +330,8 @@ class _SignOutButton extends ConsumerWidget {
         if (!ok) {
           return;
         }
-        // Read before the wait: this button can be gone when it ends.
-        final AuthNotifier auth = ref.read(authNotifierProvider.notifier);
         // Disconnect while the session can still tell the server.
-        await ref
-            .read(devicesControllerProvider.notifier)
-            .disconnectBeforeSignOut();
+        await devices.disconnectBeforeSignOut();
         await auth.logout();
       },
     );

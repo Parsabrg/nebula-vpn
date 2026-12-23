@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +20,35 @@ import 'package:nebula_mobile/core/storage/xray_credential_store.dart';
 
 import 'fake_auth_repository.dart';
 
+/// A keyring that opens for nobody.
+class _LockedStore extends InMemorySecureTokenStore {
+  bool locked = true;
+
+  void _open() {
+    if (locked) {
+      throw PlatformException(code: 'Libsecret error');
+    }
+  }
+
+  @override
+  Future<String?> readRefreshToken() async {
+    _open();
+    return super.readRefreshToken();
+  }
+
+  @override
+  Future<void> writeRefreshToken(String token) async {
+    _open();
+    await super.writeRefreshToken(token);
+  }
+
+  @override
+  Future<void> clear() async {
+    _open();
+    await super.clear();
+  }
+}
+
 TokenPair _tokens({String access = 'access', String refresh = 'refresh'}) {
   return TokenPair(
     accessToken: access,
@@ -32,9 +64,10 @@ TokenPair _tokens({String access = 'access', String refresh = 'refresh'}) {
   InMemoryDeviceIdStore deviceIdStore,
   InMemoryXrayCredentialStore xrayCredentials,
 })
-_harness() {
+_harness({InMemorySecureTokenStore? store}) {
   final FakeAuthRepository repository = FakeAuthRepository();
-  final InMemorySecureTokenStore tokenStore = InMemorySecureTokenStore();
+  final InMemorySecureTokenStore tokenStore =
+      store ?? InMemorySecureTokenStore();
   final InMemoryDeviceIdStore deviceIdStore = InMemoryDeviceIdStore();
   final InMemoryXrayCredentialStore xrayCredentials =
       InMemoryXrayCredentialStore();
@@ -419,6 +452,116 @@ void main() {
       );
       expect(await harness.tokenStore.readRefreshToken(), isNull);
     });
+  });
+
+  group('an answer that comes after signing out', () {
+    test('of a token refresh does not sign back in', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      final AuthNotifier notifier = harness.container.read(
+        authNotifierProvider.notifier,
+      );
+      await harness.tokenStore.writeRefreshToken('current');
+      harness.repository.refreshResult = () => _tokens(refresh: 'rotated');
+      await notifier.bootstrap();
+
+      final Completer<void> server = Completer<void>();
+      harness.repository.refreshHeld = server.future;
+      final Future<TokenPair> refresh = notifier.refreshSession();
+      final Future<void> refused = expectLater(refresh, throwsStateError);
+      await notifier.logout();
+      server.complete();
+      await refused;
+
+      expect(
+        harness.container.read(authNotifierProvider),
+        isA<AuthUnauthenticated>(),
+      );
+      expect(await harness.tokenStore.readRefreshToken(), isNull);
+      // The tokens nobody uses are ended on the server too.
+      expect(harness.repository.logoutCalls, 2);
+    });
+
+    for (final bool answers in <bool>[true, false]) {
+      test('of a retry at start does not either '
+          '(${answers ? 'resumed' : 'unreachable'})', () async {
+        final harness = _harness();
+        addTearDown(harness.container.dispose);
+        final AuthNotifier notifier = harness.container.read(
+          authNotifierProvider.notifier,
+        );
+        await harness.tokenStore.writeRefreshToken('stored');
+        harness.repository.refreshError = const NebulaConnectivityException(
+          'timeout',
+        );
+        await notifier.bootstrap();
+
+        final Completer<void> server = Completer<void>();
+        harness.repository.refreshHeld = server.future;
+        final Future<void> retry = notifier.retryRestore();
+        await pumpEventQueue();
+        await notifier.logout();
+        if (answers) {
+          harness.repository.refreshError = null;
+          harness.repository.refreshResult = () => _tokens(refresh: 'rotated');
+        }
+        server.complete();
+        await retry;
+
+        expect(
+          harness.container.read(authNotifierProvider),
+          isA<AuthUnauthenticated>(),
+        );
+        expect(await harness.tokenStore.readRefreshToken(), isNull);
+      });
+    }
+  });
+
+  group('a keyring that does not open', () {
+    test('shows sign-in at start and keeps what it holds', () async {
+      final _LockedStore store = _LockedStore()..locked = false;
+      await store.writeRefreshToken('stored');
+      store.locked = true;
+      final harness = _harness(store: store);
+      addTearDown(harness.container.dispose);
+
+      await harness.container.read(authNotifierProvider.notifier).bootstrap();
+
+      expect(
+        harness.container.read(authNotifierProvider),
+        isA<AuthUnauthenticated>(),
+      );
+      store.locked = false;
+      expect(await store.readRefreshToken(), 'stored');
+    });
+
+    test(
+      'does not cost the session a refresh renewed, or signing out',
+      () async {
+        final _LockedStore store = _LockedStore()..locked = false;
+        await store.writeRefreshToken('stored');
+        final harness = _harness(store: store);
+        addTearDown(harness.container.dispose);
+        final AuthNotifier notifier = harness.container.read(
+          authNotifierProvider.notifier,
+        );
+        harness.repository.refreshResult = () => _tokens(refresh: 'first');
+        await notifier.bootstrap();
+
+        store.locked = true;
+        harness.repository.refreshResult = () => _tokens(refresh: 'second');
+        expect((await notifier.refreshSession()).refreshToken, 'second');
+        final AuthState state = harness.container.read(authNotifierProvider);
+        // The server took "first" back: going on with it ends the session.
+        expect((state as AuthAuthenticated).tokens.refreshToken, 'second');
+
+        await notifier.logout();
+        expect(
+          harness.container.read(authNotifierProvider),
+          isA<AuthUnauthenticated>(),
+        );
+      },
+    );
   });
 
   group('AuthNotifier.logout', () {

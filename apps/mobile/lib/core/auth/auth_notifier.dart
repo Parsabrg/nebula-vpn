@@ -26,6 +26,11 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Timer? _retryTimer;
 
+  /// Compared across a wait: an answer for an earlier session is dropped. A
+  /// token refresh that finished just after Sign out signed the person back
+  /// in.
+  int get _session => ref.read(sessionCountProvider);
+
   @override
   AuthState build() {
     _repository = ref.watch(authRepositoryProvider);
@@ -61,20 +66,36 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void> _restore() async {
     _retryTimer?.cancel();
-    final String? storedRefreshToken = await _tokenStore.readRefreshToken();
+    final int session = _session;
+    String? storedRefreshToken;
+    try {
+      storedRefreshToken = await _tokenStore.readRefreshToken();
+    } catch (_) {
+      // The keystore or keyring did not open (Linux: its prompt was
+      // cancelled). Sign-in is shown rather than a loading screen that never
+      // ends, and nothing is cleared: the next start reads it again.
+    }
     if (storedRefreshToken == null) {
       state = const AuthUnauthenticated();
       return;
     }
+    final String refreshToken = storedRefreshToken;
     try {
       final TokenPair tokens = await runGuarded(
         ref,
-        () => _repository.refresh(storedRefreshToken),
+        () => _repository.refresh(refreshToken),
       );
-      await _tokenStore.writeRefreshToken(tokens.refreshToken);
+      if (session != _session) {
+        _endOnServer(tokens);
+        return;
+      }
       state = AuthAuthenticated(tokens: tokens);
+      await _save(tokens);
       unawaited(_loadMe(tokens.accessToken));
     } catch (error) {
+      if (session != _session) {
+        return;
+      }
       if (sessionRejected(error)) {
         await expireSession();
       } else {
@@ -148,10 +169,27 @@ class AuthNotifier extends Notifier<AuthState> {
         hardwareId: hardwareId,
       );
     }
-    await _tokenStore.writeRefreshToken(tokens.refreshToken);
+    ref.read(sessionCountProvider.notifier).next();
     state = AuthAuthenticated(tokens: tokens);
+    await _save(tokens);
     await _loadMe(tokens.accessToken);
   }
+
+  /// Stores [tokens] for the next start. The state holds them first and a
+  /// failed write is passed over: the server has already replaced the old
+  /// token, and going on with that one ends the whole session.
+  Future<void> _save(TokenPair tokens) async {
+    try {
+      await _tokenStore.writeRefreshToken(tokens.refreshToken);
+    } catch (_) {
+      // This run goes on; the next start may ask to sign in again.
+    }
+  }
+
+  /// Signs out [tokens], which arrived for a session already ended here.
+  void _endOnServer(TokenPair tokens) => unawaited(
+    _repository.logout(tokens.refreshToken).catchError((Object _) {}),
+  );
 
   Future<TokenPair> _loginRequest({
     required String identifier,
@@ -182,11 +220,15 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> _loadMe(String accessToken) async {
+    final int session = _session;
     try {
       final UserPrincipal me = await runGuarded(
         ref,
         () => _repository.me(accessToken),
       );
+      if (session != _session) {
+        return;
+      }
       await _deviceIdStore.write(me.deviceId);
       final AuthState current = state;
       if (current is AuthAuthenticated) {
@@ -205,13 +247,22 @@ class AuthNotifier extends Notifier<AuthState> {
     if (current is! AuthAuthenticated) {
       throw StateError('Cannot refresh a session that is not authenticated.');
     }
+    final int session = _session;
     try {
       final TokenPair tokens = await runGuarded(
         ref,
         () => _repository.refresh(current.tokens.refreshToken),
       );
-      await _tokenStore.writeRefreshToken(tokens.refreshToken);
-      state = current.copyWith(tokens: tokens);
+      if (session != _session) {
+        _endOnServer(tokens);
+        throw StateError('Signed out while the session was refreshed.');
+      }
+      // From the state now: who is signed in may have loaded meanwhile.
+      final AuthState now = state;
+      state = now is AuthAuthenticated
+          ? now.copyWith(tokens: tokens)
+          : current.copyWith(tokens: tokens);
+      await _save(tokens);
       return tokens;
     } catch (error) {
       // Expired only when the server rejected the token -- reuse of an
@@ -219,7 +270,7 @@ class AuthNotifier extends Notifier<AuthState> {
       // expired: the request fails as offline, the stored session stays,
       // and the next request tries again. No retry loop either way; the
       // caller sees this error once.
-      if (sessionRejected(error)) {
+      if (session == _session && sessionRejected(error)) {
         await expireSession();
       }
       rethrow;
@@ -253,7 +304,12 @@ class AuthNotifier extends Notifier<AuthState> {
   /// those credentials when the session ends, so a copy kept past it only
   /// raises a tunnel that carries nothing -- or one for the wrong account.
   Future<void> _forgetSession() async {
-    await _tokenStore.clear();
+    ref.read(sessionCountProvider.notifier).next();
+    try {
+      await _tokenStore.clear();
+    } catch (_) {
+      // Refused by the keyring: the token stays, but the server ends it.
+    }
     try {
       await ref.read(xrayCredentialStoreProvider).clear();
       await ref.read(wireGuardPeerStoreProvider).clear();
@@ -272,4 +328,17 @@ class AuthNotifier extends Notifier<AuthState> {
 
 final authNotifierProvider = NotifierProvider<AuthNotifier, AuthState>(
   AuthNotifier.new,
+);
+
+/// Raised when a session ends or another begins. What belongs to one account
+/// watches it, and so starts over with the next.
+class SessionCount extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void next() => state++;
+}
+
+final sessionCountProvider = NotifierProvider<SessionCount, int>(
+  SessionCount.new,
 );

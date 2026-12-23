@@ -341,6 +341,9 @@ class _DeviceMenu extends ConsumerWidget {
           await _renameDevice(context, ref, device);
           return;
         }
+        final AccountController account = ref.read(
+          accountControllerProvider.notifier,
+        );
         final bool confirmed = await showNebulaConfirm(
           context,
           title: text.revokeDeviceQuestion(device.name),
@@ -350,9 +353,7 @@ class _DeviceMenu extends ConsumerWidget {
           destructive: true,
         );
         if (confirmed) {
-          await ref
-              .read(accountControllerProvider.notifier)
-              .revokeDevice(device.id);
+          await account.revokeDevice(device.id);
         }
       },
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -399,6 +400,10 @@ Future<void> _renameDevice(
   AccountDevice device,
 ) async {
   final AppText text = AppText.of(context);
+  // Read before the wait: the row can be gone when the dialog closes.
+  final AccountController account = ref.read(
+    accountControllerProvider.notifier,
+  );
   final TextEditingController field = TextEditingController(text: device.name);
   final String? name = await showDialog<String>(
     context: context,
@@ -430,9 +435,7 @@ Future<void> _renameDevice(
   if (trimmed == null || trimmed.isEmpty || trimmed == device.name) {
     return;
   }
-  await ref
-      .read(accountControllerProvider.notifier)
-      .renameDevice(device.id, trimmed);
+  await account.renameDevice(device.id, trimmed);
 }
 
 /// The servers a device holds credentials on, as the picker names them

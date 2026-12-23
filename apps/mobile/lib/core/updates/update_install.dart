@@ -129,6 +129,11 @@ class UpdateInstaller {
       await _delete(file);
       throw const UpdateInstallException(UpdateFailure.notGenuine);
     }
+    // Closed while it was checked: the installer must not open after all.
+    if (cancel?.isCancelled ?? false) {
+      await _delete(file);
+      throw const UpdateInstallException(UpdateFailure.download);
+    }
 
     try {
       if (Platform.isAndroid) {
