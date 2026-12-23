@@ -38,6 +38,11 @@ abstract interface class XrayTunnelController {
     bool killSwitch = false,
   });
 
+  /// Tells a [connect] still under way that nobody wants it any more. It
+  /// fails at its next step instead of bringing the tunnel up behind a screen
+  /// that says Off. Nothing where a start takes a second or two.
+  void abandonStart();
+
   Future<void> disconnect();
 
   /// Whether the desktop kill switch still blocks after its tunnel ended by
@@ -247,6 +252,9 @@ class AndroidXrayTunnelController implements XrayTunnelController {
   }
 
   @override
+  void abandonStart() {}
+
+  @override
   Future<void> disconnect() => _v2ray.stopV2Ray();
 
   @override
@@ -320,6 +328,9 @@ class UnsupportedXrayTunnelController implements XrayTunnelController {
       'Establishing a real Xray tunnel is not supported on this platform yet.',
     );
   }
+
+  @override
+  void abandonStart() {}
 
   @override
   Future<void> disconnect() async {}

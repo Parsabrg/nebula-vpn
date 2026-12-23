@@ -435,8 +435,9 @@ mixin _Connecting on _DevicesCore {
   ///
   /// The screen goes back to Off at once. The attempt cannot be stopped
   /// mid-step -- a request already sent will be answered, a tunnel already
-  /// starting will start -- so it stands down at its next step and undoes
-  /// what it got as far as. Waiting for that instead would keep somebody who
+  /// starting will start, except on Windows, where that takes long enough to
+  /// be told -- so it stands down at its next step and undoes what it got as
+  /// far as. Waiting for that instead would keep somebody who
   /// pressed Cancel looking at Connecting for as long as a slow network takes
   /// to answer, which is exactly when they press it.
   @override
@@ -445,6 +446,7 @@ mixin _Connecting on _DevicesCore {
       return;
     }
     _liveAttempt = 0;
+    _xrayTunnel.abandonStart();
     state = state.withoutConnection(isSubmitting: false);
   }
 
