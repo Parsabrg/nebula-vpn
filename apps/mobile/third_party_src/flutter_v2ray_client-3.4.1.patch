@@ -507,7 +507,7 @@ index 98a666e..daf381c 100644
 -                if (V2rayCoreManager.getInstance().isV2rayCoreRunning())
 +                // Also while the DNS tunnel is still finding resolvers: Xray
 +                // starts only after it, and with the timer gone the app never
-+                // heard CONNECTED (phone, MCI, 2026-11-06).
++                // heard CONNECTED .
 +                final Process dnsTunnel = V2rayCoreManager.getInstance().dnsTunnelProcess;
 +                final Process aether = V2rayCoreManager.getInstance().aetherProcess;
 +                if (V2rayCoreManager.getInstance().isV2rayCoreRunning()
@@ -1350,7 +1350,7 @@ index 98a666e..daf381c 100644
 +            disconnectIntent.setAction("FROM_DISCONNECT_BTN");
 +            // MainActivity is exported, so any app could send this action:
 +            // only one carrying the token from this app's private files is
-+            // taken as the button (review S-01, 2026-11-16).
++            // taken as the button.
 +            disconnectIntent.putExtra("NEBULA_DISCONNECT_TOKEN", disconnectToken(context));
 +            disconnectIntent.setFlags(
 +                    Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -2043,7 +2043,7 @@ index 0747e40..6ceb69d 100644
 -        } catch (Exception e) {
 -            // ignore
 +        // Never a VPN without a resolver: with none, Android asks the
-+        // underlying network's, outside the tunnel (review S-05). This one is
++        // underlying network's, outside the tunnel. This one is
 +        // routed through the tunnel like everything else.
 +        if (dnsAdded == 0) {
 +            try {
@@ -2053,7 +2053,7 @@ index 0747e40..6ceb69d 100644
          }
 +        // The old interface stays up until the new one is established:
 +        // Android hands traffic from one to the other, where closing first
-+        // left a gap in which apps went out directly (review S-03).
++        // left a gap in which apps went out directly.
 +        final ParcelFileDescriptor previous = mInterface;
          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
              builder.setMetered(false);
@@ -2127,7 +2127,7 @@ index 0747e40..6ceb69d 100644
 +                // The greeting, the login and the request in one go. Waiting
 +                // for Xray's answer after each step cost ~400 ms on every new
 +                // connection, DNS lookups included: plain HTTP over WARP took
-+                // 630 ms against 235 ms with this (phone, MCI, 2026-11-21).
++                // 630 ms against 235 ms with this.
 +                .append("  pipeline: true\n");
 +        // The local proxy only answers to these. Written to this app's private
 +        // files directory, which no other app can read, and never logged.

@@ -105,7 +105,7 @@ final FutureProviderFamily<Uint8List?, String> appIconProvider =
 
 /// At most four icons asked for at once. The picker opens with every row
 /// built, and Android draws each icon on its main thread: a few hundred
-/// requests at once froze the screen (review Q-01).
+/// requests at once froze the screen.
 final _Limiter _iconQueue = _Limiter(4);
 
 class _Limiter {

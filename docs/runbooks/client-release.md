@@ -1,7 +1,7 @@
 # Releasing the client
 
 How a Nebula client release is cut, as practised since 0.1.12, with a SHA-256
-manifest from the first release after 2026-10-01 (roadmap section 60).
+manifest from the first release after 2026-10-01.
 
 Releases are built on GitHub from the release tag, unsigned and with build
 attestations; the maintainer checks them, signs the APKs and the manifest on

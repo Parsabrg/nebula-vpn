@@ -1156,7 +1156,7 @@ def _running_operation(target_id: UUID, started_at: datetime) -> AgentOperation:
 def test_request_xray_client_takes_over_an_attempt_cut_off_long_ago(
     age_seconds: int, taken_over: bool
 ) -> None:
-    # AUD-014: a connect cut off mid-call left the client APPLYING, and every
+    # A connect cut off mid-call left the client APPLYING, and every
     # later request was refused until the 15-minute sweep.
     keys = _key_material()
     client_uuid = uuid4()

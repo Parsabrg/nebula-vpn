@@ -68,9 +68,6 @@ jobs:
         run: tool\test_windows_supervisor.ps1
 
   checks:
-    # Deliberately not the self-hosted runner. The Android SDK, a JDK
-    # and Flutter unpack to more than the VPS has free, and a full disk on that host is a production
-    # outage rather than a failed build.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -154,7 +151,7 @@ jobs:
         run: flutter build apk --debug --target-platform android-arm64
       # The native checks on what reaches the app from outside it -- the
       # notification's Disconnect token, the update installer's path -- on a
-      # plain JVM (GuardedInputsTest; review Q-07).
+      # plain JVM (GuardedInputsTest).
       - name: Android unit tests
         working-directory: apps/mobile/android
         run: ./gradlew :app:testDebugUnitTest -Ptarget-platform=android-arm64 --console=plain

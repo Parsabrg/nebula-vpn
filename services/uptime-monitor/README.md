@@ -1,6 +1,6 @@
 # Uptime monitor
 
-A Cloudflare Worker that checks Nebula from outside the VPS (roadmap 44)
+A Cloudflare Worker that checks Nebula from outside the VPS
 every 15 minutes: the CDN route and the Vercel front, the two ways the app
 reaches the API. Up means the API itself answered an unauthenticated call
 with its JSON 401; a timeout, a TLS or DNS failure, or a front's error page

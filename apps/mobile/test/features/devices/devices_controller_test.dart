@@ -451,7 +451,7 @@ const AvailableServer _mixedServer = AvailableServer(
 );
 
 /// A network the way the app meets one in Iran: one switch per hostile
-/// condition of roadmap section 74. A connection is described by the Xray
+/// failure condition. A connection is described by the Xray
 /// config the app writes for it, so the model judges exactly what the app
 /// would send -- the address it dials, the TLS name it shows, UDP or not.
 class _HostileNetwork {
@@ -6046,7 +6046,7 @@ void _cancelTests() {
   });
 }
 
-/// Roadmap section 74, one condition per test, each driving the real
+/// Tunnel failures, one condition per test, each driving the real
 /// connect, fallback and protocol-test logic against [_HostileNetwork].
 /// Conditions answered elsewhere: DNS poisoning and transparent DNS
 /// interception (the leak test, test/core/diagnostics/leak_test_test.dart),

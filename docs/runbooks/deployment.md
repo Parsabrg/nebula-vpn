@@ -1,15 +1,12 @@
-# Deploying to the production VPS
+# Deploying to a production server
 
-Everything here was established by inspecting the running host on 2026-09-07,
-after a deploy that took the API down for about a minute. The outage was
-caused entirely by not knowing what is in the first section, so that section
-comes first.
+Read the first section before deploying: it says which files a production
+install uses, and which one it must never use.
 
 ## Where production actually lives
 
 | | |
 | --- | --- |
-| Host | `203.0.113.10` (`api.example.org`, `panel.example.org`) |
 | Repo checkout | `/opt/nebula`, on `main` |
 | Compose project | `nebula-production` |
 | Compose file | `/opt/nebula/infrastructure/compose/production.yaml` |
@@ -244,56 +241,12 @@ rerun where it is not set yet):
 
 That setting turns on Xray's `HandlerService`, which can add users and whole
 inbounds, and the API has no authentication. Anything on this host that can
-reach it could open a proxy to the world. The CI runner runs on this host as
-`gha` (see below), so **refuse it the API before turning this on**. The API gets
-a loopback address of its own, 127.25.41.4, so the runner can be refused that
-address and keep 127.0.0.1, which its test databases use. Nothing has to be
-configured for the address: all of 127.0.0.0/8 is local.
+reach it could open a proxy to the world. The API gets
+a loopback address of its own (all of 127.0.0.0/8 is local). If anything untrusted runs on the same host, such as a CI runner, **refuse it
+that address first**: a systemd `IPAddressDeny=` on its unit and on its user's
+slice covers both ways it can reach the API.
 
-1. Refuse the address to the runner's whole cgroup -- every job step runs
-   inside it:
-
-   ```bash
-   mkdir -p /etc/systemd/system/actions.runner.Parsabrg-vpn.nebula-vps.service.d
-   printf '[Service]\nIPAddressDeny=127.25.41.4\n' \
-     > /etc/systemd/system/actions.runner.Parsabrg-vpn.nebula-vps.service.d/xray-api.conf
-   systemctl daemon-reload
-   systemctl restart actions.runner.Parsabrg-vpn.nebula-vps.service   # not mid-job
-   systemctl show actions.runner.Parsabrg-vpn.nebula-vps.service -p IPAddressDeny
-   ```
-
-2. Refuse it to everything else `gha` runs. The runner's cgroup is not all of
-   it: `gha` lingers, so it has its own systemd user manager
-   (`user@1002.service`), which runs its rootless Docker -- and a job step can
-   start processes there with `systemd-run --user`, outside the runner's
-   cgroup and its rule. Measured on this host: a step reaching the address
-   directly was refused, and the same step through `systemd-run --user` got
-   through. The slice holds the user manager and any session `gha` opens:
-
-   ```bash
-   systemctl set-property user-1002.slice IPAddressDeny=127.25.41.4
-   ```
-
-   `set-property` applies at once and persists, as a drop-in under
-   `/etc/systemd/system.control/`.
-
-   To check both, from inside the runner's cgroup, as `gha`, the way a job step
-   runs -- with something listening on the address, since the API may not be
-   yet:
-
-   ```bash
-   CG=/sys/fs/cgroup$(systemctl show actions.runner.Parsabrg-vpn.nebula-vps.service -p ControlGroup --value)
-   timeout 20 python3 -m http.server --bind 127.25.41.4 38460 >/dev/null 2>&1 &
-   GHA="setpriv --reuid=gha --regid=gha --init-groups env XDG_RUNTIME_DIR=/run/user/1002 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1002/bus"
-   bash -c "echo \$\$ > $CG/cgroup.procs
-     $GHA curl -s -m 3 -o /dev/null -w 'direct: %{http_code}\n' http://127.25.41.4:38460/
-     $GHA systemd-run --user --quiet --wait --pipe curl -s -m 3 -o /dev/null -w 'user manager: %{http_code}\n' http://127.25.41.4:38460/"
-   ```
-
-   Both must print `000`. Checking with `su gha` instead proves nothing: the
-   process stays in the calling session's cgroup.
-
-3. Then, in `/etc/nebula/agent.env`:
+Turn it on in `/etc/nebula/agent.env`:
 
    ```bash
    NEBULA_XRAY_API_HOST=127.25.41.4
@@ -305,7 +258,7 @@ configured for the address: all of 127.0.0.0/8 is local.
    Hysteria2 once for its switch to HTTP auth. After that, a connect should
    leave `journalctl -u nebula-xray -u nebula-hysteria` quiet.
 
-   Measured when it was switched on, 2026-09-16: a 20 MB download on the
+   Measured: a 20 MB download on the
    phone ran to completion while another client was added and removed, with
    Xray's PID unchanged. A client removed mid-download on the server kept
    its connection for 22 seconds, until the agent saw its counters move and
@@ -320,8 +273,8 @@ reach its API, and for VLESS the UUID is the credential.
 ### Shadowsocks-2022
 
 A raw TCP+UDP inbound with no TLS, beside the VLESS transports. Its traffic
-looks random, and Iran let it through at 40-80 Mbit/s to the very address
-whose TLS it stalls (home line, 2026-10-22). Off unless enabled:
+looks random, so it can pass a network that stalls TLS to the same address.
+Off unless enabled:
 
 ```bash
 # /etc/nebula/agent.env
@@ -346,10 +299,9 @@ always dials `NEBULA_XRAY_PUBLIC_HOST` directly; there is no TLS to front.
 
 ### VLESS Encryption and VMess
 
-Two more direct profiles with their own encryption and no TLS, measured the
-same night from the home line: VLESS Encryption 53 Mbit/s, VMess raw and
-WebSocket 39-47 Mbit/s. None of them, nor Shadowsocks-2022, got through on
-MCI mobile data; there the Vercel front stays the route.
+Two more direct profiles with their own encryption and no TLS. Like
+Shadowsocks-2022 they pass some networks and not others; where none does, a
+CDN route is the one to use.
 
 ```bash
 xray vlessenc    # use the ML-KEM-768 pair it prints
@@ -562,121 +514,6 @@ The drill server needs room for the images and the database (several
 GB; check `df -h /`), and must be wiped first (`--uninstall`): a joined server's agent
 and keys are refused.
 
-### Drill record, 2026-12-07 (stopped at the key)
-
-| Step | Result |
-| --- | --- |
-| Newest nightly backup (00:01 UTC) | 26.8 MB, made in 12 s, uploaded off-site |
-| Download from the bucket | 1.9 s, measured from the production host; identical to its local copy |
-| Format | `age-encryption.org/v1`, one X25519 recipient |
-| Decrypt and restore | not run: the key is held offline by the operator |
-| Test server | left as it was: nothing restored, no data copied to it |
-
-Not measured: the time from decrypt to a working panel and API. The last
-full restore (2026-10-26, a wiped server rebuilt from one backup with the
-same identity, keys and data) took 16 minutes, and the database has grown
-since. To finish the drill: bring the key, wipe the test server, isolate it
-as above, run the steps and time them; then `--uninstall` it and rejoin it
-from the panel (Server health > Add server) with its earlier protocols and
-relay.
-
-Gaps found:
-
-- `infrastructure/backup/README.md` described a manual restore (decrypt,
-  copy secrets, load SQL) that misses the state volume and configuration;
-  it now points here.
-- The bucket credentials were only reachable through the server they back
-  up (above, "What to bring").
-- `--restore` accepted a joined VPN server and would have overwritten its
-  agent settings and keys; it now refuses one.
-- Nothing keeps a restored copy from acting on production, including
-  repointing its DNS names (above): `--restore` needs a drill mode.
-
-## The CI runner that shares this host
-
-There is a second thing running on this VPS, and it is not part of the
-deployment: a GitHub Actions self-hosted runner. It is here because the
-Actions spending limit was reached and GitHub-hosted jobs stopped being
-allocated at all -- no steps, no logs, every workflow failing instantly.
-
-If you are wondering why there is a `gha` user, this is it.
-
-| | |
-| --- | --- |
-| User | `gha`, uid 1002, home `/opt/actions-runner` |
-| Runner service | `actions.runner.Parsabrg-vpn.nebula-vps.service` |
-| Docker | rootless, `unix:///run/user/1002/docker.sock` |
-| Limits | `/etc/systemd/system/actions.runner.*.d/limits.conf` |
-| Weekly prune | `gha-docker-prune.timer` |
-| Which jobs go where | the `CI_RUNNER` repository variable |
-
-### What keeps it away from production
-
-Deliberate, and worth not undoing by accident:
-
-- `gha` has no sudo and is **not in the `docker` group**. Membership there is
-  root on this host, and would let a CI step stop production containers.
-- Its Docker is a **separate rootless daemon** on its own socket. `docker ps`
-  as `gha` returns nothing; it cannot see `nebula-production-*`. Confirm with:
-
-  ```bash
-  su - gha -c 'export DOCKER_HOST=unix:///run/user/1002/docker.sock; docker ps'
-  ```
-
-- A systemd drop-in caps it at `CPUQuota=120%` of the 2 cores and
-  `MemoryMax=1400M` of the 3.7G, at low CPU and IO weight. **There is no swap
-  on this host**, so an unbounded job would leave the kernel OOM killer to
-  pick a victim, and the victim could be Postgres. The cgroup limit kills the
-  job inside its own cgroup instead.
-- It is refused `127.25.41.4`, where Xray's API listens -- by a second drop-in,
-  `xray-api.conf`, on the runner, and by `IPAddressDeny` on `user-1002.slice`,
-  which covers the user manager a job could otherwise reach it through. That
-  API has no authentication and, with live client updates on, can add users and
-  inbounds. See "Changing clients without restarting Xray or Hysteria2".
-
-### Three jobs cannot run here, and will not be made to
-
-Each `runs-on: ubuntu-latest` in `.github/workflows/` says why in a comment.
-In short: the Flutter container unpacks to more than this disk has free;
-`netns-integration` needs sudo and creates WireGuard interfaces on a host
-already serving WireGuard; `security containers` mounts
-`/var/run/docker.sock`, which here is the production daemon; and
-`compose smoke` publishes `127.0.0.1:8000`, which is the port
-`nebula-production-api-1` already publishes.
-
-That last one is the useful illustration: it failed by being unable to bind,
-not by taking the port. Isolation is why a mistake in a workflow is a failed
-build here rather than an outage.
-
-### Turning it off
-
-`runs-on` reads a repository variable, so moving everything back to
-GitHub-hosted needs no commit:
-
-```bash
-gh variable delete CI_RUNNER     # or: gh variable set CI_RUNNER --body ubuntu-latest
-```
-
-To remove it from the host entirely:
-
-```bash
-cd /opt/actions-runner && ./svc.sh stop && ./svc.sh uninstall
-su - gha -c './config.sh remove --token <token from the repo runner settings>'
-systemctl disable --now gha-docker-prune.timer
-userdel -r gha
-```
-
-### Watch the disk
-
-Disk is the scarcest resource here and it is shared with production, where
-running out is an outage rather than a failed build. CI images only grow, so
-`gha-docker-prune.timer` clears anything untouched for a week, scoped to the
-rootless daemon. Check before assuming a build failure is the build:
-
-```bash
-df -h /
-```
-
 ## Adding a server
 
 From the panel: **Server health → Add server**. Name it, and run the command
@@ -721,8 +558,7 @@ in the `usage` container's log). Move the install onto the node CA once:
    `0 unreachable`. (The running poller logs only failures and changes.)
 
 Users' tunnels keep running throughout; only the control plane's calls to
-its agents pause for the seconds between steps 3 and 4. Done on the operator's
-deployment 2026-10-29, with Tehran joined: `Polled 2 server(s), 0 unreachable`.
+its agents pause for the seconds between steps 3 and 4.
 
 ### Certificate usage: one end of the agent link each
 

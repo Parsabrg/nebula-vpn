@@ -89,7 +89,7 @@ class AuditLogService:
         self, *, until: datetime, since: datetime | None = None
     ) -> AsyncIterator[AuditLogEntry]:
         """Every event recorded in [since, until), oldest first, in a fixed
-        order, streamed: the whole log never sits in memory (AUD-009)."""
+        order, streamed: the whole log never sits in memory."""
 
         conditions = [AuditLog.recorded_at < until]
         if since is not None:

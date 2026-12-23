@@ -145,8 +145,8 @@ class Settings(BaseSettings):
     xray_reality_dest: str = "www.microsoft.com:443"
     xray_reality_server_name: str = "www.microsoft.com"
     xray_reality_short_id: str = Field(default="", pattern=r"^[0-9a-f]{0,16}$")
-    # Nebula's own resolver for Xray clients (roadmap 26,
-    # infrastructure/adguard): "198.18.0.53=127.0.0.1:5354" sends what a
+    # Nebula's own resolver for Xray clients
+    # (infrastructure/adguard): "198.18.0.53=127.0.0.1:5354" sends what a
     # client asks of 198.18.0.53 on port 53 to the resolver on this host.
     # Empty: no redirect, and clients keep the resolver they were given.
     xray_dns_redirect: str = ""

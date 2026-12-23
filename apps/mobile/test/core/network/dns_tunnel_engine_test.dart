@@ -12,7 +12,7 @@ const DnsTunnelDetails _details = DnsTunnelDetails(
   domains: <String>['nt.example.test', 'nt.backup.test'],
   key: '0123456789abcdef0123456789abcdef',
   encryptionMethod: 5,
-  serverCode: 'study-lab-1',
+  serverCode: 'server-1',
 );
 
 void main() {
@@ -64,7 +64,7 @@ void main() {
     final List<AvailableServer> servers = withDnsTunnelProfile(
       <AvailableServer>[
         AvailableServer(
-          code: 'study-lab-1',
+          code: 'server-1',
           displayName: 'germany',
           publicHost: 'h',
           profiles: <AvailableProfile>[profile('vless-enc'), profile('xhttp')],
@@ -155,20 +155,20 @@ void main() {
       domains: <String>['s.example.test'],
       key: '0123456789abcdef0123456789abcdef',
       encryptionMethod: 5,
-      serverCode: 'study-lab-1',
+      serverCode: 'server-1',
       engine: 'stormdns',
     );
     const DnsTunnelDetails soar = DnsTunnelDetails(
       domains: <String>['r.example.test'],
       key: 'cHVibGljLWtleS1mb3ItdGVzdGluZy0wMDAwMDAwMDA=',
       encryptionMethod: 0,
-      serverCode: 'study-lab-1',
+      serverCode: 'server-1',
       engine: 'soar',
     );
     List<String> codes(Set<String> engines) => withDnsTunnelProfile(
       <AvailableServer>[
         AvailableServer(
-          code: 'study-lab-1',
+          code: 'server-1',
           displayName: 'germany',
           publicHost: 'h',
           profiles: <AvailableProfile>[profile('vless-enc')],

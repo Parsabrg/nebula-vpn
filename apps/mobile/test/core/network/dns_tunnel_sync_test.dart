@@ -40,7 +40,7 @@ const Map<String, Object> _served = <String, Object>{
   'domains': <String>['nt.example.test', 'nt.backup.test'],
   'key': '0123456789abcdef0123456789abcdef',
   'encryption_method': 5,
-  'server_code': 'study-lab-1',
+  'server_code': 'server-1',
 };
 
 DnsTunnelSync _sync(_Answering network, InMemoryDnsTunnelStore store) {
@@ -61,7 +61,7 @@ void main() {
       'nt.example.test',
       'nt.backup.test',
     ]);
-    expect(store.tunnels.single.serverCode, 'study-lab-1');
+    expect(store.tunnels.single.serverCode, 'server-1');
     expect(store.tunnels.single.encryptionMethod, 5);
   });
 
@@ -85,25 +85,25 @@ void main() {
     );
 
     expect(store.tunnels.map((DnsTunnelDetails t) => t.serverCode), <String>[
-      'study-lab-1',
+      'server-1',
       'nl',
     ]);
     expect(dnsTunnelFor(store.tunnels, 'nl')!.domains, <String>[
       't2.example.test',
     ]);
-    expect(dnsTunnelFor(store.tunnels)!.serverCode, 'study-lab-1');
+    expect(dnsTunnelFor(store.tunnels)!.serverCode, 'server-1');
     expect(dnsTunnelFor(store.tunnels, 'tehran'), isNull);
     // Resolvers are tested through the chosen server; another one may be down.
     expect(resolverTester(store.tunnels, 'nl')!.serverCode, 'nl');
-    expect(resolverTester(store.tunnels, 'tehran')!.serverCode, 'study-lab-1');
-    expect(resolverTester(store.tunnels, null)!.serverCode, 'study-lab-1');
+    expect(resolverTester(store.tunnels, 'tehran')!.serverCode, 'server-1');
+    expect(resolverTester(store.tunnels, null)!.serverCode, 'server-1');
   });
 
   test('a copy an older app saved (one tunnel) still reads', () {
     final List<DnsTunnelDetails> old = DnsTunnelDetails.listFromJson(
       jsonDecode(jsonEncode(_served)),
     );
-    expect(old.single.serverCode, 'study-lab-1');
+    expect(old.single.serverCode, 'server-1');
     final List<DnsTunnelDetails> saved = DnsTunnelDetails.listFromJson(
       jsonDecode(jsonEncode(DnsTunnelDetails.listToJson(old))),
     );
@@ -119,13 +119,13 @@ void main() {
             'domains': <String>['t.example.test'],
             'key': '0123456789abcdef0123456789abcdef',
             'encryption_method': 5,
-            'server_code': 'study-lab-1',
+            'server_code': 'server-1',
           },
           <String, dynamic>{
             'domains': <String>['r.example.test'],
             'key': 'cHVibGljLWtleS1mb3ItdGVzdGluZy0wMDAwMDAwMDA=',
             'encryption_method': 0,
-            'server_code': 'study-lab-1',
+            'server_code': 'server-1',
             'engine': 'soar',
           },
         ],
@@ -135,9 +135,9 @@ void main() {
       'cottendns',
       'soar',
     ]);
-    expect(dnsTunnelFor(tunnels, 'study-lab-1')!.engine, 'cottendns');
+    expect(dnsTunnelFor(tunnels, 'server-1')!.engine, 'cottendns');
     expect(
-      dnsTunnelFor(tunnels, 'study-lab-1', 'soar')!.domains.single,
+      dnsTunnelFor(tunnels, 'server-1', 'soar')!.domains.single,
       'r.example.test',
     );
     expect(dnsTunnelFor(tunnels, null, 'stormdns'), isNull);

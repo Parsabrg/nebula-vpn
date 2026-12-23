@@ -1153,7 +1153,7 @@ class ProvisioningService:
 
         A connect whose request was cancelled, or whose agent answer was
         ambiguous, left the row APPLYING, and every later request got 409
-        until the reconciliation sweep, up to ~17 minutes (audit AUD-014).
+        until the reconciliation sweep, up to ~17 minutes.
         Past _STALE_APPLY no request is still waiting on that agent call.
         """
 

@@ -1,5 +1,5 @@
 /**
- * Roadmap 13: which resolver a tunnel is given. Kept apart from users.ts,
+ * Which resolver a tunnel is given. Kept apart from users.ts,
  * which reaches the API server-side, so client components can import it.
  */
 export type DnsProfile = "default" | "ads" | "family";

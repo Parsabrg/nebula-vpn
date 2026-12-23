@@ -359,7 +359,7 @@ class AuditLog(UUIDPrimaryKeyMixin, Base):
 
 
 class AuditChainCheckpoint(UUIDPrimaryKeyMixin, Base):
-    """Where the audit export's hash chain stood at a prune (audit AUD-009).
+    """Where the audit export's hash chain stood at a prune.
 
     Pruning deletes the oldest events; the export starts from the newest
     checkpoint, so an export kept from before a prune still verifies against

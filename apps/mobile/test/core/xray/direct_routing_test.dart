@@ -203,7 +203,7 @@ void main() {
   });
 
   test('addresses and ranges skip the VPN by an ip rule beside the names', () {
-    // Roadmap 21: routing by IP/CIDR as well as by domain.
+    // Routing by IP/CIDR as well as by domain.
     final List<Map<String, dynamic>> rules = _rules(
       _render(
         AdvancedSettings.defaults.copyWith(

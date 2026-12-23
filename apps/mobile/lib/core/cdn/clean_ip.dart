@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-/// Finding a Cloudflare address that works from this network (roadmap 11).
+/// Finding a Cloudflare address that works from this network.
 ///
 /// The CDN route reaches the server through Cloudflare, which answers for
 /// the route's name at any of its edge addresses. Networks in Iran throttle

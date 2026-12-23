@@ -132,7 +132,7 @@ class EnrollmentService:
 
         async with self._session_factory() as session:
             # A server already has this name: redeeming would fail on its
-            # unique code after the node did its work (AUD-011).
+            # unique code after the node did its work.
             existing = await session.scalar(select(VPNServer.id).where(VPNServer.code == label))
             if existing is not None and not rebuild:
                 raise LabelInUse(label)
@@ -150,7 +150,7 @@ class EnrollmentService:
             )
             session.add(row)
             # Adding a server is the most consequential thing an admin does
-            # here, and left no trail (AUD-011).
+            # here, and left no trail.
             if admin_id is not None:
                 add_audit_event(
                     session,
@@ -230,7 +230,7 @@ class EnrollmentService:
                 raise EnrollmentRejected()
             # The certificate carries these names and the control plane dials
             # the agent at agent_host: never a name another server already
-            # has, which would let one token holder stand in for it (AUD-011).
+            # has, which would let one token holder stand in for it.
             if not (_HOST.match(public_host) and _HOST.match(agent_host)):
                 raise EnrollmentRejected()
             public_host, agent_host = public_host.lower(), agent_host.lower()
