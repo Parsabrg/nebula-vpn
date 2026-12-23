@@ -21,6 +21,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   one that fails: the previous settings are put back and the control plane is told. Before, the
   half-applied change stayed. One slow reading also no longer ends the watch that disconnects
   removed users.
+- **A rebuilt server gets its users back by itself.** After **Rebuild** in Add
+  server, its Xray and Hysteria2 connections stayed off until somebody
+  connected with a new one: the agent took its missing first config for an
+  unreadable one, and the control plane then sent it nothing.
 - An alert the mail provider refused is sent by the next check, 20 minutes later. Before, it was
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
@@ -30,6 +34,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   and the speed shown for a server could be a wrong "no answer".
 - Changing a password while another device of the account renews its sign-in no longer fails one of
   the two. The same goes for an admin's change to an account, a device or a session.
+- The VPN is back sooner after a restart on servers whose image runs a network service it does not
+  use. Each start waited two minutes for it. The installer now turns that wait off.
 - After too many wrong codes, an admin sign-in that had already passed the password step is refused
   too, not only new ones.
 - WireGuard traffic is counted once. A device connected to more than one server had the whole of its
@@ -100,6 +106,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   with the settings saved in the panel, when there are any.
 - The activation email shows when its code expires the way the reset email does
   ("2026-10-13 12:00 UTC"), not as a machine-readable time.
+- Admin panel: a very long email address wraps inside its table instead of widening the page, and on
+  a phone the Approve button and the notes under a value line up with the value, not the label.
+- Admin panel: a user's Devices table no longer runs out of its card beside the list, and the Disable
+  dialog says what happens to the devices: they stay listed, without access, until you reactivate.
+- Website: every menu entry fits the narrowest phones; "FAQ" was cut off.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).
 - Updated engines: Hysteria2 2.14.1, dnsproxy 0.87.1, and the DNS tunnel's CottenDNS
@@ -128,7 +139,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - DNS tunnel resolvers are tested through the server you chose. The test always used the first
   server with a DNS tunnel, so while that one was down no resolver seemed to work for any server.
   Stopping the test no longer says that no resolver works.
-- The settings search finds SNI spoofing and Check for updates. Windows, Linux and macOS no longer
+- The settings search finds SNI spoofing and Check for updates. Windows and Linux no longer
   offer "Speed in notification", which did nothing there.
 - Reset in Tunnel options resets the tuning only. It also erased the websites that skip the VPN,
   turned off Block ads and Iranian sites skip the VPN, and forgot the chosen clean IP.
@@ -242,7 +253,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - With Iranian sites skipping the VPN, sites whose names exist only in Iran's DNS (such as
   www.varzesh3.com) now open: a name the usual resolver says does not exist is asked of an
   Iranian resolver over the device's own connection, which answers only with Iranian addresses
-  and only for IPv4. Android, Windows, Linux and macOS, every protocol.
+  and only for IPv4. Android, Windows and Linux, every protocol.
 - Android: updating the app and opening it could leave two copies running, each with its own
   connection. The app now runs as a single window.
 - Windows and Linux: new versions are offered again. The app read its own version through a call

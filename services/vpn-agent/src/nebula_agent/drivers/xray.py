@@ -931,6 +931,11 @@ class NativeXrayDriver:
             live_uuids = (
                 self._live_hysteria_uuids() if profile is None else self._live_client_uuids(profile)
             )
+        except FileNotFoundError:
+            # Never written: the first provision writes it. A server rebuilt
+            # from nothing starts here, and "ambiguous" kept its clients off
+            # it. With a client on record the answer below is still ambiguous.
+            live_uuids = set()
         except (OSError, ValueError):
             return ReconcileXrayClientResponse(
                 outcome="ambiguous", observed_generation=None, error_code="config_unreadable"

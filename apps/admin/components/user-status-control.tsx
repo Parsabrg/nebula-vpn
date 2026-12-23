@@ -27,8 +27,8 @@ export function UserStatusControl({
           confirmLabel="Disable"
           confirmBody={
             <p>
-              This immediately revokes every active device and session for this
-              user.
+              This signs the user out everywhere and stops their VPN at once.
+              Their devices stay listed, for when you reactivate the account.
             </p>
           }
           action={() => disableUser(userId)}
