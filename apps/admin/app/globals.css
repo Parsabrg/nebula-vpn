@@ -1889,8 +1889,15 @@ h2 {
 }
 
 .data-table td {
+  min-width: 6rem;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
+  /* One long address must not push the table out of its card. */
+  overflow-wrap: anywhere;
+}
+
+.data-table :is(time, .badge) {
+  white-space: nowrap;
 }
 
 .data-table tbody tr:last-child td {
@@ -2817,6 +2824,25 @@ h2 {
     font-size: 13px;
   }
 
+  /* A note or a second value stays under the first, not under the label. */
+  :is(.data-table, .stack-table) td:not([data-label=""]) > * {
+    grid-column: 2;
+  }
+
+  .data-table td.data-table__actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .data-table td.data-table__actions::before {
+    flex: 0 0 max(6rem, 35%);
+    text-align: left;
+  }
+
+  .data-table__actions > .button + .button {
+    margin-left: 0;
+  }
+
   :is(.data-table, .stack-table) td[data-label=""] {
     grid-template-columns: 1fr;
   }
@@ -2873,6 +2899,25 @@ h2 {
     content: attr(data-label);
     color: var(--muted);
     font-size: 13px;
+  }
+
+  /* A note or a second value stays under the first, not under the label. */
+  :is(.data-table, .stack-table) td:not([data-label=""]) > * {
+    grid-column: 2;
+  }
+
+  .data-table td.data-table__actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .data-table td.data-table__actions::before {
+    flex: 0 0 max(6rem, 35%);
+    text-align: left;
+  }
+
+  .data-table__actions > .button + .button {
+    margin-left: 0;
   }
 
   :is(.data-table, .stack-table) td[data-label=""] {
