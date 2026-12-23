@@ -75,7 +75,9 @@ class StartupSettingsScreen extends ConsumerWidget {
                 value: ref.watch(loginItemEnabledProvider).value ?? false,
                 onChanged: (bool on) async {
                   await ref.read(loginItemProvider).set(enabled: on);
-                  ref.invalidate(loginItemEnabledProvider);
+                  if (context.mounted) {
+                    ref.invalidate(loginItemEnabledProvider);
+                  }
                 },
               ),
             NebulaSwitchRow(

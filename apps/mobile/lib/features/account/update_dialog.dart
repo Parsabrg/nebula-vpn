@@ -21,6 +21,11 @@ Future<void> offerUpdate(
 ) async {
   final AppText text = AppText.of(context);
   final NebulaPalette p = context.palette;
+  // Read before the wait: the screen that offers it can be gone after it.
+  final DismissedUpdateController dismissed = ref.read(
+    dismissedUpdateProvider.notifier,
+  );
+  final UpdateInstaller installer = ref.read(updateInstallerProvider);
   final bool? accepted = await showDialog<bool>(
     context: context,
     builder: (BuildContext context) => NebulaDialog(
@@ -64,7 +69,7 @@ Future<void> offerUpdate(
     ),
   );
   if (accepted != true) {
-    await ref.read(dismissedUpdateProvider.notifier).dismiss(update.version);
+    await dismissed.dismiss(update.version);
     return;
   }
   if (!installsUpdatesItself) {
@@ -77,10 +82,8 @@ Future<void> offerUpdate(
   await Navigator.of(context, rootNavigator: true).push<void>(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (BuildContext context) => UpdateDownloadPage(
-        update: update,
-        installer: ref.read(updateInstallerProvider),
-      ),
+      builder: (BuildContext context) =>
+          UpdateDownloadPage(update: update, installer: installer),
     ),
   );
 }
@@ -144,11 +147,15 @@ class _UpdateDownloadPageState extends State<UpdateDownloadPage> {
       if (mounted) {
         Navigator.of(context).pop();
       }
-    } on UpdateInstallException catch (error) {
+    } on Object catch (error) {
+      // Anything else too (a file another program holds or removed): it left
+      // the page turning for good, with no way to try again.
       if (mounted && !_cancel.isCancelled) {
         setState(() {
           _running = false;
-          _failure = error.failure;
+          _failure = error is UpdateInstallException
+              ? error.failure
+              : UpdateFailure.download;
         });
       }
     }

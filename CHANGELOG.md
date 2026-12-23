@@ -133,6 +133,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   both listed. Before, only the first was.
 - Your links: a subscription server that never finishes its answer is given up on. Before, it held
   up every later refresh until the app was restarted.
+- Account no longer shows the previous person's email, usage and devices after someone else signs in.
+- Signing out while the app renews its sign-in in the background stays signed out.
+- When the system's password storage cannot be read at start, the app opens the sign-in screen.
+  Before, it stayed on the loading screen. Signing out no longer depends on that storage either.
+- Updates: a download that cannot be read, for example while an antivirus holds it, offers "Try
+  again" instead of turning for ever. Close, pressed while the download is checked, no longer opens
+  the installer afterwards.
 - Your links: a name given to a subscription while it refreshes is kept.
 - Your links are not written over when the phone's secure storage could not be read.
 - Servers and Your links: leaving the screen while a link is added, removed or refreshed still
