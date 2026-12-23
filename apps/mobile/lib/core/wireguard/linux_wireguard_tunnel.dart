@@ -93,7 +93,7 @@ class LinuxTunnelController implements TunnelController {
       await linuxTunnelUp() ? VpnOwner.own : VpnOwner.none;
 
   @override
-  Stream<void> disconnectRequests() => const Stream<void>.empty();
+  Stream<TunnelRequest> tunnelRequests() => const Stream<TunnelRequest>.empty();
 }
 
 /// The `DNS =` addresses of a WireGuard config; names (search domains) are

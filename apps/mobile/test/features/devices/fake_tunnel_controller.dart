@@ -65,14 +65,8 @@ class FakeTunnelController implements TunnelController {
   @override
   Future<DateTime?> latestHandshake() async => latestHandshakeAt;
 
-  final StreamController<void> _disconnectRequests =
-      StreamController<void>.broadcast();
-
-  /// What tapping Disconnect on the tunnel notification would deliver.
-  void tapNotificationDisconnect() => _disconnectRequests.add(null);
-
   @override
-  Stream<void> disconnectRequests() => _disconnectRequests.stream;
+  Stream<TunnelRequest> tunnelRequests() => const Stream<TunnelRequest>.empty();
 
   @override
   Future<VpnOwner?> activeVpn() async {

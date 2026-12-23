@@ -2,19 +2,25 @@ package org.nebulavpn.nebula_mobile
 
 import java.io.File
 import java.security.MessageDigest
+import java.security.SecureRandom
 
 /**
  * The checks on what reaches this app from outside it, kept free of Android
  * so they can be tested on a plain JVM (review Q-07).
  */
 object GuardedInputs {
-    /** Where the notification's Disconnect token lives (V2rayCoreManager writes it). */
+    /** What the notification's button and the tile ask the activity for. */
+    const val DISCONNECT_ACTION = "FROM_DISCONNECT_BTN"
+    const val CONNECT_ACTION = "org.nebulavpn.CONNECT"
+    const val TOKEN_EXTRA = "NEBULA_DISCONNECT_TOKEN"
+
+    /** Where the token lives (V2rayCoreManager.disconnectToken writes it too). */
     const val DISCONNECT_TOKEN_FILE = "disconnect_token"
 
     /**
-     * Whether [given] is this app's Disconnect token. MainActivity is exported,
-     * so any app can send the Disconnect action; only the notification's
-     * button carries the token from the app's private files (review S-01).
+     * Whether [given] is this app's own token. MainActivity is exported, so
+     * any app can send its actions; only the notification's button and the
+     * tile carry the token from the app's private files.
      */
     fun disconnectTokenMatches(filesDir: File, given: String?): Boolean {
         if (given.isNullOrEmpty()) {
@@ -29,6 +35,22 @@ object GuardedInputs {
                 )
         } catch (error: Exception) {
             false
+        }
+    }
+
+    /**
+     * The token itself, made here when no tunnel's notification has made it
+     * yet. Empty when it cannot be written: the app then only opens.
+     */
+    fun requestToken(filesDir: File): String {
+        val file = File(filesDir, DISCONNECT_TOKEN_FILE)
+        return try {
+            file.takeIf { it.isFile }?.readText(Charsets.US_ASCII)?.trim()?.takeIf { it.length == 64 }
+                ?: ByteArray(32).also { SecureRandom().nextBytes(it) }
+                    .joinToString("") { "%02x".format(it) }
+                    .also { file.writeText(it, Charsets.US_ASCII) }
+        } catch (error: Exception) {
+            ""
         }
     }
 

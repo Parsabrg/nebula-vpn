@@ -4626,6 +4626,46 @@ void _notificationDisconnectTests() {
     expect(harness.xrayTunnel.disconnectCalls, 0);
   });
 
+  test('the tile connects, once, whatever the launch setting', () async {
+    final InMemorySelectionStore remembered = InMemorySelectionStore()
+      ..writeServerCode('ams-1')
+      ..writeProfileCode('wg-default');
+    final harness = _harness(selections: remembered);
+    addTearDown(harness.container.dispose);
+    harness.repository.servers = <AvailableServer>[_wireGuardOnlyServer];
+    harness.repository.requestPeerResult = _peerResult();
+    // Another VPN is up: launching leaves it alone, a tap on Connect does not.
+    harness.tunnel.vpnOwner = VpnOwner.other;
+    final DevicesController notifier = harness.container.read(
+      devicesControllerProvider.notifier,
+    );
+
+    // A cold start: the screen loads and considers connecting meanwhile.
+    final Future<void> tapped = notifier.connectFromTile(_deviceId);
+    await notifier.load();
+    await notifier.connectOnLaunchIfWanted(_deviceId);
+    await tapped;
+    expect(harness.tunnel.connectCalls, 1);
+
+    // The pull-down showed "off" a moment too long: nothing starts again.
+    await notifier.connectFromTile(_deviceId);
+    expect(harness.tunnel.connectCalls, 1);
+  });
+
+  test('the tile with nothing chosen connects to nothing', () async {
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    harness.repository.servers = <AvailableServer>[
+      _wireGuardOnlyServer,
+      _xrayOnlyServer,
+    ];
+    await harness.container
+        .read(devicesControllerProvider.notifier)
+        .connectFromTile(_deviceId);
+    expect(harness.tunnel.connectCalls, 0);
+    expect(harness.xrayTunnel.connectCalls, 0);
+  });
+
   test('opening the app to disconnect does not connect it', () async {
     final InMemorySelectionStore remembered = InMemorySelectionStore()
       ..writeServerCode('ams-1')

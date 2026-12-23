@@ -49,16 +49,16 @@ class MainActivity : FlutterActivity() {
     private var tunnelChannel: MethodChannel? = null
 
     /**
-     * Set when the tunnel notification's Disconnect button opened this
-     * activity, until the Dart side takes it.
+     * "connect" or "disconnect" when the Quick Settings tile or the tunnel
+     * notification's Disconnect button opened this activity, until the Dart
+     * side takes it.
      *
-     * The plugin's button launches the app with [disconnectAction] rather
-     * than stopping the service itself, and nothing handled that action, so
-     * the button only ever opened the app. Taken rather than pushed alone:
-     * on a cold start the tap arrives before Dart is listening.
+     * The plugin's button launches the app rather than stopping the service
+     * itself, and nothing handled that, so the button only ever opened the
+     * app. Taken rather than pushed alone: on a cold start the tap arrives
+     * before Dart is listening.
      */
-    private var disconnectRequested = false
-    private val disconnectAction = "FROM_DISCONNECT_BTN"
+    private var tunnelRequest: String? = null
 
     /** One fixed tunnel identity -- this app manages exactly one WireGuard
      * peer per device, never multiple concurrent tunnels. */
@@ -101,9 +101,9 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(null)
                     }
-                    "takeDisconnectRequest" -> {
-                        result.success(disconnectRequested)
-                        disconnectRequested = false
+                    "takeTunnelRequest" -> {
+                        result.success(tunnelRequest)
+                        tunnelRequest = null
                     }
                     "connect" -> connect(call.argument("config"), result)
                     "disconnect" -> disconnect(result)
@@ -209,7 +209,7 @@ class MainActivity : FlutterActivity() {
         // A recreated activity is handed its original intent again; only a
         // fresh launch can be a tap.
         if (savedInstanceState == null) {
-            noteDisconnectRequest(intent)
+            noteTunnelRequest(intent)
         }
     }
 
@@ -224,9 +224,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (noteDisconnectRequest(intent)) {
+        if (noteTunnelRequest(intent)) {
             // Already running: tell Dart there is something to take.
-            tunnelChannel?.invokeMethod("disconnectRequested", null)
+            tunnelChannel?.invokeMethod("tunnelRequested", null)
         }
     }
 
@@ -246,19 +246,20 @@ class MainActivity : FlutterActivity() {
         clipboard.setPrimaryClip(clip)
     }
 
-    private fun noteDisconnectRequest(intent: Intent?): Boolean {
-        if (intent?.action != disconnectAction) {
-            return false
+    private fun noteTunnelRequest(intent: Intent?): Boolean {
+        val request = when (intent?.action) {
+            GuardedInputs.DISCONNECT_ACTION -> "disconnect"
+            GuardedInputs.CONNECT_ACTION -> "connect"
+            else -> return false
         }
-        // This activity is exported: any app can send the action. Only the
-        // notification's button carries the token from this app's private
-        // files (V2rayCoreManager.disconnectToken) -- review S-01.
-        if (!GuardedInputs.disconnectTokenMatches(filesDir, intent.getStringExtra("NEBULA_DISCONNECT_TOKEN"))) {
-            intent.action = Intent.ACTION_MAIN
-            return false
-        }
-        disconnectRequested = true
         intent.action = Intent.ACTION_MAIN
+        // This activity is exported: any app can send these actions. Only the
+        // notification's button and the tile carry the token from this app's
+        // private files.
+        if (!GuardedInputs.disconnectTokenMatches(filesDir, intent.getStringExtra(GuardedInputs.TOKEN_EXTRA))) {
+            return false
+        }
+        tunnelRequest = request
         return true
     }
 

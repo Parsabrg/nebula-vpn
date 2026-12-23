@@ -30,9 +30,9 @@ import 'desktop_frame.dart';
 /// so switching tabs does not lose a tab's scroll position or its pushed
 /// screens.
 ///
-/// Also where the tunnel notification's Disconnect button is answered: the
-/// tap opens the app on whichever tab was last showing, so it is handled
-/// here rather than by one of them.
+/// Also where the Quick Settings tile and the tunnel notification's
+/// Disconnect button are answered: the tap opens the app on whichever tab was
+/// last showing, so it is handled here rather than by one of them.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({required this.navigationShell, super.key});
 
@@ -43,26 +43,34 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  StreamSubscription<void>? _disconnectRequests;
+  StreamSubscription<TunnelRequest>? _tunnelRequests;
 
   @override
   void initState() {
     super.initState();
-    _disconnectRequests = ref
+    _tunnelRequests = ref
         .read(tunnelControllerProvider)
-        .disconnectRequests()
-        .listen((_) {
-          ref
-              .read(devicesControllerProvider.notifier)
-              .disconnectFromNotification(
-                ref.read(deviceIdStoreProvider).read(),
-              );
+        .tunnelRequests()
+        .listen((TunnelRequest request) {
+          final DevicesController controller = ref.read(
+            devicesControllerProvider.notifier,
+          );
+          final String? deviceId = ref.read(deviceIdStoreProvider).read();
+          switch (request) {
+            case TunnelRequest.disconnect:
+              unawaited(controller.disconnectFromNotification(deviceId));
+            case TunnelRequest.connect:
+              // Where the connection, or what is missing for it, shows.
+              popHomeBranch(ref, 0);
+              widget.navigationShell.goBranch(0, initialLocation: true);
+              unawaited(controller.connectFromTile(deviceId));
+          }
         });
   }
 
   @override
   void dispose() {
-    _disconnectRequests?.cancel();
+    _tunnelRequests?.cancel();
     super.dispose();
   }
 
