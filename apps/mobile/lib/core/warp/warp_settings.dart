@@ -72,6 +72,11 @@ enum WarpIpVersion {
 /// Ported from PattNG's AetherFingerprint (patterniha/PattNG, GPL-3.0),
 /// which documents each capture. On Irancell, the maker advises one that is
 /// not Chrome.
+///
+/// The extensions keep one order, the server name first, although Chrome
+/// shuffles its own. Its ClientHello takes two packets, and a firewall that
+/// looks for an allowed name in the first one dropped the handshakes whose
+/// order left the name to the second.
 enum WarpFingerprint {
   chrome(
     ciphers: 'ALL:!aPSK:!ECDSA+SHA1:!3DES',
@@ -82,7 +87,6 @@ enum WarpFingerprint {
     certCompression: 'brotli',
     alps: 'new',
     trustAnchors: _chromeTrustAnchors,
-    serverPadding: 6000,
     echGrease: true,
   ),
   chrome120(
@@ -115,7 +119,6 @@ enum WarpFingerprint {
     certCompression: 'zlib:brotli:zstd',
     echGrease: true,
     sessionTicket: false,
-    permuteExtensions: false,
   ),
   semiPython(
     ciphers:
@@ -136,7 +139,6 @@ enum WarpFingerprint {
         'TLS_AES_128_GCM_SHA256',
     ocspStapling: false,
     sct: false,
-    permuteExtensions: false,
   ),
   go(
     ciphers:
@@ -153,7 +155,6 @@ enum WarpFingerprint {
         'rsa_pkcs1_sha384:rsa_pkcs1_sha512:ecdsa_secp384r1_sha384:'
         'ecdsa_secp521r1_sha512',
     sessionTicket: false,
-    permuteExtensions: false,
   );
 
   const WarpFingerprint({
@@ -167,12 +168,10 @@ enum WarpFingerprint {
     this.certCompression,
     this.alps,
     this.trustAnchors,
-    this.serverPadding,
     this.echGrease = false,
     this.ocspStapling = true,
     this.sct = true,
     this.sessionTicket = true,
-    this.permuteExtensions = true,
   });
 
   final String ciphers;
@@ -185,12 +184,10 @@ enum WarpFingerprint {
   final String? certCompression;
   final String? alps;
   final String? trustAnchors;
-  final int? serverPadding;
   final bool echGrease;
   final bool ocspStapling;
   final bool sct;
   final bool sessionTicket;
-  final bool permuteExtensions;
 
   List<String> get arguments => <String>[
     '--tls-ciphers',
@@ -207,17 +204,13 @@ enum WarpFingerprint {
     ],
     if (alps != null) ...<String>['--tls-alps', alps!],
     if (trustAnchors != null) ...<String>['--tls-trust-anchors', trustAnchors!],
-    if (serverPadding != null) ...<String>[
-      '--tls-server-padding',
-      '$serverPadding',
-    ],
     if (!grease) '--disable-grease',
     if (greaseSigalgs) '--enable-grease-sigalgs',
     if (echGrease) '--enable-ech-grease',
     if (!ocspStapling) '--disable-ocsp-stapling',
     if (!sct) '--disable-sct',
     if (!sessionTicket) '--disable-session-ticket',
-    if (!permuteExtensions) '--disable-extension-permutation',
+    '--disable-extension-permutation',
   ];
 }
 

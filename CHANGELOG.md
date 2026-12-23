@@ -126,6 +126,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- WARP no longer fails to connect now and then with the Chrome fingerprint, the default. The start of
+  its connection takes two packets, and about half the time the server name was in the second. Some
+  networks drop those, and each one cost a 30-second wait.
 - StormDNS connects 10 seconds sooner. The engine asked a question in a terminal nobody sees and
   waited that long for an answer.
 - Android: an engine that stops while it starts (WARP finding no way through, a DNS tunnel that
