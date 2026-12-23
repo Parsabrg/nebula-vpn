@@ -100,6 +100,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   ("2026-10-13 12:00 UTC"), not as a machine-readable time.
 - Admin panel: a very long email address wraps inside its table instead of widening the page, and on
   a phone the Approve button and the notes under a value line up with the value, not the label.
+- Admin panel: a user's Devices table no longer runs out of its card beside the list, and the Disable
+  dialog says what happens to the devices: they stay listed, without access, until you reactivate.
 - Website: every menu entry fits the narrowest phones; "FAQ" was cut off.
 - Admin panel build tools: Vite 8.4.4, past a flaw in its development server (only reachable
   while developing, never in the shipped panel).

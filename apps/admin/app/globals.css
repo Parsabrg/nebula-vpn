@@ -1889,10 +1889,14 @@ h2 {
 }
 
 .data-table td {
-  min-width: 6rem;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
-  /* One long address must not push the table out of its card. */
+}
+
+/* One long address or name must not push the table out of its card. Only the
+   columns that hold them: elsewhere it would break short words and buttons. */
+.data-table td:is(:first-child, [data-label="Actor"], [data-label="Target"]) {
+  min-width: 7rem;
   overflow-wrap: anywhere;
 }
 
