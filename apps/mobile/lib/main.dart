@@ -15,6 +15,7 @@ import 'core/diagnostics/debug_log.dart';
 import 'core/free/free_mode.dart';
 import 'core/licenses/bundled_licenses.dart';
 import 'core/network/public_roots.dart';
+import 'core/pairing/app_links.dart';
 import 'core/pairing/pairing.dart';
 import 'core/pairing/pairing_providers.dart';
 import 'core/pairing/pairing_store.dart';
@@ -120,6 +121,11 @@ Future<void> main(List<String> arguments) async {
     overrides: <Override>[
       sharedPreferencesProvider.overrideWithValue(preferences),
       storedPairingProvider.overrideWithValue(pairing),
+      launchLinkProvider.overrideWithValue(
+        arguments
+            .where((String argument) => argument.startsWith(appLinkScheme))
+            .firstOrNull,
+      ),
       storedFreeModeProvider.overrideWithValue(
         preferences.getBool(freeModeKey) ?? false,
       ),

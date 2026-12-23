@@ -15,7 +15,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   keys, sending DNS tunnels and relays again) did not run for any server. Cutting off a spent data
   allowance could wait the same way.
 - **A pairing link can be tapped.** It opens a page on the server with a button that opens the app,
-  one that copies the link, and where to get the app. Without a whole link the page reads as missing.
+  one that copies the link, and where to get the app. The app shows the server's address and asks
+  before it connects. Without a whole link the page reads as missing.
 - A device that is signed out loses its VPN access with it. Changing or resetting the password, or
   ending a session from the panel, used to leave the device's VPN keys working. The device the
   password is changed on stays connected; the others need to sign in again.

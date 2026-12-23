@@ -70,7 +70,8 @@ cat > "$pkg/usr/share/applications/org.nebulavpn.nebula_mobile.desktop" <<'EOF'
 Type=Application
 Name=Nebula VPN
 Comment=Connect this computer to your Nebula VPN
-Exec=nebulavpn
+Exec=nebulavpn %u
+MimeType=x-scheme-handler/nebula;
 Icon=nebula-vpn
 Terminal=false
 Categories=Network;

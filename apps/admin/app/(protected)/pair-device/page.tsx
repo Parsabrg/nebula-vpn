@@ -23,8 +23,8 @@ export default async function PairDevicePage() {
       <section className="status-card" aria-labelledby="pair-device-qr">
         <h2 id="pair-device-qr">Scan or share</h2>
         <p className="status-card__desc">
-          Send the link to the person, or let them scan the code. Paste it into
-          the app&apos;s first screen.
+          Send the link to the person, or let them scan the code. Tapping the link
+          opens the app, or they can paste it into the app&apos;s first screen.
         </p>
         {/* The design's pair: the code at the left, the link beside it. */}
         <div className="pair-share">

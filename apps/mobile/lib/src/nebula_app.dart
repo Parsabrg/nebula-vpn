@@ -10,7 +10,9 @@ import 'package:material_ui/material_ui.dart';
 import '../core/auth/auth_notifier.dart';
 import '../core/auth/auth_state.dart';
 import '../core/free/free_mode.dart';
+import '../core/pairing/app_links.dart';
 import '../core/routing/app_router.dart';
+import '../core/routing/route_paths.dart';
 import '../core/settings/locale_controller.dart';
 import '../core/theme/appearance_controller.dart';
 import '../core/theme/color_tokens.dart';
@@ -19,13 +21,60 @@ import '../core/theme/look.dart';
 import '../core/theme/nebula_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../features/devices/devices_controller.dart';
+import '../features/pairing/offer_pairing_link.dart';
 import '../l10n/app_localizations.dart';
 
-class NebulaApp extends ConsumerWidget {
+class NebulaApp extends ConsumerStatefulWidget {
   const NebulaApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NebulaApp> createState() => _NebulaAppState();
+}
+
+class _NebulaAppState extends ConsumerState<NebulaApp> {
+  StreamSubscription<String>? _links;
+  bool _offering = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame: a link that launched the app needs a screen to
+    // ask on.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _links = ref.read(appLinksProvider).listen(_openLink);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_links?.cancel());
+    super.dispose();
+  }
+
+  Future<void> _openLink(String link) async {
+    final BuildContext? screen = ref
+        .read(routerProvider)
+        .routerDelegate
+        .navigatorKey
+        .currentContext;
+    // One question at a time: a page opening many links asks once.
+    if (_offering || screen == null || !screen.mounted) {
+      return;
+    }
+    _offering = true;
+    try {
+      if (await offerPairingLink(screen, ref, link) && mounted) {
+        ref.read(routerProvider).go(RoutePaths.signIn);
+      }
+    } finally {
+      _offering = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ThemeMode themeMode = ref.watch(themeModeProvider);
     final AppearanceChoice appearance = ref.watch(appearanceProvider);
     // Solid panels on a device too slow for see-through ones.

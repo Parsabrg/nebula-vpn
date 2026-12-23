@@ -10,9 +10,27 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // Tells the app about a link opened while it runs.
+  FlMethodChannel* links;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+// The app's action a second launch calls with the link it was opened for.
+static constexpr char kOpenLinkAction[] = "open-link";
+
+static void open_link_cb(GSimpleAction* action,
+                         GVariant* link,
+                         gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->links == nullptr) {
+    return;
+  }
+  g_autoptr(FlValue) value =
+      fl_value_new_string(g_variant_get_string(link, nullptr));
+  fl_method_channel_invoke_method(self->links, "linkOpened", value, nullptr,
+                                  nullptr, nullptr);
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -83,6 +101,11 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->links = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "org.nebulavpn/links", FL_METHOD_CODEC(codec));
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -102,6 +125,19 @@ static gboolean my_application_local_command_line(GApplication* application,
   }
 
   g_application_activate(application);
+  // Already running: that app takes the link. Otherwise this one reads it
+  // from its arguments.
+  if (g_application_get_is_remote(application)) {
+    for (char** argument = self->dart_entrypoint_arguments;
+         *argument != nullptr; argument++) {
+      if (g_str_has_prefix(*argument, "nebula:")) {
+        g_action_group_activate_action(G_ACTION_GROUP(application),
+                                       kOpenLinkAction,
+                                       g_variant_new_string(*argument));
+        break;
+      }
+    }
+  }
   *exit_status = 0;
 
   return TRUE;
@@ -109,9 +145,11 @@ static gboolean my_application_local_command_line(GApplication* application,
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application startup.
+  g_autoptr(GSimpleAction) open_link =
+      g_simple_action_new(kOpenLinkAction, G_VARIANT_TYPE_STRING);
+  g_signal_connect(open_link, "activate", G_CALLBACK(open_link_cb),
+                   application);
+  g_action_map_add_action(G_ACTION_MAP(application), G_ACTION(open_link));
 
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
 }
@@ -129,6 +167,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->links);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
