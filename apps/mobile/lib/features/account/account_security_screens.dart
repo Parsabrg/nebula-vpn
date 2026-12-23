@@ -239,6 +239,12 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     }
     final AppText text = ref.read(appTextProvider);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    // Taken now: with this screen left while the server answers, `ref` no
+    // longer works, and the tunnel and the session outlived the account.
+    final DevicesController devices = ref.read(
+      devicesControllerProvider.notifier,
+    );
+    final AuthNotifier auth = ref.read(authNotifierProvider.notifier);
     setState(() {
       _busy = true;
       _error = null;
@@ -258,8 +264,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     // Gone on the server, credentials included: stop the tunnel here without
     // asking it, forget the session, and the router shows sign-in.
     messenger.showSnackBar(SnackBar(content: Text(text.accountDeleted)));
-    await ref.read(devicesControllerProvider.notifier).endAfterSessionLost();
-    await ref.read(authNotifierProvider.notifier).logout();
+    await devices.endAfterSessionLost();
+    await auth.logout();
   }
 
   @override

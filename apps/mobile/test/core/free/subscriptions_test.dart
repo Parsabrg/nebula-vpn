@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/free/subscriptions.dart';
@@ -56,6 +57,25 @@ SubscriptionFetcher _fetcher() =>
     SubscriptionFetcher(requireHttps: false, random: Random(1));
 
 final DateTime now = DateTime.utc(2026, 10, 13, 12);
+
+/// A keyring that can be locked.
+class _Storage extends Fake implements FlutterSecureStorage {
+  final Map<String, String> _values = <String, String>{};
+  bool locked = false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    final String key = invocation.namedArguments[#key] as String;
+    if (locked) {
+      return Future<String?>.error(StateError('locked'));
+    }
+    if (invocation.memberName == #write) {
+      _values[key] = invocation.namedArguments[#value] as String;
+      return Future<void>.value();
+    }
+    return Future<String?>.value(_values[key]);
+  }
+}
 
 void main() {
   group('decoding', () {
@@ -199,6 +219,72 @@ void main() {
 
       expect(s.failure, SubscriptionError.tooLarge);
       expect(s.links, isEmpty);
+    });
+
+    test('one link that cannot be decoded leaves the rest', () async {
+      final _Publisher publisher = await _Publisher.start();
+      addTearDown(publisher.close);
+      publisher.body =
+          '$_a\n${_b.replaceFirst('serviceName=g', 'serviceName=%FF')}';
+
+      final Subscription s = await _fetcher().refresh(
+        Subscription(url: publisher.url),
+        now,
+      );
+
+      expect(s.failure, isNull);
+      expect(s.links, <String>[_a]);
+      expect(s.skipped, <String, int>{'vless': 1});
+    });
+
+    for (final int status in <int>[HttpStatus.ok, HttpStatus.notFound]) {
+      test('an answer of $status that never ends is given up on', () async {
+        final HttpServer server = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        addTearDown(() => server.close(force: true));
+        server.listen((HttpRequest request) async {
+          request.response
+            ..statusCode = status
+            ..bufferOutput = false;
+          try {
+            // Each piece in time, the whole never.
+            for (int i = 0; i < 200; i++) {
+              request.response.write('.');
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+            }
+          } on Object {
+            // Hung up on.
+          }
+        });
+
+        final Subscription s =
+            await SubscriptionFetcher(
+                  requireHttps: false,
+                  timeout: const Duration(milliseconds: 250),
+                )
+                .refresh(
+                  Subscription(url: 'http://127.0.0.1:${server.port}/s'),
+                  now,
+                )
+                .timeout(const Duration(seconds: 4));
+
+        expect(
+          s.failure,
+          status == HttpStatus.ok
+              ? SubscriptionError.unreachable
+              : SubscriptionError.refused,
+        );
+      });
+    }
+
+    test('a list down for months is still asked for twice a day', () async {
+      final Subscription s = await _fetcher().refresh(
+        const Subscription(url: 'http://127.0.0.1:1/s', failures: 64),
+        now,
+      );
+      expect(s.nextAt!.difference(now), greaterThan(const Duration(hours: 10)));
     });
 
     test('nothing listening is unreachable', () async {
@@ -390,6 +476,79 @@ void main() {
 
       expect(await store.read(), isEmpty);
     });
+  });
+
+  test('a name given while a refresh runs is kept', () async {
+    final _Publisher slow = await _Publisher.start();
+    addTearDown(slow.close);
+    slow.body = _a;
+    final InMemorySubscriptionStore store = InMemorySubscriptionStore(
+      <Subscription>[Subscription(url: slow.url)],
+    );
+    final ProviderContainer container = ProviderContainer(
+      overrides: <Override>[
+        subscriptionStoreProvider.overrideWithValue(store),
+        subscriptionFetcherProvider.overrideWithValue(_fetcher()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(subscriptionsProvider.future);
+
+    final Future<void> refreshing = container
+        .read(subscriptionsProvider.notifier)
+        .refresh(force: true);
+    await store.write(<Subscription>[
+      Subscription(url: slow.url, label: 'Mine'),
+    ]);
+    await refreshing;
+
+    final Subscription after = (await store.read()).single;
+    expect(after.label, 'Mine');
+    expect(after.links, <String>[_a]);
+  });
+
+  test('links to one server that get there differently are all listed', () {
+    final List<FreeProfile> one = freeProfilesFrom(added: const <String>[_a]);
+    final List<FreeProfile> both = freeProfilesFrom(
+      added: <String>[
+        _a.replaceFirst('#', '&ech=cloudflare-ech.com%2Budp%3A%2F%2F1.1.1.1#'),
+        _a,
+        _aRenamed,
+      ],
+    );
+    expect(both.map((FreeProfile p) => p.client.echConfigList != null), <bool>[
+      true,
+      false,
+    ]);
+    expect(both.map((FreeProfile p) => p.code).toSet(), hasLength(2));
+    // The code from before, so the choice made in it is found again.
+    expect(both.first.code, one.single.code);
+  });
+
+  test('what cannot be read is not written over', () async {
+    final _Storage storage = _Storage();
+    final FlutterSecureFreeLinkStore links = FlutterSecureFreeLinkStore(
+      storage: storage,
+    );
+    final FlutterSecureSubscriptionStore subscriptions =
+        FlutterSecureSubscriptionStore(storage: storage);
+    await links.write(<String>[_a]);
+    await subscriptions.write(<Subscription>[const Subscription(url: 'u')]);
+
+    storage.locked = true;
+    expect(await links.read(), isEmpty);
+    expect(await subscriptions.read(), isEmpty);
+    storage.locked = false;
+    await expectLater(links.write(<String>[_b]), throwsStateError);
+    await expectLater(
+      subscriptions.write(const <Subscription>[]),
+      throwsStateError,
+    );
+
+    expect(await links.read(), <String>[_a]);
+    expect((await subscriptions.read()).single.url, 'u');
+    await links.write(<String>[_a, _b]);
+    expect(await links.read(), hasLength(2));
   });
 
   test('a name given to a subscription is stored with it', () {

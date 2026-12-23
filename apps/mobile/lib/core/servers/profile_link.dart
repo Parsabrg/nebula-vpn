@@ -54,14 +54,20 @@ ImportedProfile? parseLink(String text) {
   if (colon <= 0) {
     return null;
   }
-  return switch (trimmed.substring(0, colon).toLowerCase()) {
-    'vless' => parseVlessLink(trimmed),
-    'trojan' => _parseTrojan(trimmed),
-    'ss' => _parseShadowsocks(trimmed),
-    'hysteria2' || 'hy2' => _parseHysteria2(trimmed),
-    'vmess' => _parseVmess(trimmed),
-    _ => null,
-  };
+  try {
+    return switch (trimmed.substring(0, colon).toLowerCase()) {
+      'vless' => parseVlessLink(trimmed),
+      'trojan' => _parseTrojan(trimmed),
+      'ss' => _parseShadowsocks(trimmed),
+      'hysteria2' || 'hy2' => _parseHysteria2(trimmed),
+      'vmess' => _parseVmess(trimmed),
+      _ => null,
+    };
+  } on FormatException {
+    // Escaped bytes that are not UTF-8. Thrown on, one such link failed the
+    // whole subscription it came in.
+    return null;
+  }
 }
 
 /// A link's `fm` parameter, as v2rayNG writes Xray's `finalmask`.
@@ -161,8 +167,13 @@ bool _insecure(Map<String, String> query) =>
     );
 
 String _nameOf(Uri link, String fallback) {
-  final String name = Uri.decodeComponent(link.fragment).trim();
-  return name.isEmpty ? fallback : name;
+  try {
+    final String name = Uri.decodeComponent(link.fragment).trim();
+    return name.isEmpty ? fallback : name;
+  } on FormatException {
+    // Named in an older encoding: the link works without its name.
+    return fallback;
+  }
 }
 
 /// Port from the link, refusing what `Uri` would silently turn into 443:

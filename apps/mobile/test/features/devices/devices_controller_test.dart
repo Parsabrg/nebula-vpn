@@ -3608,7 +3608,7 @@ void _tunnelHonestyTests() {
 
     // Torn down underneath the app, as the plugin's late shutdown did.
     harness.tunnel.vpnOwner = VpnOwner.none;
-    await Future<void>.delayed(interval * 10);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
@@ -3661,7 +3661,7 @@ void _tunnelHonestyTests() {
       // The engine unknown (a tunnel adopted from an earlier run): the
       // adapter's reading stands.
       harness.tunnel.vpnOwner = VpnOwner.none;
-      await Future<void>.delayed(interval * 10);
+      await _untilOff(harness.container, interval);
 
       expect(
         harness.container.read(devicesControllerProvider).tunnelEstablished,
@@ -3680,7 +3680,7 @@ void _tunnelHonestyTests() {
     // v2rayNG connecting: Android revokes this tunnel and the VPN that is up
     // is now another app's.
     harness.tunnel.vpnOwner = VpnOwner.other;
-    await Future<void>.delayed(interval * 10);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
@@ -3701,7 +3701,7 @@ void _tunnelHonestyTests() {
     );
 
     harness.tunnel.vpnOwner = VpnOwner.other;
-    await Future<void>.delayed(interval * 10);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
@@ -3750,7 +3750,7 @@ void _tunnelHonestyTests() {
       const Duration(minutes: 10),
     );
 
-    await Future<void>.delayed(interval * 40);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
@@ -3797,7 +3797,7 @@ void _tunnelHonestyTests() {
     harness.xrayTunnel.engineAlive = false;
     harness.xrayTunnel.engineAliveAfterConnect = true;
 
-    await Future<void>.delayed(interval * 40);
+    await _untilOff(harness.container, interval);
 
     final DevicesState state = harness.container.read(
       devicesControllerProvider,
