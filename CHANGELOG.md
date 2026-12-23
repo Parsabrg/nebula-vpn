@@ -129,6 +129,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- WARP no longer fails to connect now and then with the Chrome fingerprint, the default. The start of
+  its connection takes two packets, and about half the time the server name was in the second. Some
+  networks drop those, and each one cost a 30-second wait.
 - Windows: Cancel stops a connection that is still starting. Before, the window said Off while the
   tunnel came up behind it, on a slow PC a minute later.
 - Windows: the first connection after an install sets every route it should. The new network adapter
