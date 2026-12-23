@@ -11,6 +11,7 @@ import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../l10n/app_localizations.dart';
+import '../devices/devices_controller.dart';
 
 /// "Wi-Fi", "mobile data (43211)" or "this network", for a network key.
 String dnsTunnelNetworkName(AppText text, String? network) {
@@ -39,6 +40,10 @@ class _DnsTunnelResolversScreenState
   final TextEditingController _field = TextEditingController();
   String? _message;
   bool _messageIsError = false;
+
+  /// Raised by Stop and by the next test: one that was stopped has no result
+  /// to tell. It used to say that no resolver works.
+  int _tests = 0;
 
   DnsTunnelResolvers get _resolvers => ref.read(dnsTunnelResolversProvider);
 
@@ -91,8 +96,12 @@ class _DnsTunnelResolversScreenState
       );
     }
     // Which resolvers answer depends on the network, not the tunnel.
-    final DnsTunnelDetails? details = dnsTunnelFor(
+    final String? chosen = ref
+        .read(devicesControllerProvider)
+        .selectedServerCode;
+    final DnsTunnelDetails? details = resolverTester(
       await ref.read(dnsTunnelStoreProvider).read(),
+      chosen,
     );
     if (details == null) {
       _say(text.dnsTunnelResolversUnavailable, error: true);
@@ -102,6 +111,7 @@ class _DnsTunnelResolversScreenState
 
   Future<void> _run(Future<int?> Function(DnsTunnelDetails) test) async {
     final AppText text = AppText.of(context);
+    final int mine = ++_tests;
     setState(() => _message = null);
     try {
       // Inside the try: a failure here is said, not swallowed.
@@ -110,6 +120,9 @@ class _DnsTunnelResolversScreenState
         return;
       }
       final int? working = await test(details);
+      if (mine != _tests) {
+        return;
+      }
       final int tested = _resolvers.progress?.tested ?? 0;
       if (working == null) {
         _say(text.dnsTunnelResolversFullScanWifiOnly, error: true);
@@ -125,8 +138,10 @@ class _DnsTunnelResolversScreenState
 
   Future<void> _select(String? name) async {
     await _resolvers.select(name);
-    setState(() => _message = null);
-    await _showActive();
+    if (mounted) {
+      setState(() => _message = null);
+      await _showActive();
+    }
   }
 
   Future<void> _saveAs() async {
@@ -327,7 +342,10 @@ class _DnsTunnelResolversScreenState
                       ),
                       NebulaButton.rowAction(
                         label: text.dnsTunnelResolversStop,
-                        onPressed: resolvers.stop,
+                        onPressed: () {
+                          _tests++;
+                          resolvers.stop();
+                        },
                       ),
                     ],
                   ),

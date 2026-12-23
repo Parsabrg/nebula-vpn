@@ -17,8 +17,14 @@ class PasswordResetRequestController extends Notifier<SubmissionState> {
         ref,
         () => ref.read(authRepositoryProvider).requestPasswordReset(identifier),
       );
+      if (!ref.mounted) {
+        return;
+      }
       state = const SubmissionSuccess();
     } catch (error) {
+      if (!ref.mounted) {
+        return;
+      }
       state = SubmissionFailure(
         userFacingErrorMessage(error, ref.read(appTextProvider)),
       );
@@ -26,10 +32,13 @@ class PasswordResetRequestController extends Notifier<SubmissionState> {
   }
 }
 
+/// Gone when its screen closes, so the next visit starts with an empty form
+/// rather than the last visit's result.
 final passwordResetRequestControllerProvider =
-    NotifierProvider<PasswordResetRequestController, SubmissionState>(
-      PasswordResetRequestController.new,
-    );
+    NotifierProvider.autoDispose<
+      PasswordResetRequestController,
+      SubmissionState
+    >(PasswordResetRequestController.new);
 
 class PasswordResetConfirmController extends Notifier<SubmissionState> {
   @override
@@ -47,8 +56,14 @@ class PasswordResetConfirmController extends Notifier<SubmissionState> {
             .read(authRepositoryProvider)
             .confirmPasswordReset(token: token, newPassword: newPassword),
       );
+      if (!ref.mounted) {
+        return;
+      }
       state = const SubmissionSuccess();
     } catch (error) {
+      if (!ref.mounted) {
+        return;
+      }
       state = SubmissionFailure(
         userFacingErrorMessage(error, ref.read(appTextProvider)),
       );
@@ -57,6 +72,7 @@ class PasswordResetConfirmController extends Notifier<SubmissionState> {
 }
 
 final passwordResetConfirmControllerProvider =
-    NotifierProvider<PasswordResetConfirmController, SubmissionState>(
-      PasswordResetConfirmController.new,
-    );
+    NotifierProvider.autoDispose<
+      PasswordResetConfirmController,
+      SubmissionState
+    >(PasswordResetConfirmController.new);

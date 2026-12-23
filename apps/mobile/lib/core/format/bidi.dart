@@ -24,18 +24,6 @@ TextDirection? inherentDirection(String value) {
   return _rightToLeftLetters.hasMatch(value) ? null : TextDirection.ltr;
 }
 
-/// Where a value that keeps its own direction should be pushed to: the end
-/// of the row in whichever direction the row runs.
-///
-/// Not `TextAlign.end`, which is resolved against the text's own direction:
-/// a left-to-right value in a right-to-left row would then align away from
-/// the end of the row it sits in.
-TextAlign alignToRowEnd(BuildContext context) {
-  return Directionality.of(context) == TextDirection.rtl
-      ? TextAlign.left
-      : TextAlign.right;
-}
-
 /// [value] fenced off inside a sentence, so it keeps its own order however
 /// the words around it run.
 ///

@@ -695,9 +695,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       if (!Platform.isAndroid || !ref.mounted) {
         return;
       }
-      // Which resolvers answer depends on the network, not the tunnel.
-      final DnsTunnelDetails? details = dnsTunnelFor(
+      final DnsTunnelDetails? details = resolverTester(
         await ref.read(dnsTunnelStoreProvider).read(),
+        state.selectedServerCode,
       );
       if (details != null && ref.mounted) {
         await ref.read(dnsTunnelResolversProvider).refreshIfDue(details);

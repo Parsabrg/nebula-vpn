@@ -11,12 +11,16 @@ import 'connectivity_state.dart';
 /// re-deriving it from a caught exception -- and so offline is treated as a
 /// distinct UI state from "the server said no."
 Future<T> runGuarded<T>(Ref ref, Future<T> Function() call) async {
+  // Taken first: the caller may be gone, and `ref` with it, before the answer.
+  final ConnectivityNotifier connectivity = ref.read(
+    connectivityProvider.notifier,
+  );
   try {
     final T result = await call();
-    ref.read(connectivityProvider.notifier).markOnline();
+    connectivity.markOnline();
     return result;
   } on NebulaConnectivityException {
-    ref.read(connectivityProvider.notifier).markOffline();
+    connectivity.markOffline();
     rethrow;
   }
 }

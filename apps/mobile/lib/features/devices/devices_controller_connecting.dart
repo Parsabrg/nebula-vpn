@@ -806,8 +806,7 @@ mixin _Connecting on _DevicesCore {
     // This network's tested list, retested first when it is a week old.
     // Resolvers are tested with CottenDNS; every engine uses the same list.
     final DnsTunnelResolvers resolvers = ref.read(dnsTunnelResolversProvider);
-    final DnsTunnelDetails? tester =
-        dnsTunnelFor(tunnels, serverCode) ?? dnsTunnelFor(tunnels);
+    final DnsTunnelDetails? tester = resolverTester(tunnels, serverCode);
     final String network = tester == null
         ? await resolvers.currentNetwork()
         : await resolvers.ensureFresh(tester);
