@@ -126,6 +126,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- StormDNS connects 10 seconds sooner. The engine asked a question in a terminal nobody sees and
+  waited that long for an answer.
 - Android: an engine that stops while it starts (WARP finding no way through, a DNS tunnel that
   exits) ends that try at once, and Automatic goes on to the next way. The app used to wait up to
   160 seconds for it.
