@@ -35,9 +35,10 @@ class PasswordResetRequestController extends Notifier<SubmissionState> {
 /// Gone when its screen closes, so the next visit starts with an empty form
 /// rather than the last visit's result.
 final passwordResetRequestControllerProvider =
-    NotifierProvider.autoDispose<PasswordResetRequestController, SubmissionState>(
-      PasswordResetRequestController.new,
-    );
+    NotifierProvider.autoDispose<
+      PasswordResetRequestController,
+      SubmissionState
+    >(PasswordResetRequestController.new);
 
 class PasswordResetConfirmController extends Notifier<SubmissionState> {
   @override
@@ -71,6 +72,7 @@ class PasswordResetConfirmController extends Notifier<SubmissionState> {
 }
 
 final passwordResetConfirmControllerProvider =
-    NotifierProvider.autoDispose<PasswordResetConfirmController, SubmissionState>(
-      PasswordResetConfirmController.new,
-    );
+    NotifierProvider.autoDispose<
+      PasswordResetConfirmController,
+      SubmissionState
+    >(PasswordResetConfirmController.new);
