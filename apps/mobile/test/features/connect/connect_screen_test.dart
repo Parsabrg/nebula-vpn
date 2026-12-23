@@ -561,6 +561,24 @@ void _trafficTests() {
     expect(find.text('Reconnecting'), findsOneWidget);
   });
 
+  testWidgets('a silent DNS tunnel says it stays on', (
+    WidgetTester tester,
+  ) async {
+    await _pump(
+      tester,
+      ConnectView.protected,
+      const DevicesState(
+        loadStatus: DevicesLoadStatus.loaded,
+        servers: <AvailableServer>[_frankfurt],
+        selectedServerCode: 'de-fra-1',
+        xrayClient: _client,
+        tunnelEstablished: true,
+        stall: TunnelStall.dnsTunnelSilent,
+      ),
+    );
+    expect(find.textContaining('stays on until you turn it off'), findsOne);
+  });
+
   testWidgets('details: an unknown session is a dash, a known one a clock', (
     WidgetTester tester,
   ) async {

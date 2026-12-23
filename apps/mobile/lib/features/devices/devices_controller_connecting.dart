@@ -811,7 +811,7 @@ mixin _Connecting on _DevicesCore {
       InternetAddress.loopbackIPv4,
       0,
     );
-    final int port = probe.port;
+    final int port = _dnsTunnelPort = probe.port;
     await probe.close();
     return withDnsTunnelConfig(
       config,

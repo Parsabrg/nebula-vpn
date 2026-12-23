@@ -75,6 +75,11 @@ enum TunnelStall {
   /// No network at all -- Wi-Fi and mobile data both gone, or switching.
   /// Not the protocol's fault, so nothing counts toward ending it.
   noNetwork,
+
+  /// The DNS tunnel is not answering. It is left on: slow and dead look
+  /// alike there, and it is often the last way out, so only the person ends
+  /// it.
+  dnsTunnelSilent,
 }
 
 class DevicesState {

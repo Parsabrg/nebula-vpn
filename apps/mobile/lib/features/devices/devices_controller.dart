@@ -194,6 +194,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// The tunnel's byte counters while connected. See _watchStall.
   StreamSubscription<TunnelTraffic>? _stallReadings;
   Timer? _stallPoll;
+
+  /// The DNS tunnel client's loopback port, from the last connect over it.
+  int? _dnsTunnelPort;
   TrafficMark? _lastReceived;
   DateTime _lastStallCheck = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -1104,8 +1107,7 @@ final stillSignedInProvider = Provider<bool Function()>(
 /// mobile data or a blip on the line all recover well inside it, and Xray
 /// redials by itself -- it used to be three requests five seconds apart,
 /// which ended connections v2rayNG rode out.
-/// Replaced in tests. The DNS tunnel gets three times as long: slow by
-/// nature, each of its requests may take 30 s.
+/// Never applied to the DNS tunnel. Replaced in tests.
 final deadTunnelWindowProvider = Provider<Duration>(
   (Ref ref) => const Duration(minutes: 1),
 );
@@ -1203,11 +1205,25 @@ const Duration slowTrafficProbe = Duration(seconds: 30);
 /// tunnel's proxy over UDP. Android only: elsewhere this app's own traffic is
 /// inside the tunnel, so the plain request already takes the apps' path.
 final tunnelResolvesProvider =
-    Provider<Future<bool> Function(LocalProxy through, InternetAddress dns)>(
+    Provider<
+      Future<bool> Function(
+        LocalProxy through,
+        InternetAddress dns, {
+        bool slow,
+      })
+    >(
       (Ref ref) =>
-          (LocalProxy through, InternetAddress dns) async =>
+          (
+            LocalProxy through,
+            InternetAddress dns, {
+            bool slow = false,
+          }) async =>
               defaultTargetPlatform != TargetPlatform.android ||
-              await resolvesThroughSocks(through, dns),
+              await resolvesThroughSocks(
+                through,
+                dns,
+                timeout: slow ? slowTrafficProbe : const Duration(seconds: 6),
+              ),
     );
 
 /// Which step to the server fails, from outside the tunnel. See

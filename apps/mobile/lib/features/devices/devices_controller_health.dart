@@ -258,6 +258,10 @@ mixin _HealthChecks on _DevicesCore {
   /// change or a blip recovers inside that (Xray redials by itself), and
   /// while there is no network at all nothing counts. Slow is not dead: these
   /// readings ask for an answer, not for speed, which the connect checks.
+  ///
+  /// The DNS tunnel is never ended here, only said to be silent
+  /// ([TunnelStall.dnsTunnelSilent]); its client or Xray exiting still ends
+  /// it.
   Future<void> _checkTraffic() async {
     // A local proxy carries only what is sent to it.
     if (_checkingTraffic ||
@@ -311,8 +315,31 @@ mixin _HealthChecks on _DevicesCore {
         _failingSince = null;
         _trafficFailedReadings = 1;
       }
+      if (_slowTunnel) {
+        if (_trafficFailedReadings >= 2) {
+          // Silent is left on; its client exiting is not silence. No system
+          // watches that process, so its port is asked, and only now: each
+          // connection to it costs the tunnel some of what little it carries.
+          final int? port = _dnsTunnelPort;
+          final bool clientGone =
+              port != null && !await ref.read(loopbackPortProbeProvider)(port);
+          if (!ref.mounted ||
+              _trafficWatch == null ||
+              state.isSubmitting ||
+              !state.tunnelEstablished) {
+            return;
+          }
+          if (clientGone) {
+            await _endDeadTunnel();
+            return;
+          }
+          state = state.copyWith(stall: () => TunnelStall.dnsTunnelSilent);
+        }
+        _checkTrafficSoon();
+        return;
+      }
       _failingSince ??= now;
-      if (now.difference(_failingSince!) < _deadWindow) {
+      if (now.difference(_failingSince!) < ref.read(deadTunnelWindowProvider)) {
         // One unanswered request is often just that; the screen says so
         // from the second.
         if (_trafficFailedReadings >= 2) {
@@ -355,7 +382,11 @@ mixin _HealthChecks on _DevicesCore {
     final InternetAddress? resolver = _tunnelResolver();
     if (proxy == null ||
         resolver == null ||
-        await ref.read(tunnelResolvesProvider)(proxy, resolver)) {
+        await ref.read(tunnelResolvesProvider)(
+          proxy,
+          resolver,
+          slow: _slowTunnel,
+        )) {
       return true;
     }
     _mark('traffic check: DNS over UDP went unanswered');
@@ -407,12 +438,9 @@ mixin _HealthChecks on _DevicesCore {
     return null;
   }
 
-  /// The DNS tunnel: slow by nature, so a reading that times out says
-  /// little. Each waits [slowTrafficProbe] and five in a row -- about three
-  /// minutes -- end it: slow but working stays, dead goes.
+  /// The DNS tunnel: slow by nature, so each reading waits
+  /// [slowTrafficProbe].
   bool get _slowTunnel => isDnsTunnelProfile(state.activeProfileCode);
-  Duration get _deadWindow =>
-      ref.read(deadTunnelWindowProvider) * (_slowTunnel ? 3 : 1);
 
   /// Checks the tunnel the moment the app is opened again.
   ///

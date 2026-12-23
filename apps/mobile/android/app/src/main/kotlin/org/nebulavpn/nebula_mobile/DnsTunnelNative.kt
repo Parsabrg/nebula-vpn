@@ -72,7 +72,12 @@ object DnsTunnelNative {
         )
     }
 
-    /** Stops the scan; what it found stays readable. Its thread reaps the process. */
+    /**
+     * Stops the scan; what it found stays readable. Its thread reaps the
+     * process. Behind a [start] still waiting for the scan before it, so the
+     * one it is about to begin is stopped too.
+     */
+    @Synchronized
     fun stop() {
         scan?.process?.destroy()
     }

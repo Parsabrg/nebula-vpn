@@ -125,32 +125,27 @@ class MainActivity : FlutterActivity() {
                         java.io.File(filesDir, "aether").absolutePath,
                     )
                     "installApk" -> installApk(call.argument("path"), result)
-                    "installedApps" -> installedApps(result)
+                    "installedApps" -> inBackground(result, "unreadable") { installedApps() }
                     "onWifi" -> result.success(DnsTunnelNative.onWifi(this))
                     "networkKey" -> result.success(DnsTunnelNative.networkKey(this))
                     "dnsTunnelActive" -> result.success(DnsTunnelNative.active(this))
-                    "dnsTunnelScanStart" -> try {
+                    // Waits for the scan before it to end, up to two seconds.
+                    "dnsTunnelScanStart" -> inBackground(result, "scan_failed") {
                         DnsTunnelNative.start(
                             this,
                             call.argument<String>("config")!!,
                             call.argument<String>("resolvers")!!,
                             call.argument<Int>("stopAfter") ?: Int.MAX_VALUE,
                         )
-                        result.success(null)
-                    } catch (e: Exception) {
-                        result.error("scan_failed", e.message, null)
+                        null
                     }
                     "dnsTunnelScanProgress" -> result.success(DnsTunnelNative.progress())
-                    "dnsTunnelScanStop" -> {
+                    "dnsTunnelScanStop" -> inBackground(result, "scan_failed") {
                         DnsTunnelNative.stop()
-                        result.success(null)
+                        null
                     }
-                    "inIran" -> {
-                        val addresses = call.argument<List<String>>("addresses").orEmpty()
-                        Thread {
-                            val answer = DnsTunnelNative.inIran(this, addresses)
-                            runOnUiThread { result.success(answer) }
-                        }.start()
+                    "inIran" -> inBackground(result, "unreadable") {
+                        DnsTunnelNative.inIran(this, call.argument<List<String>>("addresses").orEmpty())
                     }
                     // Kept across reinstalls (per signing key and user); the
                     // Dart side hashes it before it leaves the phone.
@@ -167,10 +162,30 @@ class MainActivity : FlutterActivity() {
                             if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model",
                         )
                     }
-                    "appIcon" -> appIcon(call.argument("packageName"), result)
+                    "appIcon" -> inBackground(result, "unreadable") {
+                        appIcon(call.argument<String>("packageName"))
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /**
+     * Answers a call from a thread of its own, so slow work never holds up
+     * the screen. An OutOfMemoryError (a huge app icon) fails the one call,
+     * not the app.
+     */
+    private fun inBackground(result: MethodChannel.Result, code: String, work: () -> Any?) {
+        Thread {
+            try {
+                val answer = work()
+                runOnUiThread { result.success(answer) }
+            } catch (error: Exception) {
+                runOnUiThread { result.error(code, error.message, null) }
+            } catch (error: OutOfMemoryError) {
+                runOnUiThread { result.error(code, "out of memory", null) }
+            }
+        }.start()
     }
 
     /** Android requires per-app, per-install user consent before any
@@ -182,6 +197,9 @@ class MainActivity : FlutterActivity() {
             result.success(true)
             return
         }
+        // Asked again while the dialog is up: the first question still gets an
+        // answer, or its caller would wait forever.
+        pendingPrepareResult?.success(false)
         pendingPrepareResult = result
         startActivityForResult(intent, vpnPrepareRequestCode)
     }
@@ -253,19 +271,6 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    /**
-     * Opens Android's own VPN settings, where the always-on and
-     * block-connections-without-VPN switches live.
-     *
-     * Those two together are the only real kill switch on Android, and an app
-     * cannot turn them on for itself: once this app's VpnService is gone there
-     * is nothing left of it running to block anything, which is exactly why
-     * the platform owns the setting. Only a device-owner/MDM app can set it
-     * programmatically. So the honest thing an ordinary app can do is explain
-     * the gap and take the user straight to the switch.
-     */
-    /** Opens an https page in the browser. The caller has already checked
-     * where it points; this only refuses anything that is not https. */
     /** Hands an update the Dart side downloaded and checked (signed checksum
      * list, hash) to the system installer, which asks the person to confirm.
      * Only files in this app's update folder. */
@@ -290,6 +295,8 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** Opens an https page in the browser. The caller has already checked
+     * where it points; this only refuses anything that is not https. */
     private fun openUrl(url: String?, result: MethodChannel.Result) {
         if (url == null || !url.startsWith("https://")) {
             result.success(false)
@@ -321,6 +328,17 @@ class MainActivity : FlutterActivity() {
         return java.io.File(filesDir, "vpn_kill_switch").takeIf { it.exists() }?.readText()
     }
 
+    /**
+     * Opens Android's own VPN settings, where the always-on and
+     * block-connections-without-VPN switches live.
+     *
+     * Those two together are the only real kill switch on Android, and an app
+     * cannot turn them on for itself: once this app's VpnService is gone there
+     * is nothing left of it running to block anything, which is exactly why
+     * the platform owns the setting. Only a device-owner/MDM app can set it
+     * programmatically. So the honest thing an ordinary app can do is explain
+     * the gap and take the user straight to the switch.
+     */
     private fun openVpnSettings(result: MethodChannel.Result) {
         try {
             startActivity(
@@ -487,7 +505,7 @@ class MainActivity : FlutterActivity() {
      * credentials the tunnel is built from -- and offering it as a choice
      * suggests a decision that is not actually available.
      */
-    private fun installedApps(result: MethodChannel.Result) {
+    private fun installedApps(): List<Map<String, Any>> {
         val manager: PackageManager = packageManager
         val launchable: Set<String> =
             manager
@@ -498,52 +516,41 @@ class MainActivity : FlutterActivity() {
                 .mapNotNull { it.activityInfo?.packageName }
                 .toSet()
 
-        val apps =
-            manager
-                .getInstalledApplications(0)
-                .asSequence()
-                .filter { it.packageName in launchable }
-                .filter { it.packageName != packageName }
-                .map { info: ApplicationInfo ->
-                    mapOf(
-                        "packageName" to info.packageName,
-                        "label" to manager.getApplicationLabel(info).toString(),
-                        // Reported rather than filtered on. A browser that
-                        // shipped with the phone is a system app and is also
-                        // exactly the kind of thing somebody wants to route
-                        // around the tunnel; the caller decides, not this.
-                        "isSystem" to ((info.flags and ApplicationInfo.FLAG_SYSTEM) != 0),
-                    )
-                }
-                .sortedBy { (it["label"] as String).lowercase() }
-                .toList()
-
-        result.success(apps)
+        return manager
+            .getInstalledApplications(0)
+            .asSequence()
+            .filter { it.packageName in launchable }
+            .filter { it.packageName != packageName }
+            .map { info: ApplicationInfo ->
+                mapOf(
+                    "packageName" to info.packageName,
+                    "label" to manager.getApplicationLabel(info).toString(),
+                    // Reported rather than filtered on. A browser that
+                    // shipped with the phone is a system app and is also
+                    // exactly the kind of thing somebody wants to route
+                    // around the tunnel; the caller decides, not this.
+                    "isSystem" to ((info.flags and ApplicationInfo.FLAG_SYSTEM) != 0),
+                )
+            }
+            .sortedBy { (it["label"] as String).lowercase() }
+            .toList()
     }
 
     /**
-     * One app's icon as PNG bytes.
+     * One app's icon as PNG bytes, or null for an app uninstalled between
+     * listing and drawing: the row simply draws without one.
      *
      * Fetched per app rather than returned with the list above: several
      * hundred icons is a few megabytes across a method channel, which turns
      * opening the picker into a visible pause. The caller asks for the ones
      * it is about to draw.
      */
-    private fun appIcon(requested: String?, result: MethodChannel.Result) {
-        val target = requested
-        if (target.isNullOrBlank()) {
-            result.error("invalid_argument", "packageName is required", null)
-            return
-        }
+    private fun appIcon(target: String?): ByteArray? =
         try {
-            val drawable: Drawable = packageManager.getApplicationIcon(target)
-            result.success(drawable.toPngBytes())
+            packageManager.getApplicationIcon(target.orEmpty()).toPngBytes()
         } catch (_: PackageManager.NameNotFoundException) {
-            // Uninstalled between listing and drawing. Not an error worth
-            // failing the picker over -- the row simply draws without one.
-            result.success(null)
+            null
         }
-    }
 
     /**
      * Adaptive icons are not bitmaps, so [BitmapDrawable] casting fails on

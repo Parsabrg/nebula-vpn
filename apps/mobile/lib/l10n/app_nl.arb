@@ -627,6 +627,7 @@
   "wordReconnecting": "Opnieuw verbinden",
   "@wordReconnecting": {"description": "Connect's big word while a connected tunnel is not answering and a network is there; it is given a minute before it counts as dead."},
   "statusRecovering": "Geen antwoord · probeert het tot een minuut lang",
+  "statusDnsTunnelSilent": "Geen antwoord · de DNS-tunnel blijft aan tot je hem uitschakelt",
   "@statusRecovering": {"description": "Under Reconnecting on Connect."},
   "wordNoNetwork": "Geen netwerk",
   "@wordNoNetwork": {"description": "Connect's big word while connected but the phone has no Wi-Fi or mobile data at all."},
