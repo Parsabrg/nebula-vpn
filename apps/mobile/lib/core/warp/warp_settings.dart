@@ -70,7 +70,7 @@ enum WarpIpVersion {
 
 /// The TLS ClientHello of Aether's handshakes, after a real client's.
 /// Ported from PattNG's AetherFingerprint (patterniha/PattNG, GPL-3.0),
-/// which documents each capture. On Irancell, the maker advises one that is
+/// which documents each capture. On some mobile networks, the maker advises one that is
 /// not Chrome.
 enum WarpFingerprint {
   chrome(
@@ -243,7 +243,7 @@ const List<String> masqueSniCandidates = <String>[
   'www.cloudflare.com',
   'claude.ai',
   'www.speedtest.net',
-  // Reported to pass MCI's firewall for MASQUE over HTTP/2 on IPv6.
+  // Reported to pass a mobile firewall for MASQUE over HTTP/2 on IPv6.
   'www.chess.com',
 ];
 
@@ -497,7 +497,7 @@ class WarpSettings {
 
 /// What Automatic tries, fastest first, unless one carried data on this
 /// network before. On 2026-12-15 MASQUE over HTTP/2 on IPv4 carried nothing
-/// on MCI or a home line, while HTTP/3 with Aether's opener (a STUN packet
+/// on some mobile or home networks, while HTTP/3 with Aether's opener (a STUN packet
 /// ahead of the QUIC handshake) got through on both; which one passes
 /// changes, so each is tried rather than one chosen. Only what a firewall
 /// tells apart is a route: the carrier and the engine. Aether varies the
@@ -516,7 +516,7 @@ enum WarpRoute {
   aetherHttp2,
 
   /// Aether's WireGuard (UDP), no MASQUE at all: reported to pass on
-  /// Irancell, where MASQUE is the one held back.
+  /// networks where MASQUE is the one held back.
   aetherWireguard,
 }
 

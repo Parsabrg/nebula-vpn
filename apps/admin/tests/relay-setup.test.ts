@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { type RelayItem, relaySetup } from "@/lib/relay-setup";
 
 const relay: RelayItem = {
-  code: "study-lab-1-via-tehran",
+  code: "server-1-via-tehran",
   displayName: "Germany via Tehran",
-  exitCode: "study-lab-1",
+  exitCode: "server-1",
   exitName: "Germany",
   exitHost: "198.51.100.20",
   viaCode: "tehran",
@@ -26,7 +26,7 @@ describe("relaySetup", () => {
     expect(text).toContain("NEBULA_RELAY_TARGET=198.51.100.20");
     expect(text).toContain("NEBULA_RELAY_PORTS=2053/tcp:8449 443/udp:8450");
     expect(text).toContain(
-      "NEBULA_RELAY_REPORT_URL=https://cdn.example.org/v1/relays/study-lab-1-via-tehran/up",
+      "NEBULA_RELAY_REPORT_URL=https://cdn.example.org/v1/relays/server-1-via-tehran/up",
     );
     expect(text).toContain("sudo ./install.sh");
   });

@@ -70,7 +70,7 @@ class AuthenticationRateLimited(AuthenticationRejected):
 
 # A sign-in holds a pooled connection (and a row lock) while it waits for one
 # of four hashing threads: a burst of 90 left nothing in the pool for anyone
-# else for four seconds (audit AUD-004). At most this many are in flight;
+# else for four seconds. At most this many are in flight;
 # beyond it a sign-in is told to retry, before it takes a connection. Twice
 # the hashing threads keeps them busy and leaves most of the pool (5 + 10).
 # ponytail: per process, and this API is one process by design.
@@ -374,7 +374,7 @@ class UserAuthService:
             if token.state is TokenState.CONSUMED and await self._lost_answer(session, token, now):
                 # Rotated, but the answer never arrived: its successor was
                 # never used. That one goes and this one rotates again, rather
-                # than signing the person out on a lossy network (AUD-013).
+                # than signing the person out on a lossy network.
                 token.state = TokenState.ACTIVE
                 token.consumed_at = None
                 token.replaced_by_id = None
@@ -1041,7 +1041,7 @@ class UserAuthService:
         if not 20 <= len(secret) <= 64:
             return None
         # Every pepper still in the ring: a link made before a rotation keeps
-        # working, as devices do (audit AUD-012).
+        # working, as devices do.
         candidates = [
             hash_hardware_id(
                 _SUBSCRIPTION_NAMESPACE + secret, self._keys.token_peppers, key_version=version

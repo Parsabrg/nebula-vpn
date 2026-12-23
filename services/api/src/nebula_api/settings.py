@@ -130,7 +130,7 @@ class Settings(BaseSettings):
     # Where the apps' releases are published ("" turns the lookup off).
     client_releases_repository: str = "Parsabrg/nebula-vpn"
     # The DNS address Xray clients are told to use: a reserved one the agent
-    # redirects to this deployment's own resolver (roadmap 26; the agent's
+    # redirects to this deployment's own resolver (the agent's
     # NEBULA_XRAY_DNS_REDIRECT names the same address). Empty: clients
     # keep their own default.
     xray_client_dns: str = ""

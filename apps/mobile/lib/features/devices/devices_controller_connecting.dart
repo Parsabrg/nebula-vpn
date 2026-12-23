@@ -220,7 +220,7 @@ mixin _Connecting on _DevicesCore {
         return null;
       }
     }
-    // Best quality first (roadmap section 9): this device's own record of
+    // Best quality first: this device's own record of
     // each protocol here, and the last test. The last one that worked leads
     // the input, so it wins a tie -- and with no record yet, the order is
     // the one Automatic always used.
@@ -1316,7 +1316,7 @@ mixin _Connecting on _DevicesCore {
         final bool inFront = ref.read(trafficCheckMeaningfulProvider)();
         final bool online = !inFront || await ref.read(deviceOnlineProvider)();
         // Online: then which step to the server failed, if any, says more
-        // than "may be blocking it" (roadmap 79).
+        // than "may be blocking it".
         // The tunnel's address came from the API's route in use. Asked again
         // over the next one (a CDN, a web-host front), the API hands out a
         // tunnel through that one instead -- the way past an address that is

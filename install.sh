@@ -85,7 +85,7 @@ wg_settings() {
 }
 wg_settings
 # Working files and logs: a fresh private directory, not fixed names in
-# /tmp that another local user could plant a symlink at (AUD-023). Left
+# /tmp that another local user could plant a symlink at. Left
 # behind on failure for its logs; removed at the end.
 WORK=$(mktemp -d /tmp/nebula-install.XXXXXX)
 # set -e ends the run at any command that fails, and most of them print
@@ -823,7 +823,7 @@ if [ -z "$JOIN_URL" ]; then
   if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
     # The distribution's own signed packages: its mirrors answer where
     # Docker's download site may not, and get.docker.com was the one
-    # download run unverified (audit AUD-023).
+    # download run unverified.
     apt-get -qq install -y docker.io docker-compose-v2 >$WORK/get-docker.log 2>&1 \
       || die "Docker install failed (see $WORK/get-docker.log); install Docker Engine with the compose plugin, then rerun"
   fi
@@ -1261,9 +1261,8 @@ fi
 systemctl enable --now "wg-quick@$WGIF" >/dev/null 2>&1
 # A joined server's resolver for the tunnels, on 127.0.0.1:5354 like the
 # control plane's. Resolvers named by address, asked in parallel: DNS over
-# HTTPS, and plain DNS over TCP for a server inside Iran, where DNS over HTTPS
-# (and TLS, QUIC) to them is reset and plain UDP answers are forged
-# (10.10.34.x); over TCP they were real (Tehran, 2026-11-30). No query log.
+# HTTPS, and plain DNS over TCP for networks that reset DNS over HTTPS
+# (and TLS, QUIC) and forge plain UDP answers. No query log.
 # NEBULA_DNS_UPSTREAMS (dnsproxy -u options) replaces the list.
 DNS_UPSTREAMS_OLD='-u https://1.1.1.1/dns-query -u https://8.8.8.8/dns-query -u https://9.9.9.9/dns-query'
 DNS_UPSTREAMS=${NEBULA_DNS_UPSTREAMS:-"$DNS_UPSTREAMS_OLD -u tcp://1.1.1.1:53 -u tcp://8.8.8.8:53"}

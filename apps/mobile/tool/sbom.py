@@ -7,7 +7,7 @@ from the file that actually pins it -- pubspec.lock for the app's Dart
 packages, the vendoring scripts for the engines shipped beside it (each with
 the digest the build refuses to run without), the Gradle file for Android's
 WireGuard library, and pyproject.toml / package-lock.json for the server.
-Uploaded with each release beside SHA256SUMS.txt (roadmap section 68).
+Uploaded with each release beside SHA256SUMS.txt.
 
 Not covered: Windows uses the WireGuard installed on the machine rather than
 one it ships, and Flutter's own engine is recorded as the SDK version only.

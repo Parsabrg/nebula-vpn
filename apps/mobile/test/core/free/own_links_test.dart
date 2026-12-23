@@ -17,7 +17,7 @@ const String _fromSub2 =
     '?security=tls&type=xhttp&sni=relay.example.org&path=%2Fb#xHTTP-CF-auto';
 
 const AvailableServer _server = AvailableServer(
-  code: 'study-lab-1',
+  code: 'server-1',
   displayName: 'Example VPS',
   publicHost: 'api.example.test',
   profiles: <AvailableProfile>[

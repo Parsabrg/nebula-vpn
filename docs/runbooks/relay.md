@@ -2,7 +2,7 @@
 
 A relay is a joined server that forwards some of its ports to another server
 (the exit), for networks that reach the relay and not the exit. The app lists
-it as a server of its own, for example "Germany via Tehran". Traffic stays
+it as a server of its own, for example "Main exit via relay". Traffic stays
 encrypted from the phone to the exit; the relay only forwards packets (the
 kernel does it, with no VPN software in the path) and never logs them.
 
@@ -57,8 +57,8 @@ reconcile sweep tells every relay server again every 15 minutes
 its relays back without anyone adding them again; an unchanged relay is left
 as it is.
 
-A server can carry several panel relays, one per exit ("Germany via Tehran",
-"Netherlands via Tehran"), each on its own ports: Add refuses a port another
+A server can carry several panel relays, one per exit ("Main exit via relay",
+"Second exit via relay"), each on its own ports: Add refuses a port another
 relay on the same server already uses. In `relay.env` the first relay's exit
 is `NEBULA_RELAY_TARGET`; a port for another exit names it
 (`2083/tcp:203.0.113.9:8448`). The server reports in once for all of them.
@@ -127,7 +127,7 @@ Add the relay to `/etc/nebula/compose.env` (one line of JSON), then restart
 `api` and `usage`:
 
 ```sh
-NEBULA_RELAYS=[{"code":"study-lab-1-via-tehran","display_name":"Germany via Tehran","exit":"study-lab-1","via":"tehran","host":"<relay's address>","ports":{"hysteria2":443,"vless-tcp-tls":2053,"vless-enc":443,"vless-grpc-tls":2087,"vless-xhttp-tls":2096}}]
+NEBULA_RELAYS=[{"code":"exit-1-via-relay-1","display_name":"Main exit via relay","exit":"exit-1","via":"relay-1","host":"<relay's address>","ports":{"hysteria2":443,"vless-tcp-tls":2053,"vless-enc":443,"vless-grpc-tls":2087,"vless-xhttp-tls":2096}}]
 ```
 
 `exit` and `via` are server codes; `ports` gives the relay's port for each of
@@ -173,10 +173,7 @@ pick the relay and test each protocol.
 The exit's control plane also learns that a relay is up from the relay
 itself: its server posts to the exit's API every 30 seconds, and a report
 keeps the relay listed for 90. This is the direction the relay's traffic
-takes, so it keeps working when TLS *into* the relay's country is filtered:
-on 2026-11-11 Iran blocked TLS from abroad into the Tehran server from 16:00
-UTC, the control plane's poll of the relay's agent failed, and "Germany via
-Tehran" read Under maintenance while it carried traffic.
+takes, so it keeps working when TLS *into* the relay's country is filtered.
 
 Nothing to set up. `install.sh` gives the control plane a random token
 (`NEBULA_RELAY_REPORT_TOKEN` in `/etc/nebula/compose.env`, made once and kept

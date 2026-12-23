@@ -4,7 +4,7 @@ import 'speed_test.dart';
 
 /// The text "Copy report" puts on the clipboard, for asking for help.
 ///
-/// Roadmap section 78: what is wrong, never what could be used. It names
+/// What is wrong, never what could be used. It names
 /// the app, the platform, the server's display name, the protocol and the
 /// measurements, with every address cut to its network. It never holds keys,
 /// tokens, passwords, UUIDs, full configs, full addresses or anything

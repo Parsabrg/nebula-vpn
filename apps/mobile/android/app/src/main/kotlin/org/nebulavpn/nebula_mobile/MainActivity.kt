@@ -232,8 +232,8 @@ class MainActivity : FlutterActivity() {
 
     /**
      * A credential on the clipboard, marked sensitive: Android 13 and later
-     * keep it out of the clipboard preview and keyboard suggestions
-     * (review S-07). Cleared after a minute from Dart.
+     * keep it out of the clipboard preview and keyboard suggestions.
+     * Cleared after a minute from Dart.
      */
     private fun copySensitive(text: String) {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return
@@ -252,7 +252,7 @@ class MainActivity : FlutterActivity() {
         }
         // This activity is exported: any app can send the action. Only the
         // notification's button carries the token from this app's private
-        // files (V2rayCoreManager.disconnectToken) -- review S-01.
+        // files (V2rayCoreManager.disconnectToken).
         if (!GuardedInputs.disconnectTokenMatches(filesDir, intent.getStringExtra("NEBULA_DISCONNECT_TOKEN"))) {
             intent.action = Intent.ACTION_MAIN
             return false

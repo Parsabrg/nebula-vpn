@@ -754,7 +754,7 @@ class InMemoryAdvancedSettingsStore implements AdvancedSettingsStore {
 
 /// An entry of "Websites that skip the VPN": a website as
 /// [normalizeBypassDomain] reads it, or an IP address or range as
-/// [normalizeBypassAddress] does (roadmap 21: routing by IP/CIDR beside
+/// [normalizeBypassAddress] does (routing by IP/CIDR beside
 /// routing by domain). Null for anything else.
 String? normalizeBypassEntry(String input) =>
     normalizeBypassAddress(input) ?? normalizeBypassDomain(input);

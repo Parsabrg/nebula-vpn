@@ -253,7 +253,7 @@ void main() {
           'hysteria2://a@example.com:443/?obfs=gost&obfs-password=x',
       'VMess, which this app does not speak': 'vmess://eyJhZGQiOiJ4In0=',
       // A newline smuggled into a field became a key of its author's choosing
-      // in the Hysteria2 config (AUD-015).
+      // in the Hysteria2 config.
       'Hysteria2 with a line break in its SNI':
           'hysteria2://a@example.com:443/?sni=x%0Ainsecure%3A%20true',
       'Hysteria2 with a line break in its password':

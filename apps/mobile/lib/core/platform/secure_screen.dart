@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../wireguard/native_tunnel_channel.dart';
 
 /// Keeps [child] out of screenshots and the recent-apps preview on Android
-/// while it is shown (review S-06): for screens that show subscription links
+/// while it is shown: for screens that show subscription links
 /// or client keys. Elsewhere it does nothing.
 class SecureScreen extends StatefulWidget {
   const SecureScreen({required this.child, super.key});

@@ -10,7 +10,7 @@ unchanged (`verify_extends`).
 Retention deletes the oldest events. Before it does, it stores where the
 chain stood after them (a checkpoint: head hash and count); an export then
 opens with that checkpoint and chains on from it, so an export kept from
-before the prune still verifies against one made after (audit AUD-009).
+before the prune still verifies against one made after.
 """
 
 import hashlib

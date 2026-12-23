@@ -343,7 +343,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The subscription link dialog shows the link already made instead of making a new one, which
   stopped the old link in every app that used it. New link makes another, after a warning.
 - Devices: each device row names the servers it is set up on as places (Germany, not
-  study-lab-1), leaves relays out, and no longer says "peer". Linux registers as Linux.
+  the server's code), leaves relays out, and no longer says "peer". Linux registers as Linux.
 - Server flags come from the country the server list sends, and for a relay the country it is
   entered in; the name is read only when there is none.
 - WireGuard connections use a preshared key, so traffic recorded today stays
@@ -716,7 +716,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - A device's server list names the relays of the servers it holds a credential on, so the
   app no longer ends a relay tunnel with "Your access to this server has ended".
 - Relays: a joined server can forward chosen ports to another server, and the app
-  lists it as a server of its own ("Germany via Tehran") with the device's existing
+  lists it as a server of its own ("Main server via relay") with the device's existing
   credential on the exit. Forwarded by the kernel, never logged; listed as under
   maintenance while the relay cannot reach the exit. Off until the operator sets it up
   (`docs/runbooks/relay.md`).

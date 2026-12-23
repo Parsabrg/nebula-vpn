@@ -83,6 +83,6 @@ class XrayClientResponse(AuthModel):
     ad_block: bool = False
     # Set for a tunnel through Cloudflare: Xray's echConfigList. See cdn.py.
     ech_config_list: str | None = None
-    # The deployment's own resolver, when it runs one (roadmap 26). A list,
+    # The deployment's own resolver, when it runs one. A list,
     # as the app reads it (and as the WireGuard response's string is not).
     client_dns: list[str] = Field(default_factory=list)

@@ -205,18 +205,13 @@ void main() {
       profiles: const <AvailableProfile>[],
     );
     final List<AvailableServer> servers = <AvailableServer>[
-      server('study-lab-1', 'germany'),
+      server('server-1', 'germany'),
       server('netherlands', 'netherlands'),
       server('netherlands-via-tehran', 'netherlands via tehran'),
     ];
     expect(
       devicePlaces(
-        <String>[
-          'study-lab-1',
-          'netherlands-via-tehran',
-          'netherlands',
-          'gone',
-        ],
+        <String>['server-1', 'netherlands-via-tehran', 'netherlands', 'gone'],
         servers,
         lookupAppText(const Locale('en')),
         'en',
