@@ -121,7 +121,7 @@ record backup_completed
 echo "[$timestamp] backup complete: $BACKUP_DIR/$(basename "$encrypted_file")${NEBULA_BACKUP_B2_BUCKET:+ and the off-site bucket}"
 
 # Off-site copies age out here too, not only by a bucket rule someone had
-# to remember to add: docs/privacy.md promises 30 days (audit AUD-021). Run
+# to remember to add: docs/privacy.md promises 30 days. Run
 # after the backup is stored and recorded; a failure fails the unit, so it
 # shows, and the next night tries again. Names carry their UTC time, which
 # sorts as text.

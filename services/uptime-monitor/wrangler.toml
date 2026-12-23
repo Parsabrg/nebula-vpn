@@ -1,4 +1,4 @@
-# External monitoring (roadmap 44): checks the app's fronts from Cloudflare
+# External monitoring: checks the app's fronts from Cloudflare
 # every 15 minutes and emails an alert while any of them fails.
 # Needs Email Routing on the sending zone, with the recipient verified there.
 #   npx wrangler secret put ALERT_TO     (the verified recipient address)

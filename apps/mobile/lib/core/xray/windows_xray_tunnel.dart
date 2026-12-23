@@ -50,6 +50,9 @@ class WindowsXrayTunnelController implements XrayTunnelController {
   );
 
   @override
+  void abandonStart() => _runtime.abandonStart();
+
+  @override
   Future<void> disconnect() => _runtime.stop();
 
   @override
@@ -89,6 +92,7 @@ class WindowsXrayRuntime {
   final String _runtimeDirectory;
   Directory? _stateDirectory;
   bool _killSwitch = false;
+  bool _abandoned = false;
   int? _xraySupervisorPid;
   int? _xrayPid;
   int? _hysteriaPid;
@@ -121,6 +125,7 @@ class WindowsXrayRuntime {
     bool killSwitch = false,
     bool localNetworkDirect = false,
   }) async {
+    _abandoned = false;
     await stop();
     final Directory state = await Directory.systemTemp.createTemp(
       'nebula-tun-',
@@ -354,6 +359,23 @@ class WindowsXrayRuntime {
     } catch (_) {
       await stop();
       rethrow;
+    }
+  }
+
+  /// Cancel pressed while [start] runs, which on a slow PC takes a minute:
+  /// it asks for no permission any more, and a supervisor already launched
+  /// finds the request to stop as soon as its engine is up. [start] then
+  /// fails and clears up as after any other failure.
+  void abandonStart() {
+    _abandoned = true;
+    final Directory? state = _stateDirectory;
+    if (state == null) {
+      return;
+    }
+    try {
+      File('${state.path}\\stop').createSync();
+    } on FileSystemException {
+      // Gone already, and the session with it.
     }
   }
 
@@ -665,6 +687,9 @@ class WindowsXrayRuntime {
     List<String> killSwitchDnsBlocked = const <String>[],
     List<String> bypass = const <String>[],
   }) async {
+    if (_abandoned) {
+      throw StateError('Cancelled before the tunnel started.');
+    }
     final String supervisorArguments = <String>[
       windowsPowerShellLiteral(engine),
       windowsPowerShellLiteral(jsonEncode(arguments)),
@@ -767,7 +792,9 @@ class WindowsXrayRuntime {
   Future<bool> _nativeTunIsReady(Directory state) async {
     final String out = windowsSessionOutputs(state.path);
     debugLog('engine log: $out\\engine.err (kept a day)');
-    final DateTime deadline = DateTime.now().add(const Duration(seconds: 50));
+    // PowerShell and its network commands alone took 45 s on a slow PC; a
+    // supervisor that fails says so itself, long before this.
+    final DateTime deadline = DateTime.now().add(const Duration(seconds: 100));
     while (DateTime.now().isBefore(deadline)) {
       final File failure = File('$out\\startup.error');
       if (await failure.exists()) {
@@ -864,7 +891,7 @@ class WindowsXrayRuntime {
     );
     final int port = tunnel['port'] as int;
     final DateTime deadline = DateTime.now().add(const Duration(seconds: 90));
-    while (DateTime.now().isBefore(deadline)) {
+    while (!_abandoned && DateTime.now().isBefore(deadline)) {
       try {
         final Socket socket = await Socket.connect(
           InternetAddress.loopbackIPv4,
@@ -907,8 +934,8 @@ class WindowsXrayRuntime {
   Future<bool> _stopElevated(int pid, String? statePath) async {
     if (statePath != null) {
       await File('$statePath\\stop').create();
-      // Its clean-up is a dozen PowerShell commands, seconds on a slow PC.
-      for (int attempt = 0; attempt < 80; attempt++) {
+      // Its clean-up is a dozen PowerShell commands: 29 s on a slow PC.
+      for (int attempt = 0; attempt < 240; attempt++) {
         if (windowsProcessRunning(pid) == false) {
           final String out = windowsSessionOutputs(statePath);
           return await File('$out\\stopped').exists() ||

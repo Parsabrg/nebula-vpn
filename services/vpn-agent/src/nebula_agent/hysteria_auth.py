@@ -66,7 +66,7 @@ class HysteriaAuthServer:
             status, payload = await asyncio.wait_for(
                 self._answer(reader), timeout=_READ_TIMEOUT_SECONDS
             )
-        # RecursionError: deeply nested JSON (AUD-026).
+        # RecursionError: deeply nested JSON.
         except (
             TimeoutError,
             asyncio.IncompleteReadError,

@@ -68,17 +68,14 @@ jobs:
         run: tool\test_windows_supervisor.ps1
 
   checks:
-    # Deliberately not the self-hosted runner. The Android SDK, a JDK
-    # and Flutter unpack to more than the VPS has free, and a full disk on that host is a production
-    # outage rather than a failed build.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       # actions/checkout v7.0.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      # subosito/flutter-action v2.21.0. Flutter 3.50 has no cirruslabs image
+      # subosito/flutter-action v2.24.0. Flutter 3.50 has no cirruslabs image
       # (its tags stop at 3.44.0); the runner carries the Android SDK and JDK.
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           flutter-version: "3.52.0-0.1.pre"
           channel: beta
@@ -154,7 +151,7 @@ jobs:
         run: flutter build apk --debug --target-platform android-arm64
       # The native checks on what reaches the app from outside it -- the
       # notification's Disconnect token, the update installer's path -- on a
-      # plain JVM (GuardedInputsTest; review Q-07).
+      # plain JVM (GuardedInputsTest).
       - name: Android unit tests
         working-directory: apps/mobile/android
         run: ./gradlew :app:testDebugUnitTest -Ptarget-platform=android-arm64 --console=plain

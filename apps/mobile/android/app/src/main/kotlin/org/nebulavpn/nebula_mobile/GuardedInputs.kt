@@ -5,7 +5,7 @@ import java.security.MessageDigest
 
 /**
  * The checks on what reaches this app from outside it, kept free of Android
- * so they can be tested on a plain JVM (review Q-07).
+ * so they can be tested on a plain JVM.
  */
 object GuardedInputs {
     /** Where the notification's Disconnect token lives (V2rayCoreManager writes it). */
@@ -14,7 +14,7 @@ object GuardedInputs {
     /**
      * Whether [given] is this app's Disconnect token. MainActivity is exported,
      * so any app can send the Disconnect action; only the notification's
-     * button carries the token from the app's private files (review S-01).
+     * button carries the token from the app's private files.
      */
     fun disconnectTokenMatches(filesDir: File, given: String?): Boolean {
         if (given.isNullOrEmpty()) {

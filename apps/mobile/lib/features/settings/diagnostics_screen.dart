@@ -62,7 +62,7 @@ final packetLossTestProvider = Provider<PacketLossTest>(
 );
 
 /// The connection as it is right now, the leak test, the speed test, and a
-/// report to copy when asking for help (roadmap 77 and 78).
+/// report to copy when asking for help.
 ///
 /// The tests run only when asked: a leak test makes a few requests to
 /// Cloudflare and Akamai, which see the exit address -- the same address

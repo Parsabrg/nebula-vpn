@@ -527,7 +527,7 @@ class DioServerRepository implements ServerRepository {
         flow: data['flow'] as String?,
         realityPublicKey: data['reality_public_key'] as String?,
         realityShortId: data['reality_short_id'] as String?,
-        // Shadowsocks-2022 (roadmap: direct route Iran lets through); an
+        // Shadowsocks-2022 (a direct route some filtered networks let through); an
         // older server sends none of these and means VLESS.
         protocol: data['protocol'] as String? ?? 'vless',
         method: data['method'] as String?,

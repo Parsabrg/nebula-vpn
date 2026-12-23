@@ -180,6 +180,9 @@ a.tile h3::after, .more::after { transition: transform .2s ease; }
   .phones { height: 470px; }
   .phone { width: 210px; }
 }
+@media (max-width: 360px) {
+  .menu a { padding: 6px 3px; font-size: 13px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .button, a.tile, a.tile h3::after, .more::after { transition: none; }
 }

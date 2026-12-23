@@ -379,6 +379,34 @@ async def test_reconcile_reports_ambiguous_when_the_config_cannot_be_read(
 
 
 @pytest.mark.anyio
+async def test_reconcile_reports_drift_on_a_server_whose_config_was_never_written(
+    tmp_path: Path,
+) -> None:
+    """A server rebuilt from nothing: its clients are missing, not in doubt,
+    so the control plane provisions them again."""
+
+    response = await _driver(tmp_path).reconcile_client(_reconcile_request())
+
+    assert response.outcome == "drift_detected"
+    assert response.error_code is None
+
+
+@pytest.mark.anyio
+async def test_reconcile_stays_ambiguous_when_a_written_config_disappeared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    driver = _driver(tmp_path)
+    provisioned = await _provisioned(driver, monkeypatch)
+    driver._config_store.xray_config_path.unlink()
+
+    response = await driver.reconcile_client(
+        _reconcile_request(client_uuid=provisioned.client_uuid)
+    )
+
+    assert response.outcome == "ambiguous"
+
+
+@pytest.mark.anyio
 async def test_reconcile_reports_ambiguous_for_a_profile_this_agent_does_not_serve(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

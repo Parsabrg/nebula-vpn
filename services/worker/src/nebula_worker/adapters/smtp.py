@@ -56,7 +56,7 @@ class SmtpAdapter:
         with connection as smtp:
             if settings.smtp_starttls and not settings.smtp_implicit_tls:
                 # Verified: smtplib's default context checks no certificate,
-                # and a reset link is an account (audit AUD-001).
+                # and a reset link is an account.
                 smtp.starttls(context=self._tls())
             password = self._settings.smtp_password
             if self._settings.smtp_username and password:

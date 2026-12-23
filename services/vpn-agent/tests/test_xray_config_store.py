@@ -371,7 +371,7 @@ def test_localhost_is_refused_by_name_and_never_resolved_by_the_host() -> None:
 
 
 def test_dns_redirect_sends_only_the_dns_address_to_the_resolver_before_the_block() -> None:
-    # Nebula's own resolver (roadmap 26): the clients' reserved DNS address,
+    # Nebula's own resolver: the clients' reserved DNS address,
     # port 53 only, goes to this host's resolver. It has to come before the
     # rule blocking loopback, or the block would swallow it.
     config = json.loads(

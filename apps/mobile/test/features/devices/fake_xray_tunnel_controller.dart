@@ -16,6 +16,7 @@ class FakeXrayTunnelController implements XrayTunnelController {
   void Function()? onConnect;
   int connectCalls = 0;
   int disconnectCalls = 0;
+  int abandonCalls = 0;
   String? lastConnectConfig;
 
   /// Broadcast, like the real one: the screen subscribes and
@@ -79,6 +80,9 @@ class FakeXrayTunnelController implements XrayTunnelController {
 
   /// Holds [disconnect] until completed: an engine slow to stop.
   Completer<void>? disconnectGate;
+
+  @override
+  void abandonStart() => abandonCalls++;
 
   @override
   Future<void> disconnect() async {

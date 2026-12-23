@@ -216,6 +216,8 @@ String renderStormDnsConfig(DnsTunnelDetails details, int port) {
     'PROTOCOL_TYPE = "TCP"',
     'LISTEN_IP = "127.0.0.1"',
     'LISTEN_PORT = $port',
+    // Unset, it asks in its terminal how to start and waits 10 seconds.
+    'STARTUP_MODE = "resolvers"',
     'LOG_TO_FILE = false',
     'LOG_LEVEL = "INFO"',
     // As for CottenDNS: one try per size and a short timeout at connect.

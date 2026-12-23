@@ -161,7 +161,7 @@ async def prune_history(
         try:
             if table == AuditLog.__tablename__:
                 # Without it the export could no longer prove an older one
-                # (AUD-009); a failure here keeps the rows.
+                # ; a failure here keeps the rows.
                 await _checkpoint_audit_chain(session_factory, audit_cutoff)
             deleted[table] = await _delete_in_batches(session_factory, table, doomed)
         except ProgrammingError as error:
