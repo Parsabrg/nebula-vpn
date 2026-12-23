@@ -134,7 +134,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - DNS tunnel resolvers are tested through the server you chose. The test always used the first
   server with a DNS tunnel, so while that one was down no resolver seemed to work for any server.
   Stopping the test no longer says that no resolver works.
-- The settings search finds SNI spoofing and Check for updates. Windows, Linux and macOS no longer
+- The settings search finds SNI spoofing and Check for updates. Windows and Linux no longer
   offer "Speed in notification", which did nothing there.
 - Reset in Tunnel options resets the tuning only. It also erased the websites that skip the VPN,
   turned off Block ads and Iranian sites skip the VPN, and forgot the chosen clean IP.
@@ -248,7 +248,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - With Iranian sites skipping the VPN, sites whose names exist only in Iran's DNS (such as
   www.varzesh3.com) now open: a name the usual resolver says does not exist is asked of an
   Iranian resolver over the device's own connection, which answers only with Iranian addresses
-  and only for IPv4. Android, Windows, Linux and macOS, every protocol.
+  and only for IPv4. Android, Windows and Linux, every protocol.
 - Android: updating the app and opening it could leave two copies running, each with its own
   connection. The app now runs as a single window.
 - Windows and Linux: new versions are offered again. The app read its own version through a call
