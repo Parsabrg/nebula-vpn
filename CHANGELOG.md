@@ -153,6 +153,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Windows and Linux: with the kill switch on, the internet stays blocked when the VPN stops by
   itself, until you connect again or press "Unblock the internet". Before, the app lifted the
   block a few seconds after the VPN stopped, and traffic went out directly.
+- Android: stopping a connection that is still starting and connecting again at once no longer ends
+  the new one a moment later. With Hysteria2, the notification's speed is right when the screen
+  comes back on.
+- Android: with "Reconnect after restart" on, the app no longer crashes when the phone starts and
+  Android refuses to say which VPN is up. The list of apps for split tunnelling loads without
+  holding up the screen.
 - Windows: Settings > Advanced > "SNI spoofing", as on Android and Linux. The Windows engine is
   now Xray v26.11.9 with the decoy handshake; elevated, as the Windows tunnel runs it, it sends
   the decoy through a packet driver it carries (WinDivert 2.2.2, signed, unmodified).

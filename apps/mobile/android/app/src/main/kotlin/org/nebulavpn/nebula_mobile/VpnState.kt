@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.util.Log
 
 /**
  * The two questions about VPNs this app asks, answered without changing
@@ -53,8 +54,24 @@ object VpnState {
      * whether this app held consent, whose second half was prepare() and could
      * disconnect the very VPN it was asking about.
      */
+    fun owner(context: Context): String? = orNull { ownerOrThrow(context) }
+
+    /**
+     * Null where Android throws instead of answering: Android 11 does so for a
+     * network that goes away while it is read (SecurityException, "Package
+     * android does not belong to..."). [RestartReceiver] asks with nothing
+     * around it to catch that, and the app crashed at boot.
+     */
+    private fun <T> orNull(ask: () -> T?): T? =
+        try {
+            ask()
+        } catch (error: RuntimeException) {
+            Log.w("VpnState", "Android did not say: ${error.javaClass.simpleName}")
+            null
+        }
+
     @Suppress("DEPRECATION") // The replacement is a callback; this is a one-off question.
-    fun owner(context: Context): String? {
+    private fun ownerOrThrow(context: Context): String? {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
         var anyVpn = false
         for (network in connectivity.allNetworks) {
@@ -103,9 +120,9 @@ object VpnState {
      * tunnels all the same. Null where Android does not say.
      */
     @Suppress("DEPRECATION") // A one-off question, as in owner().
-    fun hasNetwork(context: Context): Boolean? {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
-        return connectivity.allNetworks.any { network ->
+    fun hasNetwork(context: Context): Boolean? = orNull {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        connectivity?.allNetworks?.any { network ->
             val capabilities = connectivity.getNetworkCapabilities(network)
             capabilities != null &&
                 !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
