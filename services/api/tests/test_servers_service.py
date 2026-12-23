@@ -70,6 +70,8 @@ def test_groups_multiple_profiles_under_one_server() -> None:
             "required_port": 8445,
             "requires_udp": False,
             "transport": None,
+            "transport_security": None,
+            "client_endpoint": None,
         },
         {
             "server_code": "ams-1",
@@ -85,6 +87,8 @@ def test_groups_multiple_profiles_under_one_server() -> None:
             "required_port": 8445,
             "requires_udp": False,
             "transport": None,
+            "transport_security": None,
+            "client_endpoint": None,
         },
     ]
     service = ServerDiscoveryService(
@@ -119,6 +123,8 @@ def test_preserves_multiple_distinct_servers_in_order() -> None:
             "required_port": 8445,
             "requires_udp": False,
             "transport": None,
+            "transport_security": None,
+            "client_endpoint": None,
         },
         {
             "server_code": "nyc-1",
@@ -134,6 +140,8 @@ def test_preserves_multiple_distinct_servers_in_order() -> None:
             "required_port": 8445,
             "requires_udp": False,
             "transport": None,
+            "transport_security": None,
+            "client_endpoint": None,
         },
     ]
     service = ServerDiscoveryService(
@@ -160,6 +168,8 @@ def test_a_server_under_maintenance_is_flagged() -> None:
         "required_port": 8445,
         "requires_udp": False,
         "transport": None,
+        "transport_security": None,
+        "client_endpoint": None,
     }
     service = ServerDiscoveryService(
         cast(SessionFactory, ScriptedFactory(ScriptedSession(rows=[row])))
@@ -168,3 +178,48 @@ def test_a_server_under_maintenance_is_flagged() -> None:
     result = asyncio.run(service.list_available_servers(USER_ID, include_maintenance=True))
 
     assert result[0].maintenance is True
+
+
+def test_a_profile_is_listed_where_the_server_serves_it() -> None:
+    def row(
+        code: str, transport: str, security: str | None, port: int, told: object
+    ) -> dict[str, object]:
+        return {
+            "server_code": "ams-1",
+            "server_display_name": "Amsterdam 1",
+            "server_country": None,
+            "server_state": "active",
+            "public_host": "ams-1.example.test",
+            "profile_code": code,
+            "profile_display_name": code,
+            "protocol_id": uuid4(),
+            "protocol_code": "vless",
+            "ad_block": False,
+            "required_port": port,
+            "requires_udp": False,
+            "transport": transport,
+            "transport_security": security,
+            "client_endpoint": told,
+        }
+
+    rows = [
+        # This server answers on 443 instead of the profile's usual port.
+        row("vless-xhttp-tls", "xhttp", "tls", 8445, {"port": 443}),
+        # Nobody has been given this one here yet.
+        row("vless-ws-tls", "websocket", "tls", 8448, None),
+        # A CDN carries neither, though both use a transport it knows.
+        row("vless-reality-xhttp", "xhttp", "reality", 8457, {"port": 8457}),
+        row("vmess-ws", "websocket", None, 8455, {"port": 8455}),
+    ]
+    service = ServerDiscoveryService(
+        cast(SessionFactory, ScriptedFactory(ScriptedSession(rows=rows)))
+    )
+
+    (server,) = asyncio.run(service.list_available_servers(USER_ID))
+
+    assert [(p.code, p.required_port, p.transport) for p in server.profiles] == [
+        ("vless-xhttp-tls", 443, "xhttp"),
+        ("vless-ws-tls", 8448, "websocket"),
+        ("vless-reality-xhttp", 8457, None),
+        ("vmess-ws", 8455, None),
+    ]

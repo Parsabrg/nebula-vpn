@@ -264,6 +264,17 @@ void main() {
     }
   });
 
+  test('a name that is not UTF-8 costs the name, not the link', () {
+    const String link =
+        'vless://0b6f4a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b@a.example.test:443'
+        '?type=ws&security=tls&sni=a.example.test&path=%2Fws';
+    final ImportedProfile? profile = parseLink('$link#%D3%C7%ED%CA');
+    expect(profile?.name, 'a.example.test');
+    expect(profile?.client.path, '/ws');
+    // In the part that decides the connection, it is refused.
+    expect(parseLink('$link%FF#Name'), isNull);
+  });
+
   test('a link keeps its Encrypted Client Hello setting', () {
     // v2rayN's own subscription line; without ECH, Cloudflare carried
     // nothing from Iran.

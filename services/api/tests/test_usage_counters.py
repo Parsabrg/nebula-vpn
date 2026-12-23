@@ -41,10 +41,11 @@ from nebula_api.usage.counters import (
     CounterReading,
     keep_counters_across,
 )
-from nebula_api.usage.service import UsageSample
+from nebula_api.usage.service import CounterKey, UsageSample
 
 BEFORE = datetime(2026, 9, 16, 12, 0, 0, tzinfo=UTC)
 AFTER = datetime(2026, 9, 16, 12, 0, 2, tzinfo=UTC)
+SERVER = "vpn1.internal"
 ALICE = "a" * 64
 BOB = "b" * 64
 PEER = "c" * 64
@@ -55,6 +56,7 @@ def _sample(
     identity: str, rx: int, *, protocol: str = "xray", at: datetime = BEFORE
 ) -> UsageSample:
     return UsageSample(
+        agent_host=SERVER,
         protocol=protocol,
         identity=identity,
         rx_bytes=rx,
@@ -83,7 +85,7 @@ class RecordingLedger:
         self.events = events
         self.failure = failure
         self.recorded: list[list[UsageSample]] = []
-        self.forgotten: list[tuple[list[tuple[str, str]], datetime]] = []
+        self.forgotten: list[tuple[list[CounterKey], datetime]] = []
 
     async def record(self, samples: list[UsageSample]) -> int:
         self.events.append("record")
@@ -92,7 +94,7 @@ class RecordingLedger:
         self.recorded.append(samples)
         return len(samples)
 
-    async def forget_readings(self, gone: list[tuple[str, str]], *, collected_at: datetime) -> int:
+    async def forget_readings(self, gone: list[CounterKey], *, collected_at: datetime) -> int:
         self.events.append("forget")
         if self.failure is not None:
             raise self.failure
@@ -176,7 +178,7 @@ class TestAroundAChange:
 
         _, ledger, _ = _keep(events, [before, after])
 
-        assert ledger.forgotten == [([("xray", ALICE)], AFTER)]
+        assert ledger.forgotten == [([(SERVER, "xray", ALICE)], AFTER)]
 
     def test_a_counter_that_is_only_lower_is_left_to_the_ordinary_rule(self) -> None:
         events: list[str] = []
@@ -195,7 +197,7 @@ class TestAroundAChange:
 
         _, ledger, _ = _keep(events, [before, after])
 
-        assert ledger.forgotten == [([("xray", ALICE)], AFTER)]
+        assert ledger.forgotten == [([(SERVER, "xray", ALICE)], AFTER)]
 
     def test_a_source_that_answers_on_a_second_try_is_waited_for(self) -> None:
         # `systemctl restart` returns before Xray's stats API is listening.
@@ -213,7 +215,7 @@ class TestAroundAChange:
 
         assert read.calls == 3
         assert len(pauses.seconds) == 1
-        assert ledger.forgotten == [([("xray", ALICE)], AFTER)]
+        assert ledger.forgotten == [([(SERVER, "xray", ALICE)], AFTER)]
 
     def test_a_source_that_never_answers_has_its_counters_left_alone(self) -> None:
         # Missing because it was not read is not the same as gone. Forgetting
@@ -231,7 +233,7 @@ class TestAroundAChange:
         assert read.calls == 1 + AFTER_CHANGE_READ_ATTEMPTS
         assert len(pauses.seconds) == AFTER_CHANGE_READ_ATTEMPTS - 1
         # The peer's source did answer, and the peer is gone.
-        assert ledger.forgotten == [([("wireguard", PEER)], AFTER)]
+        assert ledger.forgotten == [([(SERVER, "wireguard", PEER)], AFTER)]
 
     def test_a_server_that_cannot_report_still_gets_its_change(self) -> None:
         events: list[str] = []
@@ -299,7 +301,7 @@ class TestAroundAChange:
                 ledger=ledger,
             )
 
-        assert ledger.forgotten == [([("xray", ALICE)], AFTER)]
+        assert ledger.forgotten == [([(SERVER, "xray", ALICE)], AFTER)]
 
     def test_a_failed_first_read_skips_the_second_even_when_the_change_fails(self) -> None:
         events: list[str] = []
@@ -335,7 +337,7 @@ def _client(
 ) -> CounterKeepingAgentClient:
     asked = iter([BEFORE, AFTER])
     return CounterKeepingAgentClient(
-        agent_host="vpn1.internal",
+        agent_host=SERVER,
         agent_port=9443,
         settings=Settings(),
         ledger=ledger,
@@ -373,7 +375,7 @@ def test_the_agent_client_brackets_a_change_with_two_reads() -> None:
         "/v1/usage/collect",
     ]
     assert [sample.collected_at for sample in ledger.recorded[0]] == [BEFORE]
-    assert ledger.forgotten == [([("xray", ALICE)], AFTER)]
+    assert ledger.forgotten == [([(SERVER, "xray", ALICE)], AFTER)]
 
 
 def test_a_read_changes_nothing_and_is_not_bracketed() -> None:

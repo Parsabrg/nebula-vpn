@@ -16,9 +16,11 @@ const store = {
   set: vi.fn(),
 };
 
+let incoming = new Headers();
+
 vi.mock("next/headers", () => ({
   cookies: async () => store,
-  headers: async () => new Headers(),
+  headers: async () => incoming,
 }));
 
 const redirect = vi.fn((to: string) => {
@@ -45,6 +47,7 @@ function respond(status: number, body: unknown, setCookie?: string): Response {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  incoming = new Headers();
 });
 
 describe("apiFetch", () => {
@@ -58,6 +61,21 @@ describe("apiFetch", () => {
     await expect(apiFetch("/v1/admin/vpn-servers/health")).rejects.toThrow(
       "redirect /login?reason=expired",
     );
+  });
+
+  it("tells a Server Action it is signed out, for its caller to say", async () => {
+    incoming = new Headers({ "next-action": "abc" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respond(401, {})),
+    );
+    const { apiFetch } = await import("@/lib/api/client");
+    const { toActionResult } = await import("@/lib/api/action-result");
+
+    expect(
+      await toActionResult(apiFetch("/v1/admin/dns-records")),
+    ).toMatchObject({ ok: false, code: "signed_out" });
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("lets the session check see a signed-out answer", async () => {

@@ -52,11 +52,13 @@ export function DeviceRow({
             read and nothing moved, "Unknown" that nobody has read them lately. */}
         <span
           className={`badge badge--${current.activity}`}
+          suppressHydrationWarning
           title={`Counters last read ${ago(current.tunnelCheckedAt)}`}
         >
           {ACTIVITY_LABEL[current.activity]}
         </span>{" "}
-        <small>
+        {/* "12 s ago" has moved on by the time the browser renders it again. */}
+        <small suppressHydrationWarning>
           traffic {ago(current.tunnelActiveAt)} · app {ago(current.appSeenAt)}
         </small>
       </td>

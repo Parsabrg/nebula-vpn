@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/tunnel/windows_temp_sweep.dart';
 
 void main() {
-  // Closed at the wrong moment, the Windows app left a WireGuard private key
-  // and an Xray credential in the temp folder. The next start removes them,
-  // and nothing a running tunnel still needs.
+  // Closed at the wrong moment, the app left a WireGuard private key and an
+  // Xray credential in the temp folder. The next start removes them, whatever
+  // state they were left in, and nothing of its own.
   late Directory root;
 
   setUp(() async {
@@ -29,47 +29,28 @@ void main() {
       .map((FileSystemEntity e) => e.uri.pathSegments.lastWhere((s) => s != ''))
       .toSet();
 
-  test('removes what a gone app left, keeps a running tunnel', () async {
-    await folder('nebula-wg-a1', files: {'nebula.conf': 'PrivateKey = x'});
-    await folder(
-      'nebula-tun-stopped',
-      files: {'xray.json': '{}', 'stopped': ''},
-    );
-    await folder(
-      'nebula-tun-dead',
-      files: {'xray.json': '{}', 'xray.pid': '222'},
-    );
-    await folder(
-      'nebula-tun-live',
-      files: {'xray.json': '{}', 'xray.pid': '111'},
-    );
-    await folder('nebula-probe-new', files: {'xray.json': '{}'});
+  test('removes what a gone app left, and nothing else', () async {
+    await folder('nebula-wg-a', files: {'nebula.conf': 'PrivateKey = x'});
+    await folder('nebula-tun-a', files: {'xray.json': '{"id": "x"}'});
+    await folder('nebula-probe-a', files: {'xray.json': '{"id": "x"}'});
+    await folder('nebula-dnsscan-a', files: {'client.toml': 'key = "x"'});
     await folder('something-else', files: {'keep': ''});
 
+    // A moment later, as a start is: seconds, not the ten minutes it waited.
     await sweepStaleTunnelFolders(
       root: root,
-      running: (int pid) async => pid == 111,
+      now: DateTime.now().add(const Duration(seconds: 2)),
     );
-
-    expect(await left(), <String>{
-      'nebula-tun-live',
-      'nebula-probe-new',
-      'something-else',
-    });
+    expect(await left(), <String>{'something-else'});
   });
 
-  test('removes a probe or unstarted tunnel only once it is old', () async {
-    await folder('nebula-probe-old', files: {'xray.json': '{}'});
-    await folder('nebula-tun-unstarted', files: {'xray.json': '{}'});
-
-    await sweepStaleTunnelFolders(root: root, running: (int _) async => true);
-    expect(await left(), <String>{'nebula-probe-old', 'nebula-tun-unstarted'});
-
-    await sweepStaleTunnelFolders(
-      root: root,
-      now: DateTime.now().add(const Duration(hours: 1)),
-      running: (int _) async => true,
+  test('leaves what this start already began', () async {
+    final DateTime started = DateTime.now().subtract(
+      const Duration(seconds: 2),
     );
-    expect(await left(), isEmpty);
+    await folder('nebula-tun-new', files: {'xray.json': '{}'});
+
+    await sweepStaleTunnelFolders(root: root, now: started);
+    expect(await left(), <String>{'nebula-tun-new'});
   });
 }

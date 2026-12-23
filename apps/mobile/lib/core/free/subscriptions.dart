@@ -149,8 +149,6 @@ const int maxDecodedBytes = 4 * 1024 * 1024;
 /// refused: the rest of it still works.
 const int maxLinksKept = 300;
 
-/// A few times a day: the lists change about that often, and their hosts
-/// (GitHub's raw files, mostly) ask that they are not polled harder.
 /// Where a redirect from [at] to [location] leads, or null when it must not
 /// be followed: after three hops, or anywhere but https when [requireHttps].
 @visibleForTesting
@@ -162,6 +160,8 @@ Uri? redirectTarget(Uri at, String location, int hop, bool requireHttps) {
   return next;
 }
 
+/// A few times a day: the lists change about that often, and their hosts
+/// (GitHub's raw files, mostly) ask that they are not polled harder.
 const Duration refreshInterval = Duration(hours: 6);
 const Duration _maxBackoff = Duration(hours: 12);
 
@@ -285,27 +285,26 @@ class SubscriptionFetcher {
         if (!response.isRedirect || location == null) {
           break;
         }
-        await response.drain<void>();
         final Uri? next = redirectTarget(at, location, hop, requireHttps);
         if (next == null) {
           return _failed(current, SubscriptionError.refused, now);
         }
         at = next;
       }
+      // The bodies left unread go with the client, closed below: waiting for
+      // one that never ends held up every later refresh.
       if (response.statusCode == HttpStatus.notModified) {
-        await response.drain<void>();
         return _succeeded(current, now);
       }
       if (response.statusCode == HttpStatus.noContent) {
         // It answered, with nothing in it: empty, not refused.
-        await response.drain<void>();
         return _failed(current, SubscriptionError.empty, now);
       }
       if (response.statusCode != HttpStatus.ok) {
-        await response.drain<void>();
         return _failed(current, SubscriptionError.refused, now);
       }
-      final List<int>? bytes = await _read(response);
+      // A limit on the whole body, not only on each piece of it.
+      final List<int>? bytes = await _read(response).timeout(timeout * 4);
       if (bytes == null) {
         return _failed(current, SubscriptionError.tooLarge, now);
       }
@@ -387,9 +386,10 @@ class SubscriptionFetcher {
     Map<String, int>? skipped,
   }) {
     final int failures = s.failures + 1;
-    // 15 min, 30, 60, ... up to 12 h.
+    // 15 min, 30, 60, ... up to 12 h. The exponent stays small: 2^64 is 0,
+    // and a list down for a month was then asked for every time.
     final Duration wait = Duration(
-      minutes: min(15 * pow(2, failures - 1).toInt(), _maxBackoff.inMinutes),
+      minutes: min(15 << min(failures - 1, 10), _maxBackoff.inMinutes),
     );
     return Subscription(
       url: s.url,
@@ -407,8 +407,6 @@ class SubscriptionFetcher {
   }
 }
 
-/// The subscriptions and their last good lists. Secure storage: a list's
-/// links carry the credentials that admit to their servers.
 /// Every free-mode user starts with this subscription: links collected from
 /// public lists and verified through Xray by the free_sub project
 /// (github.com/Parsabrg/free_sub), so somebody with nothing of their own
@@ -416,6 +414,8 @@ class SubscriptionFetcher {
 const String defaultSubscriptionUrl =
     'https://parsabrg.github.io/free_sub/sub.b64';
 
+/// The subscriptions and their last good lists. Secure storage: a list's
+/// links carry the credentials that admit to their servers.
 abstract interface class SubscriptionStore {
   Future<List<Subscription>> read();
   Future<void> write(List<Subscription> subscriptions);
@@ -438,10 +438,21 @@ class FlutterSecureSubscriptionStore implements SubscriptionStore {
 
   final FlutterSecureStorage _storage;
 
+  /// The last read failed (a locked keyring, say), so what is stored is not
+  /// known: writing then would replace it with only what was just added.
+  bool _unread = false;
+
   @override
   Future<List<Subscription>> read() async {
+    final String? stored;
     try {
-      final String? stored = await _storage.read(key: _key);
+      stored = await _storage.read(key: _key);
+      _unread = false;
+    } on Object {
+      _unread = true;
+      return const <Subscription>[];
+    }
+    try {
       return stored == null
           ? const <Subscription>[]
           : (jsonDecode(stored) as List<Object?>)
@@ -457,6 +468,9 @@ class FlutterSecureSubscriptionStore implements SubscriptionStore {
   /// the previous list rather than half of a new one.
   @override
   Future<void> write(List<Subscription> subscriptions) async {
+    if (_unread) {
+      throw StateError('The saved subscriptions cannot be read.');
+    }
     await _storage.write(
       key: _key,
       value: jsonEncode(<Map<String, dynamic>>[

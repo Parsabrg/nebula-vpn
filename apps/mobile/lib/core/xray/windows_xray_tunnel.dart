@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../diagnostics/debug_log.dart';
 import '../network/dns_tunnel_engine.dart';
@@ -11,7 +11,6 @@ import '../tunnel/tunnel_traffic.dart';
 import '../tunnel/windows_process.dart';
 import '../warp/desktop_aether.dart';
 import 'windows_network_monitor.dart';
-import 'windows_system_proxy.dart';
 import 'windows_tunnel_config.dart';
 import 'windows_vpn_supervisor.dart';
 import 'xray_tunnel_controller.dart';
@@ -213,7 +212,8 @@ class WindowsXrayRuntime {
         }
         final File hysteriaConfig = File('${state.path}\\hysteria.yaml');
         if (!proxyOnly) {
-          await hysteriaConfig.writeAsString(
+          final List<int> configHash = await windowsWriteHashed(
+            hysteriaConfig,
             windowsHysteriaFullTunnelConfig(
               source['nebulaHysteriaConfig'] as String,
               upstreamIp,
@@ -225,6 +225,7 @@ class WindowsXrayRuntime {
           _xraySupervisorPid = await _startElevatedSupervisor(
             engine: hysteria,
             arguments: <String>['client', '-c', hysteriaConfig.path],
+            configHash: configHash,
             state: state.path,
             upstreamIp: upstreamIp,
             dnsServers: dnsServers,
@@ -248,10 +249,6 @@ class WindowsXrayRuntime {
           '-c',
           hysteriaConfig.path,
         ]);
-        final int? proxyPort = _extractLocalProxyPort(source);
-        if (proxyPort != null) {
-          await WindowsSystemProxy.enable(proxyPort);
-        }
         await Future<void>.delayed(const Duration(milliseconds: 750));
         if (!await _processIsRunning(_hysteriaPid!)) {
           throw StateError('Windows Hysteria2 stopped before connecting.');
@@ -289,7 +286,10 @@ class WindowsXrayRuntime {
               upstreamIp,
             );
       final File configFile = File('${state.path}\\xray.json');
-      await configFile.writeAsString(jsonEncode(config));
+      final List<int> configHash = await windowsWriteHashed(
+        configFile,
+        jsonEncode(config),
+      );
 
       if (proxyOnly) {
         _xrayPid = await _startHidden(xray, <String>[
@@ -297,10 +297,6 @@ class WindowsXrayRuntime {
           '-c',
           configFile.path,
         ]);
-        final int? proxyPort = _extractLocalProxyPort(source);
-        if (proxyPort != null) {
-          await WindowsSystemProxy.enable(proxyPort);
-        }
         return;
       }
 
@@ -319,6 +315,7 @@ class WindowsXrayRuntime {
       _xraySupervisorPid = await _startElevatedSupervisor(
         engine: xray,
         arguments: <String>['run', '-c', configFile.path],
+        configHash: configHash,
         state: state.path,
         upstreamIp: upstreamIp,
         dnsServers: dnsServers,
@@ -363,7 +360,6 @@ class WindowsXrayRuntime {
   Future<void> stop() async {
     _trafficTimer?.cancel();
     _trafficTimer = null;
-    await WindowsSystemProxy.disable();
 
     final int? localXrayPid = _xrayPid;
     _xrayPid = null;
@@ -642,19 +638,6 @@ class WindowsXrayRuntime {
     }
   }
 
-  int? _extractLocalProxyPort(Map<String, dynamic> source) {
-    try {
-      final List<dynamic>? inbounds = source['inbounds'] as List<dynamic>?;
-      if (inbounds != null && inbounds.isNotEmpty) {
-        final Map<String, dynamic> first =
-            inbounds.first as Map<String, dynamic>;
-        final dynamic port = first['port'];
-        if (port is int) return port;
-      }
-    } catch (_) {}
-    return null;
-  }
-
   Future<String?> _resolveIpv4(String? host) async {
     if (host == null || host.isEmpty) return null;
     if (RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host)) return host;
@@ -672,6 +655,7 @@ class WindowsXrayRuntime {
   Future<int> _startElevatedSupervisor({
     required String engine,
     required List<String> arguments,
+    required List<int> configHash,
     required String state,
     required String upstreamIp,
     required List<String> dnsServers,
@@ -681,8 +665,7 @@ class WindowsXrayRuntime {
     List<String> killSwitchDnsBlocked = const <String>[],
     List<String> bypass = const <String>[],
   }) async {
-    final String invocation = <String>[
-      await _checkedSupervisor(state),
+    final String supervisorArguments = <String>[
       windowsPowerShellLiteral(engine),
       windowsPowerShellLiteral(jsonEncode(arguments)),
       windowsPowerShellLiteral(state),
@@ -706,12 +689,12 @@ class WindowsXrayRuntime {
       windowsPowerShellLiteral(
         jsonEncode(killSwitch ? killSwitchDnsBlocked : const <String>[]),
       ),
+      '-ConfigSha256 ${windowsHex(configHash)}',
     ].join(' ');
-    final String encoded = windowsEncodedCommand(invocation);
     final String launch =
         '''
 \$ErrorActionPreference = 'Stop'
-\$child = ${windowsElevatedLaunch('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand $encoded')} -PassThru
+\$child = ${await supervisorLaunch(state, supervisorArguments)} -PassThru
 \$child.Id
 ''';
     final ProcessResult result = await Process.run('powershell.exe', <String>[
@@ -732,38 +715,51 @@ class WindowsXrayRuntime {
     return supervisorPid;
   }
 
-  /// Writes the supervisor script into [state] and returns the PowerShell
-  /// that runs it: only while it is still what was written. That folder is
-  /// the person's own, so another program of theirs could swap the script
-  /// while the permission prompt is open, and have its own run instead.
-  static Future<String> _checkedSupervisor(String state) async {
-    final List<int> script = utf8.encode(windowsVpnSupervisorScript);
-    final File runner = File('$state\\elevated-supervisor.ps1');
-    await runner.writeAsBytes(script, flush: true);
-    return windowsCheckedScript(
-      runner.path,
-      (await Sha256().hash(script)).bytes,
+  /// The Start-Process call that runs the supervisor elevated with
+  /// [arguments]. Script and arguments are files in [state], run only while
+  /// they are still what was written: that folder is the person's own, so
+  /// another program of theirs could swap them while the permission prompt is
+  /// open. The arguments too, as they can be long -- with the kill switch,
+  /// each of the DNS tunnel's resolvers is in three lists -- and on the
+  /// command line, encoded twice, some 50 resolvers passed what Windows takes.
+  @visibleForTesting
+  static Future<String> supervisorLaunch(String state, String arguments) async {
+    Future<String> checked(String name, String script) async {
+      final File file = File('$state\\$name');
+      return windowsCheckedScript(
+        file.path,
+        await windowsWriteHashed(file, script),
+      );
+    }
+
+    final String supervisor = await checked(
+      'elevated-supervisor.ps1',
+      windowsVpnSupervisorScript,
+    );
+    final String session = await checked(
+      'session.ps1',
+      '$supervisor $arguments',
+    );
+    return windowsElevatedLaunch(
+      '-NoProfile -NonInteractive -WindowStyle Hidden '
+      '-ExecutionPolicy Bypass -EncodedCommand ${windowsEncodedCommand(session)}',
     );
   }
 
   /// Undoes what a supervisor ended outright left behind, which takes one
   /// more permission prompt. True when nothing is left.
   Future<bool> _cleanUpAfter(String state) async {
-    final String command = <String>[
-      await _checkedSupervisor(state),
-      '-State',
-      windowsPowerShellLiteral(state),
-      '-CleanUp true',
-    ].join(' ');
+    final String launch = await supervisorLaunch(
+      state,
+      '-State ${windowsPowerShellLiteral(state)} -CleanUp true',
+    );
     await Process.run('powershell.exe', <String>[
       '-NoProfile',
       '-NonInteractive',
       '-WindowStyle',
       'Hidden',
       '-EncodedCommand',
-      windowsEncodedCommand(
-        '${windowsElevatedLaunch('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand ${windowsEncodedCommand(command)}')} -Wait',
-      ),
+      windowsEncodedCommand('$launch -Wait'),
     ]);
     return File('${windowsSessionOutputs(state)}\\stopped').exists();
   }
@@ -823,6 +819,7 @@ class WindowsXrayRuntime {
       ?_xraySupervisorPid,
       ?_xrayPid,
       ?_hysteriaPid,
+      ?_dnsTunnelPid,
       ?_aetherPid,
     ];
     if (pids.isEmpty) {
@@ -840,16 +837,6 @@ class WindowsXrayRuntime {
   Future<bool> _processIsRunning(int pid) async =>
       windowsProcessRunning(pid) ?? true;
 
-  /// Starts one of the bundled engines with no window and no pipes back to
-  /// this app, and returns its process id.
-  ///
-  /// It used to go through a PowerShell script that could never have worked:
-  /// its `$Error` parameter is PowerShell's own read-only variable, so the
-  /// script failed before starting anything, and local proxy mode on Windows
-  /// never ran. Once that was fixed the call hung instead -- the engine
-  /// inherited PowerShell's output pipe and kept it open for as long as it
-  /// ran. Detached, Windows gives the engine no console and nothing to
-  /// inherit, and Dart quotes each argument itself.
   /// Writes the DNS tunnel's config (it holds the tunnel key) and resolver
   /// list into this session's folder, starts the engine, and waits until it
   /// accepts on its port: it tests its resolvers first, which takes seconds.
@@ -897,6 +884,16 @@ class WindowsXrayRuntime {
     throw StateError('The DNS tunnel found no working resolver.');
   }
 
+  /// Starts one of the bundled engines with no window and no pipes back to
+  /// this app, and returns its process id.
+  ///
+  /// It used to go through a PowerShell script that could never have worked:
+  /// its `$Error` parameter is PowerShell's own read-only variable, so the
+  /// script failed before starting anything, and local proxy mode on Windows
+  /// never ran. Once that was fixed the call hung instead -- the engine
+  /// inherited PowerShell's output pipe and kept it open for as long as it
+  /// ran. Detached, Windows gives the engine no console and nothing to
+  /// inherit, and Dart quotes each argument itself.
   Future<int> _startHidden(String executable, List<String> arguments) async {
     final Process process = await Process.start(
       executable,
@@ -910,7 +907,8 @@ class WindowsXrayRuntime {
   Future<bool> _stopElevated(int pid, String? statePath) async {
     if (statePath != null) {
       await File('$statePath\\stop').create();
-      for (int attempt = 0; attempt < 16; attempt++) {
+      // Its clean-up is a dozen PowerShell commands, seconds on a slow PC.
+      for (int attempt = 0; attempt < 80; attempt++) {
         if (windowsProcessRunning(pid) == false) {
           final String out = windowsSessionOutputs(statePath);
           return await File('$out\\stopped').exists() ||

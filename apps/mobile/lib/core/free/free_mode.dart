@@ -46,10 +46,21 @@ class FlutterSecureFreeLinkStore implements FreeLinkStore {
 
   final FlutterSecureStorage _storage;
 
+  /// As in [FlutterSecureSubscriptionStore]: the last read failed, and a
+  /// write would lose the links it could not see.
+  bool _unread = false;
+
   @override
   Future<List<String>> read() async {
+    final String? stored;
     try {
-      final String? stored = await _storage.read(key: _key);
+      stored = await _storage.read(key: _key);
+      _unread = false;
+    } on Object {
+      _unread = true;
+      return const <String>[];
+    }
+    try {
       return stored == null
           ? const <String>[]
           : (jsonDecode(stored) as List<Object?>).whereType<String>().toList();
@@ -60,6 +71,9 @@ class FlutterSecureFreeLinkStore implements FreeLinkStore {
 
   @override
   Future<void> write(List<String> links) async {
+    if (_unread) {
+      throw StateError('The saved links cannot be read.');
+    }
     await _storage.write(key: _key, value: jsonEncode(links));
     linksVersion++;
   }
@@ -85,9 +99,6 @@ final freeLinkStoreProvider = Provider<FreeLinkStore>(
   (Ref ref) => FlutterSecureFreeLinkStore(),
 );
 
-/// The build's own links. A provider so a test can name some.
-/// Whether [serverCode] is one of this device's own links rather than a
-/// server's: those have no account behind them to ask about access.
 /// Cloudflare WARP, offered on every device: it needs no server of ours.
 /// A `free-` code, so a signed-in device sends it here too.
 const String kWarpServerCode = 'free-warp';
@@ -104,6 +115,8 @@ const XrayClientResult warpClient = XrayClientResult(
   adBlock: false,
 );
 
+/// Whether [serverCode] is one of this device's own links rather than a
+/// server's: those have no account behind them to ask about access.
 bool isOwnLinkCode(String? serverCode) =>
     serverCode != null && serverCode.startsWith('free-');
 
@@ -117,8 +130,7 @@ String _codeFor(String link) {
   return 'free-${hash.toRadixString(16).padLeft(8, '0')}';
 }
 
-/// What actually decides where a link connects, so the same server published
-/// under two names, or in two subscriptions, is listed once.
+/// Where a link connects, and as whom: what its code is made from.
 String _connectionKey(XrayClientResult c) => <Object?>[
   c.protocol,
   c.uuid,
@@ -136,14 +148,29 @@ String _connectionKey(XrayClientResult c) => <Object?>[
   c.serviceName,
 ].join('|');
 
-/// Every usable profile: the person's own, then their subscriptions'. A link that no longer reads is left out rather than
-/// offered and failed, and one already listed under another name only adds
-/// its subscription to the first one's sources.
+/// How it gets there. Two links to one server that differ here are two
+/// connections: one may get through where the other is blocked.
+String _mannerKey(XrayClientResult c) => <Object?>[
+  c.encryption,
+  c.obfsPassword,
+  c.obfsType,
+  c.obfsPacketSize,
+  c.portHop,
+  c.echConfigList,
+  c.finalMask,
+  c.httpDisguise,
+].join('|');
+
+/// Every usable profile: the person's own, then their subscriptions'. A link
+/// that no longer reads is left out rather than offered and failed, and one
+/// already listed under another name only adds its subscription to the first
+/// one's sources.
 List<FreeProfile> freeProfilesFrom({
   required List<String> added,
   List<Subscription> subscribed = const <Subscription>[],
 }) {
   final Map<String, int> byKey = <String, int>{};
+  final Set<String> coded = <String>{};
   final List<FreeProfile> profiles = <FreeProfile>[];
   void take(String raw, {String? source}) {
     final String link = raw.trim();
@@ -151,7 +178,8 @@ List<FreeProfile> freeProfilesFrom({
     if (profile == null) {
       return;
     }
-    final String key = _connectionKey(profile.client);
+    final String connection = _connectionKey(profile.client);
+    final String key = '$connection|${_mannerKey(profile.client)}';
     final int? at = byKey[key];
     if (at != null) {
       final FreeProfile first = profiles[at];
@@ -172,7 +200,9 @@ List<FreeProfile> freeProfilesFrom({
     }
     byKey[key] = profiles.length;
     profiles.add((
-      code: _codeFor(key),
+      // The first to a server keeps the code from before its manner counted,
+      // so a choice made in it is found again.
+      code: _codeFor(coded.add(connection) ? connection : key),
       name: profile.name,
       link: link,
       client: profile.client,
@@ -273,8 +303,6 @@ class FreeProfilesNotifier extends AsyncNotifier<List<FreeProfile>> {
     return true;
   }
 
-  /// Removes a link added by hand. One from a subscription comes back with
-  /// its next refresh; the subscription is what is removed instead.
   /// Removes the links added by hand with these codes (as listed).
   Future<void> removeCodes(Set<String> codes) async {
     final Set<String> links = <String>{
@@ -290,6 +318,8 @@ class FreeProfilesNotifier extends AsyncNotifier<List<FreeProfile>> {
     await future;
   }
 
+  /// Removes a link added by hand. One from a subscription comes back with
+  /// its next refresh; the subscription is what is removed instead.
   Future<void> remove(String link) async {
     final FreeLinkStore store = ref.read(freeLinkStoreProvider);
     await store.write(<String>[
@@ -349,8 +379,7 @@ class LocalServerRepository implements ServerRepository {
   /// The code of the group holding the links added by hand.
   static const String importedCode = 'free-imported';
 
-  /// The code of a subscription's group.
-  /// From its address, so renaming it keeps the choice made in it and the
+  /// The code of a subscription's group. From its address, so renaming it keeps the choice made in it and the
   /// record of its links.
   static String subscriptionCode(String url) =>
       'free-sub-${_codeFor(url).substring(5)}';
@@ -706,9 +735,11 @@ class SubscriptionsNotifier extends AsyncNotifier<List<Subscription>> {
       return;
     }
     // Re-read before writing: one removed while this was fetching stays
-    // removed, and one added meanwhile stays added.
+    // removed, one added meanwhile stays added, and one renamed keeps its
+    // new name.
     await store.write(<Subscription>[
-      for (final Subscription s in await store.read()) fetched[s.url] ?? s,
+      for (final Subscription s in await store.read())
+        fetched[s.url]?.withLabel(s.label) ?? s,
     ]);
     ref.invalidateSelf();
     await future;

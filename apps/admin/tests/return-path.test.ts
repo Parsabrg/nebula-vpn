@@ -13,6 +13,10 @@ describe("the page to return to after sign-in", () => {
       "https://evil.example",
       "//evil.example",
       "/\\evil.example",
+      // Browsers drop these before reading the address.
+      "/\t/evil.example",
+      "/\n/evil.example",
+      "/\r\\evil.example",
       "/login",
       "/login?reason=expired",
       "/api/admin/auth/logout",

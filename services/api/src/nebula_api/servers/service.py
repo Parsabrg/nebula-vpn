@@ -36,7 +36,9 @@ class AvailableProfileEntry:
     # the listing rather than only appearing at provisioning time.
     required_port: int | None = None
     requires_udp: bool = False
-    # Which transports can be offered on the CDN route; see nebula_api/cdn.py.
+    # The transport, for a profile a CDN can carry (nebula_api/cdn.py): one
+    # with this server's own TLS. None for the rest: a CDN passes neither
+    # REALITY nor a protocol that has its own encryption instead of TLS.
     transport: str | None = None
 
 
@@ -96,6 +98,8 @@ class ServerDiscoveryService:
                 ProtocolProfile.required_port,
                 ProtocolProfile.requires_udp,
                 ProtocolProfile.transport,
+                ProtocolProfile.transport_security,
+                ServerProtocolCapability.client_endpoint,
             )
             .select_from(UserServerAssignment)
             .join(VPNServer, VPNServer.id == UserServerAssignment.vpn_server_id)
@@ -145,6 +149,9 @@ class ServerDiscoveryService:
                     country=row["server_country"],
                 )
                 order.append(server_code)
+            # The port the server last told a client, where it has: a server can
+            # run a protocol on another port than the profile's usual one.
+            told = (row["client_endpoint"] or {}).get("port")
             servers[server_code].profiles.append(
                 AvailableProfileEntry(
                     code=row["profile_code"],
@@ -152,9 +159,9 @@ class ServerDiscoveryService:
                     protocol_id=row["protocol_id"],
                     protocol_code=row["protocol_code"],
                     ad_block=row["ad_block"],
-                    required_port=row["required_port"],
+                    required_port=told if isinstance(told, int) else row["required_port"],
                     requires_udp=row["requires_udp"],
-                    transport=row["transport"],
+                    transport=row["transport"] if row["transport_security"] == "tls" else None,
                 )
             )
         return [servers[code] for code in order]

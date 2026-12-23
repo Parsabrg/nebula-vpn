@@ -220,6 +220,13 @@ jobs:
           for _ in $(seq 1 20); do ss -ltn | grep -q ':8454 ' && break; sleep 3; done
           ss -ltn | grep -q ':8454 '
           [ "$(sudo stat -c %a /tmp/configure-result.json)" = 640 ]
+      - name: A protocol turned off and XHTTP's port moved, before the next rerun
+        # Also a second SSH port, which the firewall has to keep open.
+        run: |
+          set -eu
+          printf 'Port 22\nPort 2222\n' | sudo tee /etc/ssh/sshd_config.d/00-ci-ports.conf >/dev/null
+          sudo -E env NEBULA_PROTOCOLS="grpc tcp hysteria ss2022 vlessenc vmess" NEBULA_XRAY_PUBLIC_PORT=9000 \
+            ./install.sh --configure </dev/null >/dev/null
       - name: Admin allowlist closes the panel and admin API, not the app's API
         run: |
           set -eu
@@ -234,6 +241,20 @@ jobs:
           echo "admin API on the VPN port: $vpn"; [ "$vpn" = 404 ]
           # No access log keeps who asked for what (docs/privacy.md).
           ! sudo grep -rqs "/v1/routes/" /var/log/nginx/access.log
+      - name: The rerun above kept them so
+        run: |
+          set -eu
+          sudo grep -qx NEBULA_XRAY_WS_ENABLED=false /etc/nebula/agent.env
+          offered=$(sudo docker exec nebula-production-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc \
+            "select p.code, c.state from server_protocol_capabilities c join protocol_profiles p on p.id = c.protocol_profile_id"')
+          echo "$offered"
+          grep -qx 'vless-ws-tls|disabled' <<<"$offered"; grep -qx 'vless-grpc-tls|enabled' <<<"$offered"
+          # XHTTP on its new port; the panel and API still on 443.
+          for port in 9000 8445 443; do ss -ltn | grep -q ":$port " || { echo "nothing on $port"; exit 1; }; done
+          sudo grep -qx "NEBULA_ADMIN_PUBLIC_URL=https://panel.$NEBULA_DOMAIN" /etc/nebula/compose.env
+          open=$(sudo ufw status); for port in 22 2222 9000 443; do grep -q "^$port/tcp .*ALLOW" <<<"$open" || { echo "$open"; exit 1; }; done
+          sudo NEBULA_CHECK_CA=/usr/local/share/ca-certificates/nebula-ci.crt python3 infrastructure/check-protocols.py
+          sudo rm /etc/ssh/sshd_config.d/00-ci-ports.conf
       - name: Relay forwards only its ports, and comes off again
         run: |
           set -eu
@@ -246,7 +267,7 @@ jobs:
           sudo iptables -t nat -S PREROUTING | grep -q -- "-p tcp .*--dport 2053 .*-j DNAT --to-destination 192.0.2.10:8447"
           sudo iptables -t nat -S PREROUTING | grep -q -- "-p udp .*--dport 2053 .*-j DNAT --to-destination 192.0.2.10:8450"
           [ "$(sudo iptables -S ufw-before-forward | grep -c nebula-relay)" = 2 ]
-          ! sudo iptables -S | grep -q -- "-j LOG.*nebula-relay"
+          ! sudo iptables -S | grep -q -- "-j LOG.*nebula-relay" || exit 1
           [ "$(sysctl -n net.netfilter.nf_conntrack_max)" = 200000 ]
           sudo grep -qx NEBULA_RELAY_CHECK_TARGETS=192.0.2.10:8447 /etc/nebula/agent.env
           sudo sha256sum /etc/ufw/before.rules > /tmp/relay1.txt
@@ -254,8 +275,8 @@ jobs:
           sudo sha256sum /etc/ufw/before.rules | diff /tmp/relay1.txt -
           sudo rm $r
           sudo -E ./install.sh </dev/null >/dev/null
-          ! sudo iptables -t nat -S | grep -q 192.0.2.10
-          ! sudo grep -q NEBULA_RELAY_CHECK_TARGETS /etc/nebula/agent.env
+          ! sudo iptables -t nat -S | grep -q 192.0.2.10 || exit 1
+          ! sudo grep -q NEBULA_RELAY_CHECK_TARGETS /etc/nebula/agent.env || exit 1
           dup=$(sudo iptables -t nat -S | sort | uniq -d); [ -z "$dup" ] || { echo "$dup"; exit 1; }
           systemctl is-active nebula-vpn-agent
       - name: Logs on failure
@@ -316,7 +337,7 @@ jobs:
           done
           docker image rm -f nebula-production-api nebula-production-worker nebula-production-admin \
             postgres:17.12 redis:8.12.2-alpine3.23 adguard/adguardhome:nebula-bundle >/dev/null
-          ! curl -sS -m 10 -o /dev/null https://pypi.org/
+          ! curl -sS -m 10 -o /dev/null https://pypi.org/ || exit 1
       - name: A bundle the signed list does not vouch for is refused
         run: |
           set -eu
@@ -324,7 +345,7 @@ jobs:
           # Change the first digit for certain: 's/^./0/' left a hash that
           # began with 0 as it was, one run in sixteen, and the signature held.
           sed -i 's/^0/1/;t;s/^./0/' /tmp/bad/SHA256SUMS.txt
-          ! cmp -s /tmp/bad/SHA256SUMS.txt /tmp/release/SHA256SUMS.txt
+          ! cmp -s /tmp/bad/SHA256SUMS.txt /tmp/release/SHA256SUMS.txt || exit 1
           mkdir -p /tmp/src && tar -xzf /tmp/release/nebula-vpn-v0.0.0-server-linux-amd64.tar.gz -C /tmp/src
           if sudo -E env NEBULA_RELEASE_SIGNERS=/tmp/ci-signers /tmp/src/nebula/install.sh \
                --bundle /tmp/bad/nebula-vpn-v0.0.0-server-linux-amd64.tar.gz </dev/null >/tmp/bad.log 2>&1; then

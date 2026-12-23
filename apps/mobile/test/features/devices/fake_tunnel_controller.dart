@@ -103,9 +103,16 @@ class FakeTunnelController implements TunnelController {
     vpnOwner = VpnOwner.own;
   }
 
+  /// What [disconnect] throws, leaving the tunnel up: Windows' permission
+  /// prompt answered with No.
+  Object? disconnectError;
+
   @override
   Future<void> disconnect() async {
     disconnectCalls++;
+    if (disconnectError case final Object error) {
+      throw error;
+    }
     vpnOwner = VpnOwner.none;
     blocking = false;
   }

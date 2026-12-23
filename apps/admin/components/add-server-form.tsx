@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { type JoinToken, mintJoinToken } from "@/lib/node-actions";
+import { answered } from "@/lib/api/action-result";
 import { endedSession } from "@/lib/end-session";
 import { LocalTime } from "@/components/local-time";
 
@@ -23,7 +24,7 @@ export function AddServerForm() {
   async function mint(label: string, rebuild: boolean) {
     setPending(true);
     setError(null);
-    const result = await mintJoinToken(label, rebuild);
+    const result = await answered(mintJoinToken(label, rebuild));
     setPending(false);
     if (!result.ok) {
       if (endedSession(result)) {

@@ -190,8 +190,8 @@ def download(url: str) -> bytes:
 
 def pub_cache_source() -> Path:
     for root in (
+        Path(os.environ.get("PUB_CACHE") or Path.home() / ".pub-cache"),
         Path.home() / "AppData" / "Local" / "Pub" / "Cache",
-        Path.home() / ".pub-cache",
     ):
         candidate = root / "hosted" / "pub.dev" / f"{PLUGIN}-{VERSION}"
         if candidate.is_dir():

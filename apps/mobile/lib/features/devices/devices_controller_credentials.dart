@@ -27,13 +27,7 @@ mixin _Credentials on _DevicesCore {
         profileCode: profileCode,
         credential: fresh,
       );
-      return fresh.uuid != saved.uuid ||
-          fresh.serverAddress != saved.serverAddress ||
-          fresh.port != saved.port ||
-          fresh.sni != saved.sni ||
-          fresh.transport != saved.transport ||
-          fresh.path != saved.path ||
-          fresh.password != saved.password;
+      return !sameXrayConnection(fresh, saved);
     } catch (_) {
       return false;
     }

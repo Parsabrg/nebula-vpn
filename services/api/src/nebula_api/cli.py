@@ -895,7 +895,7 @@ async def run_reconcile_wireguard() -> int:
         f"Reconciled {summary.checked} peer(s): {summary.in_sync} in sync, "
         f"{summary.repaired} repaired, {summary.repair_failed} repair(s) failed, "
         f"{summary.ambiguous} ambiguous, {summary.errored} errored, "
-        f"{summary.busy} busy."
+        f"{summary.busy} busy, {summary.skipped} skipped."
     )
     return 1 if summary.had_problems else 0
 
@@ -1629,7 +1629,7 @@ async def run_reconcile_xray() -> int:
         f"Reconciled {summary.checked} xray client(s): {summary.in_sync} in sync, "
         f"{summary.repaired} repaired, {summary.repair_failed} repair(s) failed, "
         f"{summary.ambiguous} ambiguous, {summary.errored} errored, "
-        f"{summary.busy} busy."
+        f"{summary.busy} busy, {summary.skipped} skipped."
     )
     return 1 if summary.had_problems else 0
 

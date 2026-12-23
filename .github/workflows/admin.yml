@@ -19,6 +19,7 @@ jobs:
     # GitHub-hosted: the repository is public, so these are free, and no job
     # ever runs on the project's own servers.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     container: node:24.22.0-bookworm-slim
     steps:
       # actions/checkout v7.0.0

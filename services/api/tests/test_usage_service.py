@@ -26,6 +26,7 @@ from nebula_api.usage.service import (
 NOW = datetime(2026, 9, 7, 12, 0, tzinfo=UTC)
 LATER = datetime(2026, 9, 7, 12, 5, tzinfo=UTC)
 GIGABYTE = 1024**3
+SERVER = "vpn1.internal"
 USER_ID = UUID("11111111-1111-4111-8111-111111111111")
 DEVICE_ID = UUID("22222222-2222-4222-8222-222222222222")
 
@@ -49,8 +50,8 @@ class ScriptedSession:
         self.executed += 1
         return None
 
-    async def scalar(self, _statement: object) -> Any:
-        return self.row
+    async def scalars(self, _statement: object) -> list[CredentialUsage]:
+        return [self.row] if self.row is not None else []
 
     async def commit(self) -> None:
         self.commits += 1
@@ -67,6 +68,7 @@ class ScriptedFactory:
 def _row(**overrides: object) -> CredentialUsage:
     defaults: dict[str, object] = dict(
         id=uuid4(),
+        agent_host=SERVER,
         protocol="xray",
         identity=usage_digest("some-uuid"),
         rx_bytes=0,
@@ -89,6 +91,7 @@ def _service(session: ScriptedSession) -> UsageService:
 
 def _sample(rx: int, tx: int, at: datetime = NOW) -> UsageSample:
     return UsageSample(
+        agent_host=SERVER,
         protocol="xray",
         identity=usage_digest("some-uuid"),
         rx_bytes=rx,
@@ -210,7 +213,7 @@ class TestForgetReadings:
         session = ScriptedSession(row)
 
         forgotten = asyncio.run(
-            _service(session).forget_readings([("xray", row.identity)], collected_at=LATER)
+            _service(session).forget_readings([(SERVER, "xray", row.identity)], collected_at=LATER)
         )
 
         assert forgotten == 1
@@ -227,7 +230,7 @@ class TestForgetReadings:
         session = ScriptedSession(row)
         service = _service(session)
 
-        asyncio.run(service.forget_readings([("xray", row.identity)], collected_at=NOW))
+        asyncio.run(service.forget_readings([(SERVER, "xray", row.identity)], collected_at=NOW))
         asyncio.run(service.record([_sample(600, 0, LATER)]))
 
         assert row.rx_bytes == 1100
@@ -237,7 +240,7 @@ class TestForgetReadings:
         session = ScriptedSession(row)
 
         forgotten = asyncio.run(
-            _service(session).forget_readings([("xray", row.identity)], collected_at=NOW)
+            _service(session).forget_readings([(SERVER, "xray", row.identity)], collected_at=NOW)
         )
 
         assert forgotten == 0
@@ -247,7 +250,7 @@ class TestForgetReadings:
         session = ScriptedSession(None)
 
         forgotten = asyncio.run(
-            _service(session).forget_readings([("xray", "a" * 64)], collected_at=NOW)
+            _service(session).forget_readings([(SERVER, "xray", "a" * 64)], collected_at=NOW)
         )
 
         assert forgotten == 0

@@ -1188,6 +1188,10 @@ class AdminAuthService:
         )
         if consumed is None:
             raise AuthenticationRejected("Authentication was not accepted")
+        # A challenge issued before the lockout does not outlive it: collected
+        # in advance from many networks, they kept the guessing going.
+        if (await self._redis.lockout_status(str(consumed.admin_id))).locked:
+            raise AuthenticationRejected("Authentication was not accepted")
         return consumed
 
     async def _verify_mfa_method(

@@ -23,6 +23,9 @@ A server whose `/etc/nebula/agent.env` already exists keeps its ports. It gets
 443 only when that file has `NEBULA_XRAY_PUBLIC_PORT=443`. A restore keeps the
 ports of the server it came from.
 
+Moving XHTTP to another port with `--configure` leaves the panel and the API on
+443, and XHTTP also on 8445, which the CDN route uses.
+
 ## Turning it on for an existing server
 
 This changes the ports and the panel's address, so the operator decides, one

@@ -20,6 +20,8 @@ interface ConfirmDialogProps {
  * Wraps a native <dialog> as a controlled component: React owns `open`,
  * an effect drives showModal()/close(), and the dialog's own `cancel`/`close`
  * events (fired on Escape, among other things) sync back into `open`.
+ * What is inside exists only while it is open: the Servers page ran every
+ * server's DNS tunnel checks from dialogs nobody had opened.
  */
 export function ConfirmDialog({
   open,
@@ -69,42 +71,44 @@ export function ConfirmDialog({
         onOpenChange(false);
       }}
     >
-      <form
-        className="dialog__form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onConfirm();
-        }}
-      >
-        <h2>{title}</h2>
-        {children}
-        {error ? (
-          <p role="alert" className="field__error">
-            {error}
-          </p>
-        ) : null}
-        <div className="dialog__actions">
-          <button
-            type="button"
-            className="button button--ghost"
-            disabled={pending}
-            onClick={() => {
-              onOpenChange(false);
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className={
-              danger ? "button button--danger" : "button button--primary"
-            }
-            disabled={pending}
-          >
-            {pending ? "Working…" : confirmLabel}
-          </button>
-        </div>
-      </form>
+      {open ? (
+        <form
+          className="dialog__form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onConfirm();
+          }}
+        >
+          <h2>{title}</h2>
+          {children}
+          {error ? (
+            <p role="alert" className="field__error">
+              {error}
+            </p>
+          ) : null}
+          <div className="dialog__actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              disabled={pending}
+              onClick={() => {
+                onOpenChange(false);
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className={
+                danger ? "button button--danger" : "button button--primary"
+              }
+              disabled={pending}
+            >
+              {pending ? "Working…" : confirmLabel}
+            </button>
+          </div>
+        </form>
+      ) : null}
     </dialog>,
     document.body,
   );

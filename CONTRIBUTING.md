@@ -7,6 +7,10 @@ Bug reports and pull requests are welcome. For a security problem, see
 ## Before a pull request
 
 - One change per pull request; keep it to what the change needs.
+- Make it work for anyone, not only for the setup it was tested on. Detect a
+  condition while running instead of listing the addresses, networks, servers or
+  devices where it was seen, and keep defaults right for a new installation with
+  a single server. Say in the pull request what it was tested on.
 - Run the checks for each part you touched (`docs/development.md` has the setup):
 
   | Part | Checks |

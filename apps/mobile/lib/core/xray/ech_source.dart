@@ -101,7 +101,12 @@ Future<bool> _answers(String server, String name) async {
   try {
     final int id = Random().nextInt(0x10000);
     socket.send(dnsQuery(id, name, type: 65), address, 53);
-    await for (final RawSocketEvent event in socket) {
+    // Its own end: refreshEchServer stops waiting, which left this loop, and
+    // the socket, open for good when nothing answered.
+    await for (final RawSocketEvent event in socket.timeout(
+      const Duration(seconds: 2),
+      onTimeout: (EventSink<RawSocketEvent> sink) => sink.close(),
+    )) {
       if (event != RawSocketEvent.read) {
         continue;
       }

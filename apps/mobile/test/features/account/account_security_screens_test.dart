@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +39,14 @@ class _Auth extends AuthNotifier {
 
   @override
   Future<void> logout() async => loggedOut++;
+}
+
+/// A server that answers the deletion only when told to.
+class _SlowServer extends FakeAccountRepository {
+  final Completer<void> answer = Completer<void>();
+
+  @override
+  Future<void> deleteAccount(String password) => answer.future;
 }
 
 const NebulaApiException _wrongPassword = NebulaApiException(
@@ -196,6 +206,40 @@ void main() {
       expect(devices.ended, 1);
       expect(auth.loggedOut, 1);
       expect(find.text('Your account was deleted.'), findsOneWidget);
+    });
+
+    testWidgets('leaving the screen meanwhile still stops and signs out', (
+      WidgetTester tester,
+    ) async {
+      final _SlowServer server = _SlowServer();
+      final _Devices devices = _Devices();
+      final _Auth auth = _Auth();
+      await _pump(
+        tester,
+        const DeleteAccountScreen(),
+        repository: server,
+        devices: devices,
+        auth: auth,
+      );
+      await tester.enterText(_passwordBox(0), 'the-password');
+      await tester.tap(find.text('Delete my account'));
+      await tester.pump();
+
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .pushReplacement(
+              MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+            ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(DeleteAccountScreen), findsNothing);
+      server.answer.complete();
+      await tester.pumpAndSettle();
+
+      expect(devices.ended, 1);
+      expect(auth.loggedOut, 1);
     });
 
     testWidgets('a wrong password keeps the session and the tunnel', (

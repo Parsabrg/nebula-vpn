@@ -55,7 +55,7 @@ export default async function PermissionsPage({
       </section>
 
       {page.items.length === 0 ? (
-        <EmptyState title="Permission grants" status="not-connected">
+        <EmptyState title="Permission grants">
           <p>
             No protocol permissions have been granted yet. Grant one from a
             user&rsquo;s detail page.
