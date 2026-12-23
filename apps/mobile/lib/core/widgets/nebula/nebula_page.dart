@@ -225,10 +225,9 @@ class NebulaBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final NebulaPalette p = context.palette;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
     final Widget icon = Icon(
-      Directionality.of(context) == TextDirection.rtl
-          ? Icons.arrow_forward
-          : Icons.arrow_back,
+      rtl ? Icons.arrow_forward : Icons.arrow_back,
       size: 22,
       color: p.textPrimary,
     );
@@ -244,7 +243,7 @@ class NebulaBackButton extends StatelessWidget {
         child: Center(child: icon),
       ),
       NebulaLook.minimal || NebulaLook.soft => Transform.translate(
-        offset: const Offset(-10, 0),
+        offset: Offset(rtl ? 10 : -10, 0),
         child: SizedBox.square(dimension: 44, child: Center(child: icon)),
       ),
     };

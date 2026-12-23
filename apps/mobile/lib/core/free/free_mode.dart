@@ -421,6 +421,7 @@ class LocalServerRepository implements ServerRepository {
     final String protocol = switch (client.protocol) {
       'trojan' => 'Trojan',
       'shadowsocks' => 'Shadowsocks',
+      'vmess' => 'VMess',
       _ => 'VLESS',
     };
     if (client.protocol == 'shadowsocks') {

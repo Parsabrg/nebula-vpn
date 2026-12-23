@@ -174,26 +174,3 @@ class _PressableState extends State<_Pressable> {
     );
   }
 }
-
-/// The inert block the loading state shows where the CTA will be.
-///
-/// Not a disabled [PanelCta]: there is no label yet, and a button with no
-/// text that cannot be pressed is a worse thing to hand a screen reader than
-/// a plain decorative box.
-class PanelCtaPlaceholder extends StatelessWidget {
-  const PanelCtaPlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Container(
-        height: 52,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: context.palette.surface,
-          borderRadius: BorderRadius.circular(context.palette.radiusButton),
-        ),
-      ),
-    );
-  }
-}

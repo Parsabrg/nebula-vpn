@@ -803,6 +803,15 @@ void main() {
         advancedSettingsControllerProvider.notifier,
       );
       await controller.setRoutingMode(RoutingMode.sanctionedOnly);
+      final AdvancedSettings chosen = AdvancedSettings.defaults.copyWith(
+        routingMode: RoutingMode.sanctionedOnly,
+        bypassDomains: <String>['bank.example'],
+        iranDirect: true,
+        blockAds: true,
+        cleanIp: () => '192.0.2.7',
+        cleanIpHost: () => 'cdn.example',
+      );
+      controller.state = chosen;
       await controller.setMuxEnabled(enabled: true);
 
       await controller.restoreDefaults();
@@ -810,6 +819,7 @@ void main() {
       final AdvancedSettings after = container.read(
         advancedSettingsControllerProvider,
       );
+      expect(after, chosen);
       expect(after.muxEnabled, isFalse);
       expect(after.routingMode, RoutingMode.sanctionedOnly);
       // And it does not make the Advanced screen read as customised.

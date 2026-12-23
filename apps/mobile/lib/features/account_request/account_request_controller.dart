@@ -19,8 +19,14 @@ class AccountRequestController extends Notifier<SubmissionState> {
             .read(authRepositoryProvider)
             .submitAccountRequest(email: email, username: username),
       );
+      if (!ref.mounted) {
+        return;
+      }
       state = const SubmissionSuccess();
     } catch (error) {
+      if (!ref.mounted) {
+        return;
+      }
       state = SubmissionFailure(
         userFacingErrorMessage(error, ref.read(appTextProvider)),
       );
@@ -28,7 +34,9 @@ class AccountRequestController extends Notifier<SubmissionState> {
   }
 }
 
+/// Gone when its screen closes, so the next visit starts with an empty form
+/// rather than the last visit's result.
 final accountRequestControllerProvider =
-    NotifierProvider<AccountRequestController, SubmissionState>(
+    NotifierProvider.autoDispose<AccountRequestController, SubmissionState>(
       AccountRequestController.new,
     );
