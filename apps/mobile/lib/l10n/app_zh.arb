@@ -285,6 +285,7 @@
   "usedNoLimit": "已使用 · 不限量",
   "quotaLeft": "剩余",
   "quotaNothingLeft": "已用完",
+  "dataRunningLow": "流量即将用完：剩余 {left}，共 {total}。",
   "quotaUsed": "已使用 {amount}",
   "usedInTotal": "累计已使用 {amount}",
   "accountStateActive": "正常",

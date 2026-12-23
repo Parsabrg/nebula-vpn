@@ -285,6 +285,7 @@
   "usedNoLimit": "gebruikt · geen limiet",
   "quotaLeft": "over",
   "quotaNothingLeft": "niets meer over",
+  "dataRunningLow": "Je data raakt op: nog {left} van {total} over.",
   "quotaUsed": "{amount} gebruikt",
   "usedInTotal": "in totaal {amount} gebruikt",
   "accountStateActive": "actief",

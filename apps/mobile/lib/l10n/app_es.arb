@@ -285,6 +285,7 @@
   "usedNoLimit": "usado · sin límite",
   "quotaLeft": "restante",
   "quotaNothingLeft": "no queda nada",
+  "dataRunningLow": "Te quedan pocos datos: {left} de {total}.",
   "quotaUsed": "{amount} usado",
   "usedInTotal": "{amount} usado en total",
   "accountStateActive": "activa",

@@ -285,6 +285,7 @@
   "usedNoLimit": "verbraucht · kein Limit",
   "quotaLeft": "übrig",
   "quotaNothingLeft": "nichts mehr übrig",
+  "dataRunningLow": "Dein Datenvolumen geht zur Neige: noch {left} von {total}.",
   "quotaUsed": "{amount} verbraucht",
   "usedInTotal": "{amount} insgesamt verbraucht",
   "accountStateActive": "aktiv",

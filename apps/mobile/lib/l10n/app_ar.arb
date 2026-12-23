@@ -285,6 +285,7 @@
   "usedNoLimit": "مستخدم · بلا حد",
   "quotaLeft": "متبقٍ",
   "quotaNothingLeft": "لم يتبقَّ شيء",
+  "dataRunningLow": "البيانات على وشك النفاد: بقي {left} من {total}.",
   "quotaUsed": "مستخدم {amount}",
   "usedInTotal": "إجمالي المستخدم {amount}",
   "accountStateActive": "نشط",

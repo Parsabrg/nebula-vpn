@@ -285,6 +285,7 @@
   "usedNoLimit": "kullanıldı · sınırsız",
   "quotaLeft": "kaldı",
   "quotaNothingLeft": "hiç kalmadı",
+  "dataRunningLow": "Verin azalıyor: {total} içinden {left} kaldı.",
   "quotaUsed": "{amount} kullanıldı",
   "usedInTotal": "toplam {amount} kullanıldı",
   "accountStateActive": "etkin",
