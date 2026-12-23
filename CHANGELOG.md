@@ -10,6 +10,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Servers
 - A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
   until somebody corrected them under Server health, DNS records.
+- Changing a protocol in the admin panel no longer needs the image registry. The change rebuilt the
+  server's images, so it failed while the registry was out of reach, and always on a server installed
+  from the offline bundle. It is quicker too.
 - A joined server that hangs or goes offline no longer holds up the regular check of the others.
   The check waited for it once per key, ran out of time, and the steps after it (removing leftover
   keys, sending DNS tunnels and relays again) did not run for any server. Cutting off a spent data
@@ -126,6 +129,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- StormDNS connects 10 seconds sooner. The engine asked a question in a terminal nobody sees and
+  waited that long for an answer.
 - Android: an engine that stops while it starts (WARP finding no way through, a DNS tunnel that
   exits) ends that try at once, and Automatic goes on to the next way. The app used to wait up to
   160 seconds for it.
