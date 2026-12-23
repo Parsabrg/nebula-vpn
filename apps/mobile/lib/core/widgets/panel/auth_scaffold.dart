@@ -80,8 +80,8 @@ class AuthScaffold extends StatelessWidget {
             // or a 64 gap (32) where there is nothing to go back to.
             if (showBack && Navigator.of(context).canPop())
               Padding(
-                padding: EdgeInsets.only(
-                  left: pad.left,
+                padding: EdgeInsetsDirectional.only(
+                  start: pad.left,
                   top: nebulaCompact(context) ? 16 : 28,
                   bottom: 4,
                 ),
@@ -92,8 +92,8 @@ class AuthScaffold extends StatelessWidget {
               )
             else
               Padding(
-                padding: EdgeInsets.only(
-                  left: pad.left,
+                padding: EdgeInsetsDirectional.only(
+                  start: pad.left,
                   top: nebulaCompact(context) ? 16 : 28,
                   bottom: nebulaCompact(context) ? 16 : 28,
                 ),

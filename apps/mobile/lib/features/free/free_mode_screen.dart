@@ -382,9 +382,7 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
             for (final FreeProfile profile in profiles)
               NebulaRow(
                 title: profile.name,
-                subtitle: ref
-                    .watch(devicesControllerProvider)
-                    .profileLabel(profile.code),
+                subtitle: LocalServerRepository.displayNameOf(profile.client),
                 trailing: _IconAction(
                   icon: Icons.close,
                   tooltip: text.freeRemove,

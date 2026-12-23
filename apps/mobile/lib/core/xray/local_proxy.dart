@@ -38,12 +38,7 @@ class LocalProxy {
   /// Something could take it in the moment before the engine does; that is a
   /// failed connect, reported as one, not a silent fault.
   static Future<LocalProxy> generate([Random? random]) async {
-    final ServerSocket probe = await ServerSocket.bind(
-      InternetAddress.loopbackIPv4,
-      0,
-    );
-    final int port = probe.port;
-    await probe.close();
+    final int port = await freeLoopbackPorts();
     final Random source = random ?? Random.secure();
     String hex(int bytes) => List<String>.generate(
       bytes,
@@ -58,6 +53,39 @@ class LocalProxy {
 
   LocalProxy withPort(int port) =>
       LocalProxy(port: port, username: username, password: password);
+}
+
+/// The ports a connection takes: the proxy's own and the four after it, for
+/// what serves beside it ([warpPortFor], [hysteriaFrontPortFor], Psiphon).
+const int localPortCount = 5;
+
+/// The first of [localPortCount] loopback ports in a row that are all free.
+///
+/// Only the first used to be asked for. On Android the next one up belongs to
+/// the range outgoing connections take theirs from, so every so often it was
+/// in use and WARP could not start ("Address already in use").
+Future<int> freeLoopbackPorts({
+  Future<ServerSocket> Function(InternetAddress, int) bind = ServerSocket.bind,
+}) async {
+  for (int left = 20; ; left--) {
+    final ServerSocket first = await bind(InternetAddress.loopbackIPv4, 0);
+    final List<ServerSocket> held = <ServerSocket>[first];
+    try {
+      for (int i = 1; i < localPortCount; i++) {
+        held.add(await bind(InternetAddress.loopbackIPv4, first.port + i));
+      }
+      return first.port;
+    } on Object {
+      // One of them is taken, or past the last port there is.
+      if (left == 0) {
+        return first.port;
+      }
+    } finally {
+      for (final ServerSocket socket in held) {
+        await socket.close();
+      }
+    }
+  }
 }
 
 /// The username and password of the proxy in local proxy mode.

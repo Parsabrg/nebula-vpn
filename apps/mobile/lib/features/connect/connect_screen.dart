@@ -81,31 +81,11 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 
     // The state and where it connects to, as one group in the middle of
     // the screen: the place is part of the status, and the middle was empty.
-    final Widget block = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        ConnectStateBlock(
-          view: view,
-          state: state,
-          traffic: traffic,
-          freeMode: free,
-        ),
-        if (_hasServerRow(view)) ...<Widget>[
-          const SizedBox(height: 28),
-          ConnectServerRow(view: view, state: state),
-          Center(
-            child: NebulaLinkButton(
-              label: AppText.of(context).connectionDetails,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (BuildContext context) =>
-                      const ConnectionDetailsScreen(),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
+    final Widget block = ConnectStateBlock(
+      view: view,
+      state: state,
+      traffic: traffic,
+      freeMode: free,
     );
     final Widget messages = ConnectMessages(
       state: state,
@@ -795,7 +775,8 @@ class ConnectMessages extends StatelessWidget {
   }
 }
 
-/// Disconnect (secondary), Cancel while connecting, Connect, or Try again.
+/// Try again, where there is no server list to connect from. Everywhere else
+/// the power control is the action.
 class _Action extends ConsumerWidget {
   const _Action({required this.view, required this.state});
 
@@ -809,23 +790,9 @@ class _Action extends ConsumerWidget {
     }
     final String label = view.ctaLabel(AppText.of(context))!;
     final VoidCallback? action = connectActionOf(context, ref, view, state);
-    return switch (view) {
-      ConnectView.off ||
-      ConnectView.notProtected ||
-      ConnectView.unreachable => NebulaButton(
-        label: label,
-        icon: view == ConnectView.unreachable ? null : Icons.power_settings_new,
-        onPressed: action,
-      ),
-      ConnectView.connecting ||
-      ConnectView.protected ||
-      ConnectView.noServers => NebulaButton.secondary(
-        label: label,
-        icon: view == ConnectView.noServers ? null : Icons.power_settings_new,
-        onPressed: action,
-      ),
-      ConnectView.loading => throw StateError('handled above'),
-    };
+    return view == ConnectView.noServers
+        ? NebulaButton.secondary(label: label, onPressed: action)
+        : NebulaButton(label: label, onPressed: action);
   }
 }
 

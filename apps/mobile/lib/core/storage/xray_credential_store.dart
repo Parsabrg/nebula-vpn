@@ -131,8 +131,9 @@ class FlutterSecureXrayCredentialStore implements XrayCredentialStore {
     }
     try {
       return _decode(jsonDecode(stored) as Map<String, dynamic>);
-    } on FormatException {
-      // Written by an older build whose shape has since changed. A tunnel
+    } on Object {
+      // Written by an older build whose shape has since changed (a missing
+      // field is a TypeError, not a FormatException). A tunnel
       // is better refused than raised from something half-understood.
       return null;
     }

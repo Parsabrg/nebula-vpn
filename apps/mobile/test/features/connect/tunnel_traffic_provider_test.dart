@@ -254,6 +254,14 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
 
         expect(seen.whereType<TunnelTraffic>().last.rxBytes, 80);
+
+        // And it goes on from there, past the old baseline too.
+        xray.trafficController.add(
+          const TunnelTraffic(rxBytes: 6000, txBytes: 600),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(seen.whereType<TunnelTraffic>().last.rxBytes, 6000);
+        expect(seen.whereType<TunnelTraffic>().last.txBytes, 600);
       },
     );
 

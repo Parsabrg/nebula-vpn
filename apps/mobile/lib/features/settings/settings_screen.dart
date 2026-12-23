@@ -21,6 +21,7 @@ import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../core/widgets/nebula/nebula_surface.dart';
+import '../../core/xray/xray_config.dart' show decoySniPlatform;
 import '../../l10n/app_localizations.dart';
 import 'appearance_screen.dart';
 import 'legal_document_screen.dart';
@@ -87,7 +88,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       for (final String title in <String>[
         text.connectOnLaunch,
         if (android) text.reconnectAfterRestart else text.startAtLogin,
-        text.notificationSpeed,
+        if (android) text.notificationSpeed,
       ])
         _Entry(title, text.sectionStartup, () => go(RoutePaths.homeStartup)),
       for (final String title in <String>[
@@ -132,6 +133,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           text.sectionAdvanced,
           () => go(RoutePaths.homeWarp),
         ),
+      if (decoySniPlatform)
+        _Entry(
+          text.decoySni,
+          text.sectionAdvanced,
+          () => go(RoutePaths.homeDecoySni),
+        ),
       _Entry(
         text.tunnelOptions,
         text.sectionAdvanced,
@@ -153,6 +160,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         text.sectionAdvanced,
         () => go(RoutePaths.homeAdvancedGroup),
       ),
+      _Entry(text.checkForUpdates, text.sectionAbout, _openMore),
       _Entry(
         text.openSourceLicenses,
         text.sectionAbout,
@@ -307,12 +315,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: text.settingsMore,
                 subtitle: text.settingsMoreMeta,
                 trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (BuildContext context) =>
-                        _MorePage(onAbout: () => _openAbout(context)),
-                  ),
-                ),
+                onTap: _openMore,
               ),
             ],
           ),
@@ -320,6 +323,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
   }
+
+  void _openMore() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (BuildContext context) =>
+          _MorePage(onAbout: () => _openAbout(context)),
+    ),
+  );
 
   /// Privacy, terms and licenses as one choice, instead of three rows.
   static Future<void> _openAbout(BuildContext context) async {

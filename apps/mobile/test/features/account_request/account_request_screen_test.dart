@@ -65,6 +65,47 @@ void main() {
     expect(repository.submitAccountRequestCalls, 0);
   });
 
+  testWidgets('opened again, it is an empty form and not the last answer', (
+    WidgetTester tester,
+  ) async {
+    final FakeAuthRepository repository = FakeAuthRepository();
+    final GlobalKey<NavigatorState> navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          authRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: localisedApp(
+          Navigator(
+            key: navigator,
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('home')),
+            ),
+          ),
+        ),
+      ),
+    );
+    void open() => navigator.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => const AccountRequestScreen()),
+    );
+    open();
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'user@example.com',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Send request'));
+    await tester.pumpAndSettle();
+    expect(find.text(_neutralCopy), findsOneWidget);
+
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    open();
+    await tester.pumpAndSettle();
+    expect(find.text(_neutralCopy), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Send request'), findsOneWidget);
+  });
+
   test('a mistyped address is caught before it is sent', () {
     // The server answers every request alike, so it cannot say so itself.
     expect(looksLikeEmail('someone+tag@example.com'), isTrue);
