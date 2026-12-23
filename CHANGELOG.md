@@ -8,8 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
-- The VPN is back sooner after a restart on servers whose image runs a network service it does not
-  use. Each start waited two minutes for it. The installer now turns that wait off.
+- A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
+  until somebody corrected them under Server health, DNS records.
 - A joined server that hangs or goes offline no longer holds up the regular check of the others.
   The check waited for it once per key, ran out of time, and the steps after it (removing leftover
   keys, sending DNS tunnels and relays again) did not run for any server. Cutting off a spent data
@@ -30,6 +30,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   and the speed shown for a server could be a wrong "no answer".
 - Changing a password while another device of the account renews its sign-in no longer fails one of
   the two. The same goes for an admin's change to an account, a device or a session.
+- The VPN is back sooner after a restart on servers whose image runs a network service it does not
+  use. Each start waited two minutes for it. The installer now turns that wait off.
 - After too many wrong codes, an admin sign-in that had already passed the password step is refused
   too, not only new ones.
 - WireGuard traffic is counted once. A device connected to more than one server had the whole of its
