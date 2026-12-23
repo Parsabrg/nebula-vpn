@@ -34,7 +34,7 @@ bool get _android => defaultTargetPlatform == TargetPlatform.android;
 
 /// Settings, Startup: connect on launch; on Android reconnecting after a
 /// restart, on Windows and Linux starting at sign-in (the system holds that
-/// setting); speed in the notification.
+/// setting); on Android also the speed in the notification.
 class StartupSettingsScreen extends ConsumerWidget {
   const StartupSettingsScreen({super.key});
 
@@ -78,13 +78,14 @@ class StartupSettingsScreen extends ConsumerWidget {
                   ref.invalidate(loginItemEnabledProvider);
                 },
               ),
-            NebulaSwitchRow(
-              title: text.notificationSpeed,
-              subtitle: text.notificationSpeedMeta,
-              value: protection.notificationSpeed,
-              onChanged: (bool on) =>
-                  controller.setNotificationSpeed(enabled: on),
-            ),
+            if (_android)
+              NebulaSwitchRow(
+                title: text.notificationSpeed,
+                subtitle: text.notificationSpeedMeta,
+                value: protection.notificationSpeed,
+                onChanged: (bool on) =>
+                    controller.setNotificationSpeed(enabled: on),
+              ),
           ],
         ),
       ],

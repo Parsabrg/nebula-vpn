@@ -8,7 +8,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
-- A joined server that hangs no longer holds up the regular check of the others. The check waited for
+- A joined server that hangs or goes offline no longer holds up the regular check of the others. The check waited for
   it once per key, ran out of time, and the steps after it (removing leftover keys, sending DNS
   tunnels and relays again) did not run for any server. Cutting off a spent data allowance could
   wait the same way.
@@ -113,6 +113,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- DNS tunnel resolvers are tested through the server you chose. The test always used the first
+  server with a DNS tunnel, so while that one was down no resolver seemed to work for any server.
+  Stopping the test no longer says that no resolver works.
+- The settings search finds SNI spoofing and Check for updates. Windows, Linux and macOS no longer
+  offer "Speed in notification", which did nothing there.
 - The tunnel stops whenever the session has ended, also when the app finds out as it starts or while
   another page covers Home. The sign-in screen then says that the session ended.
 - The DNS tunnel is no longer turned off for not answering. It is slow by nature and often the last
