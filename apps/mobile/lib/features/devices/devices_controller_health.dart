@@ -716,6 +716,7 @@ mixin _HealthChecks on _DevicesCore {
   Future<String> _probeConfig(
     XrayClientResult credential,
     AdvancedSettings settings,
+    CdnDial cdnDial,
   ) async {
     await ref.read(echServerRefreshProvider)(echConfigListFor(credential));
     return credential.transport == 'hysteria'
@@ -723,6 +724,10 @@ mixin _HealthChecks on _DevicesCore {
             credential,
             localProxy: await LocalProxy.generate(),
           )
-        : renderXrayDelayProbeConfigJson(credential, settings: settings);
+        : renderXrayDelayProbeConfigJson(
+            credential,
+            settings: settings,
+            cdnDial: cdnDial,
+          );
   }
 }

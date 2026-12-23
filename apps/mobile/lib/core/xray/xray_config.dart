@@ -13,8 +13,10 @@ import 'local_proxy.dart';
 import 'windows_tunnel_config.dart';
 
 /// A config that measures a profile's real delay, v2ray-style: the same
-/// outbound a connection would dial -- mux and fragmentation included -- and
-/// nothing else.
+/// outbound a connection would dial ([_serverOutbound], at the address and in
+/// the shape [_withCdnRoute] gives it) and nothing else. A server reached
+/// through WARP is the exception: Aether does not run for a test, so it is
+/// dialled without WARP.
 ///
 /// No inbound, because the plugin's delay test drives the outbound itself.
 /// No routing or DNS, because a sanctions-only or ad-blocking rule would send
@@ -25,21 +27,34 @@ import 'windows_tunnel_config.dart';
 String renderXrayDelayProbeConfigJson(
   XrayClientResult result, {
   AdvancedSettings settings = AdvancedSettings.defaults,
+  CdnDial cdnDial = CdnDial.asGiven,
 }) {
-  return jsonEncode(<String, dynamic>{
+  final Map<String, dynamic> config = <String, dynamic>{
     'log': logModuleFor(settings),
     // Read by the Android plugin: Hysteria2 and tun2socks log verbosely too.
     if (kDebugLogs) 'nebulaDebugLogs': true,
     'outbounds': <Map<String, dynamic>>[
-      _withDecoySni(
-        _withFragment(_withMux(_vlessOutbound(result), settings), settings),
-        result,
-        settings,
-      ),
+      _serverOutbound(result, settings),
       if (settings.fragment.enabled) fragmentOutbound(settings.fragment),
     ],
-  });
+  };
+  return jsonEncode(_withCdnRoute(config, result, settings, cdnDial));
 }
+
+/// The outbound that dials [result]'s server, for a connection and for its
+/// test alike: a setting that changes the dial belongs here (or in
+/// [_withCdnRoute]), so a test never measures a dial no connect makes.
+Map<String, dynamic> _serverOutbound(
+  XrayClientResult result,
+  AdvancedSettings settings,
+) => _withDecoySni(
+  _withFragment(
+    _withMux(_withDeadPeerTimeout(_vlessOutbound(result)), settings),
+    settings,
+  ),
+  result,
+  settings,
+);
 
 /// Hysteria2's probe: the plugin starts the reference client from
 /// `nebulaHysteriaConfig` for the length of the test, and Xray measures
@@ -254,18 +269,7 @@ String renderXrayClientConfigJson(
           localProxy,
         )
       else
-        _withWarpEntry(
-          _withDecoySni(
-            _withFragment(
-              _withMux(_withDeadPeerTimeout(_vlessOutbound(result)), settings),
-              settings,
-            ),
-            result,
-            settings,
-          ),
-          result,
-          settings,
-        ),
+        _withWarpEntry(_serverOutbound(result, settings), result, settings),
       if (settings.fragment.enabled &&
           result.transport != kWarpTransport &&
           !hysteria)
@@ -429,27 +433,33 @@ String renderXrayClientConfigJson(
       ).inSeconds,
     };
   }
-  // A clean Cloudflare address chosen for this very route: the tunnel dials
-  // it, while TLS and the Host header keep the route's name. Only the CDN
-  // transports go through Cloudflare.
+  return jsonEncode(_withCdnRoute(config, result, settings, cdnDial));
+}
+
+/// [config] with its server reached the way a CDN route is: in [cdnDial]'s
+/// shape, at a clean Cloudflare address if one was chosen for this very
+/// route. The tunnel dials that address, while TLS and the Host header keep
+/// the route's name. Only the CDN transports go through Cloudflare.
+Map<String, dynamic> _withCdnRoute(
+  Map<String, dynamic> config,
+  XrayClientResult result,
+  AdvancedSettings settings,
+  CdnDial cdnDial,
+) {
   final String? cleanIp = settings.cleanIpHost == result.serverAddress
       ? settings.cleanIp
       : null;
   if (cdnDial != CdnDial.asGiven && isCloudflareRoute(result)) {
-    return jsonEncode(
-      windowsXrayPinnedUpstream(
-        withCdnDial(config, result.transport, cdnDial),
-        result.serverAddress,
-        cdnDial == CdnDial.ipv6 ? kCloudflareIpv6 : cleanIp ?? kFfCleanIp,
-      ),
+    return windowsXrayPinnedUpstream(
+      withCdnDial(config, result.transport, cdnDial),
+      result.serverAddress,
+      cdnDial == CdnDial.ipv6 ? kCloudflareIpv6 : cleanIp ?? kFfCleanIp,
     );
   }
   if (cleanIp != null && cdnTransports.contains(result.transport)) {
-    return jsonEncode(
-      windowsXrayPinnedUpstream(config, result.serverAddress, cleanIp),
-    );
+    return windowsXrayPinnedUpstream(config, result.serverAddress, cleanIp);
   }
-  return jsonEncode(config);
+  return config;
 }
 
 /// How a tunnel through Cloudflare is dialled. The firewalls in front of
