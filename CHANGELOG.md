@@ -113,6 +113,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- Android: an engine that stops while it starts (WARP finding no way through, a DNS tunnel that
+  exits) ends that try at once, and Automatic goes on to the next way. The app used to wait up to
+  160 seconds for it.
+- WARP no longer fails now and then with a port "already in use". The app checked one local port
+  and used the ones after it too.
 - DNS tunnel resolvers are tested through the server you chose. The test always used the first
   server with a DNS tunnel, so while that one was down no resolver seemed to work for any server.
   Stopping the test no longer says that no resolver works.
