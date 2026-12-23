@@ -4539,6 +4539,32 @@ void _notificationDisconnectTests() {
     expect(harness.repository.revokeXrayClientCalls, 0);
   });
 
+  test('a session lost before this run knew the tunnel stops it', () async {
+    // The password was changed elsewhere while the app was closed: it opens
+    // on sign-in, where nothing else could turn the tunnel off.
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    harness.tunnel.vpnOwner = VpnOwner.own;
+
+    await harness.container
+        .read(devicesControllerProvider.notifier)
+        .endAfterSessionLost();
+
+    expect(harness.xrayTunnel.disconnectCalls, 1);
+  });
+
+  test('a lost session leaves another app\'s VPN alone', () async {
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    harness.tunnel.vpnOwner = VpnOwner.other;
+
+    await harness.container
+        .read(devicesControllerProvider.notifier)
+        .endAfterSessionLost();
+
+    expect(harness.xrayTunnel.disconnectCalls, 0);
+  });
+
   test('opening the app to disconnect does not connect it', () async {
     final InMemorySelectionStore remembered = InMemorySelectionStore()
       ..writeServerCode('ams-1')

@@ -76,8 +76,7 @@ class AuthNotifier extends Notifier<AuthState> {
       unawaited(_loadMe(tokens.accessToken));
     } catch (error) {
       if (sessionRejected(error)) {
-        await _forgetSession();
-        state = const AuthUnauthenticated();
+        await expireSession();
       } else {
         state = const AuthUnreachable();
         // Retried here rather than by whichever screen happens to be

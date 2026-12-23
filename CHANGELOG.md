@@ -113,6 +113,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- The tunnel stops whenever the session has ended, also when the app finds out as it starts or while
+  another page covers Home. The sign-in screen then says that the session ended.
 - The DNS tunnel is no longer turned off for not answering. It is slow by nature and often the last
   way out, so the app says it is not answering and leaves it on until you turn it off. On Android
   its DNS check also gets the same long wait as its other check, where a slow tunnel failed it.

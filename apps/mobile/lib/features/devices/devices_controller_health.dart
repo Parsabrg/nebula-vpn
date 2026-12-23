@@ -192,9 +192,15 @@ mixin _HealthChecks on _DevicesCore {
   /// Stops the tunnel after the session ended without this device asking --
   /// revoked or expired. Nothing can be revoked any more; the server does
   /// its own removal.
+  ///
+  /// A connect still running stands down. A tunnel this run never picked up,
+  /// left from before the app was last closed, is stopped too: the sign-in
+  /// screen has no way to turn it off.
   Future<void> endAfterSessionLost() async {
+    cancelConnect();
     await unblockInternet();
     if (!state.isConnected && !state.tunnelEstablished) {
+      await _stopLeftoverTunnel();
       return;
     }
     await _endTunnel(reason: null, revokeOnServer: false);
