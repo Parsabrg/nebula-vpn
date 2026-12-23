@@ -106,8 +106,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
 
   Future<void> _runLeakTest() async {
     setState(() => _running = true);
+    final LeakTest test = ref.read(leakTestProvider);
     await _readHandshake();
-    final LeakReport report = await ref.read(leakTestProvider).run();
+    final LeakReport report = await test.run();
     if (mounted) {
       setState(() {
         _report = report;

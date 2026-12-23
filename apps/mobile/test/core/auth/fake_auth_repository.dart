@@ -17,6 +17,9 @@ class FakeAuthRepository implements AuthRepository {
   final List<String?> loginHardwareIds = <String?>[];
 
   TokenPair Function()? refreshResult;
+
+  /// When set, a refresh answers only once this completes.
+  Future<void>? refreshHeld;
   Object? refreshError;
 
   UserPrincipal Function()? meResult;
@@ -49,6 +52,7 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<TokenPair> refresh(String refreshToken) async {
     refreshCalls++;
+    await refreshHeld;
     final Object? error = refreshError;
     if (error != null) {
       throw error;

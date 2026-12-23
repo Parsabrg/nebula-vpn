@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/account/account_repository.dart';
 import '../../core/app_info.dart';
+import '../../core/auth/auth_notifier.dart';
 import '../../core/network/error_copy.dart';
 import '../../core/settings/locale_controller.dart';
 
@@ -70,7 +71,16 @@ class AccountController extends Notifier<AccountState> {
   bool _refreshing = false;
 
   @override
-  AccountState build() => AccountState.initial;
+  AccountState build() {
+    // Nothing of one account may show under the next one to sign in. Watched,
+    // not listened to: a listener sleeps while no screen shows this. An answer
+    // still on its way is dropped too: the methods below keep the `ref` they
+    // began with, which this ends.
+    ref.watch(sessionCountProvider);
+    _refreshing = false;
+    _loading = null;
+    return AccountState.initial;
+  }
 
   /// Fetches again without taking what is on screen away.
   ///
@@ -87,6 +97,7 @@ class AccountController extends Notifier<AccountState> {
       return;
     }
     _refreshing = true;
+    final Ref ref = this.ref;
     final AccountRepository repository = ref.read(accountRepositoryProvider);
     try {
       final AccountSummary account = await repository.fetchAccount();
@@ -110,6 +121,7 @@ class AccountController extends Notifier<AccountState> {
       _loading ??= _load().whenComplete(() => _loading = null);
 
   Future<void> _load() async {
+    final Ref ref = this.ref;
     state = state.copyWith(
       loadStatus: AccountLoadStatus.loading,
       loadErrorMessage: () => null,
@@ -121,6 +133,9 @@ class AccountController extends Notifier<AccountState> {
       // and rows from another, and the count would stop matching the list.
       final AccountSummary account = await repository.fetchAccount();
       final List<AccountDevice> devices = await repository.listDevices();
+      if (!ref.mounted) {
+        return;
+      }
       state = state.copyWith(
         loadStatus: AccountLoadStatus.loaded,
         account: () => account,
@@ -129,6 +144,9 @@ class AccountController extends Notifier<AccountState> {
       );
       unawaited(_nameThisDevice(devices));
     } catch (error) {
+      if (!ref.mounted) {
+        return;
+      }
       state = state.copyWith(
         loadStatus: AccountLoadStatus.failed,
         loadErrorMessage: () =>
@@ -139,9 +157,12 @@ class AccountController extends Notifier<AccountState> {
 
   /// Renames a device, then reloads; false if the server refused.
   Future<bool> renameDevice(String deviceId, String name) async {
+    final Ref ref = this.ref;
     try {
       await ref.read(accountRepositoryProvider).renameDevice(deviceId, name);
-      await load();
+      if (ref.mounted) {
+        await load();
+      }
       return true;
     } catch (error) {
       if (ref.mounted) {
@@ -158,6 +179,7 @@ class AccountController extends Notifier<AccountState> {
   /// one. Quietly: a server too old to rename answers 404, and nothing
   /// changes.
   Future<void> _nameThisDevice(List<AccountDevice> devices) async {
+    final Ref ref = this.ref;
     final AccountDevice? me = devices
         .where((AccountDevice d) => d.isCurrent)
         .firstOrNull;
@@ -165,7 +187,7 @@ class AccountController extends Notifier<AccountState> {
       return;
     }
     final String name = await readDeviceName();
-    if (isPlaceholderDeviceName(name)) {
+    if (!ref.mounted || isPlaceholderDeviceName(name)) {
       return;
     }
     try {
@@ -184,6 +206,7 @@ class AccountController extends Notifier<AccountState> {
   /// device count in the header, and the server is the only thing that knows
   /// whether it actually took.
   Future<void> revokeDevice(String deviceId) async {
+    final Ref ref = this.ref;
     if (state.revokingDeviceId != null) {
       return;
     }
@@ -193,9 +216,16 @@ class AccountController extends Notifier<AccountState> {
     );
     try {
       await ref.read(accountRepositoryProvider).revokeDevice(deviceId);
-      await load();
-      state = state.copyWith(revokingDeviceId: () => null);
+      if (ref.mounted) {
+        await load();
+      }
+      if (ref.mounted) {
+        state = state.copyWith(revokingDeviceId: () => null);
+      }
     } catch (error) {
+      if (!ref.mounted) {
+        return;
+      }
       state = state.copyWith(
         revokingDeviceId: () => null,
         actionErrorMessage: () =>
