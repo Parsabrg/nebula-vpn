@@ -8,10 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
-- **A rebuilt server gets its users back by itself.** After **Rebuild** in Add
-  server, its Xray and Hysteria2 connections stayed off until somebody
-  connected with a new one: the agent took its missing first config for an
-  unreadable one, and the control plane then sent it nothing.
+- A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
+  until somebody corrected them under Server health, DNS records.
 - A joined server that hangs or goes offline no longer holds up the regular check of the others.
   The check waited for it once per key, ran out of time, and the steps after it (removing leftover
   keys, sending DNS tunnels and relays again) did not run for any server. Cutting off a spent data
@@ -23,6 +21,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   one that fails: the previous settings are put back and the control plane is told. Before, the
   half-applied change stayed. One slow reading also no longer ends the watch that disconnects
   removed users.
+- **A rebuilt server gets its users back by itself.** After **Rebuild** in Add
+  server, its Xray and Hysteria2 connections stayed off until somebody
+  connected with a new one: the agent took its missing first config for an
+  unreadable one, and the control plane then sent it nothing.
 - An alert the mail provider refused is sent by the next check, 20 minutes later. Before, it was
   recorded as sent and held back for a day.
 - A DNS tunnel engine that failed to start is started again by the control plane's next push.
