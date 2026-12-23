@@ -778,6 +778,17 @@ mixin _Connecting on _DevicesCore {
     }
   }
 
+  /// The dials to try for [result], in order: the one that carried traffic
+  /// last first (see [CdnDial]); one only, unless it goes through Cloudflare.
+  @override
+  Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result) async =>
+      isCloudflareRoute(result)
+      ? cdnDialOrder(
+          lastWorked: _lastCdnDial(),
+          hasIpv6: await ref.read(deviceHasIpv6Provider)(),
+        )
+      : const <CdnDial>[CdnDial.asGiven];
+
   /// [config] routed through the DNS tunnel: its engine on a free loopback
   /// port, Xray's outbound dialling that port.
   Future<String> _throughDnsTunnel(
@@ -964,15 +975,10 @@ mixin _Connecting on _DevicesCore {
               .masqueSni,
         ),
       );
-      // Through Cloudflare, the dials still to try for this credential: the
-      // one that carried traffic last first (see CdnDial).
-      final List<CdnDial> dials = isCloudflareRoute(result)
-          ? cdnDials ??
-                cdnDialOrder(
-                  lastWorked: _lastCdnDial(),
-                  hasIpv6: await ref.read(deviceHasIpv6Provider)(),
-                )
-          : const <CdnDial>[CdnDial.asGiven];
+      // The dials still to try for this credential.
+      final List<CdnDial> dials = cdnDials != null && isCloudflareRoute(result)
+          ? cdnDials
+          : await _cdnDialsFor(result);
       final CdnDial dial = dials.first;
       bool tunnelUp = false;
       String? tunnelError;

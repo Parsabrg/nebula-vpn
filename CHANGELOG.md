@@ -113,6 +113,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- The protocol test dials exactly as a connection does: a chosen clean IP and the other ways of
+  reaching a server through Cloudflare now count in the test too. Before, a protocol could fail
+  the test and still connect, or pass it and not connect.
 - The tunnel stops whenever the session has ended, also when the app finds out as it starts or while
   another page covers Home. The sign-in screen then says that the session ended.
 - The DNS tunnel is no longer turned off for not answering. It is slow by nature and often the last
