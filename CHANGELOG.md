@@ -8,6 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **A rebuilt server gets its users back by itself.** After **Rebuild** in Add
+  server, its Xray and Hysteria2 connections stayed off until somebody
+  connected with a new one: the agent took its missing first config for an
+  unreadable one, and the control plane then sent it nothing.
 - A joined server that hangs no longer holds up the regular check of the others. The check waited for
   it once per key, ran out of time, and the steps after it (removing leftover keys, sending DNS
   tunnels and relays again) did not run for any server. Cutting off a spent data allowance could
