@@ -148,10 +148,7 @@ jobs:
 
   netns-integration:
     needs: checks
-    # Deliberately not the self-hosted runner, for two reasons: the
-    # steps below need `sudo`, which the runner's unprivileged user
-    # does not have, and they create WireGuard interfaces -- on a host
-    # that is already serving WireGuard to real users.
+    # Needs sudo, and creates WireGuard interfaces: never on a server in use.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -114,11 +114,8 @@ nginx's error log stays on.
 
 ## The Cloudflare backup route
 
-Iran blocked this server's IP outright on 2026-09-22: no packet from a phone
-on home broadband or on mobile data reached it, on any port, while a
-Cloudflare-proxied hostname pointing at the *same* IP still answered. Every
-Nebula hostname was `DNS only`, so sign-in and all six transports died at
-once and the app was useless.
+A network can block a server's IP outright while a Cloudflare-proxied hostname
+pointing at the *same* IP still answers.
 
 The backup route is a Cloudflare-proxied hostname in front of this same
 `:8445` block. A client that cannot reach the server directly reaches the API
@@ -186,9 +183,9 @@ apart by its content type. By hand, these, all scoped to the one hostname:
 
 ### A second CDN, for a network that throttles Cloudflare's names
 
-Measured from Iran on 2026-10-06: the Cloudflare hostname answered the first
-request on a connection and stalled the rest, while a `*.cloudfront.net` name
-answered all of them. List both in `NEBULA_CDN_HOST` (comma-separated) and in
+On some networks the Cloudflare hostname answers the first
+request on a connection and stalls the rest, while a `*.cloudfront.net` name
+answers all of them. List both in `NEBULA_CDN_HOST` (comma-separated) and in
 `NEBULA_API_ROUTES`, and a client that arrives by either is handed a tunnel
 that goes back through the same one.
 

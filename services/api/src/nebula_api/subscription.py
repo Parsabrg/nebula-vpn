@@ -236,7 +236,7 @@ async def subscription(secret: str, request: Request) -> Response:
             links, complete = [], False
         # A profile that failed this time (an agent briefly down): the last
         # full answer, rather than a short or empty list some apps would
-        # replace their saved servers with (audit AUD-018).
+        # replace their saved servers with.
         body = cached[1] if not complete and cached is not None else _encoded(links)
 
     expire = int(account.expires_at.timestamp()) if account.expires_at else 0

@@ -1,9 +1,8 @@
 """At most one audit row per rate-limit bucket and window.
 
 A rate-limited request used to add an audit row each time, so anyone could
-grow the audit table without bound by repeating a refused request (audit
-AUD-017). The first refusal in a window is recorded; the rest are what the
-rate limit is for.
+grow the audit table without bound by repeating a refused request. The first
+refusal in a window is recorded; the rest are what the rate limit is for.
 """
 
 import time

@@ -521,7 +521,7 @@ void main() {
     });
 
     test('a link field cannot add lines to the Hysteria2 config', () {
-      // A newline in the SNI added `insecure: true` before (AUD-015).
+      // A newline in the SNI added `insecure: true` before.
       const XrayClientResult result = XrayClientResult(
         clientId: 'client-1',
         uuid: 'a1b2c3d4-0000-0000-0000-000000000000',

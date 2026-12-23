@@ -29,7 +29,7 @@ val keystoreProperties = Properties().apply {
 val hasReleaseSigning = keystoreProperties.getProperty("storeFile") != null
 
 // A release build without the release key is debug-signed, which any copy of
-// the Android SDK can forge (review S-08). That is only allowed when asked for
+// the Android SDK can forge. That is only allowed when asked for
 // by name, as CI does for its -tosign builds, so a release machine that lost
 // its key fails here instead of quietly producing a forgeable APK.
 val allowDebugSignedRelease = System.getenv("NEBULA_ALLOW_DEBUG_SIGNED_RELEASE") == "1"
@@ -204,7 +204,7 @@ dependencies {
     // wireguard.exe rather than reimplementing it there either.
     implementation("com.wireguard.android:tunnel:1.0.20260102")
 
-    // Plain JVM tests of the native checks (GuardedInputsTest; review Q-07).
+    // Plain JVM tests of the native checks (GuardedInputsTest).
     testImplementation("junit:junit:4.13.2")
 }
 
@@ -216,7 +216,7 @@ kotlin {
 
 // The patched plugin is generated (third_party_src/vendor_plugin.py) and
 // gitignored. A copy made from an older patch built fine and lacked whole
-// features (review Q-06), and one made before an engine pin moved shipped the
+// features, and one made before an engine pin moved shipped the
 // old engine, so the build compares its stamp with the patch and the script.
 val pluginPatch = file("../../third_party_src/flutter_v2ray_client-3.4.1.patch")
 val vendorScript = file("../../third_party_src/vendor_plugin.py")

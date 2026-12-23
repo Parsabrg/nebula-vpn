@@ -334,7 +334,7 @@ def test_unknown_admin_and_rate_limit_have_generic_failures_with_audit() -> None
                 request_id=uuid4(),
             )
         )
-    assert redis.failures == 0  # passwords never feed the lockout (AUD-005)
+    assert redis.failures == 0  # passwords never feed the lockout
     assert any(isinstance(value, AuditLog) for value in denied_database.added)
 
     limited_database = ScriptedSession(scalar_values=(admin(),))
@@ -615,7 +615,7 @@ def test_password_challenge_rejects_every_ineligible_admin_condition(
             )
         )
 
-    # A wrong password never counts toward the lockout (AUD-005).
+    # A wrong password never counts toward the lockout.
     assert redis.failures == 0
 
 
@@ -672,7 +672,7 @@ def test_invalid_identifier_is_normalized_to_neutral_unknown_account() -> None:
             )
         )
 
-    assert redis.failures == 0  # passwords never feed the lockout (AUD-005)
+    assert redis.failures == 0  # passwords never feed the lockout
 
 
 def test_start_enrollment_rejects_missing_challenge_without_database_access() -> None:

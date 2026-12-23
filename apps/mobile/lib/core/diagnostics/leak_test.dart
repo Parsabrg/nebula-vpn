@@ -7,7 +7,7 @@ import 'dart:io';
 /// Answers the questions a person asks when a VPN "says connected": where do
 /// I appear to be, are my lookups answered by the VPN or by my network, and
 /// does IPv6 go around it. Measured, not taken from the server list
-/// (roadmap section 18: prefer measured truth over metadata).
+/// (prefer measured truth over metadata).
 ///
 /// Every address is shown masked: the screen may be shared to ask for help.
 class LeakReport {

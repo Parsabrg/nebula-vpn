@@ -4,7 +4,7 @@ Revision ID: 20261019_0018
 Revises: 20260917_0017
 Create Date: 2026-10-19
 
-Roadmap sections 13 and 108 (D27-D29). An account has a profile -- default
+An account has a profile -- default
 (the deployment's own resolver), ads, or family -- and a device may override
 it. Plain strings with a check constraint, like the other short vocabularies
 here, so a new profile is a constraint change rather than an enum migration.

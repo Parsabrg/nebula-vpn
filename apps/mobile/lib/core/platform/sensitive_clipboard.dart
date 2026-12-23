@@ -9,7 +9,7 @@ import '../wireguard/native_tunnel_channel.dart';
 const Duration sensitiveClipboardLifetime = Duration(minutes: 1);
 
 /// Copies a credential -- a subscription link, a client's ID -- so it is not
-/// left lying about (review S-07): on Android 13 and later it is marked
+/// left lying about: on Android 13 and later it is marked
 /// sensitive, so the clipboard preview and keyboards do not show it, and on
 /// every platform it is cleared after [sensitiveClipboardLifetime] if it is
 /// still what was copied.
