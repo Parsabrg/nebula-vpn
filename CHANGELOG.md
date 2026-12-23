@@ -113,6 +113,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   their indirect dependencies.
 
 ### Apps
+- The DNS tunnel is no longer turned off for not answering. It is slow by nature and often the last
+  way out, so the app says it is not answering and leaves it on until you turn it off. On Android
+  its DNS check also gets the same long wait as its other check, where a slow tunnel failed it.
 - Windows: the kill switch works on PCs with a network adapter that has no IP address of its own,
   such as a card assigned to a Hyper-V switch. Windows refused the kill switch's firewall rules
   there, and the app connected without them and without saying so. Rules Windows refuses for any
