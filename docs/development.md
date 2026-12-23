@@ -11,7 +11,7 @@ How to build, run and check Nebula from a checkout. What each part does is in
 | `services/vpn-agent` | Runs on each VPN server and sets up WireGuard, Xray and Hysteria2 for the control plane |
 | `services/uptime-monitor` | A Cloudflare Worker that checks the API from outside and emails when it is down |
 | `apps/admin` | The admin panel (Next.js) |
-| `apps/mobile` | The app for Android, Windows, Linux and macOS (Flutter) |
+| `apps/mobile` | The app for Android, Windows and Linux (Flutter) |
 | `install.sh` | Installs a control plane, or joins a VPN server to one |
 
 ## Pinned toolchain
