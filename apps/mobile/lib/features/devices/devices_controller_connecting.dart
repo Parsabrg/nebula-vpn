@@ -976,7 +976,9 @@ mixin _Connecting on _DevicesCore {
         ),
       );
       // The dials still to try for this credential.
-      final List<CdnDial> dials = cdnDials ?? await _cdnDialsFor(result);
+      final List<CdnDial> dials = cdnDials != null && isCloudflareRoute(result)
+          ? cdnDials
+          : await _cdnDialsFor(result);
       final CdnDial dial = dials.first;
       bool tunnelUp = false;
       String? tunnelError;
