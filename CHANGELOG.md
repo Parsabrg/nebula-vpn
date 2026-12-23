@@ -8,6 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- A joined server that hangs no longer holds up the regular check of the others. The check waited for
+  it once per key, ran out of time, and the steps after it (removing leftover keys, sending DNS
+  tunnels and relays again) did not run for any server. Cutting off a spent data allowance could
+  wait the same way.
 - A device that is signed out loses its VPN access with it. Changing or resetting the password, or
   ending a session from the panel, used to leave the device's VPN keys working. The device the
   password is changed on stays connected; the others need to sign in again.

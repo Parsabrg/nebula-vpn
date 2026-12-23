@@ -263,6 +263,20 @@ def test_in_sync_when_the_agent_has_an_active_client() -> None:
     assert agent.reconcile_calls[0].client_uuid == CLIENT_UUID
 
 
+def test_a_server_that_does_not_answer_is_asked_three_times_a_pass() -> None:
+    client = _client(state=ProvisioningState.ACTIVE.value)
+    session = _session(client=client, credential=_credential())
+    batch = MagicMock()
+    batch.all = MagicMock(return_value=[(client, "vless-xhttp-tls", None)] * 5)
+    session.execute = AsyncMock(return_value=batch)
+    agent = FakeXrayAgent(reconcile=AgentResponseAmbiguous("read timeout"))
+
+    summary = _run(session, agent)
+
+    assert len(agent.reconcile_calls) == 3
+    assert (summary.ambiguous, summary.skipped) == (3, 2)
+
+
 def test_ad_block_sibling_is_reconciled_under_the_agents_own_profile_code() -> None:
     """The agent serves the underlying inbound and has never heard of the
     "-adblock" sibling, so asking it under the sibling's own code would come

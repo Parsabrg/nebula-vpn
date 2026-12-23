@@ -27,9 +27,10 @@ about.
 """
 
 import logging
+from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from hashlib import sha256
 from uuid import UUID, uuid4
@@ -119,6 +120,13 @@ _LIVE_STATES = (
 # would eventually breach the constraint if it were not clamped.
 _MAX_ATTEMPT_COUNT = 100
 
+# Requests one server may leave unanswered before a pass goes on without it.
+# Each costs the whole request timeout, so asking a hung server about every
+# credential it holds outlasted the sweep's time limit, and the steps after it
+# never ran for any server. More than one, because a single slow answer says
+# little about the server.
+_MAX_UNANSWERED = 3
+
 
 @dataclass(slots=True)
 class ReconciliationSummary:
@@ -131,6 +139,10 @@ class ReconciliationSummary:
     # Taken by a provisioning request mid-sweep: that request finishes the
     # job and the next sweep checks it, so it is not a problem.
     busy: int = 0
+    # Left for the next pass because their server stopped answering this one.
+    # The unanswered requests themselves are counted as problems above.
+    skipped: int = 0
+    unanswered: Counter[UUID] = field(default_factory=Counter, init=False)
 
     @property
     def had_problems(self) -> bool:
@@ -235,6 +247,9 @@ async def run_reconciliation(
         }
 
     for peer in peers:
+        if summary.unanswered[peer.vpn_server_id] >= _MAX_UNANSWERED:
+            summary.skipped += 1
+            continue
         summary.checked += 1
         try:
             await _reconcile_one(
@@ -367,6 +382,7 @@ async def _reconcile_one(
             )
     except (AgentUnreachable, AgentResponseAmbiguous, AgentResponseInvalid, AgentRejected) as error:
         summary.ambiguous += 1
+        _count_unanswered(summary, server, _reconciliation_error_code(error))
         _LOGGER.warning("reconciliation could not reach peer %s: %s", peer.id, error)
         await _record(
             session_factory,
@@ -430,6 +446,7 @@ async def _reconcile_one(
     except _RowBusy:
         summary.busy += 1
         return
+    _count_unanswered(summary, server, error_code)
     if outcome == "repair_succeeded":
         summary.repaired += 1
     elif outcome == "repair_failed":
@@ -488,6 +505,13 @@ def _reconciliation_error_code(
     if isinstance(error, AgentResponseAmbiguous):
         return "agent_response_ambiguous"
     return "agent_response_invalid"
+
+
+def _count_unanswered(
+    summary: ReconciliationSummary, server: VPNServer, error_code: str | None
+) -> None:
+    if error_code in ("agent_unreachable", "agent_response_ambiguous"):
+        summary.unanswered[server.id] += 1
 
 
 async def _recover_if_stuck(
@@ -789,6 +813,9 @@ async def run_xray_reconciliation(
         }
 
     for client, profile_code, agent_profile_code in rows:
+        if summary.unanswered[client.vpn_server_id] >= _MAX_UNANSWERED:
+            summary.skipped += 1
+            continue
         summary.checked += 1
         try:
             await _reconcile_one_xray_client(
@@ -925,6 +952,7 @@ async def _reconcile_one_xray_client(
             )
     except (AgentUnreachable, AgentResponseAmbiguous, AgentResponseInvalid, AgentRejected) as error:
         summary.ambiguous += 1
+        _count_unanswered(summary, server, _reconciliation_error_code(error))
         _LOGGER.warning("reconciliation could not reach xray client %s: %s", client.id, error)
         await _record(
             session_factory,
@@ -995,6 +1023,7 @@ async def _reconcile_one_xray_client(
     except _RowBusy:
         summary.busy += 1
         return
+    _count_unanswered(summary, server, error_code)
     if outcome == "repair_succeeded":
         summary.repaired += 1
     elif outcome == "repair_failed":
