@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../network/dns_tunnel_engine.dart';
+import '../servers/dns_tunnel_link.dart';
 import '../servers/profile_link.dart';
 import '../servers/server_repository.dart';
 import '../servers/wireguard_link.dart';
@@ -123,12 +125,12 @@ bool isOwnLinkCode(String? serverCode) =>
 
 /// A code that stays the same for the same link, so the choice made last
 /// time and the credential saved for it are found again.
-String _codeFor(String link) {
+String _codeFor(String link, {String prefix = 'free-'}) {
   int hash = 0x811c9dc5;
   for (final int unit in link.codeUnits) {
     hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
   }
-  return 'free-${hash.toRadixString(16).padLeft(8, '0')}';
+  return '$prefix${hash.toRadixString(16).padLeft(8, '0')}';
 }
 
 /// Where a link connects, and as whom: what its code is made from.
@@ -162,6 +164,7 @@ String _mannerKey(XrayClientResult c) => <Object?>[
   c.httpDisguise,
   // Only where there is one: every other link keeps the code it had.
   ?c.wireGuard,
+  ?c.dnsTunnel,
 ].join('|');
 
 /// Every usable profile: the person's own, then their subscriptions'. A link
@@ -205,7 +208,12 @@ List<FreeProfile> freeProfilesFrom({
     profiles.add((
       // The first to a server keeps the code from before its manner counted,
       // so a choice made in it is found again.
-      code: _codeFor(coded.add(connection) ? connection : key),
+      code: _codeFor(
+        coded.add(connection) ? connection : key,
+        prefix: profile.client.dnsTunnel == null
+            ? 'free-'
+            : kOwnDnsTunnelCodePrefix,
+      ),
       name: profile.name,
       link: link,
       client: profile.client,
@@ -428,9 +436,10 @@ class LocalServerRepository implements ServerRepository {
       'shadowsocks' => 'Shadowsocks',
       'vmess' => 'VMess',
       kOwnWireGuard => 'WireGuard',
+      kOwnDnsTunnel => 'DNS tunnel',
       _ => 'VLESS',
     };
-    if (client.protocol == 'shadowsocks' || client.protocol == kOwnWireGuard) {
+    if (client.protocol == 'shadowsocks' || client.ownDial) {
       return protocol;
     }
     final String transport = switch (client.transport) {
@@ -459,7 +468,7 @@ class LocalServerRepository implements ServerRepository {
           : profile.client.protocol,
       adBlock: false,
       requiredPort: profile.client.port,
-      requiresUdp: profile.client.protocol == kOwnWireGuard,
+      requiresUdp: profile.client.ownDial,
     );
     final List<FreeProfile> byHand = <FreeProfile>[
       for (final FreeProfile p in profiles)

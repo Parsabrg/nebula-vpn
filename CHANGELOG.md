@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- Paste a DNS tunnel link (`cottendns://`, `stormdns://` or `masterdns://`) under Your links. It is
+  slow and carries no UDP, so nothing chooses it by itself: pick it when nothing else gets through.
 - **Paste a WireGuard connection.** The file a server or a VPN provider gives you, a
   `wireguard://` link, or an Xray config with a WireGuard server is added like any other link and
   runs inside the app. A file that asks for something the app cannot do is refused.

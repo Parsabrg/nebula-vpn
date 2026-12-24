@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../servers/server_repository.dart';
+import '../xray/local_proxy.dart';
 import 'dns_tunnel_sync.dart';
 
 /// The DNS tunnel as one more protocol on its server, once per engine. Its
@@ -24,9 +25,16 @@ const Map<String, String> kDnsTunnelEngineName = <String, String>{
   'soar': 'Soar',
 };
 
-/// Whether [code] is one of the DNS tunnel's profiles.
+/// What the code of a pasted DNS tunnel link starts with.
+const String kOwnDnsTunnelCodePrefix = 'free-dns-';
+
+/// Whether [code] is a pasted DNS tunnel link, rather than a server's tunnel.
+bool isOwnDnsTunnel(String? code) =>
+    code != null && code.startsWith(kOwnDnsTunnelCodePrefix);
+
+/// Whether [code] is a DNS tunnel: slow, and never chosen by itself.
 bool isDnsTunnelProfile(String? code) =>
-    code != null && kDnsTunnelProfileByEngine.containsValue(code);
+    kDnsTunnelProfileByEngine.containsValue(code) || isOwnDnsTunnel(code);
 
 /// The engine behind a DNS tunnel profile [code] (CottenDNS for any other).
 String dnsTunnelEngineOf(String code) {
@@ -148,11 +156,18 @@ List<AvailableServer> withDnsTunnelProfile(
 
 /// The rendered Xray config, pointed at the DNS tunnel's loopback port and
 /// carrying what the plugin needs to start the tunnel first.
+///
+/// With [socks] (a pasted tunnel) the engine is a SOCKS proxy on that port and
+/// account, and names are asked over TCP: its server carries no UDP. Android
+/// takes the device's own resolvers from the same list, as plain addresses,
+/// so there the list also keeps an entry Xray never asks.
 String withDnsTunnelConfig(
   String xrayConfigJson,
   DnsTunnelDetails details, {
   required int port,
   required String resolvers,
+  LocalProxy? socks,
+  bool android = false,
 }) {
   final Map<String, dynamic> config =
       jsonDecode(xrayConfigJson) as Map<String, dynamic>;
@@ -161,8 +176,27 @@ String withDnsTunnelConfig(
   final Map<String, dynamic> server = proxy['settings'] as Map<String, dynamic>;
   server['address'] = '127.0.0.1';
   server['port'] = port;
+  if (socks != null) {
+    server['user'] = socks.username;
+    server['pass'] = socks.password;
+    final Map<String, dynamic> dns = config['dns'] as Map<String, dynamic>;
+    if (android) {
+      dns['servers'] = <Object?>[
+        for (final Object? s in dns['servers'] as List<dynamic>)
+          if (s is String && InternetAddress.tryParse(s) != null) ...<Object>[
+            'tcp://$s',
+            <String, Object>{
+              'address': s,
+              'domains': <String>['full:device.invalid'],
+              'skipFallback': true,
+            },
+          ] else
+            s,
+      ];
+    }
+  }
   config['nebulaDnsTunnel'] = <String, Object>{
-    ...dnsTunnelLaunch(details, port),
+    ...dnsTunnelLaunch(details, port, socks: socks),
     'resolvers': resolvers,
     'port': port,
   };
@@ -172,48 +206,66 @@ String withDnsTunnelConfig(
 /// How the plugin starts [details]'s engine: its binary (from jniLibs), its
 /// arguments (`{config}` and `{resolvers}` stand for the files it writes)
 /// and the config file's text.
-Map<String, Object> dnsTunnelLaunch(DnsTunnelDetails details, int port) =>
-    switch (details.engine) {
-      'stormdns' => <String, Object>{
-        'engine': 'stormdns',
-        'binary': 'libstormdns_client.so',
-        'args': <String>['-config', '{config}', '-resolvers', '{resolvers}'],
-        'config': renderStormDnsConfig(details, port),
-      },
-      'soar' => <String, Object>{
-        'engine': 'soar',
-        'binary': 'libnebula_soar.so',
-        'args': <String>[
-          'client',
-          '-zone',
-          details.domains.first,
-          '-pubkey',
-          details.key,
-          '-resolvers',
-          '{resolvers}',
-          '-listen',
-          '127.0.0.1:$port',
-        ],
-        'config': '',
-      },
-      _ => <String, Object>{
-        'engine': 'cottendns',
-        'binary': 'libcottendns_client.so',
-        'args': <String>['-config', '{config}', '-resolvers', '{resolvers}'],
-        'config': renderDnsTunnelConfig(details, port),
-      },
-    };
+Map<String, Object> dnsTunnelLaunch(
+  DnsTunnelDetails details,
+  int port, {
+  LocalProxy? socks,
+}) => switch (details.engine) {
+  'stormdns' => <String, Object>{
+    'engine': 'stormdns',
+    'binary': 'libstormdns_client.so',
+    'args': <String>['-config', '{config}', '-resolvers', '{resolvers}'],
+    'config': renderStormDnsConfig(details, port, socks: socks),
+  },
+  'soar' => <String, Object>{
+    'engine': 'soar',
+    'binary': 'libnebula_soar.so',
+    'args': <String>[
+      'client',
+      '-zone',
+      details.domains.first,
+      '-pubkey',
+      details.key,
+      '-resolvers',
+      '{resolvers}',
+      '-listen',
+      '127.0.0.1:$port',
+    ],
+    'config': '',
+  },
+  _ => <String, Object>{
+    'engine': 'cottendns',
+    'binary': 'libcottendns_client.so',
+    'args': <String>['-config', '{config}', '-resolvers', '{resolvers}'],
+    'config': renderDnsTunnelConfig(details, port, socks: socks),
+  },
+};
+
+/// What the engine does with a connection to its port: carry it to the
+/// server's one target, or be a SOCKS proxy, always with an account.
+List<String> _localMode(LocalProxy? socks) => socks == null
+    ? const <String>['PROTOCOL_TYPE = "TCP"']
+    : <String>[
+        'PROTOCOL_TYPE = "SOCKS5"',
+        'SOCKS5_AUTH = true',
+        'SOCKS5_USER = "${socks.username}"',
+        'SOCKS5_PASS = "${socks.password}"',
+      ];
 
 /// StormDNS's client config: the same family as CottenDNS's, without the
 /// keys only CottenDNS has.
-String renderStormDnsConfig(DnsTunnelDetails details, int port) {
+String renderStormDnsConfig(
+  DnsTunnelDetails details,
+  int port, {
+  LocalProxy? socks,
+}) {
   String quote(String value) =>
       '"${value.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
   return <String>[
     'DOMAINS = [${details.domains.map(quote).join(', ')}]',
     'DATA_ENCRYPTION_METHOD = ${details.encryptionMethod}',
     'ENCRYPTION_KEY = ${quote(details.key)}',
-    'PROTOCOL_TYPE = "TCP"',
+    ..._localMode(socks),
     'LISTEN_IP = "127.0.0.1"',
     'LISTEN_PORT = $port',
     // Unset, it asks in its terminal how to start and waits 10 seconds.
@@ -237,6 +289,7 @@ String renderDnsTunnelConfig(
   DnsTunnelDetails details,
   int port, {
   int? scanParallelism,
+  LocalProxy? socks,
 }) {
   String quote(String value) =>
       '"${value.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
@@ -248,7 +301,7 @@ String renderDnsTunnelConfig(
     'STANDBY_DOMAINS = ${list(details.domains.skip(1))}',
     'DATA_ENCRYPTION_METHOD = ${details.encryptionMethod}',
     'ENCRYPTION_KEY = ${quote(details.key)}',
-    'PROTOCOL_TYPE = "TCP"',
+    ..._localMode(socks),
     'LISTEN_IP = "127.0.0.1"',
     'LISTEN_PORT = $port',
     'RESOLVER_IP_MODE = "auto"',

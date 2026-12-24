@@ -792,23 +792,34 @@ mixin _Connecting on _DevicesCore {
       : const <CdnDial>[CdnDial.asGiven];
 
   /// [config] routed through the DNS tunnel: its engine on a free loopback
-  /// port, Xray's outbound dialling that port.
+  /// port, Xray's outbound dialling that port. [own] is a pasted tunnel's
+  /// details ([XrayClientResult.dnsTunnel]) instead of a server's.
   Future<String> _throughDnsTunnel(
     String config,
     String serverCode,
-    String engine,
-  ) async {
-    final List<DnsTunnelDetails> tunnels = await ref
-        .read(dnsTunnelStoreProvider)
-        .read();
-    final DnsTunnelDetails? details = dnsTunnelFor(tunnels, serverCode, engine);
+    String engine, {
+    String? own,
+  }) async {
+    final Map<String, dynamic>? pasted = own == null
+        ? null
+        : jsonDecode(own) as Map<String, dynamic>;
+    final DnsTunnelDetails? ownDetails = DnsTunnelDetails.fromJson(pasted);
+    final List<DnsTunnelDetails> tunnels = <DnsTunnelDetails>[
+      ?ownDetails,
+      ...await ref.read(dnsTunnelStoreProvider).read(),
+    ];
+    final DnsTunnelDetails? details =
+        ownDetails ?? dnsTunnelFor(tunnels, serverCode, engine);
     if (details == null) {
       throw StateError('No DNS tunnel details on this device');
     }
     // This network's tested list, retested first when it is a week old.
     // Resolvers are tested with CottenDNS; every engine uses the same list.
     final DnsTunnelResolvers resolvers = ref.read(dnsTunnelResolversProvider);
-    final DnsTunnelDetails? tester = resolverTester(tunnels, serverCode);
+    final DnsTunnelDetails? tester = resolverTester(
+      tunnels,
+      ownDetails?.serverCode ?? serverCode,
+    );
     final String network = tester == null
         ? await resolvers.currentNetwork()
         : await resolvers.ensureFresh(tester);
@@ -819,17 +830,20 @@ mixin _Connecting on _DevicesCore {
     if (defaultTargetPlatform != TargetPlatform.android) {
       await resolvers.stop();
     }
-    final ServerSocket probe = await ServerSocket.bind(
-      InternetAddress.loopbackIPv4,
-      0,
-    );
-    final int port = _dnsTunnelPort = probe.port;
-    await probe.close();
+    final LocalProxy local = await LocalProxy.generate();
+    final int port = _dnsTunnelPort = local.port;
+    // The ones its link names first: its owner knows they reach it.
+    final List<dynamic> named =
+        pasted?['resolvers'] as List<dynamic>? ?? const <dynamic>[];
     return withDnsTunnelConfig(
       config,
       details,
       port: port,
-      resolvers: await resolvers.current(network),
+      resolvers:
+          '${<String>[for (final dynamic r in named) '$r\n'].join()}'
+          '${await resolvers.current(network)}',
+      socks: ownDetails == null ? null : local,
+      android: defaultTargetPlatform == TargetPlatform.android,
     );
   }
 
@@ -1047,6 +1061,7 @@ mixin _Connecting on _DevicesCore {
               config,
               serverCode,
               dnsTunnelEngineOf(protocolProfileCode),
+              own: result.dnsTunnel,
             );
           }
           await _xrayTunnel.connect(

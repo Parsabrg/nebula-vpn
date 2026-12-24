@@ -562,7 +562,7 @@
   "freeRelayYours": "added by you",
   "freeAddIntro": "Add your own: paste a vless://, vmess://, trojan://, ss:// or hysteria2:// link you trust, or an Xray JSON config. Yours is not shared with anyone.",
   "freeAdd": "Add",
-  "freeAddInvalid": "This link cannot be used. Nebula reads vless:// (TLS or REALITY), vmess://, wireguard://, trojan://, ss:// and hysteria2:// links, and refuses ones that turn off certificate checks or need a plugin.",
+  "freeAddInvalid": "This link cannot be used. Nebula reads vless:// (TLS or REALITY), vmess://, wireguard://, cottendns://, stormdns://, masterdns://, trojan://, ss:// and hysteria2:// links, and refuses ones that turn off certificate checks or need a plugin.",
   "freeRemove": "Remove",
   "subscriptionRename": "Name it",
   "freeLeave": "I have a server",
@@ -930,7 +930,7 @@
 
   "linksPaste": "Paste",
   "@linksPaste": {"description": "Your links: big action that adds what is on the clipboard."},
-  "linksPasteMeta": "a subscription, a link (vless://, ss://, hy2://, wireguard://), a WireGuard file or an Xray JSON config",
+  "linksPasteMeta": "a subscription, a link (vless://, ss://, hy2://, wireguard://, cottendns://, stormdns://, masterdns://), a WireGuard file or an Xray JSON config",
   "@linksPasteMeta": {"description": "Under 'Paste' on Your links: what it takes."},
   "linksScan": "Scan",
   "@linksScan": {"description": "Your links: big action that opens the camera to read a QR code."},

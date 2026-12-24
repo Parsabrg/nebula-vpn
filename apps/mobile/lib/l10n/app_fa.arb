@@ -419,7 +419,7 @@
   "freeRelayYours": "افزوده شما",
   "freeAddIntro": "لینک خودتان را اضافه کنید: یک لینک vless://، vmess://، trojan://، ss:// یا hysteria2:// که به آن اعتماد دارید، یا یک پیکربندی JSON از Xray بچسبانید. لینک شما با کسی به اشتراک گذاشته نمی‌شود.",
   "freeAdd": "افزودن",
-  "freeAddInvalid": "این پیوند قابل استفاده نیست. نبولا پیوندهای vless:// (با TLS یا REALITY)، vmess://، wireguard://، trojan://، ss:// و hysteria2:// را می‌خواند و پیوندهایی را که بررسی گواهی را خاموش می‌کنند یا افزونه لازم دارند نمی‌پذیرد.",
+  "freeAddInvalid": "این پیوند قابل استفاده نیست. نبولا پیوندهای vless:// (با TLS یا REALITY)، vmess://، wireguard://، cottendns://، stormdns://، masterdns://، trojan://، ss:// و hysteria2:// را می‌خواند و پیوندهایی را که بررسی گواهی را خاموش می‌کنند یا افزونه لازم دارند نمی‌پذیرد.",
   "freeRemove": "حذف",
   "subscriptionRename": "نام‌گذاری",
   "freeLeave": "سرور دارم",
@@ -715,7 +715,7 @@
   "rowData": "داده",
 
   "linksPaste": "چسباندن",
-  "linksPasteMeta": "یک اشتراک، یک لینک (vless://، ss://، hy2://، wireguard://)، یک فایل WireGuard یا پیکربندی JSON ‏Xray",
+  "linksPasteMeta": "یک اشتراک، یک لینک (vless://، ss://، hy2://، wireguard://، cottendns://، stormdns://، masterdns://)، یک فایل WireGuard یا پیکربندی JSON ‏Xray",
   "linksScan": "اسکن",
   "linksScanMeta": "یک کد QR",
   "linksNothing": "لینکی برای افزودن پیدا نشد.",

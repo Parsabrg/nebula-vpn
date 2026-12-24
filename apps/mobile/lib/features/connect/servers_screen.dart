@@ -434,7 +434,8 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                     state.delaysFor(server.code),
                     pinging: pinging,
                   ))
-                    if (!isDnsTunnelProfile(profile.code))
+                    if (!isDnsTunnelProfile(profile.code) ||
+                        isOwnDnsTunnel(profile.code))
                       _ProtocolRow(
                         code: profile.code,
                         title: state.profileLabel(profile.code),
@@ -480,7 +481,8 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
   ) {
     final List<AvailableProfile> engines = <AvailableProfile>[
       for (final AvailableProfile profile in server.profiles)
-        if (isDnsTunnelProfile(profile.code)) profile,
+        if (isDnsTunnelProfile(profile.code) && !isOwnDnsTunnel(profile.code))
+          profile,
     ];
     if (engines.isEmpty) {
       return const <Widget>[];
