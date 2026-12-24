@@ -7,12 +7,6 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 
 ## Unreleased
 
-### Added
-
-- **App: paste a WireGuard connection.** The file a server or a VPN provider gives you, a
-  `wireguard://` link, or an Xray config with a WireGuard server is added like any other link and
-  runs inside the app. A file that asks for something the app cannot do is refused.
-
 ### Servers
 - A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
   until somebody corrected them under Server health, DNS records.
@@ -138,6 +132,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Paste a WireGuard connection.** The file a server or a VPN provider gives you, a
+  `wireguard://` link, or an Xray config with a WireGuard server is added like any other link and
+  runs inside the app. A file that asks for something the app cannot do is refused.
 - Block ads, a DNS server of your own and pasted servers: sites with an IPv6 address open again when the
   server has no IPv6. The app now asks those DNS servers for IPv4 addresses only.
 - WARP no longer fails to connect now and then with the Chrome fingerprint, the default. The start of
