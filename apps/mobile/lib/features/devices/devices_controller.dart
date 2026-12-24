@@ -231,8 +231,8 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// Hysteria2 tunnel. See _checkTraffic.
   int _trafficFailedReadings = 0;
 
-  /// When the tunnel stopped answering, with a network present. The
-  /// tunnel is ended once this is [deadTunnelWindowProvider] old. See
+  /// When the tunnel stopped answering, with a network present. The screen
+  /// says so plainly once this is [silentAfterProvider] old. See
   /// _checkTraffic.
   DateTime? _failingSince;
 
@@ -967,6 +967,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     required String profileCode,
   });
   Future<void> _checkAccess();
+  Future<void> _sayWhySilent();
   Future<WireGuardKeyPair> _currentOrNewKeyPair();
   void _watchTunnel();
   void _stopWatchingTunnel();
@@ -1123,13 +1124,12 @@ final stillSignedInProvider = Provider<bool Function()>(
 
 /// How soon the traffic watch asks again: once after a connect, and after
 /// an unanswered reading. See DevicesController._checkTrafficSoon.
-/// How long a tunnel may go unanswered, with a network present, before it
-/// counts as dead and is ended. A minute: a Wi-Fi switch, a hand-over to
-/// mobile data or a blip on the line all recover well inside it, and Xray
-/// redials by itself -- it used to be three requests five seconds apart,
-/// which ended connections v2rayNG rode out.
-/// Never applied to the DNS tunnel. Replaced in tests.
-final deadTunnelWindowProvider = Provider<Duration>(
+/// How long a tunnel may go unanswered, with a network present, before the
+/// screen says nothing gets through and offers another protocol
+/// ([TunnelStall.silent]). A minute: a Wi-Fi switch, a hand-over to mobile
+/// data or a blip on the line all recover well inside it. The tunnel is
+/// never ended for it. Replaced in tests.
+final silentAfterProvider = Provider<Duration>(
   (Ref ref) => const Duration(minutes: 1),
 );
 

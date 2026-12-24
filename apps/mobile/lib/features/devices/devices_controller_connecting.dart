@@ -1574,6 +1574,11 @@ mixin _Connecting on _DevicesCore {
     }
     final String? protocolCode = state.activeProtocolCode;
     final bool isXray = protocolCode != wireguardProtocolCode;
+    final bool askWhy =
+        !keepConnecting &&
+        state.stall == TunnelStall.silent &&
+        !ref.read(freeModeProvider) &&
+        !isOwnLinkCode(serverCode);
 
     _connectClock
       ..reset()
@@ -1613,6 +1618,9 @@ mixin _Connecting on _DevicesCore {
       actionErrorMessage: state.actionErrorMessage,
     );
     _mark('disconnect: off');
+    if (askWhy) {
+      unawaited(_sayWhySilent());
+    }
     // Nothing is given back: an Xray credential and a WireGuard peer are
     // both kept, so the next connect starts from the saved copy at once. The
     // server removes them on sign-out, by an admin, or when the account's

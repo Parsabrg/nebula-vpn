@@ -6,7 +6,9 @@ import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/theme/color_tokens.dart';
+import 'package:nebula_mobile/core/tunnel/android_background_limits.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
+import 'package:nebula_mobile/core/tunnel/windows_traffic_filters.dart';
 import 'package:nebula_mobile/core/widgets/country_flag.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
 import 'package:nebula_mobile/features/connect/connect_screen.dart';
@@ -35,9 +37,13 @@ Future<void> _pump(
 }) {
   return tester.pumpWidget(
     ProviderScope(
-      overrides: preferences == null
-          ? const []
-          : [sharedPreferencesProvider.overrideWithValue(preferences)],
+      overrides: [
+        trafficFiltersProvider.overrideWith(
+          (Ref ref) async => const <String>[],
+        ),
+        if (preferences != null)
+          sharedPreferencesProvider.overrideWithValue(preferences),
+      ],
       child: localisedApp(
         Scaffold(
           body: ListView(
@@ -577,6 +583,87 @@ void _trafficTests() {
       ),
     );
     expect(find.textContaining('stays on until you turn it off'), findsOne);
+  });
+
+  testWidgets('on a phone, the settings that can hold it back are named', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trafficFiltersProvider.overrideWith(
+            (Ref ref) async => const <String>[],
+          ),
+          backgroundLimitsProvider.overrideWith(
+            (Ref ref) async => <BackgroundLimit>[
+              BackgroundLimit.batterySaver,
+              BackgroundLimit.background,
+            ],
+          ),
+        ],
+        child: localisedApp(
+          const Scaffold(
+            body: ConnectStateBlock(
+              view: ConnectView.protected,
+              state: DevicesState(
+                loadStatus: DevicesLoadStatus.loaded,
+                servers: <AvailableServer>[_frankfurt],
+                selectedServerCode: 'de-fra-1',
+                xrayClient: _client,
+                tunnelEstablished: true,
+                stall: TunnelStall.silent,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.textContaining('on: Battery Saver, background limits for Nebula.'),
+      findsOne,
+    );
+  });
+
+  testWidgets('a VPN nothing gets through stays on and offers the ways out', (
+    WidgetTester tester,
+  ) async {
+    int turnedOff = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trafficFiltersProvider.overrideWith(
+            (Ref ref) async => <String>['Example Corp (Fast Net)'],
+          ),
+        ],
+        child: localisedApp(
+          Scaffold(
+            body: ConnectStateBlock(
+              view: ConnectView.protected,
+              state: const DevicesState(
+                loadStatus: DevicesLoadStatus.loaded,
+                servers: <AvailableServer>[_frankfurt],
+                selectedServerCode: 'de-fra-1',
+                xrayClient: _client,
+                tunnelEstablished: true,
+                stall: TunnelStall.silent,
+              ),
+              onRing: () => turnedOff++,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Reconnecting'), findsOne);
+    expect(find.textContaining('stays on and keeps trying'), findsOne);
+    expect(
+      find.textContaining('traffic too: Example Corp (Fast Net).'),
+      findsOne,
+    );
+    expect(find.text('Choose another protocol'), findsOne);
+    await tester.tap(find.text('Turn off VPN'));
+    expect(turnedOff, 1);
   });
 
   testWidgets('details: an unknown session is a dash, a known one a clock', (
