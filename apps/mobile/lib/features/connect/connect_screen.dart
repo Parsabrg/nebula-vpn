@@ -299,6 +299,11 @@ class ConnectStateBlock extends StatelessWidget {
         ? null
         : warpFailed && state.actionErrorMessage == text.errorNoProtocolWorked
         ? text.errorWarpNoWay
+        : state.actionErrorMessage == text.errorNoProtocolWorked
+        ? <String>[
+            text.errorNoProtocolWorked,
+            ?state.automaticReport,
+          ].join('\n')
         : state.actionErrorMessage;
 
     final (
