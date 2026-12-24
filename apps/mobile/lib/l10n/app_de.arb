@@ -360,7 +360,7 @@
   "noAppsMatch": "Keine App passt zur Suche.",
 
   "routingSanctionsOnly": "Nur sanktionierte Dienste",
-  "routingSanctionsOnlyMeta": "NVIDIA, Docker, KI über den Server · Rest direkt",
+  "routingSanctionsOnlyMeta": "NVIDIA, Docker und KI-Dienste über den Server. Alles andere direkt: In deinem Netz gesperrte Seiten bleiben gesperrt",
   "wordOn": "An",
   "statusSanctionsOnly": "nur sanktionierte Dienste · {server}",
   "localProxyMode": "Lokaler Proxy statt VPN",

@@ -132,6 +132,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Sanctioned services only** now says that sites blocked on your own network stay blocked in that mode.
 - Block ads, a DNS server of your own and pasted servers: sites with an IPv6 address open again when the
   server has no IPv6. The app now asks those DNS servers for IPv4 addresses only.
 - WARP no longer fails to connect now and then with the Chrome fingerprint, the default. The start of
