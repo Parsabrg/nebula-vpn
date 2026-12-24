@@ -155,6 +155,13 @@ mixin _Credentials on _DevicesCore {
     required String serverCode,
     required String profileCode,
   }) async {
+    // One of this device's own links is its own settings. A copy saved under
+    // its code can be of a link since deleted or changed: the code is made
+    // from the server and key, and a corrected link to the same server went
+    // on using the old one's resolvers, obfuscation or ECH.
+    if (isOwnLinkCode(serverCode)) {
+      return null;
+    }
     try {
       return await store.read(serverCode: serverCode, profileCode: profileCode);
     } catch (_) {
