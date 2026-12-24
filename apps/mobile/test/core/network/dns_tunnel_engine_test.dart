@@ -148,6 +148,10 @@ void main() {
       ),
       '1.1.1.1:53\n2.144.2.44',
     );
+    // Only as many as get a route: the rest would loop into the tunnel.
+    final String many = <String>[for (int i = 1; i <= 100; i++) '10.0.0.$i:53']
+        .join('\n');
+    expect(dnsTunnelRoutableResolvers(many).split('\n'), hasLength(64));
   });
 
   test('each engine its own profile, only where the build carries it', () {

@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- Windows and Linux: the DNS tunnel no longer sends part of its own resolver checks into the VPN, which slowed it while
+  its resolvers had not been tested yet.
 - Paste a DNS tunnel link (`cottendns://`, `stormdns://` or `masterdns://`) under Your links. It is
   slow and carries no UDP, so nothing chooses it by itself: pick it when nothing else gets through.
 - **Automatic and Fastest try everything they can choose from.** Automatic stopped after four
