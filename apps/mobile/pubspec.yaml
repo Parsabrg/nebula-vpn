@@ -63,7 +63,7 @@ flutter:
     - path: assets/windows_runtime/
       platforms: [windows]
     - path: assets/app_icon.ico
-      platforms: [windows]
+      platforms: [windows, linux]
     - path: assets/linux_runtime/
       platforms: [linux]
 
