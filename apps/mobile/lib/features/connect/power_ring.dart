@@ -248,17 +248,26 @@ class _PowerRingState extends State<PowerRing>
                         : p.textMuted,
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    title,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: title.length > 12 ? 22 : 28,
-                      height: 1.1,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                      color: ink,
+                  // One word is never broken: it shrinks to the ring instead.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: ConstrainedBox(
+                      constraints: title.contains(' ')
+                          ? const BoxConstraints(maxWidth: size - 48)
+                          : const BoxConstraints(),
+                      child: Text(
+                        title,
+                        maxLines: title.contains(' ') ? 2 : 1,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: title.length > 12 ? 22 : 28,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5,
+                          color: ink,
+                        ),
+                      ),
                     ),
                   ),
                   if (subline != null && subline!.isNotEmpty) ...<Widget>[

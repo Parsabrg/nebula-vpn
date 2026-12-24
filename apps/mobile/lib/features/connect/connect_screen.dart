@@ -440,6 +440,36 @@ class ConnectStateBlock extends StatelessWidget {
                 ),
               ),
             ),
+          // The two ways out, said rather than taken: Nebula never switches
+          // or turns itself off for silence.
+          if (view == ConnectView.protected &&
+              (state.stall == TunnelStall.silent ||
+                  state.stall == TunnelStall.dnsTunnelSilent))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: <Widget>[
+                  NebulaButton.text(
+                    label: text.chooseAnotherProtocol,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (BuildContext context) =>
+                            const ServersScreen(),
+                      ),
+                    ),
+                  ),
+                  if (onRing != null)
+                    NebulaButton.text(
+                      label: text.ctaTurnOffVpn,
+                      onPressed: onRing,
+                    ),
+                ],
+              ),
+            ),
+          // What may be behind it, under the buttons: a small screen shows
+          // those first.
           if (view == ConnectView.protected &&
               (state.stall == TunnelStall.silent ||
                   state.stall == TunnelStall.dnsTunnelSilent))
@@ -484,34 +514,6 @@ class ConnectStateBlock extends StatelessWidget {
                         ),
                       );
               },
-            ),
-          // The two ways out, said rather than taken: Nebula never switches
-          // or turns itself off for silence.
-          if (view == ConnectView.protected &&
-              (state.stall == TunnelStall.silent ||
-                  state.stall == TunnelStall.dnsTunnelSilent))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                children: <Widget>[
-                  NebulaButton.text(
-                    label: text.chooseAnotherProtocol,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (BuildContext context) =>
-                            const ServersScreen(),
-                      ),
-                    ),
-                  ),
-                  if (onRing != null)
-                    NebulaButton.text(
-                      label: text.ctaTurnOffVpn,
-                      onPressed: onRing,
-                    ),
-                ],
-              ),
             ),
           if (state.internetBlocked && view == ConnectView.off) ...<Widget>[
             Padding(
