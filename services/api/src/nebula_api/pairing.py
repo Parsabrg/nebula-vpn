@@ -28,6 +28,7 @@ check it.
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 from urllib.parse import quote, urlencode
 from uuid import UUID
 
@@ -44,6 +45,7 @@ from nebula_api.db.engine import SessionFactory
 from nebula_api.models.deployment import Deployment
 from nebula_api.models.topology import ProtocolProfile, ServerProtocolCapability, VPNServer
 from nebula_api.models.types import CapabilityState, ServerState
+from nebula_api.pairing_page import pairing_page
 from nebula_api.qr import qr_svg
 from nebula_api.settings import Settings
 
@@ -190,6 +192,16 @@ async def _record(request: Request) -> PairingRecord:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Pairing is temporarily unavailable",
         ) from None
+
+
+@router.get("/pair", include_in_schema=False)
+async def pairing_link_page(request: Request) -> Response:
+    settings = cast(Settings, request.app.state.settings)
+    page, policy = pairing_page(settings.client_releases_repository or None)
+    response = Response(page, media_type="text/html")
+    apply_auth_response_headers(response)
+    response.headers["Content-Security-Policy"] = policy
+    return response
 
 
 @router.get("/v1/pairing", response_model=PairingRecordResponse)

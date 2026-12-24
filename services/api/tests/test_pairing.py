@@ -1,6 +1,7 @@
 """The pairing record and link a generic client pairs from."""
 
 import asyncio
+import base64
 import hashlib
 from pathlib import Path
 from typing import cast
@@ -194,3 +195,31 @@ def test_the_service_reads_the_deployment_and_what_it_offers() -> None:
     uninitialized = PairingService(cast(SessionFactory, lambda: _Session(None, [])), settings)
     with pytest.raises(PairingError):
         asyncio.run(uninitialized.record())
+
+
+def test_the_link_opens_a_page_that_tells_a_stranger_nothing(tmp_path: Path) -> None:
+    record = _record(load_trust_anchor(_authority(tmp_path)))
+    link = urlsplit(record.link())
+
+    with _client(record) as client:
+        answer = client.get(link.path)
+        unpaired = _client(None).get(link.path)
+
+    assert answer.status_code == 200
+    # The same page whatever the deployment, and even without one.
+    assert answer.text == unpaired.text
+    for secret in (str(DEPLOYMENT), record.deployment_name, urlsplit(record.api_url).netloc):
+        assert secret not in answer.text
+    assert "404 Not Found" in answer.text
+
+
+def test_only_the_pages_own_script_may_run() -> None:
+    with _client(None) as client:
+        answer = client.get("/pair")
+
+    script = answer.text.split("<script>")[1].split("</script>")[0]
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    policy = answer.headers["content-security-policy"]
+    assert f"script-src 'sha256-{digest}'" in policy
+    assert "default-src 'none'" in policy
+    assert "unsafe" not in policy

@@ -3,10 +3,14 @@
 
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
 #include "win32_window.h"
+
+// Marks the WM_COPYDATA a second launch sends with the link it was opened for.
+inline constexpr ULONG_PTR kOpenedLinkMessage = 0x4E4C4E4B;
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
@@ -28,6 +32,9 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Tells the app about a link opened while it runs.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> links_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
