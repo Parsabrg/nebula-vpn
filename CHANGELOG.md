@@ -134,6 +134,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - Paste a DNS tunnel link (`cottendns://`, `stormdns://` or `masterdns://`) under Your links. It is
   slow and carries no UDP, so nothing chooses it by itself: pick it when nothing else gets through.
+- **Automatic and Fastest try everything they can choose from.** Automatic stopped after four
+  protocols, and Fastest after three servers with two protocols each. Now every protocol gets a try,
+  and Fastest reaches every server before it tries a second protocol on any, for up to three minutes.
+  When nothing gets through, the app says what it tried and what it had no time for.
+- Windows and Linux: the local port a protocol test uses asks for a password, as the VPN's own does.
+  Another program on the computer could use the server through it while a test ran.
 - **Paste a WireGuard connection.** The file a server or a VPN provider gives you, a
   `wireguard://` link, or an Xray config with a WireGuard server is added like any other link and
   runs inside the app. A file that asks for something the app cannot do is refused.
