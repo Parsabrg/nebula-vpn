@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Test under Servers works for your own links.** A group of pasted links or a subscription always
+  said "no answer". It now shows the fastest link that answers.
 - **Android phones with a 32-bit processor: WireGuard no longer stops the app.** Connecting with
   a pasted WireGuard file or link crashed the engine there.
 - Android: the local port a protocol test uses asks for a password, as the VPN's own does. Another

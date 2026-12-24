@@ -467,8 +467,10 @@ class LocalServerRepository implements ServerRepository {
           ? 'hysteria2'
           : profile.client.protocol,
       adBlock: false,
+      host: profile.client.serverAddress,
       requiredPort: profile.client.port,
-      requiresUdp: profile.client.ownDial,
+      requiresUdp:
+          profile.client.ownDial || profile.client.transport == 'hysteria',
     );
     final List<FreeProfile> byHand = <FreeProfile>[
       for (final FreeProfile p in profiles)
