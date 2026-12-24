@@ -360,7 +360,7 @@
   "noAppsMatch": "Aramayla eşleşen uygulama yok.",
 
   "routingSanctionsOnly": "Yalnızca yaptırımlı hizmetler",
-  "routingSanctionsOnlyMeta": "NVIDIA, Docker, yapay zekâ sunucudan · gerisi doğrudan",
+  "routingSanctionsOnlyMeta": "NVIDIA, Docker ve yapay zekâ sunucudan. Gerisi doğrudan gider: ağınızda engelli siteler engelli kalır",
   "wordOn": "Açık",
   "statusSanctionsOnly": "yalnızca yaptırımlı hizmetler · {server}",
   "localProxyMode": "VPN yerine yerel proxy",
@@ -417,7 +417,7 @@
   "freeRelayYours": "siz eklediniz",
   "freeAddIntro": "Kendinizinkini ekleyin: güvendiğiniz bir vless://, vmess://, trojan://, ss:// veya hysteria2:// bağlantısı ya da bir Xray JSON yapılandırması yapıştırın. Sizinki kimseyle paylaşılmaz.",
   "freeAdd": "Ekle",
-  "freeAddInvalid": "Bu bağlantı kullanılamaz. Nebula vless:// (TLS veya REALITY), vmess://, trojan://, ss:// ve hysteria2:// bağlantılarını okur; sertifika denetimini kapatan veya eklenti gerektirenleri reddeder.",
+  "freeAddInvalid": "Bu bağlantı kullanılamaz. Nebula vless:// (TLS veya REALITY), vmess://, wireguard://, trojan://, ss:// ve hysteria2:// bağlantılarını okur; sertifika denetimini kapatan veya eklenti gerektirenleri reddeder.",
   "freeRemove": "Kaldır",
   "subscriptionRename": "Adlandır",
   "freeLeave": "Sunucum var",
@@ -713,7 +713,7 @@
   "rowData": "Veri",
 
   "linksPaste": "Yapıştır",
-  "linksPasteMeta": "bir abonelik, vless://, ss://, hy2:// bağlantısı ya da Xray JSON yapılandırması",
+  "linksPasteMeta": "bir abonelik, bir bağlantı (vless://, ss://, hy2://, wireguard://), bir WireGuard dosyası ya da Xray JSON yapılandırması",
   "linksScan": "Tara",
   "linksScanMeta": "bir QR kodu",
   "linksNothing": "Eklenecek bağlantı bulunamadı.",

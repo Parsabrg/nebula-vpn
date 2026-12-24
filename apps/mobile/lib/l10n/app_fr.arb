@@ -360,7 +360,7 @@
   "noAppsMatch": "Aucune appli ne correspond.",
 
   "routingSanctionsOnly": "Services sanctionnés uniquement",
-  "routingSanctionsOnlyMeta": "NVIDIA, Docker, IA via le serveur · le reste en direct",
+  "routingSanctionsOnlyMeta": "NVIDIA, Docker et l’IA via le serveur. Le reste en direct : les sites bloqués sur votre réseau le restent",
   "wordOn": "Activé",
   "statusSanctionsOnly": "services sanctionnés uniquement · {server}",
   "localProxyMode": "Proxy local au lieu du VPN",
@@ -417,7 +417,7 @@
   "freeRelayYours": "ajouté par vous",
   "freeAddIntro": "Ajoutez le vôtre : collez un lien vless://, vmess://, trojan://, ss:// ou hysteria2:// de confiance, ou une configuration JSON Xray. Le vôtre n'est partagé avec personne.",
   "freeAdd": "Ajouter",
-  "freeAddInvalid": "Ce lien ne peut pas être utilisé. Nebula lit les liens vless:// (TLS ou REALITY), vmess://, trojan://, ss:// et hysteria2://, et refuse ceux qui désactivent la vérification du certificat ou exigent un plugin.",
+  "freeAddInvalid": "Ce lien ne peut pas être utilisé. Nebula lit les liens vless:// (TLS ou REALITY), vmess://, wireguard://, trojan://, ss:// et hysteria2://, et refuse ceux qui désactivent la vérification du certificat ou exigent un plugin.",
   "freeRemove": "Retirer",
   "subscriptionRename": "Le nommer",
   "freeLeave": "J’ai un serveur",
@@ -713,7 +713,7 @@
   "rowData": "Données",
 
   "linksPaste": "Coller",
-  "linksPasteMeta": "un abonnement, un lien vless://, ss://, hy2:// ou une configuration JSON Xray",
+  "linksPasteMeta": "un abonnement, un lien (vless://, ss://, hy2://, wireguard://), un fichier WireGuard ou une configuration JSON Xray",
   "linksScan": "Scanner",
   "linksScanMeta": "un code QR",
   "linksNothing": "Aucun lien à ajouter.",

@@ -360,7 +360,7 @@
   "noAppsMatch": "没有匹配的应用。",
 
   "routingSanctionsOnly": "仅受制裁的服务",
-  "routingSanctionsOnlyMeta": "NVIDIA、Docker、AI 工具走服务器 · 其余直连",
+  "routingSanctionsOnlyMeta": "NVIDIA、Docker 和 AI 工具走服务器。其余直连，所在网络屏蔽的网站仍无法访问",
   "wordOn": "已开启",
   "statusSanctionsOnly": "仅受制裁的服务 · {server}",
   "localProxyMode": "用本地代理代替 VPN",
@@ -417,7 +417,7 @@
   "freeRelayYours": "由你添加",
   "freeAddIntro": "添加你自己的：粘贴一个你信任的 vless://、vmess://、trojan://、ss:// 或 hysteria2:// 链接，或一份 Xray JSON 配置。你的链接不会与任何人共享。",
   "freeAdd": "添加",
-  "freeAddInvalid": "此链接无法使用。Nebula 可读取 vless://（TLS 或 REALITY）、vmess://、trojan://、ss:// 和 hysteria2:// 链接，并拒绝关闭证书校验或需要插件的链接。",
+  "freeAddInvalid": "此链接无法使用。Nebula 可读取 vless://（TLS 或 REALITY）、vmess://、wireguard://、trojan://、ss:// 和 hysteria2:// 链接，并拒绝关闭证书校验或需要插件的链接。",
   "freeRemove": "移除",
   "subscriptionRename": "命名",
   "freeLeave": "我有服务器",
@@ -713,7 +713,7 @@
   "rowData": "流量",
 
   "linksPaste": "粘贴",
-  "linksPasteMeta": "订阅、vless://、ss://、hy2:// 链接或 Xray JSON 配置",
+  "linksPasteMeta": "订阅、链接（vless://、ss://、hy2://、wireguard://）、WireGuard 文件或 Xray JSON 配置",
   "linksScan": "扫描",
   "linksScanMeta": "二维码",
   "linksNothing": "没有可添加的链接。",

@@ -9,6 +9,7 @@ import '../tunnel/tunnel_traffic.dart';
 import '../warp/desktop_aether.dart';
 import 'linux_tunnel_config.dart';
 import 'linux_vpn_supervisor.dart';
+import 'local_proxy.dart';
 import 'windows_tunnel_config.dart';
 import 'xray_tunnel_controller.dart';
 
@@ -443,23 +444,12 @@ class LinuxXrayRuntime {
         // failed.
         return null as T;
       }
-      final ServerSocket probe = await ServerSocket.bind(
-        InternetAddress.loopbackIPv4,
-        0,
-      );
-      final int port = probe.port;
-      await probe.close();
+      final LocalProxy proxy = await LocalProxy.generate();
       final File file = File('${state.path}/xray.json');
       await file.writeAsString(
         jsonEncode(<String, dynamic>{
           ...source,
-          'inbounds': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'listen': '127.0.0.1',
-              'port': port,
-              'protocol': 'http',
-            },
-          ],
+          'inbounds': <Map<String, dynamic>>[probeInbound(proxy)],
         }),
       );
       probePid = await _startQuiet(await _runtimeBinary('xray'), <String>[
@@ -467,11 +457,11 @@ class LinuxXrayRuntime {
         '-c',
         file.path,
       ]);
-      if (!await _listening(port)) {
+      if (!await _listening(proxy.port)) {
         return failed;
       }
       final HttpClient client = HttpClient()
-        ..findProxy = ((Uri _) => 'PROXY 127.0.0.1:$port')
+        ..findProxy = ((Uri _) => httpProxyDirective(proxy))
         ..connectionTimeout = const Duration(seconds: 10);
       try {
         return await use(client);
