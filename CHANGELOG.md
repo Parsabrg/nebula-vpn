@@ -132,6 +132,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Paste a WireGuard connection.** The file a server or a VPN provider gives you, a
+  `wireguard://` link, or an Xray config with a WireGuard server is added like any other link and
+  runs inside the app. A file that asks for something the app cannot do is refused.
 - **Sanctioned services only** now says that sites blocked on your own network stay blocked in that mode.
 - **A VPN that nothing gets through stays on.** It used to turn itself off after a minute, and every
   app went out without it. Now Connect says that nothing is getting through and offers another

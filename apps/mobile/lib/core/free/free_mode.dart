@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../servers/profile_link.dart';
 import '../servers/server_repository.dart';
+import '../servers/wireguard_link.dart';
 import '../servers/xray_json.dart';
 import '../storage/device_id_store.dart';
 import '../storage/storage_providers.dart';
@@ -159,6 +160,8 @@ String _mannerKey(XrayClientResult c) => <Object?>[
   c.echConfigList,
   c.finalMask,
   c.httpDisguise,
+  // Only where there is one: every other link keeps the code it had.
+  ?c.wireGuard,
 ].join('|');
 
 /// Every usable profile: the person's own, then their subscriptions'. A link
@@ -281,7 +284,9 @@ class FreeProfilesNotifier extends AsyncNotifier<List<FreeProfile>> {
     // links its outbounds amount to.
     final List<String> wanted = <String>[
       for (final String part
-          in looksLikeXrayJson(pasted)
+          in looksLikeWireGuardConfig(pasted)
+              ? <String>[?linkFromWireGuardConfig(pasted)]
+              : looksLikeXrayJson(pasted)
               ? linksFromXrayJson(pasted)
               : pasted.split(RegExp(r'\s+')))
         if (part.isNotEmpty && parseLink(part) != null) part,
@@ -422,9 +427,10 @@ class LocalServerRepository implements ServerRepository {
       'trojan' => 'Trojan',
       'shadowsocks' => 'Shadowsocks',
       'vmess' => 'VMess',
+      kOwnWireGuard => 'WireGuard',
       _ => 'VLESS',
     };
-    if (client.protocol == 'shadowsocks') {
+    if (client.protocol == 'shadowsocks' || client.protocol == kOwnWireGuard) {
       return protocol;
     }
     final String transport = switch (client.transport) {
@@ -453,6 +459,7 @@ class LocalServerRepository implements ServerRepository {
           : profile.client.protocol,
       adBlock: false,
       requiredPort: profile.client.port,
+      requiresUdp: profile.client.protocol == kOwnWireGuard,
     );
     final List<FreeProfile> byHand = <FreeProfile>[
       for (final FreeProfile p in profiles)

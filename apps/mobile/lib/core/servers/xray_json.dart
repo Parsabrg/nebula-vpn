@@ -87,6 +87,35 @@ String? _linkFor(Map<String, dynamic> outbound, String remarks) {
       ? remarks
       : (tag.isEmpty || tag == 'proxy' ? '' : tag);
 
+  if (protocol == 'wireguard') {
+    final List<dynamic> peers = settings['peers'] is List
+        ? settings['peers'] as List<dynamic>
+        : const <dynamic>[];
+    // A mask changes the packets, and this app's own config has none here.
+    if (peers.length != 1 || finalMask.isNotEmpty) {
+      return null;
+    }
+    final Map<String, dynamic> peer = _map(peers.first);
+    final Object? address = settings['address'];
+    final Object? reserved = settings['reserved'];
+    final Object? ranges = peer['allowedIPs'];
+    if (ranges is List && !ranges.contains('0.0.0.0/0')) {
+      return null;
+    }
+    final Map<String, String> query = <String, String>{
+      'publickey': _s(peer['publicKey']),
+      'address': address is List ? address.map(_s).join(',') : _s(address),
+      if (_s(peer['preSharedKey']).isNotEmpty)
+        'presharedkey': _s(peer['preSharedKey']),
+      if (_s(settings['mtu']).isNotEmpty) 'mtu': _s(settings['mtu']),
+      if (reserved is List && reserved.isNotEmpty)
+        'reserved': reserved.map(_s).join(','),
+    };
+    return 'wireguard://${Uri.encodeComponent(_s(settings['secretKey']))}'
+        '@${_s(peer['endpoint'])}${_query(query)}'
+        '${name.isEmpty ? '' : '#${Uri.encodeComponent(name)}'}';
+  }
+
   // The server: `vnext` / `servers` as most configs write it, or flat on
   // `settings` in Xray's newer form.
   final Map<String, dynamic> server = switch (settings) {
