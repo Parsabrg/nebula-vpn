@@ -878,6 +878,7 @@ class WindowsXrayRuntime {
         config: config.path,
         resolvers: resolvers.path,
       ),
+      environment: dnsTunnelEnvironment(tunnel),
     );
     final int port = tunnel['port'] as int;
     final DateTime deadline = DateTime.now().add(const Duration(seconds: 90));
@@ -911,11 +912,16 @@ class WindowsXrayRuntime {
   /// inherited PowerShell's output pipe and kept it open for as long as it
   /// ran. Detached, Windows gives the engine no console and nothing to
   /// inherit, and Dart quotes each argument itself.
-  Future<int> _startHidden(String executable, List<String> arguments) async {
+  Future<int> _startHidden(
+    String executable,
+    List<String> arguments, {
+    Map<String, String>? environment,
+  }) async {
     final Process process = await Process.start(
       executable,
       arguments,
       workingDirectory: File(executable).parent.path,
+      environment: environment,
       mode: ProcessStartMode.detached,
     );
     return process.pid;

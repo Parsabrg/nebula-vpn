@@ -114,23 +114,23 @@ STORMDNS_ARCHIVES = {
         "2945f2ed03ce17d38a1c5759aa1f2d1ea4399401e7cb21d91e14d3d4a75613e9",
     ),
 }
-SOAR_RELEASE = "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v0.2.8/"
+SOAR_RELEASE = "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v0.2.9/"
 SOAR_BINARIES = {
     "arm64-v8a": (
         "nebula-soar-linux-arm64",
-        "d72ce52953505f8dbcd4b1e031b667ee6a218d4ae60e6eb024b29937c92304b8",
+        "1fb0ae2dbeed46940af7cf22b8da39b1875a60c49aa40edab1e4f4ad6be76f26",
     ),
     "armeabi-v7a": (
         "nebula-soar-linux-armv7",
-        "5afda086f027b2b31c51ba0ef928da291bf90b4cabd308c1933adb77ecc7d8f6",
+        "3a44d3021cdb43260d7c4eb02fa433db86663f11227ae6aeab9f72b446dd267e",
     ),
     "x86_64": (
         "nebula-soar-linux-amd64",
-        "bdaa5ebe0aeb546f84ee28c4df65da9e307a9358113191c3447ff76629c39b97",
+        "5787e71cf49925f765f3437c23e0913656703813e05fe8279732718db5db62d8",
     ),
     "x86": (
         "nebula-soar-linux-386",
-        "d8107ce3f1f54d39f25c1c24a9891ba31456c671084ed03c3d24a3f266c2a4e2",
+        "68c43d956c52ff2cc1d69f9472938c1789a25a11f5f920ca5c78a16ca0d11868",
     ),
 }
 

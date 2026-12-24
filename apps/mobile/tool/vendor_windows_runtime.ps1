@@ -17,8 +17,8 @@ $cottenHash = 'AEEE85C249D9DCAEAFD976B6640ED90BD539C19143858026DD7C359441323C48'
 # and Nebula's Soar bridge (Apache-2.0, services/soar-bridge).
 $stormVersion = 'v2026.05.13.223445-87348df'
 $stormHash = '090049525FE044D2EBDF0BC620F5F0E85EFA26C562BCF61654BDF486D3293A48'
-$soarVersion = 'soar-bridge-v0.2.8'
-$soarHash = 'D77F382D2B0610A8A3E5E4529CEE954B6DA5A0493F07E7220AEB48965A36ED91'
+$soarVersion = 'soar-bridge-v0.2.9'
+$soarHash = '75E4F756C6C27BF5E2B4D4DFA5530538E4169B1201871818223F1904A08B7770'
 # Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships.
 # aether.exe and its Psiphon ("Leave outside Iran"), found beside it;
 # the archive also carries Tor's, unused.

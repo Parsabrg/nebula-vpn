@@ -18,6 +18,7 @@ String link(
   Object? method = 5,
   Object? resolvers,
   String schema = 'whitedns.profile',
+  Map<String, Object?> more = const <String, Object?>{},
 }) {
   final String body = jsonEncode(<String, Object?>{
     'schema': schema,
@@ -28,6 +29,7 @@ String link(
         'domain': domain,
         'encryption_key': key,
         'encryption_method': method,
+        ...more,
       },
       'resolvers': ?resolvers,
     },
@@ -59,6 +61,52 @@ void main() {
       expect(details.encryptionMethod, 5);
     }
   });
+
+  test(
+    'a soar link: its public key, and an account the engine is told apart',
+    () {
+      String soar(Object? key) => link(
+        'soar',
+        key: null,
+        method: null,
+        more: <String, Object?>{'public_key': key},
+      );
+      final String key = base64.encode(List<int>.filled(32, 7));
+      final DnsTunnelDetails details = DnsTunnelDetails.fromJson(
+        jsonDecode(parseLink(soar(key))!.client.dnsTunnel!)
+            as Map<String, dynamic>,
+      )!;
+      expect(details.engine, 'soar');
+      expect(details.key, key);
+      for (final Object? bad in <Object?>[
+        null,
+        '',
+        'abc123',
+        '-$key',
+        key.substring(4),
+      ]) {
+        expect(parseLink(soar(bad)), isNull, reason: '$bad');
+      }
+
+      final Map<String, Object> launch = dnsTunnelLaunch(
+        details,
+        4001,
+        socks: const LocalProxy(port: 4001, username: 'eu', password: 'ep'),
+      );
+      expect(launch['args'], contains('-socks'));
+      expect('${launch['args']}${launch['config']}', isNot(contains('ep:')));
+      expect(launch['environment'], <String, String>{'NEBULA_SOCKS': 'eu:ep'});
+      expect(
+        dnsTunnelEnvironment(
+          jsonDecode(jsonEncode(launch)) as Map<String, dynamic>,
+        ),
+        <String, String>{'NEBULA_SOCKS': 'eu:ep'},
+      );
+      // A Nebula server's own Soar tunnel is no proxy.
+      expect(dnsTunnelLaunch(details, 4001)['environment'], isNull);
+      expect(dnsTunnelLaunch(details, 4001)['args'], isNot(contains('-socks')));
+    },
+  );
 
   test('refuses what an engine config could not hold', () {
     expect(parseLink(link('stormdns', key: 'a\nLOG_LEVEL = "X"')), isNull);

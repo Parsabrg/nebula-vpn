@@ -21,8 +21,8 @@ cotten_hash='4143045e0c6fa76d0a0d90451073802e688da209daa393ec12d26ab0d259a516'
 # and Nebula's Soar bridge (Apache-2.0, services/soar-bridge).
 storm_version='v2026.05.13.223445-87348df'
 storm_hash='072dc2d5b11e8f83af19edc77541cc641228dfdd374a449cb9f41ab31e764e81'
-soar_version='soar-bridge-v0.2.8'
-soar_hash='bdaa5ebe0aeb546f84ee28c4df65da9e307a9358113191c3447ff76629c39b97'
+soar_version='soar-bridge-v0.2.9'
+soar_hash='5787e71cf49925f765f3437c23e0913656703813e05fe8279732718db5db62d8'
 # Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships,
 # its static (musl) build, which runs on any distribution's C library.
 aether_version='v2.5.4-nebula.1'

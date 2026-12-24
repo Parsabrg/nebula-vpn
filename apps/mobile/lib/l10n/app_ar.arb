@@ -417,7 +417,7 @@
   "freeRelayYours": "أضفته أنت",
   "freeAddIntro": "أضف رابطك: الصق رابط vless:// أو vmess:// أو trojan:// أو ss:// أو hysteria2:// تثق به، أو إعداد Xray بصيغة JSON. رابطك لا يُشارك مع أحد.",
   "freeAdd": "إضافة",
-  "freeAddInvalid": "لا يمكن استخدام هذا الرابط. يقرأ Nebula روابط vless:// (TLS أو REALITY) و vmess:// و wireguard:// و cottendns:// و stormdns:// و masterdns:// و trojan:// و ss:// و hysteria2://، ويرفض الروابط التي تعطّل فحص الشهادة أو تحتاج إلى إضافة.",
+  "freeAddInvalid": "لا يمكن استخدام هذا الرابط. يقرأ Nebula روابط vless:// (TLS أو REALITY) و vmess:// و wireguard:// و cottendns:// و stormdns:// و masterdns:// و soar:// و trojan:// و ss:// و hysteria2://، ويرفض الروابط التي تعطّل فحص الشهادة أو تحتاج إلى إضافة.",
   "freeRemove": "إزالة",
   "subscriptionRename": "تسمية",
   "freeLeave": "لدي خادم",
@@ -713,7 +713,7 @@
   "rowData": "البيانات",
 
   "linksPaste": "لصق",
-  "linksPasteMeta": "اشتراك أو رابط (vless:// أو ss:// أو hy2:// أو wireguard:// أو cottendns:// أو stormdns:// أو masterdns://) أو ملف WireGuard أو إعداد Xray JSON",
+  "linksPasteMeta": "اشتراك أو رابط (vless:// أو ss:// أو hy2:// أو wireguard:// أو cottendns:// أو stormdns:// أو masterdns:// و soar://) أو ملف WireGuard أو إعداد Xray JSON",
   "linksScan": "مسح",
   "linksScanMeta": "رمز QR",
   "linksNothing": "لم يُعثر على رابط لإضافته.",

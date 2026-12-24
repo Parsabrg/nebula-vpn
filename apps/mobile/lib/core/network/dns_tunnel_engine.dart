@@ -230,8 +230,14 @@ Map<String, Object> dnsTunnelLaunch(
       '{resolvers}',
       '-listen',
       '127.0.0.1:$port',
+      if (socks != null) '-socks',
     ],
     'config': '',
+    // Not an argument: other programs can read those.
+    if (socks != null)
+      'environment': <String, String>{
+        'NEBULA_SOCKS': '${socks.username}:${socks.password}',
+      },
   },
   _ => <String, Object>{
     'engine': 'cottendns',
@@ -333,6 +339,10 @@ String dnsTunnelRoutableResolvers(String resolvers) {
       .where((String entry) => routed.contains(entry.split(':').first))
       .join('\n');
 }
+
+/// What [tunnel]'s engine is given in its environment, if anything.
+Map<String, String>? dnsTunnelEnvironment(Map<String, dynamic> tunnel) =>
+    (tunnel['environment'] as Map<String, dynamic>?)?.cast<String, String>();
 
 /// The IPv4 addresses among [resolvers] (one per line, `ip`, `ip:port` or
 /// `[ipv6]:port`), each once, at most 64: on Windows and Linux the engine

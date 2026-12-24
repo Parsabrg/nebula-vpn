@@ -520,6 +520,7 @@ class LinuxXrayRuntime {
         config: config.path,
         resolvers: resolvers.path,
       ),
+      environment: dnsTunnelEnvironment(tunnel),
     );
     final int port = tunnel['port'] as int;
     final DateTime deadline = DateTime.now().add(const Duration(seconds: 90));
@@ -556,7 +557,11 @@ class LinuxXrayRuntime {
     return path;
   }
 
-  static Future<int> _startQuiet(String executable, List<String> args) async {
+  static Future<int> _startQuiet(
+    String executable,
+    List<String> args, {
+    Map<String, String>? environment,
+  }) async {
     final (String command, List<String> arguments) = ownedCommand(
       executable,
       args,
@@ -565,6 +570,7 @@ class LinuxXrayRuntime {
       command,
       arguments,
       workingDirectory: File(executable).parent.path,
+      environment: environment,
       mode: ProcessStartMode.detached,
     );
     return process.pid;
