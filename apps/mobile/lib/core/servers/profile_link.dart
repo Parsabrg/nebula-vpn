@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'dns_tunnel_link.dart';
 import 'server_repository.dart';
 import 'wireguard_link.dart';
 
@@ -63,6 +64,7 @@ ImportedProfile? parseLink(String text) {
       'hysteria2' || 'hy2' => _parseHysteria2(trimmed),
       'vmess' => _parseVmess(trimmed),
       'wireguard' || 'wg' => parseWireGuardLink(trimmed),
+      'cottendns' || 'stormdns' || 'masterdns' => parseDnsTunnelLink(trimmed),
       _ => null,
     };
   } on ArgumentError {

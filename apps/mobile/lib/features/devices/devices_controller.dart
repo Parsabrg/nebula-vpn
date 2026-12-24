@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -77,10 +78,12 @@ String _inboundOf(String profileCode) => profileCode.endsWith('-adblock')
     ? profileCode.substring(0, profileCode.length - '-adblock'.length)
     : profileCode;
 
-/// At most this many protocols per Automatic connect. A protocol that
-/// carries nothing is found out in about 20 s; a server offering twelve
-/// would otherwise keep somebody at Connecting for four minutes.
-const int _automaticTries = 4;
+/// Once something moved data but failed the whole check, this many protocols
+/// on a server are enough before settling for it.
+const int _triesWithFallback = 4;
+
+/// How many names per server the closing message spells out.
+const int _namedTries = 6;
 
 /// How long Automatic waits for the protocol test it runs when nothing on
 /// the server has been measured yet; the ranking uses what landed by then.
@@ -1009,6 +1012,13 @@ const Duration backgroundTunnelCheckInterval = Duration(seconds: 30);
 
 final tunnelWatchIntervalProvider = Provider<Duration>(
   (Ref ref) => const Duration(seconds: 2),
+);
+
+/// How long Automatic and Fastest keep starting another try. A protocol that
+/// carries nothing is found out in about 20 s, so this covers what most
+/// servers offer; what is left when it ends is named, not passed over.
+final automaticBudgetProvider = Provider<Duration>(
+  (Ref ref) => const Duration(minutes: 3),
 );
 
 /// How often an Xray or Hysteria2 tunnel is asked to carry one small request.
