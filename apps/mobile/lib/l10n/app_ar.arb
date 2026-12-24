@@ -360,7 +360,7 @@
   "noAppsMatch": "لا توجد تطبيقات مطابقة.",
 
   "routingSanctionsOnly": "الخدمات المحظورة بسبب العقوبات فقط",
-  "routingSanctionsOnlyMeta": "NVIDIA وDocker وأدوات الذكاء الاصطناعي عبر الخادم · والباقي مباشرة",
+  "routingSanctionsOnlyMeta": "NVIDIA وDocker وأدوات الذكاء الاصطناعي عبر الخادم. والباقي مباشرة، فتبقى المواقع المحجوبة في شبكتك محجوبة",
   "wordOn": "قيد التشغيل",
   "statusSanctionsOnly": "الخدمات المحظورة بسبب العقوبات فقط · {server}",
   "localProxyMode": "وكيل محلي بدلًا من VPN",

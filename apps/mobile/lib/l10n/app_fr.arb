@@ -360,7 +360,7 @@
   "noAppsMatch": "Aucune appli ne correspond.",
 
   "routingSanctionsOnly": "Services sanctionnés uniquement",
-  "routingSanctionsOnlyMeta": "NVIDIA, Docker, IA via le serveur · le reste en direct",
+  "routingSanctionsOnlyMeta": "NVIDIA, Docker et l’IA via le serveur. Le reste en direct : les sites bloqués sur votre réseau le restent",
   "wordOn": "Activé",
   "statusSanctionsOnly": "services sanctionnés uniquement · {server}",
   "localProxyMode": "Proxy local au lieu du VPN",

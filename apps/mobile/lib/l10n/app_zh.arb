@@ -360,7 +360,7 @@
   "noAppsMatch": "没有匹配的应用。",
 
   "routingSanctionsOnly": "仅受制裁的服务",
-  "routingSanctionsOnlyMeta": "NVIDIA、Docker、AI 工具走服务器 · 其余直连",
+  "routingSanctionsOnlyMeta": "NVIDIA、Docker 和 AI 工具走服务器。其余直连，所在网络屏蔽的网站仍无法访问",
   "wordOn": "已开启",
   "statusSanctionsOnly": "仅受制裁的服务 · {server}",
   "localProxyMode": "用本地代理代替 VPN",

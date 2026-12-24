@@ -360,7 +360,7 @@
   "noAppsMatch": "Ничего не найдено.",
 
   "routingSanctionsOnly": "Только санкционные сервисы",
-  "routingSanctionsOnlyMeta": "NVIDIA, Docker, ИИ через сервер · остальное напрямую",
+  "routingSanctionsOnlyMeta": "NVIDIA, Docker и ИИ через сервер. Остальное напрямую: сайты, заблокированные в вашей сети, останутся недоступны",
   "wordOn": "Вкл",
   "statusSanctionsOnly": "только санкционные сервисы · {server}",
   "localProxyMode": "Локальный прокси вместо VPN",

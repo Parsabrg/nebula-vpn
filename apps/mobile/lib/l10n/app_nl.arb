@@ -360,7 +360,7 @@
   "noAppsMatch": "Geen apps gevonden.",
 
   "routingSanctionsOnly": "Alleen gesanctioneerde diensten",
-  "routingSanctionsOnlyMeta": "NVIDIA, Docker, AI via de server · de rest direct",
+  "routingSanctionsOnlyMeta": "NVIDIA, Docker en AI via de server. De rest gaat direct: sites die op je netwerk geblokkeerd zijn, blijven dat",
   "wordOn": "Aan",
   "statusSanctionsOnly": "alleen gesanctioneerde diensten · {server}",
   "localProxyMode": "Lokale proxy in plaats van VPN",
