@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- Windows and Linux: the local port a protocol test uses asks for a password, as the VPN's own does.
+  Another program on the computer could use the server through it while a test ran.
 - **A VPN that nothing gets through stays on.** It used to turn itself off after a minute, and every
   app went out without it. Now Connect says that nothing is getting through and offers another
   protocol or turning it off, and Nebula keeps trying until it works again. It still turns off
