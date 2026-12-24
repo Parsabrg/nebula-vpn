@@ -7,6 +7,7 @@ import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/theme/color_tokens.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
+import 'package:nebula_mobile/core/tunnel/windows_traffic_filters.dart';
 import 'package:nebula_mobile/core/widgets/country_flag.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
 import 'package:nebula_mobile/features/connect/connect_screen.dart';
@@ -35,9 +36,13 @@ Future<void> _pump(
 }) {
   return tester.pumpWidget(
     ProviderScope(
-      overrides: preferences == null
-          ? const []
-          : [sharedPreferencesProvider.overrideWithValue(preferences)],
+      overrides: [
+        trafficFiltersProvider.overrideWith(
+          (Ref ref) async => const <String>[],
+        ),
+        if (preferences != null)
+          sharedPreferencesProvider.overrideWithValue(preferences),
+      ],
       child: localisedApp(
         Scaffold(
           body: ListView(
@@ -585,6 +590,11 @@ void _trafficTests() {
     int turnedOff = 0;
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [
+          trafficFiltersProvider.overrideWith(
+            (Ref ref) async => <String>['Example Corp (Fast Net)'],
+          ),
+        ],
         child: localisedApp(
           Scaffold(
             body: ConnectStateBlock(
@@ -603,8 +613,13 @@ void _trafficTests() {
         ),
       ),
     );
+    await tester.pump();
     expect(find.text('Reconnecting'), findsOne);
     expect(find.textContaining('stays on and keeps trying'), findsOne);
+    expect(
+      find.textContaining('traffic too: Example Corp (Fast Net).'),
+      findsOne,
+    );
     expect(find.text('Choose another protocol'), findsOne);
     await tester.tap(find.text('Turn off VPN'));
     expect(turnedOff, 1);

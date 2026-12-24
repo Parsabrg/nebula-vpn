@@ -632,6 +632,7 @@
   "@wordReconnecting": {"description": "Connect's big word while a connected tunnel is not answering and a network is there; it is given a minute before it counts as dead."},
   "statusRecovering": "Yanıt yok · denemeye devam ediyor",
   "statusSilent": "Hiçbir şey geçmiyor. VPN açık kalır ve denemeyi sürdürür; uygulamalarınız yanıt gelene kadar bekler.",
+  "statusTrafficFilters": "Bu bilgisayardaki başka programlar da trafiği filtreliyor: {programs}. Başka bir şey işe yaramazsa bunları tek tek kapatın; biri trafiği engelliyor olabilir.",
   "chooseAnotherProtocol": "Başka protokol seç",
   "statusDnsTunnelSilent": "Yanıt yok · DNS tüneli siz kapatana kadar açık kalır",
   "@statusRecovering": {"description": "Under Reconnecting on Connect."},

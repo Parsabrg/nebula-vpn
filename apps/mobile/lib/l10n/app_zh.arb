@@ -632,6 +632,7 @@
   "@wordReconnecting": {"description": "Connect's big word while a connected tunnel is not answering and a network is there; it is given a minute before it counts as dead."},
   "statusRecovering": "无响应 · 仍在尝试",
   "statusSilent": "当前没有任何流量通过。VPN 会保持开启并继续尝试，应用会等待其响应。",
+  "statusTrafficFilters": "这台电脑上还有其他程序在过滤流量：{programs}。如果其他办法都无效，请逐个关闭它们，可能是其中一个拦住了流量。",
   "chooseAnotherProtocol": "选择其他协议",
   "statusDnsTunnelSilent": "无响应 · DNS 隧道会保持开启，直到你将其关闭",
   "@statusRecovering": {"description": "Under Reconnecting on Connect."},

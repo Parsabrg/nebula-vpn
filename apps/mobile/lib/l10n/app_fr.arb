@@ -632,6 +632,7 @@
   "@wordReconnecting": {"description": "Connect's big word while a connected tunnel is not answering and a network is there; it is given a minute before it counts as dead."},
   "statusRecovering": "Pas de réponse · nouvel essai en cours",
   "statusSilent": "Rien ne passe. Le VPN reste actif et continue d'essayer ; vos applis attendent sa réponse.",
+  "statusTrafficFilters": "D’autres programmes filtrent aussi le trafic de ce PC : {programs}. Si rien d’autre n’aide, désactivez-les un par un : l’un d’eux le retient peut-être.",
   "chooseAnotherProtocol": "Choisir un autre protocole",
   "statusDnsTunnelSilent": "Pas de réponse · le tunnel DNS reste actif jusqu'à ce que vous le désactiviez",
   "@statusRecovering": {"description": "Under Reconnecting on Connect."},

@@ -632,6 +632,7 @@
   "@wordReconnecting": {"description": "Connect's big word while a connected tunnel is not answering and a network is there; it is given a minute before it counts as dead."},
   "statusRecovering": "Geen antwoord · blijft proberen",
   "statusSilent": "Er komt niets door. De VPN blijft aan en blijft het proberen; je apps wachten tot er antwoord komt.",
+  "statusTrafficFilters": "Andere programma’s op deze pc filteren het verkeer ook: {programs}. Helpt niets anders, zet ze dan een voor een uit: misschien houdt een ervan het tegen.",
   "chooseAnotherProtocol": "Ander protocol kiezen",
   "statusDnsTunnelSilent": "Geen antwoord · de DNS-tunnel blijft aan tot je hem uitschakelt",
   "@statusRecovering": {"description": "Under Reconnecting on Connect."},

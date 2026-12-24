@@ -18,6 +18,7 @@ import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
+import '../../core/tunnel/windows_traffic_filters.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
@@ -437,6 +438,29 @@ class ConnectStateBlock extends StatelessWidget {
                   color: error != null ? p.redText : p.textMuted,
                 ),
               ),
+            ),
+          if (view == ConnectView.protected &&
+              (state.stall == TunnelStall.silent ||
+                  state.stall == TunnelStall.dnsTunnelSilent))
+            Consumer(
+              builder: (BuildContext context, WidgetRef ref, Widget? _) {
+                final List<String> programs =
+                    ref.watch(trafficFiltersProvider).value ?? const <String>[];
+                return programs.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Text(
+                          text.statusTrafficFilters(programs.join(', ')),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 18 / 13,
+                            color: p.textMuted,
+                          ),
+                        ),
+                      );
+              },
             ),
           // The two ways out, said rather than taken: Nebula never switches
           // or turns itself off for silence.

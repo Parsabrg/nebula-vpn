@@ -636,6 +636,7 @@
   "@wordReconnecting": {"description": "Connect's big word while a connected tunnel is not answering and a network is there; it is given a minute before it counts as dead."},
   "statusRecovering": "پاسخی نمی‌آید · تلاش ادامه دارد",
   "statusSilent": "چیزی رد نمی‌شود. VPN روشن می‌ماند و به تلاش ادامه می‌دهد و برنامه‌ها تا رسیدن پاسخ منتظر می‌مانند.",
+  "statusTrafficFilters": "برنامه‌های دیگری هم روی این رایانه ترافیک را فیلتر می‌کنند: {programs}. اگر کار دیگری کمک نکرد، آن‌ها را یکی‌یکی خاموش کنید؛ شاید یکی از آن‌ها جلوی ترافیک را گرفته باشد.",
   "chooseAnotherProtocol": "انتخاب پروتکل دیگر",
   "statusDnsTunnelSilent": "پاسخی نمی‌آید · تونل DNS تا وقتی خاموشش نکنید روشن می‌ماند",
   "@statusRecovering": {"description": "Under Reconnecting on Connect."},

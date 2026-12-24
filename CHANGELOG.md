@@ -137,6 +137,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   protocol or turning it off, and Nebula keeps trying until it works again. It still turns off
   when the VPN engine itself stops. If the account's data or time ran out, it says so once the VPN is
   turned off.
+- Windows: when nothing gets through, Connect also names other programs on the PC that filter its
+  traffic, such as antivirus or a "network booster". One of them can hold everything back and make it
+  look as if the VPN had failed.
 - Windows: moving to another network no longer cuts the VPN off from its server until the next
   connection, and the kill switch covers a network adapter that appears while the VPN is on.
 - Block ads, a DNS server of your own and pasted servers: sites with an IPv6 address open again when the
