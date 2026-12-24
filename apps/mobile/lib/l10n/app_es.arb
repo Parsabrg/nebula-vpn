@@ -704,7 +704,7 @@
   "rowData": "Datos",
 
   "linksPaste": "Pegar",
-  "linksPasteMeta": "una suscripción, un enlace vless://, ss://, hy2:// o una configuración JSON de Xray",
+  "linksPasteMeta": "una suscripción, un enlace (vless://, ss://, hy2://, wireguard://), un archivo de WireGuard o una configuración JSON de Xray",
   "linksScan": "Escanear",
   "linksScanMeta": "un código QR",
   "linksNothing": "No se encontró ningún enlace para añadir.",

@@ -916,7 +916,7 @@
 
   "linksPaste": "Paste",
   "@linksPaste": {"description": "Your links: big action that adds what is on the clipboard."},
-  "linksPasteMeta": "a subscription, a vless://, ss://, hy2:// link or an Xray JSON config",
+  "linksPasteMeta": "a subscription, a link (vless://, ss://, hy2://, wireguard://), a WireGuard file or an Xray JSON config",
   "@linksPasteMeta": {"description": "Under 'Paste' on Your links: what it takes."},
   "linksScan": "Scan",
   "@linksScan": {"description": "Your links: big action that opens the camera to read a QR code."},

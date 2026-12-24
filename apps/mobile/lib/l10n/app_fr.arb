@@ -704,7 +704,7 @@
   "rowData": "Données",
 
   "linksPaste": "Coller",
-  "linksPasteMeta": "un abonnement, un lien vless://, ss://, hy2:// ou une configuration JSON Xray",
+  "linksPasteMeta": "un abonnement, un lien (vless://, ss://, hy2://, wireguard://), un fichier WireGuard ou une configuration JSON Xray",
   "linksScan": "Scanner",
   "linksScanMeta": "un code QR",
   "linksNothing": "Aucun lien à ajouter.",

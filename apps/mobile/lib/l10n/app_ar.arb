@@ -704,7 +704,7 @@
   "rowData": "البيانات",
 
   "linksPaste": "لصق",
-  "linksPasteMeta": "اشتراك أو رابط vless:// أو ss:// أو hy2:// أو إعداد Xray JSON",
+  "linksPasteMeta": "اشتراك أو رابط (vless:// أو ss:// أو hy2:// أو wireguard://) أو ملف WireGuard أو إعداد Xray JSON",
   "linksScan": "مسح",
   "linksScanMeta": "رمز QR",
   "linksNothing": "لم يُعثر على رابط لإضافته.",

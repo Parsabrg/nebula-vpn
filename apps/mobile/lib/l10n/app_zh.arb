@@ -704,7 +704,7 @@
   "rowData": "流量",
 
   "linksPaste": "粘贴",
-  "linksPasteMeta": "订阅、vless://、ss://、hy2:// 链接或 Xray JSON 配置",
+  "linksPasteMeta": "订阅、链接（vless://、ss://、hy2://、wireguard://）、WireGuard 文件或 Xray JSON 配置",
   "linksScan": "扫描",
   "linksScanMeta": "二维码",
   "linksNothing": "没有可添加的链接。",

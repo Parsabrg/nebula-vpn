@@ -481,7 +481,10 @@ List<Map<String, dynamic>> iranDnsFallbacks(Map<String, dynamic> config) {
   return <Map<String, dynamic>>[
     if (servers is List)
       for (final Object? server in servers)
-        if (server is Map<String, dynamic> && server.containsKey('expectIPs'))
+        if (server is Map<String, dynamic> &&
+            server.containsKey('expectIPs') &&
+            // A pasted WireGuard server's own name (dnsModuleFor).
+            server['address'] != 'localhost')
           server,
   ];
 }

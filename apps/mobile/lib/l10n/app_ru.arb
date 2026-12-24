@@ -704,7 +704,7 @@
   "rowData": "Данные",
 
   "linksPaste": "Вставить",
-  "linksPasteMeta": "подписка, ссылка vless://, ss://, hy2:// или конфигурация Xray JSON",
+  "linksPasteMeta": "подписка, ссылка (vless://, ss://, hy2://, wireguard://), файл WireGuard или конфигурация Xray JSON",
   "linksScan": "Сканировать",
   "linksScanMeta": "QR-код",
   "linksNothing": "Не найдено ссылки для добавления.",

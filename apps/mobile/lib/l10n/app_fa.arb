@@ -708,7 +708,7 @@
   "rowData": "داده",
 
   "linksPaste": "چسباندن",
-  "linksPasteMeta": "یک اشتراک، لینک vless://، ss://، hy2:// یا پیکربندی JSON ‏Xray",
+  "linksPasteMeta": "یک اشتراک، یک لینک (vless://، ss://، hy2://، wireguard://)، یک فایل WireGuard یا پیکربندی JSON ‏Xray",
   "linksScan": "اسکن",
   "linksScanMeta": "یک کد QR",
   "linksNothing": "لینکی برای افزودن پیدا نشد.",

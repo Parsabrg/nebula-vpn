@@ -704,7 +704,7 @@
   "rowData": "Daten",
 
   "linksPaste": "Einfügen",
-  "linksPasteMeta": "ein Abo, ein vless://-, ss://-, hy2://-Link oder eine Xray-JSON-Konfiguration",
+  "linksPasteMeta": "ein Abo, ein Link (vless://, ss://, hy2://, wireguard://), eine WireGuard-Datei oder eine Xray-JSON-Konfiguration",
   "linksScan": "Scannen",
   "linksScanMeta": "einen QR-Code",
   "linksNothing": "Kein Link zum Hinzufügen gefunden.",

@@ -704,7 +704,7 @@
   "rowData": "Data",
 
   "linksPaste": "Plakken",
-  "linksPasteMeta": "een abonnement, een vless://-, ss://-, hy2://-link of een Xray-JSON-configuratie",
+  "linksPasteMeta": "een abonnement, een link (vless://, ss://, hy2://, wireguard://), een WireGuard-bestand of een Xray-JSON-configuratie",
   "linksScan": "Scannen",
   "linksScanMeta": "een QR-code",
   "linksNothing": "Geen link gevonden om toe te voegen.",
