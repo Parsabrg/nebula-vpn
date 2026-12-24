@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Android phones with a 32-bit processor: WireGuard no longer stops the app.** Connecting with
+  a pasted WireGuard file or link crashed the engine there.
 - Android: the local port a protocol test uses asks for a password, as the VPN's own does. Another
   app on the phone could use the server through it while a test ran.
 - **Android 8: the VPN no longer stops five minutes after connecting on some phones.** The phone's own
