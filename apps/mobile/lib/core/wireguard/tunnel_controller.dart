@@ -69,10 +69,14 @@ abstract interface class TunnelController {
   /// takes "Protected" off the screen.
   Future<VpnOwner?> activeVpn();
 
-  /// Taps on the tunnel notification's Disconnect button, including the one
-  /// that launched the app. Empty where there is no such notification.
-  Stream<void> disconnectRequests();
+  /// Taps on the Quick Settings tile and on the tunnel notification's
+  /// Disconnect button, including the one that launched the app. Empty where
+  /// there is neither.
+  Stream<TunnelRequest> tunnelRequests();
 }
+
+/// What a tap outside the app asks it to do.
+enum TunnelRequest { connect, disconnect }
 
 /// Whose VPN, if any, is the device's.
 enum VpnOwner {
@@ -151,7 +155,7 @@ class AndroidTunnelController implements TunnelController {
   }
 
   @override
-  Stream<void> disconnectRequests() => _channel.disconnectRequests();
+  Stream<TunnelRequest> tunnelRequests() => _channel.tunnelRequests();
 }
 
 class WindowsTunnelController implements TunnelController {
@@ -213,7 +217,7 @@ class WindowsTunnelController implements TunnelController {
       };
 
   @override
-  Stream<void> disconnectRequests() => const Stream<void>.empty();
+  Stream<TunnelRequest> tunnelRequests() => const Stream<TunnelRequest>.empty();
 }
 
 /// Every other platform this app can build for (web, unsupported desktop
@@ -262,7 +266,7 @@ class UnsupportedTunnelController implements TunnelController {
   Future<DateTime?> latestHandshake() async => null;
 
   @override
-  Stream<void> disconnectRequests() => const Stream<void>.empty();
+  Stream<TunnelRequest> tunnelRequests() => const Stream<TunnelRequest>.empty();
 }
 
 final tunnelControllerProvider = Provider<TunnelController>((Ref ref) {

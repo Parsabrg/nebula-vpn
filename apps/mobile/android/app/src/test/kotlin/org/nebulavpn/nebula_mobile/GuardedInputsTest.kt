@@ -37,6 +37,18 @@ class GuardedInputsTest {
     }
 
     @Test
+    fun theTilesTokenIsMadeOnceAndAccepted() {
+        val files = dir.newFolder("files")
+        val made = GuardedInputs.requestToken(files)
+        assertTrue(made.matches(Regex("[0-9a-f]{64}")))
+        assertTrue(GuardedInputs.disconnectTokenMatches(files, made))
+        // The notification may hold it already: never replaced.
+        assertEquals(made, GuardedInputs.requestToken(files))
+        // Nowhere to write it: the request is refused, not trusted.
+        assertEquals("", GuardedInputs.requestToken(File(files, "missing")))
+    }
+
+    @Test
     fun onlyAnApkDirectlyInUpdatesIsInstalled() {
         val cache = dir.newFolder("cache")
         val updates = File(cache, "updates").apply { mkdirs() }

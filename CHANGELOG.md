@@ -163,6 +163,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The protocol test dials exactly as a connection does: a chosen clean IP and the other ways of
   reaching a server through Cloudflare now count in the test too. Before, a protocol could fail
   the test and still connect, or pass it and not connect.
+- **A tile in Android's Quick Settings.** Edit the pull-down's tiles and add Nebula VPN: it shows
+  whether the VPN is on, and a tap opens the app and connects or disconnects.
 - The tunnel stops whenever the session has ended, also when the app finds out as it starts or while
   another page covers Home. The sign-in screen then says that the session ended.
 - The DNS tunnel is no longer turned off for not answering. It is slow by nature and often the last
