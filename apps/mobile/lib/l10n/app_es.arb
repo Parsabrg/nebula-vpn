@@ -415,7 +415,7 @@
   "freeRelayYours": "añadido por ti",
   "freeAddIntro": "Añade el tuyo: pega un enlace vless://, vmess://, trojan://, ss:// o hysteria2:// de confianza, o una configuración JSON de Xray. El tuyo no se comparte con nadie.",
   "freeAdd": "Añadir",
-  "freeAddInvalid": "Este enlace no se puede usar. Nebula lee enlaces vless:// (TLS o REALITY), vmess://, trojan://, ss:// y hysteria2://, y rechaza los que desactivan la verificación del certificado o necesitan un plugin.",
+  "freeAddInvalid": "Este enlace no se puede usar. Nebula lee enlaces vless:// (TLS o REALITY), vmess://, wireguard://, trojan://, ss:// y hysteria2://, y rechaza los que desactivan la verificación del certificado o necesitan un plugin.",
   "freeRemove": "Quitar",
   "subscriptionRename": "Ponerle nombre",
   "freeLeave": "Tengo un servidor",

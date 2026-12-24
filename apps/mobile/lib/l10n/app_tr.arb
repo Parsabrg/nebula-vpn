@@ -415,7 +415,7 @@
   "freeRelayYours": "siz eklediniz",
   "freeAddIntro": "Kendinizinkini ekleyin: güvendiğiniz bir vless://, vmess://, trojan://, ss:// veya hysteria2:// bağlantısı ya da bir Xray JSON yapılandırması yapıştırın. Sizinki kimseyle paylaşılmaz.",
   "freeAdd": "Ekle",
-  "freeAddInvalid": "Bu bağlantı kullanılamaz. Nebula vless:// (TLS veya REALITY), vmess://, trojan://, ss:// ve hysteria2:// bağlantılarını okur; sertifika denetimini kapatan veya eklenti gerektirenleri reddeder.",
+  "freeAddInvalid": "Bu bağlantı kullanılamaz. Nebula vless:// (TLS veya REALITY), vmess://, wireguard://, trojan://, ss:// ve hysteria2:// bağlantılarını okur; sertifika denetimini kapatan veya eklenti gerektirenleri reddeder.",
   "freeRemove": "Kaldır",
   "subscriptionRename": "Adlandır",
   "freeLeave": "Sunucum var",

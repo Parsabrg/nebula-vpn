@@ -415,7 +415,7 @@
   "freeRelayYours": "добавлен вами",
   "freeAddIntro": "Добавьте свою: вставьте ссылку vless://, vmess://, trojan://, ss:// или hysteria2://, которой доверяете, или JSON-конфигурацию Xray. Ваша ссылка ни с кем не делится.",
   "freeAdd": "Добавить",
-  "freeAddInvalid": "Эту ссылку нельзя использовать. Nebula читает ссылки vless:// (TLS или REALITY), vmess://, trojan://, ss:// и hysteria2:// и отклоняет те, что отключают проверку сертификата или требуют плагин.",
+  "freeAddInvalid": "Эту ссылку нельзя использовать. Nebula читает ссылки vless:// (TLS или REALITY), vmess://, wireguard://, trojan://, ss:// и hysteria2:// и отклоняет те, что отключают проверку сертификата или требуют плагин.",
   "freeRemove": "Удалить",
   "subscriptionRename": "Назвать",
   "freeLeave": "У меня есть сервер",
