@@ -132,6 +132,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Android: an app left out of the VPN stays out.** With Split tunneling, such an app could still
+  push its traffic into the VPN on purpose and learn the server's address. Nebula now asks Android
+  whose connection it is and refuses those. It works on Android 10 and later, for every protocol but
+  WireGuard, and does nothing while no app is left out.
 - Block ads, a DNS server of your own and pasted servers: sites with an IPv6 address open again when the
   server has no IPv6. The app now asks those DNS servers for IPv4 addresses only.
 - WARP no longer fails to connect now and then with the Chrome fingerprint, the default. The start of

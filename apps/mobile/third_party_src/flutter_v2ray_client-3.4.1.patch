@@ -361,7 +361,7 @@ index 14830fd..f3d77bf 100644
  
      public static AppConfigs.V2RAY_CONNECTION_MODES getConnectionMode() {
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
-index 98a666e..daf381c 100644
+index 98a666e..bf998ef 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 @@ -13,6 +13,7 @@ import android.content.Context;
@@ -1711,6 +1711,157 @@ index 98a666e..daf381c 100644
 +        }
 +    }
  }
+diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/ConnectionOwners.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/ConnectionOwners.java
+new file mode 100644
+index 0000000..704d575
+--- /dev/null
++++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/ConnectionOwners.java
+@@ -0,0 +1,145 @@
++package dev.amirzr.flutter_v2ray_client.v2ray.services;
++
++import android.annotation.TargetApi;
++import android.net.ConnectivityManager;
++import android.os.Build;
++import android.os.ParcelFileDescriptor;
++import android.os.Process;
++import android.os.SystemClock;
++import android.system.ErrnoException;
++import android.system.Os;
++import android.system.OsConstants;
++import android.util.Log;
++
++import java.io.FileDescriptor;
++import java.net.InetAddress;
++import java.net.InetSocketAddress;
++import java.nio.ByteBuffer;
++import java.nio.ByteOrder;
++import java.util.concurrent.atomic.AtomicInteger;
++
++/**
++ * Answers hev-socks5-tunnel's question: may the app behind this connection
++ * use the tunnel? An app left out of the VPN can still bind a socket to its
++ * interface, and would learn the server's address that way.
++ *
++ * Android tells a VPN who owns a connection only when the VPN applies to that
++ * app, so "unknown" is the answer for every app left out. The questions come
++ * over a socket (hev-owner-check.c), because hev's tasks run on stacks Java
++ * cannot be called from.
++ */
++@TargetApi(Build.VERSION_CODES.Q)
++final class ConnectionOwners {
++    private static final String TAG = "ConnectionOwners";
++    private static final int QUESTION = 44;
++    private static final int THREADS = 4;
++    private static final int SLOW_MS = 500;
++    private static final int PER_USER_RANGE = 100000;
++
++    private final ConnectivityManager connectivity;
++    private final FileDescriptor socket;
++    private final AtomicInteger running = new AtomicInteger(THREADS);
++
++    private ConnectionOwners(ConnectivityManager connectivity, FileDescriptor socket) {
++        this.connectivity = connectivity;
++        this.socket = socket;
++    }
++
++    /**
++     * Starts answering, and returns the end of the socket hev takes over. The
++     * threads finish once hev closes it.
++     */
++    static int start(ConnectivityManager connectivity) throws Exception {
++        final FileDescriptor ours = new FileDescriptor();
++        final FileDescriptor hevs = new FileDescriptor();
++        Os.socketpair(OsConstants.AF_UNIX, OsConstants.SOCK_SEQPACKET, 0, ours, hevs);
++        final int fd;
++        try {
++            fd = ParcelFileDescriptor.dup(hevs).detachFd();
++        } catch (Exception e) {
++            Os.close(ours);
++            throw e;
++        } finally {
++            Os.close(hevs);
++        }
++        final ConnectionOwners owners = new ConnectionOwners(connectivity, ours);
++        for (int i = 0; i < THREADS; i++) {
++            new Thread(owners::answer, "Connection_Owners").start();
++        }
++        return fd;
++    }
++
++    private void answer() {
++        final byte[] question = new byte[QUESTION];
++        final byte[] reply = new byte[8];
++        try {
++            while (true) {
++                final int read;
++                try {
++                    read = Os.read(socket, question, 0, QUESTION);
++                } catch (ErrnoException e) {
++                    if (e.errno == OsConstants.EINTR) {
++                        continue;
++                    }
++                    throw e;
++                }
++                if (read <= 0) {
++                    return;
++                }
++                if (read != QUESTION) {
++                    continue;
++                }
++                final long asked = SystemClock.elapsedRealtime();
++                final ByteBuffer in = ByteBuffer.wrap(question).order(ByteOrder.nativeOrder());
++                final boolean allowed = allowed(in);
++                final long took = SystemClock.elapsedRealtime() - asked;
++                if (!allowed || took > SLOW_MS) {
++                    // Never the address: this can end up in a bug report.
++                    Log.i(TAG, (allowed ? "allowed" : "refused") + " protocol " + in.get(4)
++                            + " port " + (in.getShort(8) & 0xffff) + " in " + took + " ms");
++                }
++                ByteBuffer.wrap(reply).order(ByteOrder.nativeOrder())
++                        .putInt(in.getInt(0))
++                        .putInt(allowed ? 1 : 0);
++                Os.write(socket, reply, 0, reply.length);
++            }
++        } catch (Exception e) {
++            // hev closed its end between a question and its answer.
++            Log.i(TAG, "stopped: " + e.getMessage());
++        } finally {
++            if (running.decrementAndGet() == 0) {
++                try {
++                    Os.close(socket);
++                } catch (ErrnoException ignored) {
++                }
++            }
++        }
++    }
++
++    private boolean allowed(ByteBuffer in) {
++        final int destPort = in.getShort(8) & 0xffff;
++        try {
++            final int length = in.get(5) == 6 ? 16 : 4;
++            final InetSocketAddress app =
++                    new InetSocketAddress(address(in, 12, length), in.getShort(6) & 0xffff);
++            final InetSocketAddress dest =
++                    new InetSocketAddress(address(in, 28, length), destPort);
++            if (connectivity.getConnectionOwnerUid(in.get(4), app, dest) != Process.INVALID_UID) {
++                return true;
++            }
++        } catch (Exception e) {
++            Log.w(TAG, "could not ask for a connection's owner", e);
++        }
++        // Android's own resolver asks for every app, as a user the VPN of a
++        // second user or a work profile does not cover.
++        return destPort == 53 && Process.myUid() / PER_USER_RANGE != 0;
++    }
++
++    private static InetAddress address(ByteBuffer in, int offset, int length) throws Exception {
++        final byte[] bytes = new byte[length];
++        for (int i = 0; i < length; i++) {
++            bytes[i] = in.get(offset + i);
++        }
++        return InetAddress.getByAddress(bytes);
++    }
++}
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/DelayProbeService.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/DelayProbeService.java
 new file mode 100644
 index 0000000..6076d05
@@ -1794,10 +1945,10 @@ index 0000000..6076d05
 +}
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/TProxyService.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/TProxyService.java
 new file mode 100644
-index 0000000..9c170f2
+index 0000000..d1d0a2a
 --- /dev/null
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/TProxyService.java
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,29 @@
 +package dev.amirzr.flutter_v2ray_client.v2ray.services;
 +
 +/**
@@ -1818,7 +1969,8 @@ index 0000000..9c170f2
 +    private TProxyService() {
 +    }
 +
-+    public static native boolean TProxyStartService(String configPath, int fd);
++    /** Takes over [ownerFd] (see ConnectionOwners); -1 lets every app in. */
++    public static native boolean TProxyStartService(String configPath, int fd, int ownerFd);
 +
 +    public static native boolean TProxyStopService();
 +
@@ -1868,7 +2020,7 @@ index d6cc5c6..a2902aa 100644
      }
  
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
-index 0747e40..6ceb69d 100644
+index 0747e40..3f74469 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
 @@ -2,13 +2,16 @@ package dev.amirzr.flutter_v2ray_client.v2ray.services;
@@ -2058,7 +2210,7 @@ index 0747e40..6ceb69d 100644
          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
              builder.setMetered(false);
          }
-@@ -192,82 +230,196 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+@@ -192,82 +230,209 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
          try {
              mInterface = builder.establish();
              isRunning = true;
@@ -2160,7 +2312,7 @@ index 0747e40..6ceb69d 100644
 +            try (FileOutputStream out = new FileOutputStream(config)) {
 +                out.write(yaml.toString().getBytes(StandardCharsets.UTF_8));
 +            }
-+            if (!TProxyService.TProxyStartService(config.getAbsolutePath(), mInterface.getFd())) {
++            if (!TProxyService.TProxyStartService(config.getAbsolutePath(), mInterface.getFd(), ownerCheck())) {
 +                throw new IllegalStateException("hev-socks5-tunnel did not start");
 +            }
 +            watchTun2socks();
@@ -2176,6 +2328,19 @@ index 0747e40..6ceb69d 100644
 -        new Thread(() -> {
 -            int tries = 0;
 -            while (true) {
++    /**
++     * Only where apps are left out of the VPN: asking who owns each
++     * connection costs a little, and otherwise there is nobody to refuse.
++     * Android can answer from version 10 on.
++     */
++    private int ownerCheck() throws Exception {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
++                || v2rayConfig.BLOCKED_APPS == null || v2rayConfig.BLOCKED_APPS.isEmpty()) {
++            return -1;
++        }
++        return ConnectionOwners.start(getSystemService(ConnectivityManager.class));
++    }
++
 +    /**
 +     * Starts hev-socks5-tunnel again if it stops while the tunnel is up, as
 +     * upstream did for badvpn's process. Without it the interface would stay
@@ -2213,11 +2378,11 @@ index 0747e40..6ceb69d 100644
 +                    Thread.sleep(5000);
 +                } catch (InterruptedException e) {
 +                    return;
-                 }
++                }
 +                if (isRunning && mInterface != null && !TProxyService.TProxyIsRunning()) {
 +                    Log.w("V2rayVPNService", "hev-socks5-tunnel stopped; starting it again");
 +                    runTun2socks();
-+                }
+                 }
 +                // Only for the screen, so not with it off; the next reading
 +                // with it on is at most five seconds away.
 +                final android.os.PowerManager power =
@@ -2258,8 +2423,7 @@ index 0747e40..6ceb69d 100644
 +            @Override
 +            public void onAvailable(Network network) {
 +                setUnderlyingNetworks(new Network[]{network});
-             }
--        }, "sendFd_Thread").start();
++            }
 +
 +            @Override
 +            public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {
@@ -2291,7 +2455,8 @@ index 0747e40..6ceb69d 100644
 +            ConnectivityManager connectivity = getSystemService(ConnectivityManager.class);
 +            if (connectivity != null) {
 +                connectivity.unregisterNetworkCallback(networkCallback);
-+            }
+             }
+-        }, "sendFd_Thread").start();
 +        } catch (Exception e) {
 +            // Already gone with the service.
 +        }
@@ -2306,7 +2471,7 @@ index 0747e40..6ceb69d 100644
          
          // Stop the V2ray core
          try {
-@@ -285,15 +437,8 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+@@ -285,15 +450,8 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
              Log.e("V2rayVPNService", "Error stopping foreground in onDestroy", e);
          }
          
@@ -2324,7 +2489,7 @@ index 0747e40..6ceb69d 100644
          
          // Close VPN interface
          try {
-@@ -310,6 +455,9 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+@@ -310,6 +468,9 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
  
      @Override
      public void onRevoke() {

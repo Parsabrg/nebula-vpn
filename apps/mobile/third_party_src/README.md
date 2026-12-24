@@ -129,6 +129,17 @@ the app can run the same binary with `-scan-only` for its resolver scan. The
 binaries come from the CottenDNS Android release zip, pinned by digest in
 `vendor_plugin.py`, all four ABIs.
 
+## hev-socks5-tunnel's own patch
+
+`hev-socks5-tunnel-2.21.0.patch` makes the tunnel ask who owns a connection
+before it carries it. An app that is excluded from a VPN can still bind a
+socket to the VPN's interface, and would then learn the server's address.
+hev asks over a socket and `ConnectionOwners` answers with Android's
+`getConnectionOwnerUid`, which names an owner only for apps the VPN applies
+to. No answer within three seconds is a refusal. It is on only when apps are
+excluded, on Android 10 and later; WireGuard runs its own library and is not
+covered.
+
 ## Regenerating the patch
 
 Edit the vendored copy in `../third_party/`, then diff it against the pub
