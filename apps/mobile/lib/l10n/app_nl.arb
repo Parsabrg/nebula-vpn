@@ -360,7 +360,7 @@
   "noAppsMatch": "Geen apps gevonden.",
 
   "routingSanctionsOnly": "Alleen gesanctioneerde diensten",
-  "routingSanctionsOnlyMeta": "NVIDIA, Docker, AI via de server · de rest direct",
+  "routingSanctionsOnlyMeta": "NVIDIA, Docker en AI via de server. De rest gaat direct: sites die op je netwerk geblokkeerd zijn, blijven dat",
   "wordOn": "Aan",
   "statusSanctionsOnly": "alleen gesanctioneerde diensten · {server}",
   "localProxyMode": "Lokale proxy in plaats van VPN",
@@ -415,7 +415,7 @@
   "freeRelayYours": "door jou toegevoegd",
   "freeAddIntro": "Voeg je eigen toe: plak een vless://-, vmess://-, trojan://-, ss://- of hysteria2://-link die je vertrouwt, of een Xray-JSON-configuratie. De jouwe wordt met niemand gedeeld.",
   "freeAdd": "Toevoegen",
-  "freeAddInvalid": "Deze link is niet bruikbaar. Nebula leest vless:// (TLS of REALITY), vmess://, trojan://, ss:// en hysteria2://, en weigert links die de certificaatcontrole uitzetten of een plug-in nodig hebben.",
+  "freeAddInvalid": "Deze link is niet bruikbaar. Nebula leest vless:// (TLS of REALITY), vmess://, wireguard://, trojan://, ss:// en hysteria2://, en weigert links die de certificaatcontrole uitzetten of een plug-in nodig hebben.",
   "freeRemove": "Verwijderen",
   "subscriptionRename": "Naam geven",
   "freeLeave": "Ik heb een server",
@@ -711,7 +711,7 @@
   "rowData": "Data",
 
   "linksPaste": "Plakken",
-  "linksPasteMeta": "een abonnement, een vless://-, ss://-, hy2://-link of een Xray-JSON-configuratie",
+  "linksPasteMeta": "een abonnement, een link (vless://, ss://, hy2://, wireguard://), een WireGuard-bestand of een Xray-JSON-configuratie",
   "linksScan": "Scannen",
   "linksScanMeta": "een QR-code",
   "linksNothing": "Geen link gevonden om toe te voegen.",
