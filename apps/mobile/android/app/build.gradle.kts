@@ -219,12 +219,13 @@ kotlin {
 // features, and one made before an engine pin moved shipped the
 // old engine, so the build compares its stamp with the patch and the script.
 val pluginPatch = file("../../third_party_src/flutter_v2ray_client-3.4.1.patch")
+val tunnelPatch = file("../../third_party_src/hev-socks5-tunnel-2.21.0.patch")
 val vendorScript = file("../../third_party_src/vendor_plugin.py")
 val pluginStamp = file("../../third_party/flutter_v2ray_client/.patch-sha256")
 tasks.named("preBuild") {
     doFirst {
         val sha = MessageDigest.getInstance("SHA-256")
-        for (source in listOf(pluginPatch, vendorScript)) {
+        for (source in listOf(pluginPatch, tunnelPatch, vendorScript)) {
             sha.update(String(source.readBytes(), Charsets.UTF_8).replace("\r\n", "\n").toByteArray(Charsets.UTF_8))
         }
         val digest = sha.digest().joinToString("") { "%02x".format(it) }
