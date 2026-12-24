@@ -380,6 +380,8 @@
   "usedNoLimit": "used · no limit",
   "quotaLeft": "left",
   "quotaNothingLeft": "nothing left",
+  "dataRunningLow": "Running low on data: {left} of {total} left.",
+  "@dataRunningLow": {"description": "Warning on Connect when most of the data allowance is used.", "placeholders": {"left": {"type": "String"}, "total": {"type": "String"}}},
   "quotaUsed": "{amount} used",
   "@quotaUsed": {"placeholders": {"amount": {"type": "String"}}},
   "usedInTotal": "{amount} used in total",

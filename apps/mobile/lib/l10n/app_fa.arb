@@ -289,6 +289,7 @@
   "usedNoLimit": "مصرف‌شده · بدون محدودیت",
   "quotaLeft": "باقی‌مانده",
   "quotaNothingLeft": "چیزی باقی نمانده",
+  "dataRunningLow": "حجم شما رو به پایان است: {left} از {total} باقی مانده.",
   "quotaUsed": "{amount} مصرف‌شده",
   "usedInTotal": "مجموع مصرف {amount}",
   "accountStateActive": "فعال",
