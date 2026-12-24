@@ -82,6 +82,21 @@
                  had two of this app's services to choose from, and only the
                  Xray one restores a saved tunnel. -->
         </service>
+        <!-- Exported for the system's pull-down; the permission lets nothing
+             else bind it. -->
+        <service
+            android:name=".QuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_nebula"
+            android:label="${appLabel}"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true"/>
+        </service>
         <!-- Not exported: both are system broadcasts, which reach it anyway. -->
         <receiver
             android:name=".RestartReceiver"

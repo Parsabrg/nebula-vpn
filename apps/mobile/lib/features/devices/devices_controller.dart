@@ -461,7 +461,26 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     await connect(deviceId);
   }
 
-  /// The tunnel notification's Disconnect button.
+  /// The Quick Settings tile, tapped while off: what Connect on screen does.
+  ///
+  /// Asked for by hand, so it does not wait for the "connect on launch"
+  /// setting or stand back for another VPN. With nothing chosen to connect
+  /// to, the Connect screen the tap opened says so.
+  Future<void> connectFromTile(String? deviceId) async {
+    _launchConnectConsidered = true;
+    if (state.loadStatus != DevicesLoadStatus.loaded) {
+      await load();
+    }
+    if (deviceId == null ||
+        state.loadStatus != DevicesLoadStatus.loaded ||
+        state.tunnelEstablished ||
+        state.isSubmitting) {
+      return;
+    }
+    await connect(deviceId);
+  }
+
+  /// The tunnel notification's Disconnect button, and the tile while on.
   ///
   /// The button opens the app instead of stopping the service itself, so
   /// this goes the same way as Disconnect on screen: the tunnel comes down

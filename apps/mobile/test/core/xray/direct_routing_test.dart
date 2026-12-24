@@ -33,9 +33,12 @@ Map<String, dynamic> _render(
   ),
 ) as Map<String, dynamic>;
 
+/// Without the refusal of DNS over TLS: block_ads_switch_test.dart covers it.
 List<Map<String, dynamic>> _rules(Map<String, dynamic> config) =>
     ((config['routing'] as Map<String, dynamic>)['rules'] as List<dynamic>)
-        .cast<Map<String, dynamic>>();
+        .cast<Map<String, dynamic>>()
+        .where((Map<String, dynamic> r) => r['port'] != '853')
+        .toList();
 
 Iterable<Object?> _tags(Map<String, dynamic> config) =>
     (config['outbounds'] as List<dynamic>).cast<Map<String, dynamic>>().map(
@@ -135,10 +138,13 @@ void main() {
         expect(f['expectIPs'], <String>['geoip:ir']);
         expect(f['queryStrategy'], 'UseIPv4');
       }
-      // Off, nothing changes: no fallback, no DNS hand-off.
+      // Off: no fallback, and nothing asked of those resolvers directly.
       final Map<String, dynamic> off = _render(AdvancedSettings.defaults);
       expect(iranDnsFallbacks(off), isEmpty);
-      expect(_tags(off), isNot(contains('dns-out')));
+      expect(
+        _rules(off).map((Map<String, dynamic> r) => r['ip']),
+        isNot(contains(iranFallbackResolvers)),
+      );
     });
 
     test('Android: the device\'s lookups go to Xray, Iranian ones direct', () {
@@ -194,8 +200,9 @@ void main() {
         ),
       ),
     );
-    expect(rules.first['outboundTag'], 'ad-block');
-    expect(rules[1], <String, dynamic>{
+    expect(rules[0]['outboundTag'], 'dns-out');
+    expect(rules[1]['outboundTag'], 'ad-block');
+    expect(rules[2], <String, dynamic>{
       'type': 'field',
       'outboundTag': 'direct',
       'domain': <String>['domain:bank.example', 'domain:shop.example'],
@@ -216,12 +223,12 @@ void main() {
         ),
       ),
     );
-    expect(rules[1], <String, dynamic>{
+    expect(rules[2], <String, dynamic>{
       'type': 'field',
       'outboundTag': 'direct',
       'domain': <String>['domain:bank.example'],
     });
-    expect(rules[2], <String, dynamic>{
+    expect(rules[3], <String, dynamic>{
       'type': 'field',
       'outboundTag': 'direct',
       'ip': <String>['203.0.113.7', '198.51.100.0/24', '2001:db8::/32'],
@@ -317,8 +324,9 @@ void main() {
           ),
         ),
       );
-      expect(rules.first['outboundTag'], 'proxy');
-      expect(rules.first['domain'], <String>[
+      expect(rules[0]['outboundTag'], 'dns-out');
+      expect(rules[1]['outboundTag'], 'proxy');
+      expect(rules[1]['domain'], <String>[
         'full:cdn.example.org',
         'full:front.example.app',
       ]);
