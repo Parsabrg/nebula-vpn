@@ -132,6 +132,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Sanctioned services only** now says that sites blocked on your own network stay blocked in that mode.
 - **A VPN that nothing gets through stays on.** It used to turn itself off after a minute, and every
   app went out without it. Now Connect says that nothing is getting through and offers another
   protocol or turning it off, and Nebula keeps trying until it works again. It still turns off

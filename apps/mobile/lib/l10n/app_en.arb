@@ -482,7 +482,7 @@
   "noAppsMatch": "No apps match that search.",
 
   "routingSanctionsOnly": "Sanctioned services only",
-  "routingSanctionsOnlyMeta": "NVIDIA, Docker, AI tools via the server · rest direct",
+  "routingSanctionsOnlyMeta": "NVIDIA, Docker and AI tools via the server. The rest is direct, so sites blocked on your network stay blocked",
   "@routingSanctionsOnlyMeta": {"description": "Under the Sanctioned services only toggle. The services named are examples from the routed list."},
   "wordOn": "On",
   "@wordOn": {"description": "The large state word on the Connect tab when only sanctioned services are tunnelled. Deliberately not the word for Protected."},

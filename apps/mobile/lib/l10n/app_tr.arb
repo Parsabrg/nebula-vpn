@@ -360,7 +360,7 @@
   "noAppsMatch": "Aramayla eşleşen uygulama yok.",
 
   "routingSanctionsOnly": "Yalnızca yaptırımlı hizmetler",
-  "routingSanctionsOnlyMeta": "NVIDIA, Docker, yapay zekâ sunucudan · gerisi doğrudan",
+  "routingSanctionsOnlyMeta": "NVIDIA, Docker ve yapay zekâ sunucudan. Gerisi doğrudan gider: ağınızda engelli siteler engelli kalır",
   "wordOn": "Açık",
   "statusSanctionsOnly": "yalnızca yaptırımlı hizmetler · {server}",
   "localProxyMode": "VPN yerine yerel proxy",

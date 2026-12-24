@@ -364,7 +364,7 @@
   "noAppsMatch": "هیچ برنامه‌ای با این جستجو پیدا نشد.",
 
   "routingSanctionsOnly": "فقط سرویس‌های تحریمی",
-  "routingSanctionsOnlyMeta": "NVIDIA، Docker و ابزارهای هوش مصنوعی از سرور · بقیه مستقیم",
+  "routingSanctionsOnlyMeta": "NVIDIA، Docker و ابزارهای هوش مصنوعی از سرور. بقیه مستقیم است، پس سایت‌های مسدود در شبکهٔ شما مسدود می‌مانند",
   "wordOn": "روشن",
   "statusSanctionsOnly": "فقط سرویس‌های تحریمی · {server}",
   "localProxyMode": "پراکسی محلی به‌جای VPN",
