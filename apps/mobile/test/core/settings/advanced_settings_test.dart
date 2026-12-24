@@ -652,6 +652,7 @@ void main() {
         'fragment',
         'ad-block',
         'dns-out',
+        'dns-tls-refused',
       ]);
       expect(_section(outbounds[0], 'mux')['enabled'], isTrue);
     });
@@ -779,7 +780,8 @@ void main() {
         settings: sanctions,
       );
       expect(rules(config)[0]['outboundTag'], 'dns-out');
-      expect(rules(config)[1]['outboundTag'], 'ad-block');
+      expect(rules(config)[1]['outboundTag'], 'dns-tls-refused');
+      expect(rules(config)[2]['outboundTag'], 'ad-block');
       expect(rules(config).last['outboundTag'], 'direct');
     });
 
