@@ -48,6 +48,11 @@ Go runtime there; WireGuard's Go backend then loaded a second one into the
 same process, and the app died with SIGSEGV as soon as WireGuard came up.
 Seen on a phone: test the protocols, then connect with WireGuard.
 
+**A crash in Android's HTTP client does not end the VPN.** Some Android 8
+builds crash while closing a connection that went through a SOCKS proxy, five
+minutes after the delay test used one. `V2rayCoreManager` catches it on that
+one thread (`OkHttp ConnectionPool`); every other crash is handled as before.
+
 **The speed test uses the same probe.** `getServerDelay` with `download: true`
 returns bits a second over at most ten seconds of a download through the same
 second Xray (or Hysteria2 client), as the desktop apps measure it.

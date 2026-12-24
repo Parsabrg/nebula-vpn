@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Android 8: the VPN no longer stops five minutes after connecting on some phones.** The phone's own
+  web client crashed while it closed the connection Nebula had measured with, and took the VPN along.
 - **Android: an app left out of the VPN stays out.** With Split tunneling, such an app could still
   push its traffic into the VPN on purpose and learn the server's address. Nebula now asks Android
   whose connection it is and refuses those. It works on Android 10 and later, for every protocol but
