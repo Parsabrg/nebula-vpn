@@ -378,7 +378,7 @@
   "errorWireguardNoHandshake": "Сервер не ответил через WireGuard. Возможно, эта сеть его блокирует. Выберите протокол WebSocket, XHTTP или gRPC.",
   "errorNoProtocolWorked": "В этой сети ничего не прошло. Попробуйте другой сервер или повторите позже.",
   "automaticTried": "Испробовано: {list}.",
-  "automaticNotTried": "Не испробовано, время вышло: {list}.",
+  "automaticNotTried": "Не испробовано: {list}.",
   "protocolAutomatic": "Автоматически",
   "errorTunnelNoTraffic": "Сервер не ответил через этот протокол. Возможно, эта сеть его блокирует. Выберите другой протокол.",
   "errorServerNameNotFound": "Эта сеть не может найти адрес сервера. Повторите попытку или выберите другой сервер.",

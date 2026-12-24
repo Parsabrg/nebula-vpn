@@ -378,7 +378,7 @@
   "errorWireguardNoHandshake": "服务器未通过 WireGuard 响应。此网络可能屏蔽了它。请选择 WebSocket、XHTTP 或 gRPC 协议。",
   "errorNoProtocolWorked": "当前网络下均无法连通。请尝试其他服务器，或稍后重试。",
   "automaticTried": "已尝试：{list}。",
-  "automaticNotTried": "时间已到，未尝试：{list}。",
+  "automaticNotTried": "未尝试：{list}。",
   "protocolAutomatic": "自动",
   "errorTunnelNoTraffic": "服务器未通过此协议响应。此网络可能屏蔽了它。请选择其他协议。",
   "errorServerNameNotFound": "此网络无法查询服务器地址。请重试，或选择其他服务器。",

@@ -378,7 +378,7 @@
   "errorWireguardNoHandshake": "Sunucu WireGuard üzerinden yanıt vermedi. Bu ağ onu engelliyor olabilir. Bir WebSocket, XHTTP veya gRPC protokolü seçin.",
   "errorNoProtocolWorked": "Bu ağda hiçbir şey geçemedi. Başka bir sunucu deneyin veya daha sonra tekrar deneyin.",
   "automaticTried": "Denenen: {list}.",
-  "automaticNotTried": "Süre bittiği için denenmeyen: {list}.",
+  "automaticNotTried": "Denenmeyen: {list}.",
   "protocolAutomatic": "Otomatik",
   "errorTunnelNoTraffic": "Sunucu bu protokol üzerinden yanıt vermedi. Bu ağ onu engelliyor olabilir. Başka bir protokol seçin.",
   "errorServerNameNotFound": "Bu ağ sunucunun adresini bulamıyor. Yeniden deneyin veya başka bir sunucu seçin.",

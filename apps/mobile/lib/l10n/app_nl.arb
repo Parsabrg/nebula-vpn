@@ -378,7 +378,7 @@
   "errorWireguardNoHandshake": "De server reageerde niet via WireGuard. Dit netwerk blokkeert het mogelijk. Kies een WebSocket-, XHTTP- of gRPC-protocol.",
   "errorNoProtocolWorked": "Er kwam niets door op dit netwerk. Probeer een andere server, of probeer het later opnieuw.",
   "automaticTried": "Geprobeerd: {list}.",
-  "automaticNotTried": "Niet geprobeerd, de tijd was om: {list}.",
+  "automaticNotTried": "Niet geprobeerd: {list}.",
   "protocolAutomatic": "Automatisch",
   "errorTunnelNoTraffic": "De server reageerde niet via dit protocol. Dit netwerk blokkeert het mogelijk. Kies een ander protocol.",
   "errorServerNameNotFound": "Dit netwerk kan het adres van de server niet opzoeken. Probeer het opnieuw of kies een andere server.",

@@ -2444,7 +2444,7 @@ void main() {
         for (final String name in names.take(6)) {
           expect(state.automaticReport, contains(name));
         }
-        expect(state.automaticReport, isNot(contains('ran out')));
+        expect(state.automaticReport, isNot(contains('Not tried')));
       });
 
       test('out of time, it names what it did not reach', () async {
@@ -2461,7 +2461,7 @@ void main() {
           devicesControllerProvider,
         );
         expect(harness.xrayTunnel.connectCalls, 1);
-        expect(state.automaticReport, contains('Not tried, time ran out'));
+        expect(state.automaticReport, contains('Not tried'));
       });
 
       test('stops at once when the device is not online', () async {
@@ -6462,19 +6462,34 @@ void _fastestTests() {
       late ProviderContainer container;
       final harness = _harness(
         tunnelCarries: (_, {bool slow = false}) async {
-          final String? at = container
-              .read(devicesControllerProvider)
-              .selectedServerCode;
-          if (order.isEmpty || order.last != at) {
-            order.add(at!);
+          final DevicesState now = container.read(devicesControllerProvider);
+          final String at =
+              '${now.selectedServerCode}/${now.activeProfileCode}';
+          if (!order.contains(at)) {
+            order.add(at);
           }
-          return at == 's-5';
+          return false;
         },
       );
       container = harness.container;
       addTearDown(container.dispose);
       harness.repository.servers = <AvailableServer>[
-        for (int i = 1; i <= 5; i++) server('s-$i', 'Server $i'),
+        for (final String code in <String>['s-1', 's-2', 's-3'])
+          AvailableServer(
+            code: code,
+            displayName: code,
+            publicHost: '$code.example.test',
+            profiles: <AvailableProfile>[
+              for (final String profile in <String>['vless-a', 'vless-b'])
+                AvailableProfile(
+                  code: profile,
+                  displayName: profile,
+                  protocolId: profile,
+                  protocolCode: 'vless',
+                  adBlock: false,
+                ),
+            ],
+          ),
       ];
       harness.repository.requestXrayClientResult = _xrayClientResult();
       final DevicesController notifier = container.read(
@@ -6482,16 +6497,21 @@ void _fastestTests() {
       );
       await notifier.load();
       notifier.chooseFastest();
-      await seed(container, <String, int>{
-        for (int i = 1; i <= 5; i++) 's-$i': 20 * i,
-      });
+      await seed(container, <String, int>{'s-1': 10, 's-2': 200, 's-3': 400});
 
       await notifier.connect(_deviceId);
 
-      expect(order, <String>['s-1', 's-2', 's-3', 's-4', 's-5']);
+      expect(order, <String>[
+        's-1/vless-a',
+        's-2/vless-a',
+        's-3/vless-a',
+        's-1/vless-b',
+        's-2/vless-b',
+        's-3/vless-b',
+      ]);
       expect(
-        container.read(devicesControllerProvider).selectedServerCode,
-        's-5',
+        container.read(devicesControllerProvider).automaticReport,
+        isNot(contains('Not tried')),
       );
     });
 

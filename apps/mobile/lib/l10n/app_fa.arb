@@ -382,7 +382,7 @@
   "errorWireguardNoHandshake": "سرور از طریق WireGuard پاسخی نداد. ممکن است این شبکه آن را مسدود کرده باشد. یک پروتکل WebSocket، XHTTP یا gRPC انتخاب کنید.",
   "errorNoProtocolWorked": "در این شبکه هیچ‌کدام کار نکرد. سرور دیگری را امتحان کنید یا بعداً دوباره تلاش کنید.",
   "automaticTried": "امتحان شد: {list}.",
-  "automaticNotTried": "زمان تمام شد و امتحان نشد: {list}.",
+  "automaticNotTried": "امتحان نشد: {list}.",
   "protocolAutomatic": "خودکار",
   "errorTunnelNoTraffic": "سرور از طریق این پروتکل پاسخی نداد. ممکن است این شبکه آن را مسدود کرده باشد. پروتکل دیگری انتخاب کنید.",
   "errorServerNameNotFound": "این شبکه نمی‌تواند نشانی سرور را پیدا کند. دوباره امتحان کنید یا سرور دیگری انتخاب کنید.",

@@ -378,7 +378,7 @@
   "errorWireguardNoHandshake": "Der Server hat über WireGuard nicht geantwortet. Dieses Netzwerk blockiert es möglicherweise. Wählen Sie ein WebSocket-, XHTTP- oder gRPC-Protokoll.",
   "errorNoProtocolWorked": "In diesem Netzwerk kam nichts durch. Versuchen Sie einen anderen Server oder später erneut.",
   "automaticTried": "Versucht: {list}.",
-  "automaticNotTried": "Nicht versucht, die Zeit war um: {list}.",
+  "automaticNotTried": "Nicht versucht: {list}.",
   "protocolAutomatic": "Automatisch",
   "errorTunnelNoTraffic": "Der Server hat über dieses Protokoll nicht geantwortet. Dieses Netzwerk blockiert es möglicherweise. Wählen Sie ein anderes Protokoll.",
   "errorServerNameNotFound": "Dieses Netzwerk kann die Adresse des Servers nicht auflösen. Versuchen Sie es erneut oder wählen Sie einen anderen Server.",

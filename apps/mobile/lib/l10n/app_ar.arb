@@ -378,7 +378,7 @@
   "errorWireguardNoHandshake": "لم يستجب الخادم عبر WireGuard. ربما تحظره هذه الشبكة. اختر بروتوكول WebSocket أو XHTTP أو gRPC.",
   "errorNoProtocolWorked": "لم ينجح أي شيء على هذه الشبكة. جرّب خادمًا آخر، أو حاول مرة أخرى لاحقًا.",
   "automaticTried": "جُرِّب: {list}.",
-  "automaticNotTried": "لم يُجرَّب لانتهاء الوقت: {list}.",
+  "automaticNotTried": "لم يُجرَّب: {list}.",
   "protocolAutomatic": "تلقائي",
   "errorTunnelNoTraffic": "لم يستجب الخادم عبر هذا البروتوكول. ربما تحظره هذه الشبكة. اختر بروتوكولًا آخر.",
   "errorServerNameNotFound": "لا تستطيع هذه الشبكة العثور على عنوان الخادم. أعد المحاولة أو اختر خادمًا آخر.",

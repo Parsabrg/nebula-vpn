@@ -378,7 +378,7 @@
   "errorWireguardNoHandshake": "El servidor no respondió por WireGuard. Puede que esta red lo esté bloqueando. Elige un protocolo WebSocket, XHTTP o gRPC.",
   "errorNoProtocolWorked": "Nada funcionó en esta red. Prueba otro servidor o inténtalo más tarde.",
   "automaticTried": "Probado: {list}.",
-  "automaticNotTried": "Sin probar por falta de tiempo: {list}.",
+  "automaticNotTried": "Sin probar: {list}.",
   "protocolAutomatic": "Automático",
   "errorTunnelNoTraffic": "El servidor no respondió por este protocolo. Puede que esta red lo esté bloqueando. Elige otro protocolo.",
   "errorServerNameNotFound": "Esta red no puede encontrar la dirección del servidor. Inténtalo de nuevo o elige otro servidor.",
