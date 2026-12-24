@@ -6428,6 +6428,35 @@ void _fastestTests() {
       },
     );
 
+    test('out of time, it leaves the other servers alone', () async {
+      final harness = _harness(
+        tunnelCarries: (_, {bool slow = false}) async => false,
+        automaticBudget: Duration.zero,
+      );
+      final ProviderContainer container = harness.container;
+      addTearDown(container.dispose);
+      harness.repository.servers = <AvailableServer>[
+        server('s-1', 'One'),
+        server('s-2', 'Two'),
+        server('s-3', 'Three'),
+      ];
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      final DevicesController notifier = container.read(
+        devicesControllerProvider.notifier,
+      );
+      await notifier.load();
+      notifier.chooseFastest();
+      await seed(container, <String, int>{'s-1': 10, 's-2': 20, 's-3': 30});
+
+      await notifier.connect(_deviceId);
+
+      final DevicesState state = container.read(devicesControllerProvider);
+      expect(harness.xrayTunnel.connectCalls, 1);
+      expect(state.selectedServerCode, 's-1');
+      expect(state.automaticReport, contains('Tried: One: XHTTP.'));
+      expect(state.automaticReport, contains('Two: XHTTP · Three: XHTTP'));
+    });
+
     test('reaches every server before a second protocol on any', () async {
       final List<String> order = <String>[];
       late ProviderContainer container;

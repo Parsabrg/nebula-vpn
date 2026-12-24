@@ -437,6 +437,9 @@ mixin _Connecting on _DevicesCore {
         if (!ref.mounted || _cancelled(attempt)) {
           return;
         }
+        if (tries.outOfTime) {
+          break;
+        }
         if (tries.left[server.code]?.isEmpty ?? false) {
           continue;
         }
