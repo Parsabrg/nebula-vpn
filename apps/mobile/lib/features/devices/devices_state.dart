@@ -115,6 +115,7 @@ class DevicesState {
     this.isSubmitting = false,
     this.internetBlocked = false,
     this.actionErrorMessage,
+    this.automaticReport,
   });
 
   static const DevicesState initial = DevicesState(
@@ -260,6 +261,10 @@ class DevicesState {
   final bool internetBlocked;
   final String? actionErrorMessage;
 
+  /// What the last Automatic or Fastest connect tried, and what it had no
+  /// time for. Shown with its "nothing got through" and with nothing else.
+  final String? automaticReport;
+
   bool get isConnected => peer != null || xrayClient != null;
 
   /// Off: no credential, no tunnel, and nothing said about one. The one
@@ -345,6 +350,7 @@ class DevicesState {
     bool? isSubmitting,
     bool? internetBlocked,
     String? Function()? actionErrorMessage,
+    String? automaticReport,
   }) {
     return DevicesState(
       loadStatus: loadStatus ?? this.loadStatus,
@@ -397,6 +403,7 @@ class DevicesState {
       actionErrorMessage: actionErrorMessage != null
           ? actionErrorMessage()
           : this.actionErrorMessage,
+      automaticReport: automaticReport ?? this.automaticReport,
     );
   }
 }

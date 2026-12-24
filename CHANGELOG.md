@@ -132,6 +132,15 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Automatic and Fastest try everything they can choose from.** Automatic stopped after four
+  protocols, and Fastest after three servers with two protocols each. Now every protocol gets a try,
+  and Fastest reaches every server before it tries a second protocol on any, for up to three minutes.
+  When nothing gets through, the app says what it tried and what it had no time for.
+- Windows and Linux: the local port a protocol test uses asks for a password, as the VPN's own does.
+  Another program on the computer could use the server through it while a test ran.
+- **Paste a WireGuard connection.** The file a server or a VPN provider gives you, a
+  `wireguard://` link, or an Xray config with a WireGuard server is added like any other link and
+  runs inside the app. A file that asks for something the app cannot do is refused.
 - **Sanctioned services only** now says that sites blocked on your own network stay blocked in that mode.
 - **A VPN that nothing gets through stays on.** It used to turn itself off after a minute, and every
   app went out without it. Now Connect says that nothing is getting through and offers another

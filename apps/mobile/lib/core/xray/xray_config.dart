@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../diagnostics/debug_log.dart';
 import '../routing/sanctioned_domains.dart';
 import '../servers/server_repository.dart';
+import '../servers/wireguard_link.dart';
 import '../storage/advanced_settings_store.dart';
 import '../warp/warp_settings.dart';
 import '../warp/warp_xray.dart';
@@ -36,7 +37,8 @@ String renderXrayDelayProbeConfigJson(
     if (kDebugLogs) 'nebulaDebugLogs': true,
     'outbounds': <Map<String, dynamic>>[
       _serverOutbound(result, settings),
-      if (settings.fragment.enabled) fragmentOutbound(settings.fragment),
+      if (settings.fragment.enabled && result.protocol != kOwnWireGuard)
+        fragmentOutbound(settings.fragment),
     ],
   };
   return jsonEncode(_withCdnRoute(config, result, settings, cdnDial));
@@ -48,14 +50,52 @@ String renderXrayDelayProbeConfigJson(
 Map<String, dynamic> _serverOutbound(
   XrayClientResult result,
   AdvancedSettings settings,
-) => _withDecoySni(
-  _withFragment(
-    _withMux(_withDeadPeerTimeout(_vlessOutbound(result)), settings),
-    settings,
-  ),
-  result,
-  settings,
-);
+) => result.protocol == kOwnWireGuard
+    ? _wireGuardOutbound(result)
+    : _withDecoySni(
+        _withFragment(
+          _withMux(_withDeadPeerTimeout(_vlessOutbound(result)), settings),
+          settings,
+        ),
+        result,
+        settings,
+      );
+
+/// A pasted WireGuard connection, on Xray's own client. None of the settings
+/// about how a TCP or TLS connection is dialled apply to it.
+Map<String, dynamic> _wireGuardOutbound(XrayClientResult result) {
+  final Map<String, dynamic> own =
+      jsonDecode(result.wireGuard!) as Map<String, dynamic>;
+  final List<dynamic> addresses = own['address'] as List<dynamic>;
+  final bool v6 = addresses.any((dynamic a) => '$a'.contains(':'));
+  final String host = result.serverAddress;
+  return <String, dynamic>{
+    'tag': 'proxy',
+    'protocol': 'wireguard',
+    'settings': <String, dynamic>{
+      'secretKey': result.password,
+      'address': addresses,
+      'peers': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'publicKey': own['publicKey'],
+          'preSharedKey': ?own['preSharedKey'],
+          'endpoint': '${host.contains(':') ? '[$host]' : host}:${result.port}',
+          'keepAlive': 25,
+        },
+      ],
+      'mtu': own['mtu'],
+      'reserved': ?own['reserved'],
+      // In this process, never a system interface: there it would need root.
+      'noKernelTun': true,
+      'domainStrategy': v6 ? 'ForceIPv4v6' : 'ForceIPv4',
+      // Not Xray's: where each platform's tunnel looks for the server's
+      // address, to keep the way to it outside the VPN.
+      'servers': <Map<String, dynamic>>[
+        <String, dynamic>{'address': host, 'port': result.port},
+      ],
+    },
+  };
+}
 
 /// Hysteria2's probe: the plugin starts the reference client from
 /// `nebulaHysteriaConfig` for the length of the test, and Xray measures
@@ -273,6 +313,7 @@ String renderXrayClientConfigJson(
         _withWarpEntry(_serverOutbound(result, settings), result, settings),
       if (settings.fragment.enabled &&
           result.transport != kWarpTransport &&
+          result.protocol != kOwnWireGuard &&
           !hysteria)
         fragmentOutbound(settings.fragment),
       if (reachesServerThroughWarp(result, settings))
@@ -1001,24 +1042,40 @@ Map<String, dynamic> dnsModuleFor(
   AdvancedSettings settings,
 ) {
   final Map<String, dynamic> module = _resolverModuleFor(result, settings);
-  if (!routesIranDirect(result, settings)) {
+  // Xray's WireGuard client looks its server's name up here, and every
+  // resolver here is asked through the tunnel that name is needed for: this
+  // one name goes to the system's.
+  final bool ownName =
+      result.protocol == kOwnWireGuard &&
+      InternetAddress.tryParse(result.serverAddress) == null;
+  if (!routesIranDirect(result, settings) && !ownName) {
     return module;
   }
   return <String, dynamic>{
     ...module,
     'servers': <Object>[
-      ...(module['servers'] as List<dynamic>).cast<Object>(),
-      for (final String ip in iranFallbackResolvers)
+      if (ownName)
         <String, dynamic>{
-          'address': ip,
-          'port': 53,
-          // Only Iranian answers count: a foreign or forged one (a
-          // blockpage) is dropped, never cached. Measured with 26.11.9.
-          'expectIPs': <String>['geoip:ir'],
-          // No AAAA questions: without this every foreign name with no IPv6
-          // address was also asked here, over the open network.
-          'queryStrategy': 'UseIPv4',
+          'address': 'localhost',
+          'domains': <String>['full:${result.serverAddress}'],
+          'skipFallback': true,
+          // Any address; it also keeps the platforms from taking this entry
+          // for one of the tunnel's own resolvers.
+          'expectIPs': <String>['0.0.0.0/0', '::/0'],
         },
+      ...(module['servers'] as List<dynamic>).cast<Object>(),
+      if (routesIranDirect(result, settings))
+        for (final String ip in iranFallbackResolvers)
+          <String, dynamic>{
+            'address': ip,
+            'port': 53,
+            // Only Iranian answers count: a foreign or forged one (a
+            // blockpage) is dropped, never cached. Measured with 26.11.9.
+            'expectIPs': <String>['geoip:ir'],
+            // No AAAA questions: without this every foreign name with no IPv6
+            // address was also asked here, over the open network.
+            'queryStrategy': 'UseIPv4',
+          },
     ],
   };
 }
@@ -1051,6 +1108,10 @@ Map<String, dynamic> _resolverModuleFor(
   final List<String> deployment = result.clientDns
       .where((String server) => !_isIpv6Literal(server))
       .toList(growable: false);
+  // Somebody else's server: nothing says it answers without IPv6 addresses.
+  if (deployment.isNotEmpty && result.protocol == kOwnWireGuard) {
+    return _ipv4AnswersOnly(deployment);
+  }
   return deployment.isNotEmpty
       ? <String, dynamic>{'servers': deployment}
       : _ipv4AnswersOnly(const <String>[_plainResolver]);
@@ -1182,7 +1243,11 @@ Set<ConnectionTrait> connectionTraits(
     if (routesIranDirect(result, settings)) ConnectionTrait.iranDirect,
     if (routesSanctionsOnly(result, settings)) ConnectionTrait.sanctionsOnly,
     // WARP carries the hello in place of the fragment hop.
-    if (settings.fragment.enabled && !warpMode && !hysteria && !throughWarp)
+    if (settings.fragment.enabled &&
+        !warpMode &&
+        !hysteria &&
+        !throughWarp &&
+        result.protocol != kOwnWireGuard)
       ConnectionTrait.fragment,
     if (decoySniApplies(result, settings)) ConnectionTrait.decoySni,
     if (settings.muxEnabled &&
@@ -1473,6 +1538,7 @@ bool reachesServerThroughWarp(
     settings.warp.throughWarp &&
     result.transport != kWarpTransport &&
     result.transport != 'hysteria' &&
+    result.protocol != kOwnWireGuard &&
     !result.relayed;
 
 /// WARP mode with "Leave outside Iran": out through Psiphon. A server of

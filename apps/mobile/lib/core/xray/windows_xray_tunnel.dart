@@ -10,6 +10,7 @@ import '../routing/tunnel_routes.dart';
 import '../tunnel/tunnel_traffic.dart';
 import '../tunnel/windows_process.dart';
 import '../warp/desktop_aether.dart';
+import 'local_proxy.dart';
 import 'windows_network_monitor.dart';
 import 'windows_tunnel_config.dart';
 import 'windows_vpn_supervisor.dart';
@@ -528,23 +529,12 @@ class WindowsXrayRuntime {
           return failed;
         }
       }
-      final ServerSocket probe = await ServerSocket.bind(
-        InternetAddress.loopbackIPv4,
-        0,
-      );
-      final int port = probe.port;
-      await probe.close();
+      final LocalProxy proxy = await LocalProxy.generate();
       final File xrayConfig = File('${state.path}\\xray.json');
       await xrayConfig.writeAsString(
         jsonEncode(<String, dynamic>{
           ...source,
-          'inbounds': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'listen': '127.0.0.1',
-              'port': port,
-              'protocol': 'http',
-            },
-          ],
+          'inbounds': <Map<String, dynamic>>[probeInbound(proxy)],
         }),
       );
       pids.add(
@@ -554,11 +544,11 @@ class WindowsXrayRuntime {
           xrayConfig.path,
         ]),
       );
-      if (!await _listening(port)) {
+      if (!await _listening(proxy.port)) {
         return failed;
       }
       final HttpClient client = HttpClient()
-        ..findProxy = ((Uri _) => 'PROXY 127.0.0.1:$port')
+        ..findProxy = ((Uri _) => httpProxyDirective(proxy))
         ..connectionTimeout = const Duration(seconds: 10);
       try {
         return await use(client);
