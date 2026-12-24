@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **A corrected link is used as pasted.** After deleting a link and pasting a new one for the same
+  server and key, the first connection still used the old one's DNS servers, obfuscation or ECH.
 - **Android phones with a 32-bit processor: WireGuard no longer stops the app.** Connecting with
   a pasted WireGuard file or link crashed the engine there.
 - Android: the local port a protocol test uses asks for a password, as the VPN's own does. Another
