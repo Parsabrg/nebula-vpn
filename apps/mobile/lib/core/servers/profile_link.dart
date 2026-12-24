@@ -64,7 +64,10 @@ ImportedProfile? parseLink(String text) {
       'hysteria2' || 'hy2' => _parseHysteria2(trimmed),
       'vmess' => _parseVmess(trimmed),
       'wireguard' || 'wg' => parseWireGuardLink(trimmed),
-      'cottendns' || 'stormdns' || 'masterdns' => parseDnsTunnelLink(trimmed),
+      'cottendns' ||
+      'stormdns' ||
+      'masterdns' ||
+      'soar' => parseDnsTunnelLink(trimmed),
       _ => null,
     };
   } on ArgumentError {

@@ -15,13 +15,15 @@ const Map<String, String> _engineOf = <String, String>{
   'cottendns': 'cottendns',
   'stormdns': 'stormdns',
   'masterdns': 'stormdns',
+  'soar': 'soar',
 };
 
 /// More would each be a route of their own on a computer.
 const int _maxResolvers = 64;
 
-/// A `cottendns://`, `stormdns://` or `masterdns://` link: base64 of a JSON
-/// profile naming the server's domain, its key and how it encrypts. Null for
+/// A `cottendns://`, `stormdns://`, `masterdns://` or `soar://` link: base64 of
+/// a JSON profile naming the server's domain, its key and how it encrypts (Soar:
+/// its public key, which settles that by itself). Null for
 /// anything else, or a value the engine's config could not hold.
 ImportedProfile? parseDnsTunnelLink(String link) {
   final int at = link.indexOf('://');
@@ -53,11 +55,13 @@ ImportedProfile? parseDnsTunnelLink(String link) {
     RegExp(r'\.$'),
     '',
   );
-  final String key = '${server['encryption_key'] ?? ''}'.trim();
-  final Object? method = server['encryption_method'];
+  final bool soar = engine == 'soar';
+  final String key = '${server[soar ? 'public_key' : 'encryption_key'] ?? ''}'
+      .trim();
+  final Object? method = soar ? 0 : server['encryption_method'];
   if (domain.length > 253 ||
       !_domain.hasMatch(domain) ||
-      !_printable.hasMatch(key) ||
+      !(soar ? _publicKey : _printable).hasMatch(key) ||
       method is! int ||
       method < 0 ||
       method > 5) {
@@ -101,6 +105,9 @@ final RegExp _domain = RegExp(
 
 /// No line break: the key becomes a line of the engine's config file.
 final RegExp _printable = RegExp(r'^[\x21-\x7e]{1,512}$');
+
+/// 32 bytes in base64.
+final RegExp _publicKey = RegExp(r'^[A-Za-z0-9+/]{43}=$');
 
 /// An IPv4 address, with or without a port.
 bool _isResolver(String text) {
