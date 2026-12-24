@@ -140,6 +140,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Windows: when nothing gets through, Connect also names other programs on the PC that filter its
   traffic, such as antivirus or a "network booster". One of them can hold everything back and make it
   look as if the VPN had failed.
+- Android: when nothing gets through, Connect also names the phone settings that can hold a VPN back
+  and are on: Battery Saver, Data Saver, or background limits for Nebula.
 - Windows: moving to another network no longer cuts the VPN off from its server until the next
   connection, and the kill switch covers a network adapter that appears while the VPN is on.
 - Block ads, a DNS server of your own and pasted servers: sites with an IPv6 address open again when the

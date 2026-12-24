@@ -6,6 +6,7 @@ import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/theme/color_tokens.dart';
+import 'package:nebula_mobile/core/tunnel/android_background_limits.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
 import 'package:nebula_mobile/core/tunnel/windows_traffic_filters.dart';
 import 'package:nebula_mobile/core/widgets/country_flag.dart';
@@ -582,6 +583,46 @@ void _trafficTests() {
       ),
     );
     expect(find.textContaining('stays on until you turn it off'), findsOne);
+  });
+
+  testWidgets('on a phone, the settings that can hold it back are named', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trafficFiltersProvider.overrideWith(
+            (Ref ref) async => const <String>[],
+          ),
+          backgroundLimitsProvider.overrideWith(
+            (Ref ref) async => <BackgroundLimit>[
+              BackgroundLimit.batterySaver,
+              BackgroundLimit.background,
+            ],
+          ),
+        ],
+        child: localisedApp(
+          const Scaffold(
+            body: ConnectStateBlock(
+              view: ConnectView.protected,
+              state: DevicesState(
+                loadStatus: DevicesLoadStatus.loaded,
+                servers: <AvailableServer>[_frankfurt],
+                selectedServerCode: 'de-fra-1',
+                xrayClient: _client,
+                tunnelEstablished: true,
+                stall: TunnelStall.silent,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.textContaining('on: Battery Saver, background limits for Nebula.'),
+      findsOne,
+    );
   });
 
   testWidgets('a VPN nothing gets through stays on and offers the ways out', (

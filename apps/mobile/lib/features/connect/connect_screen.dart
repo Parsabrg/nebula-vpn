@@ -17,6 +17,7 @@ import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
+import '../../core/tunnel/android_background_limits.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
 import '../../core/tunnel/windows_traffic_filters.dart';
 import '../../core/warp/warp_settings.dart';
@@ -446,12 +447,34 @@ class ConnectStateBlock extends StatelessWidget {
               builder: (BuildContext context, WidgetRef ref, Widget? _) {
                 final List<String> programs =
                     ref.watch(trafficFiltersProvider).value ?? const <String>[];
-                return programs.isEmpty
+                final List<BackgroundLimit> limits =
+                    ref.watch(backgroundLimitsProvider).value ??
+                    const <BackgroundLimit>[];
+                // One or the other: programs on Windows, settings on Android.
+                final String? hint = programs.isNotEmpty
+                    ? text.statusTrafficFilters(programs.join(', '))
+                    : limits.isNotEmpty
+                    ? text.statusBackgroundLimits(
+                        limits
+                            .map(
+                              (BackgroundLimit limit) => switch (limit) {
+                                BackgroundLimit.batterySaver =>
+                                  text.limitBatterySaver,
+                                BackgroundLimit.dataSaver =>
+                                  text.limitDataSaver,
+                                BackgroundLimit.background =>
+                                  text.limitBackground,
+                              },
+                            )
+                            .join(', '),
+                      )
+                    : null;
+                return hint == null
                     ? const SizedBox.shrink()
                     : Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                         child: Text(
-                          text.statusTrafficFilters(programs.join(', ')),
+                          hint,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
