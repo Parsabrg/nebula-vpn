@@ -25,6 +25,7 @@ import 'core/tunnel/windows_temp_sweep.dart';
 import 'core/window/desktop_tray_manager.dart';
 import 'core/window/login_item.dart';
 import 'core/xray/windows_system_proxy.dart';
+import 'features/connect/tray_menu.dart';
 import 'l10n/app_localizations.dart';
 import 'src/nebula_app.dart';
 
@@ -57,9 +58,10 @@ Future<void> main(List<String> arguments) async {
   registerBundledLicenses();
   addPublicRoots(SecurityContext.defaultContext);
 
-  if (Platform.isWindows) {
+  VoidCallback? showWindow;
+  if (Platform.isWindows || Platform.isLinux) {
     final Window? window = WindowManager.instance.getCurrent();
-    if (window != null) {
+    if (window != null && Platform.isWindows) {
       // The redesign's desktop window: wide enough for the sidebar layout
       // (900 px and up). Narrower than that it shows the phone layout. The
       // standard title bar stays: what Windows users expect of a utility.
@@ -72,6 +74,9 @@ Future<void> main(List<String> arguments) async {
         window.show();
         window.focus();
       }
+    }
+    if (window != null && await DesktopTrayManager.available()) {
+      showWindow = () => _showWindow(window);
 
       // Close button hides to tray instead of killing the app, so the VPN
       // connection stays up when the user dismisses the window. Exit from
@@ -84,7 +89,7 @@ Future<void> main(List<String> arguments) async {
       });
 
       _trayManager = DesktopTrayManager(
-        onShowWindow: () => _showWindow(window),
+        onShowWindow: showWindow,
         onExit: () async {
           await stopStaleProbes();
           await _trayManager?.dispose();
@@ -156,6 +161,17 @@ Future<void> main(List<String> arguments) async {
     container.listen<AppText>(
       appTextProvider,
       (_, AppText text) => label(text),
+    );
+    void connection(TrayContent now) => tray.setConnection(
+      status: now.status,
+      action: now.action,
+      enabled: now.enabled,
+    );
+    tray.onAction = () => unawaited(runTrayAction(container, showWindow!));
+    container.listen<TrayContent>(
+      trayContentProvider,
+      (_, TrayContent now) => connection(now),
+      fireImmediately: true,
     );
   }
 

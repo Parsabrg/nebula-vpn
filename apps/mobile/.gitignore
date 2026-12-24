@@ -69,3 +69,6 @@ lib/l10n/app_localizations*.dart
 # Local test builds (tool/build_windows_portable.ps1 output); 355 MB of them
 # were committed once by mistake.
 /dist*/
+
+# Written by the build for a platform the app does not have.
+/macos/
