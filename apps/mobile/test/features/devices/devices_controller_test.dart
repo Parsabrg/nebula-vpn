@@ -5371,6 +5371,41 @@ void _accessTests() {
     expect(accounts.fetchAccountCalls, 0);
   });
 
+  test('a link of your own connects as it is now, not as saved', () async {
+    // A corrected link to the same server has the same code, and connected
+    // with the deleted one's settings.
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    harness.repository.servers = <AvailableServer>[
+      AvailableServer(
+        code: 'free-imported',
+        displayName: 'Mine',
+        publicHost: '',
+        profiles: _xrayOnlyServer.profiles,
+      ),
+    ];
+    harness.repository.requestXrayClientResult = _xrayClientResult();
+    await harness.container
+        .read(xrayCredentialStoreProvider)
+        .write(
+          serverCode: 'free-imported',
+          profileCode: 'vless-xhttp-tls',
+          credential: _xrayClientResult(),
+        );
+    int askedBeforeStart = 0;
+    harness.xrayTunnel.onConnect = () =>
+        askedBeforeStart = harness.repository.requestXrayClientCalls;
+    final DevicesController notifier = harness.container.read(
+      devicesControllerProvider.notifier,
+    );
+    await notifier.load();
+    notifier.selectServer('free-imported');
+    notifier.selectProfile('vless-xhttp-tls');
+    await notifier.connect(_deviceId);
+
+    expect(askedBeforeStart, 1);
+  });
+
   test('in the background nobody is asked; coming back asks once', () async {
     // Two API requests every 30 seconds kept the phone's radio awake all
     // night (35 minutes of it in 2.5 hours, measured).
