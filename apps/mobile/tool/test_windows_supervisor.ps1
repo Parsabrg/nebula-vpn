@@ -2,6 +2,7 @@
 Runs the Windows supervisor (windows_vpn_supervisor.dart) for real, with the
 pinned Xray, and checks that:
   - a config other than the one the app wrote is refused;
+  - the route to the server, gone with its network, is made again;
   - a stop undoes everything;
   - with the kill switch on, its block outlives a dead engine, on every
     adapter, until the app asks;
@@ -108,6 +109,9 @@ try {
 
   $s = Start-Session 'nebula-tun-a'
   Check 'a session sets up its block and DNS rule' ((Rules).Count -eq 3 -and (Left) -match 'DNS rule' -and (Left) -match 'host route')
+  Remove-NetRoute '192.0.2.10/32' -Confirm:$false
+  Check 'a route to the server that went with its network is made again' (Until { Get-NetRoute '192.0.2.10/32' -ErrorAction SilentlyContinue } 40)
+  Check 'and the session is still up behind its block' ((Rules).Count -eq 3 -and -not (Test-Path "$($s.Out)\stopped"))
   Stop-Session $s
   Check 'a stop undoes everything' ((Left) -eq '')
 

@@ -344,7 +344,7 @@ _Harness _harness({
         trafficRecheck ?? const Duration(hours: 1),
       ),
       // Short, so the tests that wait it out do not take a minute each.
-      deadTunnelWindowProvider.overrideWithValue(
+      silentAfterProvider.overrideWithValue(
         deadWindow ?? const Duration(milliseconds: 40),
       ),
       // The platform cannot tell unless a test says otherwise.
@@ -3811,8 +3811,8 @@ void _tunnelHonestyTests() {
     );
   });
 
-  test('a WireGuard session whose server stopped answering is not left '
-      'Protected', () async {
+  test('a WireGuard server that stopped answering is said, not turned off, and '
+      'clears once it answers', () async {
     // The interface is still up -- Android still reports this app's VPN --
     // but no handshake has succeeded for ten minutes: the server is gone and
     // every packet with it. This used to read Protected indefinitely.
@@ -3823,20 +3823,17 @@ void _tunnelHonestyTests() {
       const Duration(minutes: 10),
     );
 
-    await _untilOff(harness.container, interval);
-
-    final DevicesState state = harness.container.read(
-      devicesControllerProvider,
-    );
-    expect(state.tunnelEstablished, isFalse);
+    await _untilStall(harness.container, interval, TunnelStall.silent);
+    await Future<void>.delayed(interval * 10);
     expect(
-      state.actionErrorMessage,
-      harness.container.read(appTextProvider).errorTunnelStopped,
+      harness.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
     );
-    // Turned off, never reconnected on the person's behalf.
     expect(harness.tunnel.connectCalls, 1);
-    // Kept on the server, so connecting again reuses it.
     expect(harness.repository.revokePeerCalls, 0);
+
+    harness.tunnel.latestHandshakeAt = DateTime.now();
+    await _untilStall(harness.container, interval, null);
   });
 
   test('a recent handshake stays Protected', () async {
@@ -3985,13 +3982,16 @@ void _tunnelHonestyTests() {
     );
   });
 
-  test('an Xray tunnel that stops carrying traffic is turned off', () async {
+  test('an Xray tunnel that stops carrying traffic stays on, says so, and '
+      'clears once it answers', () async {
     // The engine runs on when its server is blocked partway through a
-    // session, and the process check sees nothing wrong.
+    // session, and the process check sees nothing wrong. Turned off, every
+    // app would go out without the VPN, unasked.
     bool carries = true;
     final harness = _harness(
       watchInterval: interval,
       trafficInterval: interval,
+      trafficRecheck: interval,
       tunnelCarries: (_, {bool slow = false}) async => carries,
     );
     addTearDown(harness.container.dispose);
@@ -4003,25 +4003,47 @@ void _tunnelHonestyTests() {
     await notifier.connect(_deviceId);
     carries = false;
 
-    await Future<void>.delayed(interval * 2);
-    // One or two unanswered requests are a blip, not a dead tunnel.
-    expect(
-      harness.container.read(devicesControllerProvider).tunnelEstablished,
-      isTrue,
-    );
+    await _untilStall(harness.container, interval, TunnelStall.silent);
+    // Many times the window, and it still reads the same.
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    DevicesState state = harness.container.read(devicesControllerProvider);
+    expect(state.tunnelEstablished, isTrue);
+    expect(state.stall, TunnelStall.silent);
+    expect(state.actionErrorMessage, isNull);
 
-    await _untilOff(harness.container, interval);
-    final DevicesState state = harness.container.read(
-      devicesControllerProvider,
-    );
-    expect(state.tunnelEstablished, isFalse);
-    expect(
-      state.actionErrorMessage,
-      harness.container.read(appTextProvider).errorTunnelStopped,
-    );
+    carries = true;
+    await _untilStall(harness.container, interval, null);
+    state = harness.container.read(devicesControllerProvider);
+    expect(state.tunnelEstablished, isTrue);
     // Never reconnected on the person's behalf.
     expect(harness.xrayTunnel.connectCalls, 1);
     expect(harness.repository.revokePeerCalls, 0);
+  });
+
+  test('an engine that dies while silent still ends the tunnel', () async {
+    bool carries = true;
+    final harness = _harness(
+      watchInterval: interval,
+      trafficInterval: interval,
+      trafficRecheck: interval,
+      tunnelCarries: (_, {bool slow = false}) async => carries,
+    );
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await xraySelected(
+      harness.container,
+      harness.repository,
+    );
+    harness.xrayTunnel.sharedVpn = harness.tunnel;
+    await notifier.connect(_deviceId);
+    carries = false;
+    await _untilStall(harness.container, interval, TunnelStall.silent);
+
+    harness.xrayTunnel.engineAlive = false;
+    await _untilOff(harness.container, interval);
+    expect(
+      harness.container.read(devicesControllerProvider).actionErrorMessage,
+      harness.container.read(appTextProvider).errorTunnelStopped,
+    );
   });
 
   test(
@@ -4045,11 +4067,7 @@ void _tunnelHonestyTests() {
       await notifier.connect(_deviceId);
       carries = false;
 
-      await _untilOff(harness.container, interval);
-      expect(
-        harness.container.read(devicesControllerProvider).tunnelEstablished,
-        isFalse,
-      );
+      await _untilStall(harness.container, interval, TunnelStall.silent);
       expect(harness.xrayTunnel.connectCalls, 1);
     },
   );
@@ -4151,8 +4169,8 @@ void _tunnelHonestyTests() {
 
     expect(asked, 3, reason: 'both readings went unanswered');
     expect(
-      harness.container.read(devicesControllerProvider).tunnelEstablished,
-      isTrue,
+      harness.container.read(devicesControllerProvider).stall,
+      isNot(TunnelStall.silent),
     );
   });
 
@@ -4282,44 +4300,9 @@ void _tunnelHonestyTests() {
     expect(state.stall, TunnelStall.noNetwork);
 
     network = true;
-    await _untilOff(harness.container, interval);
+    await _untilStall(harness.container, interval, TunnelStall.silent);
     state = harness.container.read(devicesControllerProvider);
-    expect(state.tunnelEstablished, isFalse);
-    expect(
-      state.actionErrorMessage,
-      harness.container.read(appTextProvider).errorTunnelStopped,
-    );
-  });
-
-  test('a tunnel that stays dead ends Off with the reason', () async {
-    bool carries = true;
-    final harness = _harness(
-      watchInterval: interval,
-      trafficInterval: interval,
-      tunnelCarries: (_, {bool slow = false}) async => carries,
-    );
-    addTearDown(harness.container.dispose);
-    final DevicesController notifier = await xraySelected(
-      harness.container,
-      harness.repository,
-    );
-    harness.xrayTunnel.sharedVpn = harness.tunnel;
-    await notifier.connect(_deviceId);
-    carries = false;
-
-    await _untilOff(harness.container, interval);
-    await Future<void>.delayed(interval * 20);
-
-    final DevicesState state = harness.container.read(
-      devicesControllerProvider,
-    );
-    // Off, and stays off: no attempt to bring it back.
-    expect(harness.xrayTunnel.connectCalls, 1);
-    expect(state.tunnelEstablished, isFalse);
-    expect(
-      state.actionErrorMessage,
-      harness.container.read(appTextProvider).errorTunnelStopped,
-    );
+    expect(state.tunnelEstablished, isTrue);
   });
 
   test('an Android app off screen does not judge the tunnel', () async {
@@ -4342,15 +4325,16 @@ void _tunnelHonestyTests() {
     await Future<void>.delayed(interval * 20);
 
     expect(harness.xrayTunnel.connectCalls, 1);
-    expect(
-      harness.container.read(devicesControllerProvider).tunnelEstablished,
-      isTrue,
+    final DevicesState state = harness.container.read(
+      devicesControllerProvider,
     );
+    expect(state.tunnelEstablished, isTrue);
+    expect(state.stall, isNull);
   });
 
   test('opening the app checks the tunnel at once', () async {
-    // Off screen nothing is asked, so a tunnel that died meanwhile is found
-    // when the app is opened -- and ended after the same window as always.
+    // Off screen nothing is asked, so a tunnel that went silent meanwhile is
+    // found, and said, when the app is opened.
     bool carries = true;
     bool inFront = false;
     final List<void Function()> onResume = <void Function()>[];
@@ -4373,16 +4357,11 @@ void _tunnelHonestyTests() {
     for (final void Function() resumed in List<void Function()>.of(onResume)) {
       resumed();
     }
-    await _untilOff(harness.container, interval);
-
-    expect(
-      harness.container.read(devicesControllerProvider).tunnelEstablished,
-      isFalse,
-    );
+    await _untilStall(harness.container, interval, TunnelStall.silent);
     expect(harness.xrayTunnel.connectCalls, 1);
   });
 
-  test('a tunnel whose DNS stopped answering is turned off', () async {
+  test('a tunnel whose DNS stopped answering is said to be silent', () async {
     // Requests through the proxy still answered -- it looks names up
     // itself -- while no app could resolve one.
     bool resolves = true;
@@ -4404,11 +4383,7 @@ void _tunnelHonestyTests() {
     await notifier.connect(_deviceId);
     resolves = false;
 
-    await _untilOff(harness.container, interval);
-    expect(
-      harness.container.read(devicesControllerProvider).tunnelEstablished,
-      isFalse,
-    );
+    await _untilStall(harness.container, interval, TunnelStall.silent);
 
     // The resolver the tunnel gives Android, not one of the check's own.
     expect(asked.first.address, '94.140.14.140');
@@ -5405,6 +5380,38 @@ void _accessTests() {
     );
   });
 
+  test('turning off a silent tunnel says when the account is why', () async {
+    // The server stops answering a spent account, and on a computer the
+    // app's question went into the same silence: asked once it is off.
+    final FakeAccountRepository accounts = _accounts();
+    bool carries = true;
+    final harness = _harness(
+      accounts: accounts,
+      trafficInterval: interval,
+      trafficRecheck: interval,
+      tunnelCarries: (_, {bool slow = false}) async => carries,
+    );
+    addTearDown(harness.container.dispose);
+    await connectXray(harness.container, harness.repository);
+    carries = false;
+    await _untilStall(harness.container, interval, TunnelStall.silent);
+    accounts.account = _account(
+      quotaBytes: 30 * 1024 * 1024,
+      remainingBytes: 0,
+    );
+
+    await harness.container
+        .read(devicesControllerProvider.notifier)
+        .disconnect(_deviceId);
+    await Future<void>.delayed(interval * 4);
+
+    final DevicesState state = harness.container.read(
+      devicesControllerProvider,
+    );
+    expect(state.tunnelEstablished, isFalse);
+    expect(state.actionErrorMessage, contains('Data limit reached'));
+  });
+
   test('an expired account stops the tunnel and says so', () async {
     await expectEnded(
       _accounts(
@@ -6301,6 +6308,21 @@ void _hostileNetworkTests() {
 }
 
 /// Waits, a bounded while, for the connection to be turned off.
+/// Waits for the screen to say [stall]; fails if it never does.
+Future<void> _untilStall(
+  ProviderContainer container,
+  Duration interval,
+  TunnelStall? stall,
+) async {
+  for (int waited = 0; waited < 400; waited++) {
+    if (container.read(devicesControllerProvider).stall == stall) {
+      return;
+    }
+    await Future<void>.delayed(interval);
+  }
+  fail('never read $stall');
+}
+
 Future<void> _untilOff(ProviderContainer container, Duration interval) async {
   for (int waited = 0; waited < 400; waited++) {
     if (!container.read(devicesControllerProvider).tunnelEstablished) {

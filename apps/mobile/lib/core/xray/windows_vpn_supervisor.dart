@@ -33,7 +33,7 @@ $exitCode = 1
 $child = $null
 $adapter = $null
 $ownedRoute = $null
-$bypassRoutes = @()
+$hostPrefixes = @()
 $nrptName = $null
 $dnsConfigured = $false
 $ownerStart = $null
@@ -79,6 +79,53 @@ function Test-TunnelRoutes([string[]]$Addresses, [int]$InterfaceIndex) {
     try { $route = Get-SelectedRoute $address } catch { return $false }
     if ($null -eq $route -or $route.InterfaceIndex -ne $InterfaceIndex) {
       return $false
+    }
+  }
+  return $true
+}
+
+# What the PC is connected through now, cheap enough to read all session: the
+# networks that are up, their addresses and gateways, without our own adapter.
+function Get-NetworkMark {
+  return (([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+    Where-Object { $_.Name -ne 'Nebula' -and $_.OperationalStatus -eq 'Up' } |
+    ForEach-Object {
+      $ip = $_.GetIPProperties()
+      "$($_.Id)|$(@($ip.UnicastAddresses.Address) -join ',')|$(@($ip.GatewayAddresses.Address) -join ',')"
+    } | Sort-Object) -join ';')
+}
+
+# The adapters the kill switch covers. Only those with an IP interface:
+# naming one without (a card given to a Hyper-V switch) makes Windows refuse
+# the whole rule, and it sends nothing anyway. Escaped, as the rule takes
+# patterns.
+function Get-PhysicalAliases {
+  $withIp = @(Get-NetIPInterface | Select-Object -ExpandProperty InterfaceAlias)
+  return @(Get-NetAdapter | Where-Object { $_.Name -ne 'Nebula' -and $withIp -contains $_.Name } |
+    ForEach-Object { [WildcardPattern]::Escape($_.Name) })
+}
+
+# Keeps the server (and the DNS tunnel's resolvers) reachable around the VPN
+# after the PC moved to another network: the routes made at connect name the
+# old gateway, and Windows drops them with their adapter, so nothing got out
+# until the person reconnected. Compared with the routes that are there, not
+# with the last gateway. The new one is added before the old one goes.
+function Update-HostRoutes([string[]]$Prefixes) {
+  $all = @(Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore)
+  $way = $all | Where-Object {
+      $_.DestinationPrefix -eq '0.0.0.0/0' -and $_.NextHop -ne '0.0.0.0' -and $_.InterfaceAlias -ne 'Nebula'
+    } | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1
+  if ($null -eq $way) { return $false }
+  foreach ($prefix in $Prefixes) {
+    $there = @($all | Where-Object { $_.DestinationPrefix -eq $prefix })
+    $right = @($there | Where-Object { $_.InterfaceIndex -eq $way.InterfaceIndex -and $_.NextHop -eq $way.NextHop })
+    if ($right.Count -eq 0) {
+      New-NetRoute -DestinationPrefix $prefix -PolicyStore ActiveStore -InterfaceIndex $way.InterfaceIndex `
+        -NextHop $way.NextHop -RouteMetric 1 | Out-Null
+    }
+    foreach ($old in $there) {
+      if ($right -contains $old) { continue }
+      $old | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue
     }
   }
   return $true
@@ -179,6 +226,9 @@ try {
     $physicalRoute = Get-NetRoute -AddressFamily IPv4 | Where-Object { $_.DestinationPrefix -eq '0.0.0.0/0' -and $_.NextHop -ne '0.0.0.0' } | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1
   }
   if ($null -eq $physicalRoute) { throw 'no physical gateway found' }
+  # Followed to another network only where the way out was the default route:
+  # a server reached by a route of the person's own stays on it.
+  $followNetwork = ($physicalRoute.DestinationPrefix -eq '0.0.0.0/0' -and $physicalRoute.NextHop -ne '0.0.0.0')
 
   $prefix = "$UpstreamIp/32"
   $existingRoute = $null
@@ -189,7 +239,10 @@ try {
   if ($UpstreamIp -ne '' -and $null -eq $existingRoute) {
     $ownedRoute = New-NetRoute -DestinationPrefix $prefix -PolicyStore ActiveStore `
       -InterfaceIndex $physicalRoute.InterfaceIndex -NextHop $physicalRoute.NextHop -RouteMetric 1 -ErrorAction SilentlyContinue
-    if ($null -ne $ownedRoute) { Add-Content -LiteralPath (Join-Path $Out 'host-routes') -Value $prefix }
+    if ($null -ne $ownedRoute) {
+      $hostPrefixes += $prefix
+      Add-Content -LiteralPath (Join-Path $Out 'host-routes') -Value $prefix
+    }
   }
 
   # The DNS tunnel's resolvers: its engine runs outside the VPN and sends
@@ -210,7 +263,7 @@ try {
       $made = New-NetRoute -DestinationPrefix "$address/32" -PolicyStore ActiveStore `
         -InterfaceIndex $physicalRoute.InterfaceIndex -NextHop $physicalRoute.NextHop -RouteMetric 1 -ErrorAction SilentlyContinue
       if ($null -ne $made) {
-        $bypassRoutes += $made
+        $hostPrefixes += "$address/32"
         Add-Content -LiteralPath (Join-Path $Out 'host-routes') -Value "$address/32"
       }
     }
@@ -316,12 +369,7 @@ try {
     foreach ($range in $blocked) {
       if ($range -isnot [string] -or $range -notmatch '^[0-9a-fA-F:.]+-[0-9a-fA-F:.]+$') { throw 'invalid ranges' }
     }
-    # Only adapters with an IP interface: naming one without (a card given to
-    # a Hyper-V switch) makes Windows refuse the whole rule, and it sends
-    # nothing anyway. Escaped, as the rule takes patterns.
-    $withIp = @(Get-NetIPInterface | Select-Object -ExpandProperty InterfaceAlias)
-    $physical = @(Get-NetAdapter | Where-Object { $_.Name -ne 'Nebula' -and $withIp -contains $_.Name } |
-      ForEach-Object { [WildcardPattern]::Escape($_.Name) })
+    $physical = @(Get-PhysicalAliases)
     if ($physical.Count -eq 0) { throw 'no network adapter' }
     $blocking = $true
     New-NetFirewallRule -DisplayName $fwGroup -Group $fwGroup -Direction Outbound -Action Block `
@@ -356,7 +404,34 @@ try {
       -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -RunLevel Highest) -Force | Out-Null
     $bootTaskSet = $true
   } catch {}
-  while (Test-SessionAlive) { Start-Sleep -Milliseconds 250 }
+  # Read every two seconds and acted on when the network changed, until it
+  # worked: the mark is forgotten first, as a Wi-Fi that dropped and came back
+  # reads the same with the routes gone. Every thirty seconds regardless, for
+  # a drop too short to be seen. Never a reason to end the session.
+  $networkMark = $null
+  $tick = 0
+  while (Test-SessionAlive) {
+    Start-Sleep -Milliseconds 250
+    $tick++
+    if ($tick % 8 -ne 0) { continue }
+    try {
+      $mark = Get-NetworkMark
+      if ($mark -eq $networkMark -and $tick % 120 -ne 0) { continue }
+      $networkMark = $null
+      $done = $true
+      # The kill switch first: an adapter that came up during the session is
+      # covered before anything is routed over it.
+      if ($blocking) {
+        $covered = @(Get-PhysicalAliases)
+        if ($covered.Count -gt 0 -and ($covered -join '|') -ne ($physical -join '|')) {
+          Get-NetFirewallRule -Group $fwGroup | Set-NetFirewallRule -InterfaceAlias $covered
+          $physical = $covered
+        }
+      }
+      if ($followNetwork -and $hostPrefixes.Count -gt 0) { $done = Update-HostRoutes $hostPrefixes }
+      if ($done) { $networkMark = $mark }
+    } catch {}
+  }
   $child.Refresh()
   if ($child.HasExited -and -not (Test-Path -LiteralPath (Join-Path $State 'stop')) -and (Test-OwnerAlive)) {
     Set-Content -LiteralPath (Join-Path $Out 'runtime.error') `
@@ -411,11 +486,10 @@ try {
       }
     } catch { $cleanupFailed = $true }
   }
-  if ($null -ne $ownedRoute) {
-    try { $ownedRoute | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue } catch { $cleanupFailed = $true }
-  }
-  foreach ($route in $bypassRoutes) {
-    try { $route | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue } catch { $cleanupFailed = $true }
+  # By address, not by the route made at connect: following a network change
+  # replaced it.
+  foreach ($prefix in $hostPrefixes) {
+    try { Remove-NetRoute -DestinationPrefix $prefix -PolicyStore ActiveStore -Confirm:$false -ErrorAction SilentlyContinue } catch { $cleanupFailed = $true }
   }
   Clear-DnsClientCache -ErrorAction SilentlyContinue
   # Kept when cleanup failed, so the next start finishes it.

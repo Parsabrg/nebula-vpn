@@ -103,6 +103,7 @@ class MainActivity : FlutterActivity() {
                     "hasPermission" -> result.success(VpnState.consentHeld(this))
                     "vpnOwner" -> result.success(VpnState.owner(this))
                     "hasNetwork" -> result.success(VpnState.hasNetwork(this))
+                    "backgroundLimits" -> result.success(BackgroundLimits.on(this))
                     "copySensitive" -> {
                         copySensitive(call.argument<String>("text") ?: "")
                         result.success(null)
