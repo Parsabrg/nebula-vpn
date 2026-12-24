@@ -248,7 +248,7 @@ void main() {
           (config['routing'] as Map<String, dynamic>)['rules'] as List<dynamic>;
       expect(
         rules.map((dynamic r) => (r as Map<String, dynamic>)['outboundTag']),
-        <String>['dns-out', 'ad-block'],
+        <String>['dns-out', 'dns-tls-refused', 'ad-block'],
       );
     });
 

@@ -94,6 +94,23 @@ void main() {
         'UseIPv4',
       );
       expect(answersDns(config), isTrue);
+      // Android would ask the same resolver over TLS, past that rule.
+      final Map<String, dynamic> overTls =
+          ((config['routing'] as Map<String, dynamic>)['rules']
+                  as List<dynamic>)
+              .cast<Map<String, dynamic>>()
+              .singleWhere((Map<String, dynamic> r) => r['port'] == '853');
+      expect(overTls['ip'], (config['dns'] as Map<String, dynamic>)['servers']);
+      expect(
+        (config['outbounds'] as List<dynamic>)
+            .cast<Map<String, dynamic>>()
+            .where(
+              (Map<String, dynamic> o) =>
+                  o['tag'] == overTls['outboundTag'] &&
+                  o['protocol'] == 'blackhole',
+            ),
+        hasLength(1),
+      );
       for (final Map<String, dynamic> tun in <Map<String, dynamic>>[
         windowsXrayTunConfig(config),
         linuxXrayTunConfig(config, windowsTunnelDnsServers(config)),

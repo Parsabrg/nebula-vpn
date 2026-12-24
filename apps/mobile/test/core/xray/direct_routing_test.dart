@@ -33,9 +33,12 @@ Map<String, dynamic> _render(
   ),
 ) as Map<String, dynamic>;
 
+/// Without the refusal of DNS over TLS: block_ads_switch_test.dart covers it.
 List<Map<String, dynamic>> _rules(Map<String, dynamic> config) =>
     ((config['routing'] as Map<String, dynamic>)['rules'] as List<dynamic>)
-        .cast<Map<String, dynamic>>();
+        .cast<Map<String, dynamic>>()
+        .where((Map<String, dynamic> r) => r['port'] != '853')
+        .toList();
 
 Iterable<Object?> _tags(Map<String, dynamic> config) =>
     (config['outbounds'] as List<dynamic>).cast<Map<String, dynamic>>().map(

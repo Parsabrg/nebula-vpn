@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show InternetAddress;
 
 import 'package:flutter/foundation.dart';
 
@@ -287,6 +288,8 @@ String renderXrayClientConfigJson(
       // Answers the device's DNS itself: see [_answersDeviceDns].
       if (_answersDeviceDns(result, settings))
         <String, dynamic>{'tag': 'dns-out', 'protocol': 'dns'},
+      if (_answersDeviceDns(result, settings))
+        <String, dynamic>{'tag': 'dns-tls-refused', 'protocol': 'blackhole'},
     ],
     if (blocksAds(result, settings) ||
         routesAnythingDirect(result, settings) ||
@@ -308,6 +311,18 @@ String renderXrayClientConfigJson(
               'inboundTag': <String>['socks-in'],
               'port': '53',
               'outboundTag': 'dns-out',
+            },
+          // Android asks a resolver that offers it over TLS instead, past
+          // the rule above. Refused, it goes back to port 53. Only these
+          // addresses: a private DNS server the person set in Android is
+          // theirs, and Android does not fall back from it.
+          if (_answersDeviceDns(result, settings))
+            <String, dynamic>{
+              'type': 'field',
+              'inboundTag': <String>['socks-in'],
+              'ip': _resolverAddresses(result, settings),
+              'port': '853',
+              'outboundTag': 'dns-tls-refused',
             },
           if (routesIranDirect(result, settings))
             <String, dynamic>{
@@ -1065,6 +1080,19 @@ Map<String, dynamic> _ipv4AnswersOnly(List<String> servers) =>
 bool _answersDeviceDns(XrayClientResult result, AdvancedSettings settings) =>
     routesIranDirect(result, settings) ||
     _resolverModuleFor(result, settings).containsKey('queryStrategy');
+
+/// The addresses the device is given as its resolvers, without the Iranian
+/// fallbacks: those only Xray asks.
+List<String> _resolverAddresses(
+  XrayClientResult result,
+  AdvancedSettings settings,
+) => <String>[
+  for (final Object? server
+      in _resolverModuleFor(result, settings)['servers'] as List<dynamic>)
+    if ((server is Map ? server['address'] : server) case final String address
+        when InternetAddress.tryParse(address) != null)
+      address,
+];
 
 /// Whether a typed resolver is an IPv6 address.
 ///
