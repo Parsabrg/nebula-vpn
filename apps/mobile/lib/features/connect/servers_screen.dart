@@ -954,7 +954,10 @@ class _LatencyDot extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         _Dot(
-          color: !answered || ms == null
+          // Grey where nothing was measured: "--" is not a fault.
+          color: reading.status == LatencyStatus.unmeasurable
+              ? p.textMuted
+              : ms == null
               ? p.red
               : ms < 150
               ? p.ok
