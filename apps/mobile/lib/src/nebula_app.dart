@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/auth_notifier.dart';
@@ -53,18 +54,49 @@ class _NebulaAppState extends ConsumerState<NebulaApp> {
     super.dispose();
   }
 
+  /// Completes once the splash has given way to a screen that stays. A
+  /// question asked over the splash goes away with it.
+  Future<void> _pastSplash() async {
+    final GoRouterDelegate router = ref.read(routerProvider).routerDelegate;
+    bool onSplash() =>
+        router.currentConfiguration.isEmpty ||
+        router.currentConfiguration.uri.path == RoutePaths.splash;
+    if (!onSplash()) {
+      return;
+    }
+    final Completer<void> left = Completer<void>();
+    void check() {
+      if (!onSplash() && !left.isCompleted) {
+        left.complete();
+      }
+    }
+
+    router.addListener(check);
+    await left.future;
+    router.removeListener(check);
+    // The new screen is up from the next frame.
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
   Future<void> _openLink(String link) async {
-    final BuildContext? screen = ref
-        .read(routerProvider)
-        .routerDelegate
-        .navigatorKey
-        .currentContext;
     // One question at a time: a page opening many links asks once.
-    if (_offering || screen == null || !screen.mounted) {
+    if (_offering) {
       return;
     }
     _offering = true;
     try {
+      await _pastSplash();
+      if (!mounted) {
+        return;
+      }
+      final BuildContext? screen = ref
+          .read(routerProvider)
+          .routerDelegate
+          .navigatorKey
+          .currentContext;
+      if (screen == null || !screen.mounted) {
+        return;
+      }
       if (await offerPairingLink(screen, ref, link) && mounted) {
         ref.read(routerProvider).go(RoutePaths.signIn);
       }

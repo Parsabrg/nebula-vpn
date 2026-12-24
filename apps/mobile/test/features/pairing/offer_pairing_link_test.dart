@@ -38,10 +38,17 @@ class _Devices extends DevicesController {
 }
 
 class _Auth extends AuthNotifier {
+  _Auth({this.starting = false});
+
+  /// Still reading the stored session, as at every launch.
+  final bool starting;
   int loggedOut = 0;
 
   @override
-  AuthState build() => const AuthUnauthenticated();
+  AuthState build() =>
+      starting ? const AuthAuthenticating() : const AuthUnauthenticated();
+
+  void started() => state = const AuthUnauthenticated();
 
   @override
   Future<void> logout() async => loggedOut++;
@@ -60,10 +67,12 @@ class _Paired extends PairingNotifier {
 }
 
 class _App {
+  _App({bool starting = false}) : auth = _Auth(starting: starting);
+
   final StreamController<String> links = StreamController<String>();
   final List<Uri> fetched = <Uri>[];
   final _Devices devices = _Devices();
-  final _Auth auth = _Auth();
+  final _Auth auth;
   late ProviderContainer container;
 
   /// Which deployment the server answers as.
@@ -72,10 +81,10 @@ class _App {
   String? get server => container.read(pairingProvider)?.apiUrl;
 }
 
-Future<_App> _pump(WidgetTester tester) async {
+Future<_App> _pump(WidgetTester tester, {bool starting = false}) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final SharedPreferences preferences = await SharedPreferences.getInstance();
-  final _App app = _App();
+  final _App app = _App(starting: starting);
   app.container = ProviderContainer(
     overrides: <Override>[
       sharedPreferencesProvider.overrideWithValue(preferences),
@@ -112,7 +121,12 @@ Future<_App> _pump(WidgetTester tester) async {
       child: const NebulaApp(),
     ),
   );
-  await tester.pumpAndSettle();
+  if (starting) {
+    // The splash never settles: its spinner turns.
+    await tester.pump(const Duration(seconds: 1));
+  } else {
+    await tester.pumpAndSettle();
+  }
   return app;
 }
 
@@ -123,6 +137,21 @@ final Finder _continue = find.descendant(
 );
 
 void main() {
+  testWidgets('a link that launched the app still asks after the splash', (
+    WidgetTester tester,
+  ) async {
+    final _App app = await _pump(tester, starting: true);
+    app.links.add(_link(_new));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_continue, findsNothing);
+
+    app.auth.started();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('new.example.org'), findsOneWidget);
+    expect(_continue, findsOneWidget);
+    expect(app.fetched, isEmpty);
+  });
+
   testWidgets('a tapped link asks first and sends nothing before the answer', (
     WidgetTester tester,
   ) async {
