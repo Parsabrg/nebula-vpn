@@ -98,15 +98,22 @@ object VpnState {
         }
     }
 
+    /** Whether this app's tunnel is up: its VPN, or its local proxy, which is no VPN. */
+    fun tunnelUp(context: Context): Boolean =
+        owner(context) == "own" || ownServiceRunning(context, "ProxyOnlyService")
+
     /** Whether one of this app's VPN services (Xray's or WireGuard's) runs. */
+    private fun ownVpnServiceRunning(context: Context): Boolean =
+        // V2rayVPNService and GoBackend$VpnService: the case differs.
+        ownServiceRunning(context, "VpnService")
+
     @Suppress("DEPRECATION") // Still answers for the app's own services.
-    private fun ownVpnServiceRunning(context: Context): Boolean {
+    private fun ownServiceRunning(context: Context, suffix: String): Boolean {
         val activities = context.getSystemService(ActivityManager::class.java) ?: return false
         return try {
             activities.getRunningServices(Int.MAX_VALUE).any {
                 it.service.packageName == context.packageName &&
-                    // V2rayVPNService and GoBackend$VpnService: the case differs.
-                    it.service.className.endsWith("VpnService", ignoreCase = true)
+                    it.service.className.endsWith(suffix, ignoreCase = true)
             }
         } catch (error: SecurityException) {
             false

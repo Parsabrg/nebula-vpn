@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../tunnel/tunnel_traffic.dart';
+import 'tunnel_controller.dart' show TunnelRequest;
 
 /// Bridges to each platform's real tunnel bring-up: Android's
 /// [MainActivity] (the official WireGuard Android library via JNI) over this
@@ -58,24 +59,30 @@ class NativeTunnelChannel {
     });
   }
 
-  /// Android only: taps on the tunnel notification's Disconnect button.
+  /// Android only: taps on the Quick Settings tile and on the tunnel
+  /// notification's Disconnect button.
   ///
   /// The first listener also receives the tap that launched the app, if one
   /// did. One listener at a time: the channel has a single handler.
-  Stream<void> disconnectRequests() {
-    late final StreamController<void> requests;
+  Stream<TunnelRequest> tunnelRequests() {
+    late final StreamController<TunnelRequest> requests;
     Future<void> take() async {
-      final bool taken =
-          await _channel.invokeMethod<bool>('takeDisconnectRequest') ?? false;
-      if (taken && !requests.isClosed) {
-        requests.add(null);
+      final TunnelRequest? taken = switch (await _channel.invokeMethod<String>(
+        'takeTunnelRequest',
+      )) {
+        'connect' => TunnelRequest.connect,
+        'disconnect' => TunnelRequest.disconnect,
+        _ => null,
+      };
+      if (taken != null && !requests.isClosed) {
+        requests.add(taken);
       }
     }
 
-    requests = StreamController<void>(
+    requests = StreamController<TunnelRequest>(
       onListen: () {
         _channel.setMethodCallHandler((MethodCall call) async {
-          if (call.method == 'disconnectRequested') {
+          if (call.method == 'tunnelRequested') {
             await take();
           }
         });

@@ -21,7 +21,11 @@ import 'package:nebula_mobile/core/xray/local_proxy.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-XrayClientResult _client({bool adBlock = false}) {
+/// [clientDns]: the server's own resolver, which a current server names.
+XrayClientResult _client({
+  bool adBlock = false,
+  List<String> clientDns = const <String>[],
+}) {
   return XrayClientResult(
     clientId: 'client-1',
     uuid: '11111111-1111-1111-1111-111111111111',
@@ -32,8 +36,11 @@ XrayClientResult _client({bool adBlock = false}) {
     transportSecurity: 'tls',
     adBlock: adBlock,
     path: '/xhttp',
+    clientDns: clientDns,
   );
 }
+
+const List<String> _ownDns = <String>['198.18.0.53'];
 
 Map<String, dynamic> _config(
   XrayClientResult client, {
@@ -411,7 +418,7 @@ void main() {
     test('is not mentioned unless asked for', () {
       // Nothing downstream carries it, so preferring it makes affected names
       // fail slowly rather than work.
-      expect(_config(_client()), isNot(contains('routing')));
+      expect(_config(_client(clientDns: _ownDns)), isNot(contains('routing')));
     });
   });
 
@@ -560,7 +567,7 @@ void main() {
     }
 
     test('is absent from a default config entirely', () {
-      final Map<String, dynamic> config = _config(_client());
+      final Map<String, dynamic> config = _config(_client(clientDns: _ownDns));
 
       expect(_list(config, 'outbounds'), hasLength(1));
       // streamSettings is always there -- it carries the transport and the
@@ -577,7 +584,10 @@ void main() {
     test('adds an outbound the proxy dials through', () {
       // Two objects, not one field: fragmenting is a property of how the
       // socket is written, which the proxy outbound does not own.
-      final Map<String, dynamic> config = _config(_client(), settings: on());
+      final Map<String, dynamic> config = _config(
+        _client(clientDns: _ownDns),
+        settings: on(),
+      );
       final List<Map<String, dynamic>> outbounds = _list(config, 'outbounds');
 
       expect(outbounds, hasLength(2));
@@ -641,6 +651,8 @@ void main() {
         'proxy',
         'fragment',
         'ad-block',
+        'dns-out',
+        'dns-tls-refused',
       ]);
       expect(_section(outbounds[0], 'mux')['enabled'], isTrue);
     });
@@ -730,7 +742,7 @@ void main() {
     test('everything mode renders exactly what it rendered before', () {
       // The default must not pay for the feature: no direct outbound, no
       // routing block, nothing a plain profile did not already have.
-      final Map<String, dynamic> config = _config(_client());
+      final Map<String, dynamic> config = _config(_client(clientDns: _ownDns));
       expect(
         _list(config, 'outbounds').map((Map<String, dynamic> o) => o['tag']),
         isNot(contains('direct')),
@@ -742,7 +754,7 @@ void main() {
       'sanctioned domains and DNS go to the server, the rest goes direct',
       () {
         final Map<String, dynamic> config = _config(
-          _client(),
+          _client(clientDns: _ownDns),
           settings: sanctions,
         );
 
@@ -767,7 +779,9 @@ void main() {
         _client(adBlock: true),
         settings: sanctions,
       );
-      expect(rules(config).first['outboundTag'], 'ad-block');
+      expect(rules(config)[0]['outboundTag'], 'dns-out');
+      expect(rules(config)[1]['outboundTag'], 'dns-tls-refused');
+      expect(rules(config)[2]['outboundTag'], 'ad-block');
       expect(rules(config).last['outboundTag'], 'direct');
     });
 
