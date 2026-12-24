@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show InternetAddress;
 
 import 'package:flutter/foundation.dart';
 
@@ -284,12 +285,15 @@ String renderXrayClientConfigJson(
         <String, dynamic>{'tag': 'ad-block', 'protocol': 'blackhole'},
       if (routesAnythingDirect(result, settings))
         <String, dynamic>{'tag': 'direct', 'protocol': 'freedom'},
-      // Answers the device's DNS itself, so a name that does not exist
-      // abroad can be asked in Iran (see [iranFallbackResolvers]).
-      if (routesIranDirect(result, settings))
+      // Answers the device's DNS itself: see [_answersDeviceDns].
+      if (_answersDeviceDns(result, settings))
         <String, dynamic>{'tag': 'dns-out', 'protocol': 'dns'},
+      if (_answersDeviceDns(result, settings))
+        <String, dynamic>{'tag': 'dns-tls-refused', 'protocol': 'blackhole'},
     ],
-    if (blocksAds(result, settings) || routesAnythingDirect(result, settings))
+    if (blocksAds(result, settings) ||
+        routesAnythingDirect(result, settings) ||
+        _answersDeviceDns(result, settings))
       'routing': <String, dynamic>{
         // No 'IPIfNonMatch': it looked every new name up through the tunnel
         // before routing it, a round trip per site that on a slow route
@@ -301,20 +305,32 @@ String renderXrayClientConfigJson(
           // tunnel's resolver: handed to Xray's DNS, which can fall back to
           // an Iranian resolver. The desktop TUN does this with its own
           // rule. Xray's own questions to those resolvers leave directly.
-          if (routesIranDirect(result, settings)) ...<Map<String, dynamic>>[
+          if (_answersDeviceDns(result, settings))
             <String, dynamic>{
               'type': 'field',
               'inboundTag': <String>['socks-in'],
               'port': '53',
               'outboundTag': 'dns-out',
             },
+          // Android asks a resolver that offers it over TLS instead, past
+          // the rule above. Refused, it goes back to port 53. Only these
+          // addresses: a private DNS server the person set in Android is
+          // theirs, and Android does not fall back from it.
+          if (_answersDeviceDns(result, settings))
+            <String, dynamic>{
+              'type': 'field',
+              'inboundTag': <String>['socks-in'],
+              'ip': _resolverAddresses(result, settings),
+              'port': '853',
+              'outboundTag': 'dns-tls-refused',
+            },
+          if (routesIranDirect(result, settings))
             <String, dynamic>{
               'type': 'field',
               'ip': iranFallbackResolvers,
               'port': '53',
               'outboundTag': 'direct',
             },
-          ],
           // First, so no direct rule below can claim the app's own API.
           if (routesAnythingDirect(result, settings) && apiHosts.isNotEmpty)
             <String, dynamic>{
@@ -793,13 +809,9 @@ const List<String> _adBlockDomains = <String>[
 /// `_AD_BLOCK_DNS_SERVER` for WireGuard -- AdGuard DNS's default filtering
 /// blocks ads, trackers, and known malware/phishing domains at resolution
 /// time.
-/// IPv4 only, deliberately -- see [_plainDnsModule] for why.
+/// IPv4 only, deliberately -- see [_plainResolver] for why.
 /// AdGuard's filtering resolver; WireGuard uses it too when ads are blocked.
 const String adBlockResolver = '94.140.14.14';
-
-const Map<String, dynamic> _adBlockDnsModule = <String, dynamic>{
-  'servers': <String>[adBlockResolver],
-};
 
 /// AdGuard's explicitly non-filtering resolver, for profiles that are not
 /// ad-blocking.
@@ -816,11 +828,9 @@ const Map<String, dynamic> _adBlockDnsModule = <String, dynamic>{
 /// phone: the VPN's `ValidatedPrivateDnsAddresses` listed only the v4 one,
 /// every lookup paying for the attempt). hev-socks5-tunnel does carry IPv6
 /// -- IPv6 traffic leaves at the server's address -- and
-/// the resolver is reached over the tunnel either way, so v4 still answers
-/// AAAA questions; nothing is gained by adding a v6 address here.
-const Map<String, dynamic> _plainDnsModule = <String, dynamic>{
-  'servers': <String>['94.140.14.140'],
-};
+/// the resolver is reached over the tunnel either way; nothing is gained by
+/// adding a v6 address here.
+const String _plainResolver = '94.140.14.140';
 
 /// For Cloudflare WARP: Cloudflare's own resolver.
 ///
@@ -1021,7 +1031,7 @@ Map<String, dynamic> _resolverModuleFor(
       .where((String server) => !_isIpv6Literal(server))
       .toList(growable: false);
   if (chosen.isNotEmpty) {
-    return <String, dynamic>{'servers': chosen};
+    return _ipv4AnswersOnly(chosen);
   }
   // Falling through to the profile's own resolver rather than returning an
   // empty list: no resolver at all does not mean "no DNS", it means the
@@ -1034,7 +1044,7 @@ Map<String, dynamic> _resolverModuleFor(
     return _warpDnsModule;
   }
   if (blocksAds(result, settings)) {
-    return _adBlockDnsModule;
+    return _ipv4AnswersOnly(const <String>[adBlockResolver]);
   }
   // Then the deployment's own choice, made by its operator at install. The
   // built-in resolver is only for a server too old to say.
@@ -1043,8 +1053,46 @@ Map<String, dynamic> _resolverModuleFor(
       .toList(growable: false);
   return deployment.isNotEmpty
       ? <String, dynamic>{'servers': deployment}
-      : _plainDnsModule;
+      : _ipv4AnswersOnly(const <String>[_plainResolver]);
 }
+
+/// A resolver that is not the server's own, asked for IPv4 addresses only.
+///
+/// The installer keeps IPv6 answers out of a server's resolver when that
+/// server has no IPv6. Any other resolver gives them regardless, and apps try
+/// IPv6 first: the proxy accepts the connection on the phone, the server
+/// cannot make it, and sites with both addresses do not open. The app cannot
+/// know what the exit reaches, and every exit reaches IPv4.
+///
+/// Not cached: the device caches its own answers, and the check that DNS
+/// still works through the tunnel must not be answered from memory.
+Map<String, dynamic> _ipv4AnswersOnly(List<String> servers) =>
+    <String, dynamic>{
+      'servers': servers,
+      'queryStrategy': 'UseIPv4',
+      'disableCache': true,
+    };
+
+/// Whether Xray answers the device's DNS questions itself instead of passing
+/// the packets on, which is what applies its DNS settings on Android: a name
+/// that does not exist abroad can be asked in Iran ([iranFallbackResolvers]),
+/// and IPv6 answers are left out ([_ipv4AnswersOnly]).
+bool _answersDeviceDns(XrayClientResult result, AdvancedSettings settings) =>
+    routesIranDirect(result, settings) ||
+    _resolverModuleFor(result, settings).containsKey('queryStrategy');
+
+/// The addresses the device is given as its resolvers, without the Iranian
+/// fallbacks: those only Xray asks.
+List<String> _resolverAddresses(
+  XrayClientResult result,
+  AdvancedSettings settings,
+) => <String>[
+  for (final Object? server
+      in _resolverModuleFor(result, settings)['servers'] as List<dynamic>)
+    if ((server is Map ? server['address'] : server) case final String address
+        when InternetAddress.tryParse(address) != null)
+      address,
+];
 
 /// Whether a typed resolver is an IPv6 address.
 ///
