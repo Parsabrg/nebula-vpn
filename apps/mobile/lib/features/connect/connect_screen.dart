@@ -33,6 +33,7 @@ import '../devices/devices_state.dart';
 import '../free/free_mode_screen.dart';
 import 'connect_view.dart';
 import 'connection_details_screen.dart';
+import 'data_limit_notice.dart';
 import 'power_ring.dart';
 import 'servers_screen.dart';
 import 'tunnel_traffic_provider.dart';
@@ -87,10 +88,17 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       traffic: traffic,
       freeMode: free,
     );
-    final Widget messages = ConnectMessages(
-      state: state,
-      view: view,
-      serverUnreachable: ref.watch(authNotifierProvider) is AuthUnreachable,
+    final Widget messages = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ConnectMessages(
+          state: state,
+          view: view,
+          serverUnreachable: ref.watch(authNotifierProvider) is AuthUnreachable,
+        ),
+        // Without an account there is no limit to run into.
+        if (!free) const DataLimitNotice(),
+      ],
     );
     final Widget bottom = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

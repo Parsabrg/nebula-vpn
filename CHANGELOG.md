@@ -149,6 +149,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   160 seconds for it.
 - WARP no longer fails now and then with a port "already in use". The app checked one local port
   and used the ones after it too.
+- **A warning before the data limit.** Connect says how much is left once 80% of an account's data is
+  used, and says so when it is used up. Accounts with no limit see nothing.
 - DNS tunnel resolvers are tested through the server you chose. The test always used the first
   server with a DNS tunnel, so while that one was down no resolver seemed to work for any server.
   Stopping the test no longer says that no resolver works.
