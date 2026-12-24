@@ -74,6 +74,7 @@ Map<String, dynamic> _encode(XrayClientResult c) => <String, dynamic>{
   'reality_short_id': c.realityShortId,
   'fingerprint': c.fingerprint,
   if (c.httpDisguise) 'httpDisguise': true,
+  'wireguard': ?c.wireGuard,
 };
 
 XrayClientResult _decode(Map<String, dynamic> json) => XrayClientResult(
@@ -105,6 +106,7 @@ XrayClientResult _decode(Map<String, dynamic> json) => XrayClientResult(
   realityShortId: json['reality_short_id'] as String?,
   fingerprint: json['fingerprint'] as String?,
   httpDisguise: json['httpDisguise'] == true,
+  wireGuard: json['wireguard'] as String?,
 );
 
 class FlutterSecureXrayCredentialStore implements XrayCredentialStore {

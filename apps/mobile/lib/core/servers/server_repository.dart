@@ -157,6 +157,7 @@ class XrayClientResult {
     this.realityShortId,
     this.fingerprint,
     this.httpDisguise = false,
+    this.wireGuard,
   });
 
   /// `vless` (most Nebula profiles), `shadowsocks` or `vmess` (the direct
@@ -188,6 +189,11 @@ class XrayClientResult {
   /// header `http`), to [sni] as the Host and [path]: a VMess link's
   /// `type: http`.
   final bool httpDisguise;
+
+  /// A pasted WireGuard connection's settings beside its key ([password]) and
+  /// endpoint, as JSON: `address`, `publicKey`, `preSharedKey`, `mtu`,
+  /// `reserved`. Null for everything else.
+  final String? wireGuard;
 
   final String clientId;
   final String uuid;

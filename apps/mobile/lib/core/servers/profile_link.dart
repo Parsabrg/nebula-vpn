@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'server_repository.dart';
+import 'wireguard_link.dart';
 
 /// A connection somebody made elsewhere and shared as a link: a Cloudflare
 /// Worker's `vless://`, typically, or a line of a subscription.
@@ -61,8 +62,12 @@ ImportedProfile? parseLink(String text) {
       'ss' => _parseShadowsocks(trimmed),
       'hysteria2' || 'hy2' => _parseHysteria2(trimmed),
       'vmess' => _parseVmess(trimmed),
+      'wireguard' || 'wg' => parseWireGuardLink(trimmed),
       _ => null,
     };
+  } on ArgumentError {
+    // A stray percent sign.
+    return null;
   } on FormatException {
     // Escaped bytes that are not UTF-8. Thrown on, one such link failed the
     // whole subscription it came in.

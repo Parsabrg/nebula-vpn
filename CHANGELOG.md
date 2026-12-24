@@ -140,6 +140,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   push its traffic into the VPN on purpose and learn the server's address. Nebula now asks Android
   whose connection it is and refuses those. It works on Android 10 and later, for every protocol but
   WireGuard, and does nothing while no app is left out.
+- **Paste a WireGuard connection.** The file a server or a VPN provider gives you, a
+  `wireguard://` link, or an Xray config with a WireGuard server is added like any other link and
+  runs inside the app. A file that asks for something the app cannot do is refused.
+- **Sanctioned services only** now says that sites blocked on your own network stay blocked in that mode.
 - **A VPN that nothing gets through stays on.** It used to turn itself off after a minute, and every
   app went out without it. Now Connect says that nothing is getting through and offers another
   protocol or turning it off, and Nebula keeps trying until it works again. It still turns off
