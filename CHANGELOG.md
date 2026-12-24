@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- Android: the local port a protocol test uses asks for a password, as the VPN's own does. Another
+  app on the phone could use the server through it while a test ran.
 - **Android 8: the VPN no longer stops five minutes after connecting on some phones.** The phone's own
   web client crashed while it closed the connection Nebula had measured with, and took the VPN along.
 - **Android: an app left out of the VPN stays out.** With Split tunneling, such an app could still

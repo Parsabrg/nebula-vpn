@@ -361,7 +361,7 @@ index 14830fd..f3d77bf 100644
  
      public static AppConfigs.V2RAY_CONNECTION_MODES getConnectionMode() {
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
-index 98a666e..ddce04e 100644
+index 98a666e..01515c4 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 @@ -13,6 +13,7 @@ import android.content.Context;
@@ -1415,7 +1415,7 @@ index 98a666e..ddce04e 100644
          if (coreController != null) {
              return coreController.getIsRunning();
          }
-@@ -389,23 +1211,300 @@ public final class V2rayCoreManager {
+@@ -389,23 +1211,329 @@ public final class V2rayCoreManager {
          }
      }
  
@@ -1456,13 +1456,32 @@ index 98a666e..ddce04e 100644
          }
      }
  
++    private static final String PROBE_USER = "probe";
++
++    /** The password of each test running now, by its port. */
++    private static final java.util.Map<Integer, String> PROBE_PASSWORDS =
++            new java.util.concurrent.ConcurrentHashMap<>();
++
++    /** Logs this app's own requests in to a test's port, and to nothing else. */
++    private static final java.net.Authenticator PROBE_LOGIN = new java.net.Authenticator() {
++        @Override
++        protected java.net.PasswordAuthentication getPasswordAuthentication() {
++            final String password = PROBE_PASSWORDS.get(getRequestingPort());
++            final java.net.InetAddress site = getRequestingSite();
++            return password == null || site == null || !site.isLoopbackAddress()
++                    ? null
++                    : new java.net.PasswordAuthentication(PROBE_USER, password.toCharArray());
++        }
++    };
++
 +    /**
 +     * The delay to [url] through [config], counted only if the whole answer
 +     * then arrives. Xray's own measureOutboundDelay stops at the response
 +     * headers, so a route that answers small requests and stalls anything
 +     * bigger read as working: a protocol test showed a delay while the
 +     * tunnel carried nothing (owner, 2026-11-10). A second Xray instance
-+     * with a SOCKS inbound of its own, and the request made through it here.
++     * with a SOCKS inbound and a password of its own, and the request made
++     * through it here.
 +     */
 +    private static long measureThroughCore(final JSONObject config, final String url,
 +            final boolean download) throws Exception {
@@ -1470,12 +1489,19 @@ index 98a666e..ddce04e 100644
 +        try (java.net.ServerSocket probe = new java.net.ServerSocket(0)) {
 +            port = probe.getLocalPort();
 +        }
++        // Loopback is open to every app on the phone.
++        final String password = java.util.UUID.randomUUID().toString();
 +        final JSONObject inbound = new JSONObject()
 +                .put("tag", "probe-in")
 +                .put("listen", "127.0.0.1")
 +                .put("port", port)
 +                .put("protocol", "socks")
-+                .put("settings", new JSONObject().put("udp", false));
++                .put("settings", new JSONObject()
++                        .put("udp", false)
++                        .put("auth", "password")
++                        .put("accounts", new org.json.JSONArray().put(new JSONObject()
++                                .put("user", PROBE_USER)
++                                .put("pass", password))));
 +        config.put("inbounds", new org.json.JSONArray().put(inbound));
 +        final CoreController core = Libv2ray.newCoreController(new CoreCallbackHandler() {
 +            @Override
@@ -1493,10 +1519,13 @@ index 98a666e..ddce04e 100644
 +                return 0;
 +            }
 +        });
++        PROBE_PASSWORDS.put(port, password);
++        java.net.Authenticator.setDefault(PROBE_LOGIN);
 +        core.startLoop(config.toString(), 0);
 +        try {
 +            return download ? downloadThrough(url, port) : twiceThrough(url, port);
 +        } finally {
++            PROBE_PASSWORDS.remove(port);
 +            try {
 +                core.stopLoop();
 +            } catch (Exception ignored) {
