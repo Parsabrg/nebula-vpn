@@ -157,6 +157,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   turned off Block ads and Iranian sites skip the VPN, and forgot the chosen clean IP.
 - Forgot password and Request access open with an empty form. After one request they showed the
   last answer until the app was restarted.
+- **Connect from the tray.** The tray menu on Windows shows the connection's state and has Connect,
+  Disconnect and Cancel. The window opens by itself when a connection fails. Linux has the tray icon
+  too: closing the window there now keeps the VPN on in the tray, on desktops that show one.
 - Your links names each connection by its protocol instead of repeating its name, and VMess links
   are no longer called VLESS.
 - The list of apps for split tunneling includes apps installed since it was last opened.

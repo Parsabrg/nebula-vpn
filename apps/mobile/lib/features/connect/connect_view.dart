@@ -76,6 +76,25 @@ ConnectView connectViewOf(DevicesState state) {
       : ConnectView.notProtected;
 }
 
+/// The large word for [state], or null where [ConnectViewCopy.word] has none.
+/// Shared by the Connect screen and the tray, so they never disagree.
+///
+/// "Protected" is not said for a tunnel that is not answering, a local proxy
+/// (only apps pointed at it go through) or sanctioned-services-only
+/// (everything else leaves directly): the word must not overstate it.
+String? stateWord(DevicesState state, AppText text) {
+  final ConnectView view = connectViewOf(state);
+  return switch (view) {
+    ConnectView.protected when state.stall == TunnelStall.noNetwork =>
+      text.wordNoNetwork,
+    ConnectView.protected when state.stall != null => text.wordReconnecting,
+    ConnectView.protected when state.localProxy != null => text.wordProxyOn,
+    ConnectView.protected when state.sanctionsOnly => text.wordOn,
+    ConnectView.off when state.internetBlocked => text.wordBlocked,
+    _ => view.word(text),
+  };
+}
+
 /// Copy for the uppercase mono line above the state word.
 ///
 /// Kept beside the view rather than in the widget so the wording is diffable

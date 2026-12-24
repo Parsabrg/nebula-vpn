@@ -310,22 +310,13 @@ class ConnectStateBlock extends StatelessWidget {
       ConnectView.protected when state.stall != null => (
         p.amber,
         server ?? text.statusConnected,
-        state.stall == TunnelStall.noNetwork
-            ? text.wordNoNetwork
-            : text.wordReconnecting,
+        stateWord(state, text)!,
         p.amberText,
       ),
       ConnectView.protected => (
         p.ok,
         server ?? text.statusConnected,
-        // Not "Protected" for a local proxy (only apps pointed at it go
-        // through) or sanctioned-services-only (everything else leaves
-        // directly): the largest word must not overstate it.
-        state.localProxy != null
-            ? text.wordProxyOn
-            : state.sanctionsOnly
-            ? text.wordOn
-            : view.word(text)!,
+        stateWord(state, text)!,
         state.localProxy != null ? p.textPrimary : p.textMax,
       ),
       ConnectView.connecting => (
@@ -343,7 +334,7 @@ class ConnectStateBlock extends StatelessWidget {
       ConnectView.off when state.internetBlocked => (
         p.amber,
         '',
-        text.wordBlocked,
+        stateWord(state, text)!,
         p.amberText,
       ),
       // One word while off: nothing is wrong, so no dot, and the place is
@@ -812,10 +803,28 @@ VoidCallback? connectActionOf(
   ConnectView view,
   DevicesState state,
 ) {
-  final String? deviceId = ref.watch(deviceIdStoreProvider).read();
-  final DevicesController controller = ref.read(
-    devicesControllerProvider.notifier,
+  return connectActionFor(
+    view: view,
+    state: state,
+    controller: ref.read(devicesControllerProvider.notifier),
+    deviceId: ref.watch(deviceIdStoreProvider).read(),
+    chooseServer: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const ServersScreen(),
+      ),
+    ),
   );
+}
+
+/// [connectActionOf] without a screen, for the tray menu too. [chooseServer]
+/// runs when nothing is chosen to connect to yet.
+FutureOr<void> Function()? connectActionFor({
+  required ConnectView view,
+  required DevicesState state,
+  required DevicesController controller,
+  required String? deviceId,
+  required VoidCallback chooseServer,
+}) {
   switch (view) {
     case ConnectView.off:
       // With nothing chosen yet, Connect opens the server list: a button
@@ -827,11 +836,7 @@ VoidCallback? connectActionOf(
           ? null
           : ready
           ? () => controller.connect(deviceId)
-          : () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (BuildContext context) => const ServersScreen(),
-              ),
-            );
+          : chooseServer;
     case ConnectView.connecting:
       // Live while a connect is in flight; a disconnect finishing has
       // nothing to cancel.
@@ -915,14 +920,17 @@ List<String> traitLabels(AppText text, ConnectionTraits traits) => <String>[
 
 /// The selected server's place as the picker names it ("Germany, via
 /// Iran"), or null with none selected.
-String? placeTitle(BuildContext context, DevicesState state) {
+String? placeTitle(BuildContext context, DevicesState state) => placeTitleIn(
+  state,
+  AppText.of(context),
+  Localizations.localeOf(context).languageCode,
+);
+
+/// [placeTitle] without a screen, for the tray menu.
+String? placeTitleIn(DevicesState state, AppText text, String languageCode) {
   final AvailableServer? server = state.selectedServer;
   if (server == null) {
     return state.connectedServerCode;
   }
-  return serverLabels(
-    state.servers,
-    AppText.of(context),
-    Localizations.localeOf(context).languageCode,
-  )[server.code]?.title;
+  return serverLabels(state.servers, text, languageCode)[server.code]?.title;
 }
