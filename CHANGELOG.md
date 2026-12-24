@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- Windows and Linux: the local port a protocol test uses asks for a password, as the VPN's own does.
+  Another program on the computer could use the server through it while a test ran.
 - **Paste a WireGuard connection.** The file a server or a VPN provider gives you, a
   `wireguard://` link, or an Xray config with a WireGuard server is added like any other link and
   runs inside the app. A file that asks for something the app cannot do is refused.

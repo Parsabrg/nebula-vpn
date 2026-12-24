@@ -345,6 +345,20 @@ void _send(RawSocket socket, List<int> bytes) {
 String httpProxyDirective(LocalProxy proxy) =>
     'PROXY ${proxy.username}:${proxy.password}@127.0.0.1:${proxy.port}';
 
+/// The local port a protocol test sends its requests to on the desktops. With
+/// an account like the tunnel's own, or any program could use the server
+/// through it for as long as the test runs.
+Map<String, dynamic> probeInbound(LocalProxy proxy) => <String, dynamic>{
+  'listen': '127.0.0.1',
+  'port': proxy.port,
+  'protocol': 'http',
+  'settings': <String, dynamic>{
+    'accounts': <Map<String, dynamic>>[
+      <String, dynamic>{'user': proxy.username, 'pass': proxy.password},
+    ],
+  },
+};
+
 /// UDP through [LocalProxy]'s SOCKS5 UDP ASSOCIATE: the path every app's DNS
 /// and other UDP takes inside the tunnel.
 class SocksUdp {
