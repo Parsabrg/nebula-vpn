@@ -417,7 +417,7 @@
   "freeRelayYours": "ajouté par vous",
   "freeAddIntro": "Ajoutez le vôtre : collez un lien vless://, vmess://, trojan://, ss:// ou hysteria2:// de confiance, ou une configuration JSON Xray. Le vôtre n'est partagé avec personne.",
   "freeAdd": "Ajouter",
-  "freeAddInvalid": "Ce lien ne peut pas être utilisé. Nebula lit les liens vless:// (TLS ou REALITY), vmess://, wireguard://, trojan://, ss:// et hysteria2://, et refuse ceux qui désactivent la vérification du certificat ou exigent un plugin.",
+  "freeAddInvalid": "Ce lien ne peut pas être utilisé. Nebula lit les liens vless:// (TLS ou REALITY), vmess://, wireguard://, cottendns://, stormdns://, masterdns://, trojan://, ss:// et hysteria2://, et refuse ceux qui désactivent la vérification du certificat ou exigent un plugin.",
   "freeRemove": "Retirer",
   "subscriptionRename": "Le nommer",
   "freeLeave": "J’ai un serveur",
@@ -713,7 +713,7 @@
   "rowData": "Données",
 
   "linksPaste": "Coller",
-  "linksPasteMeta": "un abonnement, un lien (vless://, ss://, hy2://, wireguard://), un fichier WireGuard ou une configuration JSON Xray",
+  "linksPasteMeta": "un abonnement, un lien (vless://, ss://, hy2://, wireguard://, cottendns://, stormdns://, masterdns://), un fichier WireGuard ou une configuration JSON Xray",
   "linksScan": "Scanner",
   "linksScanMeta": "un code QR",
   "linksNothing": "Aucun lien à ajouter.",

@@ -132,6 +132,18 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- Android: the local port a protocol test uses asks for a password, as the VPN's own does. Another
+  app on the phone could use the server through it while a test ran.
+- **Android 8: the VPN no longer stops five minutes after connecting on some phones.** The phone's own
+  web client crashed while it closed the connection Nebula had measured with, and took the VPN along.
+- **Android: an app left out of the VPN stays out.** With Split tunneling, such an app could still
+  push its traffic into the VPN on purpose and learn the server's address. Nebula now asks Android
+  whose connection it is and refuses those. It works on Android 10 and later, for every protocol but
+  WireGuard, and does nothing while no app is left out.
+- Windows and Linux: the DNS tunnel no longer sends part of its own resolver checks into the VPN, which slowed it while
+  its resolvers had not been tested yet.
+- Paste a DNS tunnel link (`cottendns://`, `stormdns://` or `masterdns://`) under Your links. It is
+  slow and carries no UDP, so nothing chooses it by itself: pick it when nothing else gets through.
 - **Automatic and Fastest try everything they can choose from.** Automatic stopped after four
   protocols, and Fastest after three servers with two protocols each. Now every protocol gets a try,
   and Fastest reaches every server before it tries a second protocol on any, for up to three minutes.

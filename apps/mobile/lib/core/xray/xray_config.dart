@@ -37,7 +37,7 @@ String renderXrayDelayProbeConfigJson(
     if (kDebugLogs) 'nebulaDebugLogs': true,
     'outbounds': <Map<String, dynamic>>[
       _serverOutbound(result, settings),
-      if (settings.fragment.enabled && result.protocol != kOwnWireGuard)
+      if (settings.fragment.enabled && !result.ownDial)
         fragmentOutbound(settings.fragment),
     ],
   };
@@ -50,7 +50,9 @@ String renderXrayDelayProbeConfigJson(
 Map<String, dynamic> _serverOutbound(
   XrayClientResult result,
   AdvancedSettings settings,
-) => result.protocol == kOwnWireGuard
+) => result.dnsTunnel != null
+    ? _dnsTunnelOutbound
+    : result.protocol == kOwnWireGuard
     ? _wireGuardOutbound(result)
     : _withDecoySni(
         _withFragment(
@@ -60,6 +62,14 @@ Map<String, dynamic> _serverOutbound(
         result,
         settings,
       );
+
+/// A pasted DNS tunnel: its engine's SOCKS port, whose number and account
+/// [withDnsTunnelConfig] fills in.
+Map<String, dynamic> get _dnsTunnelOutbound => <String, dynamic>{
+  'tag': 'proxy',
+  'protocol': 'socks',
+  'settings': <String, dynamic>{'address': '127.0.0.1', 'port': 0},
+};
 
 /// A pasted WireGuard connection, on Xray's own client. None of the settings
 /// about how a TCP or TLS connection is dialled apply to it.
@@ -313,7 +323,7 @@ String renderXrayClientConfigJson(
         _withWarpEntry(_serverOutbound(result, settings), result, settings),
       if (settings.fragment.enabled &&
           result.transport != kWarpTransport &&
-          result.protocol != kOwnWireGuard &&
+          !result.ownDial &&
           !hysteria)
         fragmentOutbound(settings.fragment),
       if (reachesServerThroughWarp(result, settings))
@@ -331,6 +341,8 @@ String renderXrayClientConfigJson(
         <String, dynamic>{'tag': 'dns-out', 'protocol': 'dns'},
       if (_answersDeviceDns(result, settings))
         <String, dynamic>{'tag': 'dns-tls-refused', 'protocol': 'blackhole'},
+      if (result.dnsTunnel != null)
+        <String, dynamic>{'tag': 'no-udp', 'protocol': 'blackhole'},
     ],
     if (blocksAds(result, settings) ||
         routesAnythingDirect(result, settings) ||
@@ -419,6 +431,16 @@ String renderXrayClientConfigJson(
               'ip': <String>['geoip:ir'],
             },
           ],
+          // A pasted DNS tunnel carries no UDP. Dropped at once, apps go back
+          // to TCP; sent into it, each would wait for its own timeout.
+          if (result.dnsTunnel != null)
+            <String, dynamic>{
+              'type': 'field',
+              'outboundTag': 'no-udp',
+              'network': 'udp',
+              if (routesSanctionsOnly(result, settings))
+                'domain': sanctionedDomains,
+            },
           // Blocked ads first, so an ad served from a listed domain is still
           // dropped. Then the services that need a foreign address, then
           // DNS -- through the server as well, so name lookups keep working
@@ -1247,7 +1269,7 @@ Set<ConnectionTrait> connectionTraits(
         !warpMode &&
         !hysteria &&
         !throughWarp &&
-        result.protocol != kOwnWireGuard)
+        !result.ownDial)
       ConnectionTrait.fragment,
     if (decoySniApplies(result, settings)) ConnectionTrait.decoySni,
     if (settings.muxEnabled &&
@@ -1538,7 +1560,7 @@ bool reachesServerThroughWarp(
     settings.warp.throughWarp &&
     result.transport != kWarpTransport &&
     result.transport != 'hysteria' &&
-    result.protocol != kOwnWireGuard &&
+    !result.ownDial &&
     !result.relayed;
 
 /// WARP mode with "Leave outside Iran": out through Psiphon. A server of

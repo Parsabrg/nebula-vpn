@@ -160,14 +160,15 @@ HERE = Path(__file__).resolve().parent
 MOBILE = HERE.parent
 TARGET = MOBILE / "third_party" / PLUGIN
 PATCH = HERE / f"{PLUGIN}-{VERSION}.patch"
+HEV_PATCH = HERE / f"hev-socks5-tunnel-{HEV_TAG}.patch"
 
 
 def patch_digest() -> str:
-    """SHA-256 of the patch and of this script, line endings normalised as git
+    """SHA-256 of the patches and of this script, line endings normalised as git
     stores them. This script holds every engine pin: a copy vendored before a
     pin moved built fine with the old engine (stock Xray, without the decoy)."""
     digest = hashlib.sha256()
-    for source in (PATCH, Path(__file__)):
+    for source in (PATCH, HEV_PATCH, Path(__file__)):
         digest.update(source.read_bytes().replace(b"\r\n", b"\n"))
     return digest.hexdigest()
 
@@ -313,6 +314,8 @@ def build_hev(jni_libs: Path) -> None:
         ).stdout.strip()
         if head != HEV_COMMIT:
             raise SystemExit(f"hev-socks5-tunnel {HEV_TAG} is {head}, expected {HEV_COMMIT}")
+        # Refuses connections of apps that are left out of the VPN.
+        subprocess.run(["git", "apply", str(HEV_PATCH)], cwd=source, check=True)
         subprocess.run(
             [str(ndk_build), "NDK_PROJECT_PATH=.", "APP_BUILD_SCRIPT=Android.mk",
              "NDK_APPLICATION_MK=Application.mk", "APP_PLATFORM=android-26",

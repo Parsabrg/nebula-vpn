@@ -1,0 +1,612 @@
+diff --git a/src/hev-jni.c b/src/hev-jni.c
+index 6639837..154cd7a 100644
+--- a/src/hev-jni.c
++++ b/src/hev-jni.c
+@@ -17,8 +17,10 @@
+ #include <stdlib.h>
+ #include <signal.h>
+ #include <string.h>
++#include <unistd.h>
+ 
+ #include "hev-main.h"
++#include "hev-owner-check.h"
+ 
+ #include "hev-jni.h"
+ 
+@@ -51,13 +53,14 @@ static pthread_mutex_t mutex;
+ static pthread_key_t current_jni_env;
+ 
+ static jboolean native_start_service (JNIEnv *env, jobject thiz,
+-                                      jstring conig_path, jint fd);
++                                      jstring conig_path, jint fd,
++                                      jint owner_fd);
+ static jboolean native_stop_service (JNIEnv *env, jobject thiz);
+ static jboolean native_is_running (JNIEnv *env, jobject thiz);
+ static jlongArray native_get_stats (JNIEnv *env, jobject thiz);
+ 
+ static JNINativeMethod native_methods[] = {
+-    { "TProxyStartService", "(Ljava/lang/String;I)Z",
++    { "TProxyStartService", "(Ljava/lang/String;II)Z",
+       (void *)native_start_service },
+     { "TProxyStopService", "()Z", (void *)native_stop_service },
+     { "TProxyIsRunning", "()Z", (void *)native_is_running },
+@@ -113,7 +116,8 @@ thread_handler (void *data)
+ }
+ 
+ static jboolean
+-native_start_service (JNIEnv *env, jobject thiz, jstring config_path, jint fd)
++native_start_service (JNIEnv *env, jobject thiz, jstring config_path, jint fd,
++                      jint owner_fd)
+ {
+     const jbyte *bytes;
+     ThreadData *tdata;
+@@ -147,10 +151,14 @@ native_start_service (JNIEnv *env, jobject thiz, jstring config_path, jint fd)
+         goto exit;
+     }
+ 
++    hev_owner_check_set_fd (owner_fd);
++    owner_fd = -1;
++
+     atomic_store_explicit (&is_running, 1, memory_order_release);
+     res = pthread_create (&work_thread, NULL, thread_handler, tdata);
+     if (res != 0) {
+         atomic_store_explicit (&is_running, 0, memory_order_release);
++        hev_owner_check_set_fd (-1);
+         free (tdata->path);
+         free (tdata);
+         goto exit;
+@@ -160,6 +168,8 @@ native_start_service (JNIEnv *env, jobject thiz, jstring config_path, jint fd)
+     result = JNI_TRUE;
+ exit:
+     pthread_mutex_unlock (&mutex);
++    if (owner_fd >= 0)
++        close (owner_fd);
+     return result;
+ }
+ 
+diff --git a/src/hev-owner-check.c b/src/hev-owner-check.c
+new file mode 100644
+index 0000000..10a0407
+--- /dev/null
++++ b/src/hev-owner-check.c
+@@ -0,0 +1,228 @@
++/*
++ ============================================================================
++ Name        : hev-owner-check.c
++ Description : Asks the host app whether a connection's owner uses the VPN
++
++ An app that is excluded from a VPN can still bind a socket to its interface.
++ Only the VPN's own process can ask Android who owns a connection, and only
++ through Java, which must not be entered from a task: tasks run on stacks the
++ runtime does not know. So the question goes through a socket to threads of
++ the app, and the task sleeps until the answer is back.
++ ============================================================================
++ */
++
++#include <errno.h>
++#include <fcntl.h>
++#include <string.h>
++#include <unistd.h>
++#include <sys/socket.h>
++
++#include <hev-task.h>
++#include <hev-task-io.h>
++#include <hev-task-io-socket.h>
++
++#include "hev-list.h"
++#include "hev-utils.h"
++#include "hev-logger.h"
++#include "hev-compiler.h"
++
++#include "hev-owner-check.h"
++
++#define ANSWER_TIMEOUT (3000)
++
++typedef struct _Question Question;
++typedef struct _Waiter Waiter;
++
++/* Mirrored by the app: ConnectionOwners.java. */
++struct _Question
++{
++    uint32_t id;
++    uint8_t proto;
++    uint8_t version;
++    uint16_t app_port;
++    uint16_t dest_port;
++    uint8_t reserved[2];
++    uint8_t app[16];
++    uint8_t dest[16];
++};
++
++struct _Waiter
++{
++    HevListNode node;
++    HevTask *task;
++    uint32_t id;
++    int answer;
++};
++
++_Static_assert (sizeof (Question) == 44, "the app reads 44 bytes");
++
++static int check_fd = -1;
++static int stopping;
++static uint32_t last_id;
++static HevTask *task_answers;
++static HevList waiters;
++
++static int
++answers_yielder (HevTaskYieldType type, void *data)
++{
++    hev_task_yield (type);
++
++    return READ_ONCE (stopping) ? -1 : 0;
++}
++
++static void
++answers_task_entry (void *data)
++{
++    hev_task_add_fd (task_answers, check_fd, POLLIN);
++
++    for (;;) {
++        uint32_t answer[2];
++        HevListNode *node;
++        ssize_t res;
++
++        res = hev_task_io_socket_recv (check_fd, answer, sizeof (answer), 0,
++                                       answers_yielder, NULL);
++        if (res <= 0)
++            break;
++        if (res != sizeof (answer))
++            continue;
++
++        for (node = hev_list_first (&waiters); node;
++             node = hev_list_node_next (node)) {
++            Waiter *w = container_of (node, Waiter, node);
++
++            if (w->id == answer[0]) {
++                w->answer = answer[1] == 1;
++                hev_task_wakeup (w->task);
++                break;
++            }
++        }
++    }
++
++    hev_task_del_fd (task_answers, check_fd);
++}
++
++void
++hev_owner_check_set_fd (int fd)
++{
++    if (check_fd >= 0)
++        close (check_fd);
++    if (fd >= 0)
++        fcntl (fd, F_SETFL, fcntl (fd, F_GETFL) | O_NONBLOCK);
++    check_fd = fd;
++}
++
++int
++hev_owner_check_init (void)
++{
++    stopping = 0;
++    memset (&waiters, 0, sizeof (waiters));
++
++    if (check_fd < 0)
++        return 0;
++
++    task_answers = hev_task_new (-1);
++    if (!task_answers) {
++        LOG_E ("owner check task");
++        return -1;
++    }
++
++    return 0;
++}
++
++void
++hev_owner_check_fini (void)
++{
++    if (task_answers) {
++        hev_task_unref (task_answers);
++        task_answers = NULL;
++    }
++    hev_owner_check_set_fd (-1);
++}
++
++void
++hev_owner_check_run (void)
++{
++    if (!task_answers)
++        return;
++
++    task_answers = hev_task_ref (task_answers);
++    hev_task_run (task_answers, answers_task_entry, NULL);
++}
++
++void
++hev_owner_check_stop (void)
++{
++    if (!task_answers)
++        return;
++
++    WRITE_ONCE (stopping, 1);
++    hev_task_wakeup (task_answers);
++    hev_task_join (task_answers);
++}
++
++int
++hev_owner_check_enabled (void)
++{
++    return check_fd >= 0;
++}
++
++static void
++put_addr (uint8_t *to, const ip_addr_t *addr)
++{
++    if (IP_IS_V6 (addr))
++        memcpy (to, ip_2_ip6 (addr)->addr, 16);
++    else
++        memcpy (to, &ip_2_ip4 (addr)->addr, 4);
++}
++
++int
++hev_owner_check_allowed (uint8_t proto, const ip_addr_t *app, uint16_t app_port,
++                         const ip_addr_t *dest, uint16_t dest_port)
++{
++    unsigned int left = ANSWER_TIMEOUT;
++    int sent = 0;
++    Question q;
++    Waiter w;
++
++    if (check_fd < 0)
++        return 1;
++
++    memset (&q, 0, sizeof (q));
++    q.id = ++last_id;
++    q.proto = proto;
++    q.version = IP_IS_V6 (dest) ? 6 : 4;
++    q.app_port = app_port;
++    q.dest_port = dest_port;
++    put_addr (q.app, app);
++    put_addr (q.dest, dest);
++
++    memset (&w, 0, sizeof (w));
++    w.task = hev_task_self ();
++    w.id = q.id;
++    w.answer = -1;
++    hev_list_add_tail (&waiters, &w.node);
++
++    /* Woken early by the session's own events as well: only the answer counts. */
++    while (w.answer < 0 && left && !READ_ONCE (stopping)) {
++        unsigned int slice = left;
++
++        if (!sent) {
++            if (send (check_fd, &q, sizeof (q), MSG_DONTWAIT) == sizeof (q))
++                sent = 1;
++            else if (errno != EAGAIN && errno != EINTR)
++                break;
++            else if (slice > 10)
++                slice = 10;
++        }
++        left -= slice;
++        left += hev_task_sleep (slice);
++    }
++
++    hev_list_del (&waiters, &w.node);
++
++    if (w.answer != 1)
++        LOG_I ("owner check refused proto %u port %u", proto, dest_port);
++
++    return w.answer == 1;
++}
+diff --git a/src/hev-owner-check.h b/src/hev-owner-check.h
+new file mode 100644
+index 0000000..bc67053
+--- /dev/null
++++ b/src/hev-owner-check.h
+@@ -0,0 +1,33 @@
++/*
++ ============================================================================
++ Name        : hev-owner-check.h
++ Description : Asks the host app whether a connection's owner uses the VPN
++ ============================================================================
++ */
++
++#ifndef __HEV_OWNER_CHECK_H__
++#define __HEV_OWNER_CHECK_H__
++
++#include <stdint.h>
++
++#include <lwip/ip_addr.h>
++
++/* Takes ownership of @fd, a SOCK_SEQPACKET socket. -1: allow everything. */
++void hev_owner_check_set_fd (int fd);
++
++int hev_owner_check_init (void);
++void hev_owner_check_fini (void);
++void hev_owner_check_run (void);
++void hev_owner_check_stop (void);
++
++int hev_owner_check_enabled (void);
++
++/*
++ * Whether the app that owns the connection may use the tunnel. Only from a
++ * task, without the lwIP mutex: it waits for the answer. No answer is a no.
++ */
++int hev_owner_check_allowed (uint8_t proto, const ip_addr_t *app,
++                             uint16_t app_port, const ip_addr_t *dest,
++                             uint16_t dest_port);
++
++#endif /* __HEV_OWNER_CHECK_H__ */
+diff --git a/src/hev-socks5-session-tcp.c b/src/hev-socks5-session-tcp.c
+index 45eda1f..7a13fe6 100644
+--- a/src/hev-socks5-session-tcp.c
++++ b/src/hev-socks5-session-tcp.c
+@@ -25,6 +25,8 @@
+ #include "hev-config-const.h"
+ #include "hev-socks5-tunnel.h"
+ 
++#include "hev-owner-check.h"
++
+ #include "hev-socks5-session-tcp.h"
+ 
+ static int
+@@ -185,6 +187,13 @@ tcp_err_handler (void *arg, err_t err)
+     hev_socks5_session_terminate (HEV_SOCKS5_SESSION (self));
+ }
+ 
++int
++hev_socks5_session_tcp_allowed (HevSocks5SessionTCP *self)
++{
++    return hev_owner_check_allowed (IPPROTO_TCP, &self->app_ip, self->app_port,
++                                    &self->dest_ip, self->dest_port);
++}
++
+ HevSocks5SessionTCP *
+ hev_socks5_session_tcp_new (struct tcp_pcb *pcb, HevTaskMutex *mutex)
+ {
+@@ -362,6 +371,11 @@ hev_socks5_session_tcp_construct (HevSocks5SessionTCP *self,
+ 
+     self->pcb = pcb;
+     self->mutex = mutex;
++    /* Kept here: the pcb can be gone by the time the task runs. */
++    ip_addr_copy (self->app_ip, pcb->remote_ip);
++    ip_addr_copy (self->dest_ip, pcb->local_ip);
++    self->app_port = pcb->remote_port;
++    self->dest_port = pcb->local_port;
+     self->data.self = self;
+ 
+     return 0;
+diff --git a/src/hev-socks5-session-tcp.h b/src/hev-socks5-session-tcp.h
+index 12ad520..292056f 100644
+--- a/src/hev-socks5-session-tcp.h
++++ b/src/hev-socks5-session-tcp.h
+@@ -33,6 +33,11 @@ struct _HevSocks5SessionTCP
+     HevTaskMutex *mutex;
+     HevRingBuffer *buffer;
+     int pcb_eof;
++
++    ip_addr_t app_ip;
++    ip_addr_t dest_ip;
++    uint16_t app_port;
++    uint16_t dest_port;
+ };
+ 
+ struct _HevSocks5SessionTCPClass
+@@ -50,4 +55,6 @@ int hev_socks5_session_tcp_construct (HevSocks5SessionTCP *self,
+ HevSocks5SessionTCP *hev_socks5_session_tcp_new (struct tcp_pcb *pcb,
+                                                  HevTaskMutex *mutex);
+ 
++int hev_socks5_session_tcp_allowed (HevSocks5SessionTCP *self);
++
+ #endif /* __HEV_SOCKS5_SESSION_TCP_H__ */
+diff --git a/src/hev-socks5-session-udp.c b/src/hev-socks5-session-udp.c
+index f3352a3..d1fcc07 100644
+--- a/src/hev-socks5-session-udp.c
++++ b/src/hev-socks5-session-udp.c
+@@ -28,6 +28,8 @@
+ #include "hev-config-const.h"
+ #include "hev-socks5-tunnel.h"
+ 
++#include "hev-owner-check.h"
++
+ #include "hev-socks5-session-udp.h"
+ 
+ typedef struct _HevSocks5UDPFrame HevSocks5UDPFrame;
+@@ -36,9 +38,13 @@ struct _HevSocks5UDPFrame
+ {
+     HevListNode node;
+     struct pbuf *data;
++    ip_addr_t dest_ip;
++    uint16_t dest_port;
+     HevSocks5Addr addr;
+ };
+ 
++#define OWNER_RECHECK_TIME (10000)
++
+ static int
+ udp_check_ctrl (HevSocks5 *self)
+ {
+@@ -91,6 +97,42 @@ hev_socks5_session_udp_update (HevSocks5SessionUDP *self, int replied)
+     hev_socks5_set_timeout (HEV_SOCKS5 (self), timeout);
+ }
+ 
++static int
++hev_socks5_session_udp_allowed (HevSocks5SessionUDP *self,
++                                HevSocks5UDPFrame *frame)
++{
++    unsigned int now = hev_time_ms ();
++    uint16_t port = frame->dest_port;
++    ip_addr_t ip;
++    int i;
++
++    if (!hev_owner_check_enabled ())
++        return 1;
++
++    ip_addr_copy (ip, frame->dest_ip);
++    for (i = 0; i < 4; i++) {
++        if (self->allowed[i].valid && (self->allowed[i].port == port) &&
++            ip_addr_eq (&self->allowed[i].ip, &ip)) {
++            if ((now - self->allowed[i].asked_at) < OWNER_RECHECK_TIME)
++                return 1;
++            break;
++        }
++    }
++
++    if (!hev_owner_check_allowed (IPPROTO_UDP, &self->pcb->remote_ip,
++                                  self->pcb->remote_port, &ip, port))
++        return 0;
++
++    if (i == 4)
++        i = self->next_allowed++ % 4;
++    ip_addr_copy (self->allowed[i].ip, ip);
++    self->allowed[i].port = port;
++    self->allowed[i].asked_at = now;
++    self->allowed[i].valid = 1;
++
++    return 1;
++}
++
+ static int
+ hev_socks5_session_udp_fwd_f (HevSocks5SessionUDP *self)
+ {
+@@ -112,12 +154,27 @@ hev_socks5_session_udp_fwd_f (HevSocks5SessionUDP *self)
+             node = hev_list_node_next (node);
+             buf = frame->data;
+ 
++            if (!hev_socks5_session_udp_allowed (self, frame))
++                break;
++
+             msgv[i].buf = buf->payload;
+             msgv[i].len = buf->len;
+             msgv[i].addr = &frame->addr;
+         }
+ 
+-        res = hev_socks5_udp_sendmmsg (HEV_SOCKS5_UDP (self), msgv, res);
++        /* Refused: only this datagram is dropped, the next one is asked
++         * about again. One failed lookup must not silence the socket. */
++        if (i == 0) {
++            node = hev_list_first (&self->frame_list);
++            frame = container_of (node, HevSocks5UDPFrame, node);
++            hev_list_del (&self->frame_list, node);
++            pbuf_free (frame->data);
++            hev_free (frame);
++            self->frames--;
++            continue;
++        }
++
++        res = hev_socks5_udp_sendmmsg (HEV_SOCKS5_UDP (self), msgv, i);
+         if (res <= 0) {
+             LOG_D ("%p socks5 session udp fwd f send", self);
+             return -1;
+@@ -322,6 +379,8 @@ udp_recv_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
+     }
+ 
+     frame->data = p;
++    ip_addr_copy (frame->dest_ip, pcb->local_ip);
++    frame->dest_port = pcb->local_port;
+     memset (&frame->node, 0, sizeof (frame->node));
+     memcpy (&frame->addr, &saddr, alen);
+ 
+diff --git a/src/hev-socks5-session-udp.h b/src/hev-socks5-session-udp.h
+index 0f12948..d346531 100644
+--- a/src/hev-socks5-session-udp.h
++++ b/src/hev-socks5-session-udp.h
+@@ -34,6 +34,17 @@ struct _HevSocks5SessionUDP
+     int addr;
+     int port;
+ 
++    /* Destinations the owner was asked about: a socket's port is free for
++     * another app once it closes, so a yes is not kept for long. */
++    struct
++    {
++        ip_addr_t ip;
++        uint16_t port;
++        int valid;
++        unsigned int asked_at;
++    } allowed[4];
++    unsigned int next_allowed;
++
+     unsigned int stream_ts;
+     unsigned int replied : 1;
+     unsigned int established : 1;
+diff --git a/src/hev-socks5-session.c b/src/hev-socks5-session.c
+index 8745578..90fbb6a 100644
+--- a/src/hev-socks5-session.c
++++ b/src/hev-socks5-session.c
+@@ -13,6 +13,7 @@
+ #include <hev-task.h>
+ #include <hev-task-io.h>
+ #include <hev-task-io-socket.h>
++#include <hev-task-mutex.h>
+ 
+ #include "hev-utils.h"
+ #include "hev-logger.h"
+@@ -21,6 +22,8 @@
+ #include "hev-socks5-client.h"
+ #include "hev-socks5-tunnel.h"
+ 
++#include "hev-socks5-session-tcp.h"
++
+ #include "hev-socks5-session.h"
+ 
+ void
+@@ -32,6 +35,11 @@ hev_socks5_session_run (HevSocks5Session *self)
+ 
+     LOG_D ("%p socks5 session run", self);
+ 
++    /* Before anything is sent. UDP is asked for each destination instead. */
++    if ((HEV_OBJECT (self)->klass == HEV_SOCKS5_SESSION_TCP_TYPE) &&
++        !hev_socks5_session_tcp_allowed (HEV_SOCKS5_SESSION_TCP (self)))
++        return;
++
+     if (!hev_socks5_get_timeout (HEV_SOCKS5 (self)))
+         return;
+ 
+diff --git a/src/hev-socks5-tunnel.c b/src/hev-socks5-tunnel.c
+index 380bbef..c2c624a 100644
+--- a/src/hev-socks5-tunnel.c
++++ b/src/hev-socks5-tunnel.c
+@@ -39,6 +39,7 @@
+ #include "hev-logger.h"
+ #include "hev-compat.h"
+ #include "hev-tunnel.h"
++#include "hev-owner-check.h"
+ #include "hev-compiler.h"
+ #include "hev-mapped-dns.h"
+ #include "hev-config-const.h"
+@@ -391,6 +392,7 @@ event_task_entry (void *data)
+         hev_socks5_session_terminate (sd->self);
+     }
+ 
++    hev_owner_check_stop ();
+     hev_task_join (task_lwip_io);
+     hev_task_join (task_lwip_timer);
+     hev_task_del_fd (task_event, event_fds[0]);
+@@ -827,6 +829,10 @@ hev_socks5_tunnel_init (int tun_fd)
+     if (res < 0)
+         goto exit;
+ 
++    res = hev_owner_check_init ();
++    if (res < 0)
++        goto exit;
++
+     res = mapped_dns_init ();
+     if (res < 0)
+         goto exit;
+@@ -858,6 +864,7 @@ retry:
+     }
+ 
+     mapped_dns_fini ();
++    hev_owner_check_fini ();
+     lwip_timer_task_fini ();
+     lwip_io_task_fini ();
+     event_task_fini ();
+@@ -887,6 +894,8 @@ hev_socks5_tunnel_run (void)
+     task_lwip_timer = hev_task_ref (task_lwip_timer);
+     hev_task_run (task_lwip_timer, lwip_timer_task_entry, NULL);
+ 
++    hev_owner_check_run ();
++
+     WRITE_ONCE (run, 1);
+     hev_task_system_run ();
+ 

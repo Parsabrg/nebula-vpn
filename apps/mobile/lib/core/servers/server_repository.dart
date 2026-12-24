@@ -15,6 +15,7 @@ import '../network/route_fallback.dart';
 import '../settings/locale_controller.dart';
 import '../storage/storage_providers.dart';
 import '../warp/warp_settings.dart';
+import 'dns_tunnel_link.dart';
 
 class AvailableProfile {
   const AvailableProfile({
@@ -60,6 +61,7 @@ class AvailableProfile {
   bool get manualOnly =>
       protocolCode == 'shadowsocks' ||
       protocolCode == 'vmess' ||
+      protocolCode == kOwnDnsTunnel ||
       code.startsWith('vless-enc');
 }
 
@@ -158,6 +160,7 @@ class XrayClientResult {
     this.fingerprint,
     this.httpDisguise = false,
     this.wireGuard,
+    this.dnsTunnel,
   });
 
   /// `vless` (most Nebula profiles), `shadowsocks` or `vmess` (the direct
@@ -194,6 +197,14 @@ class XrayClientResult {
   /// endpoint, as JSON: `address`, `publicKey`, `preSharedKey`, `mtu`,
   /// `reserved`. Null for everything else.
   final String? wireGuard;
+
+  /// A pasted DNS tunnel's details as JSON ([DnsTunnelDetails], and the
+  /// `resolvers` its link named). Null for everything else.
+  final String? dnsTunnel;
+
+  /// Whether this connection dials in a way of its own: no setting about how
+  /// a TCP or TLS connection is made applies to it.
+  bool get ownDial => wireGuard != null || dnsTunnel != null;
 
   final String clientId;
   final String uuid;
