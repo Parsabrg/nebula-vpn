@@ -306,7 +306,7 @@ class ConnectStateBlock extends StatelessWidget {
       Color? titleColor,
     ) = switch (view) {
       // Connected but not answering: said in amber, not "Protected", for
-      // the minute it is given to recover (or while there is no network).
+      // as long as it lasts (or while there is no network).
       ConnectView.protected when state.stall != null => (
         p.amber,
         server ?? text.statusConnected,
@@ -363,6 +363,8 @@ class ConnectStateBlock extends StatelessWidget {
           ConnectView.protected
               when state.stall == TunnelStall.dnsTunnelSilent =>
             text.statusDnsTunnelSilent,
+          ConnectView.protected when state.stall == TunnelStall.silent =>
+            text.statusSilent,
           ConnectView.protected when state.stall != null =>
             text.statusRecovering,
           ConnectView.protected when state.localProxy != null =>
@@ -434,6 +436,34 @@ class ConnectStateBlock extends StatelessWidget {
                   height: 20 / 14,
                   color: error != null ? p.redText : p.textMuted,
                 ),
+              ),
+            ),
+          // The two ways out, said rather than taken: Nebula never switches
+          // or turns itself off for silence.
+          if (view == ConnectView.protected &&
+              (state.stall == TunnelStall.silent ||
+                  state.stall == TunnelStall.dnsTunnelSilent))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: <Widget>[
+                  NebulaButton.text(
+                    label: text.chooseAnotherProtocol,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (BuildContext context) =>
+                            const ServersScreen(),
+                      ),
+                    ),
+                  ),
+                  if (onRing != null)
+                    NebulaButton.text(
+                      label: text.ctaTurnOffVpn,
+                      onPressed: onRing,
+                    ),
+                ],
               ),
             ),
           if (state.internetBlocked && view == ConnectView.off) ...<Widget>[

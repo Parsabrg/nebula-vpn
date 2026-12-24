@@ -224,25 +224,49 @@ mixin _Credentials on _DevicesCore {
       if (!ref.mounted || !state.tunnelEstablished) {
         return;
       }
-      final AppText text = ref.read(appTextProvider);
-      final String? reason;
-      if (account.isMetered && (account.remainingBytes ?? 0) <= 0) {
-        reason = text.errorQuotaExhausted;
-      } else if (account.hasExpiredAt(DateTime.now())) {
-        reason = text.accessExpired;
-      } else if (!_holdsAccess(devices)) {
+      String? reason = _accountEnded(account);
+      if (reason == null && !_holdsAccess(devices)) {
         if (await _retryRevokedCredential()) {
           return;
         }
-        reason = text.errorAccessEnded;
-      } else {
-        reason = null;
+        reason = ref.read(appTextProvider).errorAccessEnded;
       }
       if (reason != null) {
         await _endTunnel(reason: reason, revokeOnServer: true);
       }
     } finally {
       _checkingAccess = false;
+    }
+  }
+
+  /// Why [account] may no longer connect, or null.
+  String? _accountEnded(AccountSummary account) {
+    final AppText text = ref.read(appTextProvider);
+    if (account.isMetered && (account.remainingBytes ?? 0) <= 0) {
+      return text.errorQuotaExhausted;
+    }
+    return account.hasExpiredAt(DateTime.now()) ? text.accessExpired : null;
+  }
+
+  /// After a silent tunnel was turned off: its access may have ended while it
+  /// was up. The server stops answering then, and on a computer the app's own
+  /// question went into the same silence, so only now can it be asked.
+  @override
+  Future<void> _sayWhySilent() async {
+    final String? reason;
+    try {
+      reason = _accountEnded(
+        await ref.read(accountRepositoryProvider).fetchAccount(),
+      );
+    } on Object {
+      // A session that is over signs the app out by itself.
+      return;
+    }
+    if (reason != null &&
+        ref.mounted &&
+        !state.isConnected &&
+        !state.isSubmitting) {
+      state = state.copyWith(actionErrorMessage: () => reason);
     }
   }
 

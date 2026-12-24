@@ -579,6 +579,37 @@ void _trafficTests() {
     expect(find.textContaining('stays on until you turn it off'), findsOne);
   });
 
+  testWidgets('a VPN nothing gets through stays on and offers the ways out', (
+    WidgetTester tester,
+  ) async {
+    int turnedOff = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: localisedApp(
+          Scaffold(
+            body: ConnectStateBlock(
+              view: ConnectView.protected,
+              state: const DevicesState(
+                loadStatus: DevicesLoadStatus.loaded,
+                servers: <AvailableServer>[_frankfurt],
+                selectedServerCode: 'de-fra-1',
+                xrayClient: _client,
+                tunnelEstablished: true,
+                stall: TunnelStall.silent,
+              ),
+              onRing: () => turnedOff++,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Reconnecting'), findsOne);
+    expect(find.textContaining('stays on and keeps trying'), findsOne);
+    expect(find.text('Choose another protocol'), findsOne);
+    await tester.tap(find.text('Turn off VPN'));
+    expect(turnedOff, 1);
+  });
+
   testWidgets('details: an unknown session is a dash, a known one a clock', (
     WidgetTester tester,
   ) async {

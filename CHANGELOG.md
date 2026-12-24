@@ -132,6 +132,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **A VPN that nothing gets through stays on.** It used to turn itself off after a minute, and every
+  app went out without it. Now Connect says that nothing is getting through and offers another
+  protocol or turning it off, and Nebula keeps trying until it works again. It still turns off
+  when the VPN engine itself stops. If the account's data or time ran out, it says so once the VPN is
+  turned off.
+- Windows: moving to another network no longer cuts the VPN off from its server until the next
+  connection, and the kill switch covers a network adapter that appears while the VPN is on.
 - Block ads, a DNS server of your own and pasted servers: sites with an IPv6 address open again when the
   server has no IPv6. The app now asks those DNS servers for IPv4 addresses only.
 - WARP no longer fails to connect now and then with the Chrome fingerprint, the default. The start of
