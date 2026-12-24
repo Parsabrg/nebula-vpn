@@ -8,6 +8,11 @@
 // credential is still needed. The client forwards every connection to a
 // loopback port through the tunnel, like the other engines' TCP mode.
 //
+// With -socks the client is a SOCKS5 proxy instead, for a server that is not
+// Nebula's and dials what it is asked to. Its account comes from the
+// environment (NEBULA_SOCKS, user:password): a command line can be read by
+// every program on a desktop.
+//
 //	nebula-soar keygen
 //	nebula-soar pubkey KEYFILE
 //	nebula-soar server -zone t.example.org -key-file KEY -listen 127.0.0.1:5312 -target 127.0.0.1:8453
@@ -104,8 +109,18 @@ func client(args []string) {
 	resolvers := fs.String("resolvers", "", "file with one resolver per line (ip or ip:port)")
 	listen := fs.String("listen", "127.0.0.1:0", "loopback address to accept connections on")
 	tcpMode := fs.String("tcp", "auto", "TCP/53 paths: auto, on, only or off")
+	socks := fs.Bool("socks", false, "be a SOCKS5 proxy, account in NEBULA_SOCKS (user:password)")
 	verbose := fs.Bool("v", false, "debug logging")
 	check(fs.Parse(args))
+	var account *socksAccount
+	if *socks {
+		user, pass, _ := strings.Cut(os.Getenv("NEBULA_SOCKS"), ":")
+		if user == "" || pass == "" {
+			fmt.Fprintln(os.Stderr, "nebula-soar: -socks needs NEBULA_SOCKS=user:password")
+			os.Exit(2)
+		}
+		account = &socksAccount{user, pass}
+	}
 	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(*pubkey))
 	if *zone == "" || err != nil || len(key) != ed25519.PublicKeySize {
 		fmt.Fprintln(os.Stderr, "nebula-soar: -zone and a base64 32-byte -pubkey are needed")
@@ -139,15 +154,21 @@ func client(args []string) {
 		if err != nil {
 			return
 		}
-		go forward(ctx, c, local, log)
+		go forward(ctx, c, local, account, log)
 	}
 }
 
-func forward(ctx context.Context, c *soar.Client, local net.Conn, log *slog.Logger) {
+func forward(ctx context.Context, c *soar.Client, local net.Conn, account *socksAccount, log *slog.Logger) {
 	defer local.Close()
 	dialCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	// The server ignores the address and dials its fixed target.
-	remote, err := c.DialContext(dialCtx, "tcp", "target:443")
+	var remote net.Conn
+	var err error
+	if account != nil {
+		remote, err = dialSocks(dialCtx, local, *account, c.DialContext)
+	} else {
+		// The server ignores the address and dials its fixed target.
+		remote, err = c.DialContext(dialCtx, "tcp", "target:443")
+	}
 	cancel()
 	if err != nil {
 		log.Warn("dial through the tunnel failed", "err", err)
