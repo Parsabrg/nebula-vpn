@@ -116,5 +116,108 @@ void main() {
       ]);
       expect((result.stdout as String).trim(), 'parsed');
     });
+
+    group('following a network change', () {
+      /// Runs the script's own functions over a made-up route table; prints
+      /// what they returned, then the table.
+      Future<List<String>> follow(List<String> routes) async {
+        final String functions = windowsVpnSupervisorScript.substring(
+          windowsVpnSupervisorScript.indexOf('function Get-NetworkMark'),
+          windowsVpnSupervisorScript.indexOf('# A supervisor ended outright'),
+        );
+        final File file = File('${folder.path}\\follow.ps1')
+          ..writeAsStringSync('''
+\$ErrorActionPreference = 'Stop'
+\$script:table = [System.Collections.ArrayList]@()
+function Add-Fake(\$p, \$i, \$h, \$m, \$a) {
+  [void]\$script:table.Add([pscustomobject]@{ DestinationPrefix = \$p; InterfaceIndex = \$i; NextHop = \$h; RouteMetric = \$m; InterfaceMetric = 0; InterfaceAlias = \$a })
+}
+function Get-NetRoute { param(\$AddressFamily, \$PolicyStore) \$script:table.ToArray() }
+function New-NetRoute { param(\$DestinationPrefix, \$PolicyStore, \$InterfaceIndex, \$NextHop, \$RouteMetric)
+  Add-Fake \$DestinationPrefix \$InterfaceIndex \$NextHop \$RouteMetric 'new'; 'made' }
+function Remove-NetRoute { [CmdletBinding(SupportsShouldProcess)] param([Parameter(ValueFromPipeline)]\$Route)
+  process { \$script:table.Remove(\$Route) } }
+$functions
+if ((Get-NetworkMark) -ne (Get-NetworkMark)) { throw 'the mark changes by itself' }
+${routes.map((String r) => 'Add-Fake $r').join('\n')}
+Update-HostRoutes @('198.51.100.7/32', '203.0.113.9/32')
+\$script:table | Where-Object { \$_.DestinationPrefix -like '*/32' } | ForEach-Object { "\$(\$_.DestinationPrefix) \$(\$_.InterfaceIndex) \$(\$_.NextHop)" }
+''');
+        final ProcessResult result = await Process.run(
+          'powershell.exe',
+          <String>[
+            '-NoProfile',
+            '-NonInteractive',
+            '-ExecutionPolicy',
+            'Bypass',
+            '-File',
+            file.path,
+          ],
+        );
+        expect(result.stderr, isEmpty);
+        return (result.stdout as String).trim().split(RegExp(r'\r?\n'));
+      }
+
+      const String tunnel = "'0.0.0.0/0' 9 '172.19.0.2' 0 'Nebula'";
+
+      test('another gateway replaces the routes made at connect', () async {
+        expect(
+          await follow(<String>[
+            tunnel,
+            "'0.0.0.0/0' 4 '192.168.43.1' 35 'Wi-Fi'",
+            "'198.51.100.7/32' 4 '192.168.1.1' 1 'Wi-Fi'",
+            "'203.0.113.9/32' 4 '192.168.1.1' 1 'Wi-Fi'",
+          ]),
+          <String>[
+            'True',
+            '198.51.100.7/32 4 192.168.43.1',
+            '203.0.113.9/32 4 192.168.43.1',
+          ],
+        );
+      });
+
+      test('routes gone with their adapter are made again', () async {
+        expect(
+          await follow(<String>[
+            tunnel,
+            "'0.0.0.0/0' 4 '192.168.1.1' 35 'Wi-Fi'",
+          ]),
+          <String>[
+            'True',
+            '198.51.100.7/32 4 192.168.1.1',
+            '203.0.113.9/32 4 192.168.1.1',
+          ],
+        );
+      });
+
+      test('right ones are left alone', () async {
+        expect(
+          await follow(<String>[
+            "'0.0.0.0/0' 7 '10.0.0.1' 50 'Ethernet'",
+            "'0.0.0.0/0' 4 '192.168.1.1' 35 'Wi-Fi'",
+            "'198.51.100.7/32' 4 '192.168.1.1' 1 'Wi-Fi'",
+            "'203.0.113.9/32' 4 '192.168.1.1' 1 'Wi-Fi'",
+          ]),
+          <String>[
+            'True',
+            '198.51.100.7/32 4 192.168.1.1',
+            '203.0.113.9/32 4 192.168.1.1',
+          ],
+        );
+      });
+
+      test(
+        'with no network, nothing goes through the tunnel instead',
+        () async {
+          expect(
+            await follow(<String>[
+              tunnel,
+              "'198.51.100.7/32' 4 '192.168.1.1' 1 'Wi-Fi'",
+            ]),
+            <String>['False', '198.51.100.7/32 4 192.168.1.1'],
+          );
+        },
+      );
+    });
   }, skip: !Platform.isWindows);
 }

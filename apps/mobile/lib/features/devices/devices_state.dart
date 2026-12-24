@@ -68,9 +68,14 @@ class ConnectionTraits {
 
 /// Why a connected tunnel is not answering right now.
 enum TunnelStall {
-  /// A network is there and the tunnel is not answering through it: it
-  /// is given a minute (Xray redials on its own) before it counts as dead.
+  /// A network is there and the tunnel is not answering through it: a blip,
+  /// most often, that Xray redials out of on its own.
   recovering,
+
+  /// Still nothing after a minute. The tunnel is left on and asked again:
+  /// turning it off would send every app out without it, unasked. Only the
+  /// person ends it, or chooses another protocol.
+  silent,
 
   /// No network at all -- Wi-Fi and mobile data both gone, or switching.
   /// Not the protocol's fault, so nothing counts toward ending it.

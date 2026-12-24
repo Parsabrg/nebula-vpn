@@ -135,6 +135,18 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **Paste a WireGuard connection.** The file a server or a VPN provider gives you, a
   `wireguard://` link, or an Xray config with a WireGuard server is added like any other link and
   runs inside the app. A file that asks for something the app cannot do is refused.
+- **A VPN that nothing gets through stays on.** It used to turn itself off after a minute, and every
+  app went out without it. Now Connect says that nothing is getting through and offers another
+  protocol or turning it off, and Nebula keeps trying until it works again. It still turns off
+  when the VPN engine itself stops. If the account's data or time ran out, it says so once the VPN is
+  turned off.
+- Windows: when nothing gets through, Connect also names other programs on the PC that filter its
+  traffic, such as antivirus or a "network booster". One of them can hold everything back and make it
+  look as if the VPN had failed.
+- Android: when nothing gets through, Connect also names the phone settings that can hold a VPN back
+  and are on: Battery Saver, Data Saver, or background limits for Nebula.
+- Windows: moving to another network no longer cuts the VPN off from its server until the next
+  connection, and the kill switch covers a network adapter that appears while the VPN is on.
 - Block ads, a DNS server of your own and pasted servers: sites with an IPv6 address open again when the
   server has no IPv6. The app now asks those DNS servers for IPv4 addresses only.
 - WARP no longer fails to connect now and then with the Chrome fingerprint, the default. The start of

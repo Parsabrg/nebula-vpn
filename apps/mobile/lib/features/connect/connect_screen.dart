@@ -17,7 +17,9 @@ import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
+import '../../core/tunnel/android_background_limits.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
+import '../../core/tunnel/windows_traffic_filters.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
@@ -306,7 +308,7 @@ class ConnectStateBlock extends StatelessWidget {
       Color? titleColor,
     ) = switch (view) {
       // Connected but not answering: said in amber, not "Protected", for
-      // the minute it is given to recover (or while there is no network).
+      // as long as it lasts (or while there is no network).
       ConnectView.protected when state.stall != null => (
         p.amber,
         server ?? text.statusConnected,
@@ -363,6 +365,8 @@ class ConnectStateBlock extends StatelessWidget {
           ConnectView.protected
               when state.stall == TunnelStall.dnsTunnelSilent =>
             text.statusDnsTunnelSilent,
+          ConnectView.protected when state.stall == TunnelStall.silent =>
+            text.statusSilent,
           ConnectView.protected when state.stall != null =>
             text.statusRecovering,
           ConnectView.protected when state.localProxy != null =>
@@ -435,6 +439,81 @@ class ConnectStateBlock extends StatelessWidget {
                   color: error != null ? p.redText : p.textMuted,
                 ),
               ),
+            ),
+          // The two ways out, said rather than taken: Nebula never switches
+          // or turns itself off for silence.
+          if (view == ConnectView.protected &&
+              (state.stall == TunnelStall.silent ||
+                  state.stall == TunnelStall.dnsTunnelSilent))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: <Widget>[
+                  NebulaButton.text(
+                    label: text.chooseAnotherProtocol,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (BuildContext context) =>
+                            const ServersScreen(),
+                      ),
+                    ),
+                  ),
+                  if (onRing != null)
+                    NebulaButton.text(
+                      label: text.ctaTurnOffVpn,
+                      onPressed: onRing,
+                    ),
+                ],
+              ),
+            ),
+          // What may be behind it, under the buttons: a small screen shows
+          // those first.
+          if (view == ConnectView.protected &&
+              (state.stall == TunnelStall.silent ||
+                  state.stall == TunnelStall.dnsTunnelSilent))
+            Consumer(
+              builder: (BuildContext context, WidgetRef ref, Widget? _) {
+                final List<String> programs =
+                    ref.watch(trafficFiltersProvider).value ?? const <String>[];
+                final List<BackgroundLimit> limits =
+                    ref.watch(backgroundLimitsProvider).value ??
+                    const <BackgroundLimit>[];
+                // One or the other: programs on Windows, settings on Android.
+                final String? hint = programs.isNotEmpty
+                    ? text.statusTrafficFilters(programs.join(', '))
+                    : limits.isNotEmpty
+                    ? text.statusBackgroundLimits(
+                        limits
+                            .map(
+                              (BackgroundLimit limit) => switch (limit) {
+                                BackgroundLimit.batterySaver =>
+                                  text.limitBatterySaver,
+                                BackgroundLimit.dataSaver =>
+                                  text.limitDataSaver,
+                                BackgroundLimit.background =>
+                                  text.limitBackground,
+                              },
+                            )
+                            .join(', '),
+                      )
+                    : null;
+                return hint == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Text(
+                          hint,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 18 / 13,
+                            color: p.textMuted,
+                          ),
+                        ),
+                      );
+              },
             ),
           if (state.internetBlocked && view == ConnectView.off) ...<Widget>[
             Padding(
