@@ -219,8 +219,11 @@ mixin _HealthChecks on _DevicesCore {
   /// The interface check above cannot see this. A WireGuard session whose
   /// server stopped answering, or an xray/hysteria process that exited, leaves
   /// the VPN interface registered and every packet going nowhere -- and the
-  /// screen said Protected over it. Two dead readings in a row take the
-  /// tunnel down to Off with the reason, then try once to bring it back.
+  /// screen said Protected over it. Two dead readings in a row: a process
+  /// that is gone ends the tunnel with the reason, since nothing is left to
+  /// reconnect. A WireGuard server gone quiet may answer again, so that
+  /// tunnel stays on ([TunnelStall.silent]) until it does or the person ends
+  /// it.
   Future<void> _checkEngine() async {
     final EngineHealth health;
     try {
@@ -242,12 +245,22 @@ mixin _HealthChecks on _DevicesCore {
     }
     if (health != EngineHealth.dead) {
       _engineDeadReadings = 0;
+      // The traffic check, which clears it elsewhere, never asks WireGuard.
+      if (health == EngineHealth.alive &&
+          state.peer != null &&
+          state.stall != null) {
+        state = state.copyWith(stall: () => null);
+      }
       return;
     }
     _engineDeadReadings++;
     if (_engineDeadReadings < 2 ||
         state.isSubmitting ||
         !state.tunnelEstablished) {
+      return;
+    }
+    if (state.peer != null) {
+      await _saySilent();
       return;
     }
     await _endDeadTunnel();
@@ -259,15 +272,15 @@ mixin _HealthChecks on _DevicesCore {
   /// when its server is blocked partway through a session. One small request
   /// is sent each interval, and every few seconds once one goes unanswered.
   ///
-  /// Dead means unanswered for [deadTunnelWindowProvider] with a network present --
-  /// then it is ended with the reason, never moved elsewhere. A network
-  /// change or a blip recovers inside that (Xray redials by itself), and
-  /// while there is no network at all nothing counts. Slow is not dead: these
-  /// readings ask for an answer, not for speed, which the connect checks.
+  /// A silent tunnel is never ended here, nor moved elsewhere: off, every app
+  /// would go out without it. Unanswered for [silentAfterProvider] with a
+  /// network present, the screen says so and offers the ways out
+  /// ([TunnelStall.silent]), and it is asked on until it answers. While there
+  /// is no network at all nothing counts. Slow is not silent: these readings
+  /// ask for an answer, not for speed, which the connect checks.
   ///
-  /// The DNS tunnel is never ended here, only said to be silent
-  /// ([TunnelStall.dnsTunnelSilent]); its client or Xray exiting still ends
-  /// it.
+  /// The DNS tunnel has its own words ([TunnelStall.dnsTunnelSilent]), and is
+  /// ended once its client has exited.
   Future<void> _checkTraffic() async {
     // A local proxy carries only what is sent to it.
     if (_checkingTraffic ||
@@ -345,25 +358,37 @@ mixin _HealthChecks on _DevicesCore {
         return;
       }
       _failingSince ??= now;
-      if (now.difference(_failingSince!) < ref.read(deadTunnelWindowProvider)) {
-        // One unanswered request is often just that; the screen says so
-        // from the second.
-        if (_trafficFailedReadings >= 2) {
-          state = state.copyWith(stall: () => TunnelStall.recovering);
-        }
-        _checkTrafficSoon();
+      if (state.stall == TunnelStall.silent ||
+          now.difference(_failingSince!) >= ref.read(silentAfterProvider)) {
+        await _saySilent();
+        // Asked less often once it is said: this may go on for hours.
+        _checkTrafficSoon(3);
         return;
       }
-      await _endDeadTunnel();
+      // One unanswered request is often just that; the screen says so from
+      // the second.
+      if (_trafficFailedReadings >= 2) {
+        state = state.copyWith(stall: () => TunnelStall.recovering);
+      }
+      _checkTrafficSoon();
     } finally {
       _checkingTraffic = false;
     }
   }
 
-  void _checkTrafficSoon() {
+  /// Says nothing gets through, and counts it against the protocol once.
+  Future<void> _saySilent() async {
+    if (state.stall == TunnelStall.silent) {
+      return;
+    }
+    state = state.copyWith(stall: () => TunnelStall.silent);
+    await _recordDrop();
+  }
+
+  void _checkTrafficSoon([int times = 1]) {
     _trafficSoon?.cancel();
     _trafficSoon = Timer(
-      ref.read(trafficRecheckDelayProvider),
+      ref.read(trafficRecheckDelayProvider) * times,
       () => unawaited(_checkTraffic()),
     );
   }
@@ -453,20 +478,23 @@ mixin _HealthChecks on _DevicesCore {
   /// Off screen on Android, [_checkTraffic] asks nothing (see
   /// trafficCheckMeaningfulProvider), so a tunnel that died meanwhile still
   /// read "Connected" when the app was opened. Asked at once on return; an
-  /// unanswered tunnel reads "Reconnecting" within seconds and is ended
-  /// after the same [deadTunnelWindowProvider] as always.
+  /// unanswered tunnel reads "Reconnecting" within seconds.
   Future<void> _checkTrafficOnResume() => _checkTraffic();
 
-  /// Takes down a tunnel that carries nothing, and tries once to bring it
-  /// back.
-  /// The connection stopped carrying traffic: it is turned off, and the
-  /// person decides what next. Never reconnected or moved to another server,
-  /// protocol or route on their behalf.
+  Future<void> _recordDrop() async {
+    final String? server = state.connectedServerCode;
+    final String? profile = state.activeProfileCode;
+    if (server != null && profile != null) {
+      await _recordProtocol(server, profile, ProtocolOutcome.drop);
+    }
+  }
+
+  /// The engine is gone, so nothing is left to reconnect: the tunnel is
+  /// turned off, and the person decides what next. Never reconnected or moved
+  /// to another server, protocol or route on their behalf.
   Future<void> _endDeadTunnel() async {
-    final String? deadServer = state.connectedServerCode;
-    final String? deadProfile = state.activeProfileCode;
-    if (deadServer != null && deadProfile != null) {
-      await _recordProtocol(deadServer, deadProfile, ProtocolOutcome.drop);
+    if (state.stall != TunnelStall.silent) {
+      await _recordDrop();
     }
     await _endTunnel(
       reason: ref.read(appTextProvider).errorTunnelStopped,
