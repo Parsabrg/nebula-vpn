@@ -157,19 +157,22 @@ mixin _Connecting on _DevicesCore {
   /// rest. Each try is a whole connect, whose own checks say whether traffic
   /// got through and undo it if not, so a failed try leaves nothing behind.
   /// Stops at once for what no other protocol would change: an allowance
-  /// used up, or the server asking the device to slow down.
+  /// used up, or the server asking the device to slow down. Otherwise every
+  /// protocol gets its try, for as long as [automaticBudgetProvider] allows.
   ///
-  /// With [settle] false (Fastest, trying one server of several), a
-  /// protocol that carried data but failed the whole check is returned
-  /// rather than connected, and nothing closing is said: the next server
-  /// may pass the whole check.
+  /// With [run] (Fastest, trying one server of several), only the best one
+  /// not tried yet is tried. A protocol that carried data but failed the
+  /// whole check is returned rather than connected, and nothing closing is
+  /// said: the next server may pass the whole check.
   Future<String?> _connectAutomatically({
     required int attempt,
     required String deviceId,
     required String serverCode,
-    int tries = _automaticTries,
-    bool settle = true,
+    _AutomaticRun? run,
   }) async {
+    final bool settle = run == null;
+    final _AutomaticRun tries =
+        run ?? _AutomaticRun(ref.read(automaticBudgetProvider));
     final AvailableServer? server = state.servers
         .where((AvailableServer s) => s.code == serverCode)
         .firstOrNull;
@@ -205,7 +208,9 @@ mixin _Connecting on _DevicesCore {
     // restart Automatic went back to what had worked while Hysteria2 was
     // several times faster. Only before a tunnel is up, where the test goes
     // direct, and for a few seconds: the ranking uses what landed by then.
-    if (state.delaysFor(server.code).isEmpty && !state.tunnelEstablished) {
+    if (tries.triedOn(serverCode).isEmpty &&
+        state.delaysFor(server.code).isEmpty &&
+        !state.tunnelEstablished) {
       try {
         // Round trips only: no download on every connect (data allowance).
         await pingProtocols(
@@ -224,7 +229,7 @@ mixin _Connecting on _DevicesCore {
     // each protocol here, and the last test. The last one that worked leads
     // the input, so it wins a tie -- and with no record yet, the order is
     // the one Automatic always used.
-    final Set<String> inbounds = <String>{};
+    final Set<String> inbounds = <String>{...tries.inboundsOn(serverCode)};
     final List<AvailableProfile> order =
         rankByQuality(
               <AvailableProfile>[
@@ -246,8 +251,10 @@ mixin _Connecting on _DevicesCore {
             // Automatic's tries on Cloudflare routes that were stalled, and the
             // one protocol that worked was never reached.
             .where((AvailableProfile p) => inbounds.add(_inboundOf(p.code)))
-            .take(tries)
             .toList();
+    tries.left[serverCode] = <String>[
+      for (final AvailableProfile p in order) p.displayName,
+    ];
 
     final AppText text = ref.read(appTextProvider);
     _choosingAutomatically = true;
@@ -257,7 +264,13 @@ mixin _Connecting on _DevicesCore {
         if (!ref.mounted || _cancelled(attempt)) {
           return null;
         }
+        if (tries.outOfTime ||
+            (_dataOnlyProfile != null &&
+                tries.triedOn(serverCode).length >= _triesWithFallback)) {
+          break;
+        }
         state = state.copyWith(actionErrorMessage: () => null);
+        tries.started(serverCode, profile);
         await _connectProfile(
           attempt: attempt,
           deviceId: deviceId,
@@ -269,6 +282,9 @@ mixin _Connecting on _DevicesCore {
         }
         if (_endsEveryTry(state.actionErrorMessage)) {
           return null;
+        }
+        if (!settle) {
+          break;
         }
       }
     } finally {
@@ -297,9 +313,35 @@ mixin _Connecting on _DevicesCore {
       state = state.copyWith(
         isSubmitting: false,
         actionErrorMessage: () => text.errorNoProtocolWorked,
+        automaticReport: _automaticReport(tries),
       );
     }
     return null;
+  }
+
+  /// What [run] tried, and what it had no time for, by server when there was
+  /// more than one.
+  String _automaticReport(_AutomaticRun run) {
+    final AppText text = ref.read(appTextProvider);
+    String list(Map<String, List<String>> of) => <String>[
+      for (final MapEntry<String, List<String>> e in of.entries)
+        if (e.value.isNotEmpty)
+          <String>[
+            if (run.left.length > 1)
+              '${state.servers.where((AvailableServer s) => s.code == e.key).firstOrNull?.displayName ?? e.key}:',
+            <String>[
+              ...e.value.take(_namedTries),
+              // A subscription can hold hundreds.
+              if (e.value.length > _namedTries)
+                '+${e.value.length - _namedTries}',
+            ].join(', '),
+          ].join(' '),
+    ].join(' · ');
+    final String left = list(run.left);
+    return <String>[
+      text.automaticTried(list(run.tried)),
+      if (left.isNotEmpty) text.automaticNotTried(left),
+    ].join('\n');
   }
 
   /// What no other protocol or server would change: an allowance used up,
@@ -318,8 +360,9 @@ mixin _Connecting on _DevicesCore {
             );
   }
 
-  /// Fastest: ranks the servers, then tries the best few, each with
-  /// Automatic's protocol order cut short, until one carries traffic.
+  /// Fastest: ranks the servers, then tries the best protocol of each, then
+  /// the next best of each, until one carries traffic, nothing is left or
+  /// [automaticBudgetProvider] runs out.
   ///
   /// The ranking (TCP round trip to each server, this device's record of
   /// what got through, the last real-delay and speed tests) is kept for
@@ -363,36 +406,60 @@ mixin _Connecting on _DevicesCore {
           histories?.forServer(code) ?? const <String, ProtocolHistory>{},
       delays: state.delaysFor,
       now: now.toUtc(),
-    ).take(fastestServers).toList();
+    );
     final AppText text = ref.read(appTextProvider);
     // A server that moved data but failed the whole check (its exit is
     // inside Iran): used only once every ranked server has failed it, so a
     // nearby server in Iran never wins over one that leaves the country.
     (String, String)? dataOnly;
+    final _AutomaticRun tries = _AutomaticRun(
+      ref.read(automaticBudgetProvider),
+    );
+    // Named as not tried, should the time run out before its turn.
     for (final AvailableServer server in ranked) {
-      if (!ref.mounted || _cancelled(attempt)) {
-        return;
-      }
-      _showPicked(server.code);
-      state = state.copyWith(
-        isSubmitting: true,
-        actionErrorMessage: () => null,
-      );
-      final String? partly = await _connectAutomatically(
-        attempt: attempt,
-        deviceId: deviceId,
-        serverCode: server.code,
-        tries: fastestTriesPerServer,
-        settle: false,
-      );
-      if (!ref.mounted ||
-          _cancelled(attempt) ||
-          state.tunnelEstablished ||
-          _endsEveryTry(state.actionErrorMessage)) {
-        return;
-      }
-      if (partly != null) {
-        dataOnly ??= (server.code, partly);
+      final Set<String> inbounds = <String>{};
+      tries.left[server.code] = <String>[
+        for (final AvailableProfile p in server.profiles)
+          if (!p.manualOnly && inbounds.add(_inboundOf(p.code))) p.displayName,
+      ];
+    }
+    // Round by round, so every server is reached before any gets a second
+    // protocol. A round that tried nothing new ends it.
+    for (
+      int round = 0, before = -1;
+      before != tries.count &&
+          !tries.outOfTime &&
+          (dataOnly == null || round < fastestRoundsWithFallback);
+      round++
+    ) {
+      before = tries.count;
+      for (final AvailableServer server in ranked) {
+        if (!ref.mounted || _cancelled(attempt)) {
+          return;
+        }
+        if (tries.left[server.code]?.isEmpty ?? false) {
+          continue;
+        }
+        _showPicked(server.code);
+        state = state.copyWith(
+          isSubmitting: true,
+          actionErrorMessage: () => null,
+        );
+        final String? partly = await _connectAutomatically(
+          attempt: attempt,
+          deviceId: deviceId,
+          serverCode: server.code,
+          run: tries,
+        );
+        if (!ref.mounted ||
+            _cancelled(attempt) ||
+            state.tunnelEstablished ||
+            _endsEveryTry(state.actionErrorMessage)) {
+          return;
+        }
+        if (partly != null) {
+          dataOnly ??= (server.code, partly);
+        }
       }
     }
     final (String, String)? fallback = dataOnly;
@@ -423,6 +490,7 @@ mixin _Connecting on _DevicesCore {
       actionErrorMessage: () => ranked.isEmpty
           ? text.errorServerMaintenance
           : text.errorNoProtocolWorked,
+      automaticReport: _automaticReport(tries),
     );
   }
 
@@ -1697,5 +1765,34 @@ mixin _Connecting on _DevicesCore {
           );
     }
     return true;
+  }
+}
+
+/// One press of Connect on Automatic or Fastest: what was tried on each
+/// server, what is left there, and how long it may go on.
+class _AutomaticRun {
+  _AutomaticRun(this.budget);
+
+  final Duration budget;
+  final Stopwatch _clock = Stopwatch()..start();
+  final Map<String, List<String>> tried = <String, List<String>>{};
+  final Map<String, List<String>> left = <String, List<String>>{};
+
+  bool get outOfTime => count > 0 && _clock.elapsed >= budget;
+
+  int get count =>
+      tried.values.fold(0, (int sum, List<String> of) => sum + of.length);
+
+  List<String> triedOn(String server) => tried[server] ?? const <String>[];
+
+  final Map<String, Set<String>> _inbounds = <String, Set<String>>{};
+
+  Set<String> inboundsOn(String server) =>
+      _inbounds[server] ?? const <String>{};
+
+  void started(String server, AvailableProfile profile) {
+    (_inbounds[server] ??= <String>{}).add(_inboundOf(profile.code));
+    (tried[server] ??= <String>[]).add(profile.displayName);
+    left[server]?.remove(profile.displayName);
   }
 }

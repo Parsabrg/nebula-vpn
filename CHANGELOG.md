@@ -132,6 +132,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Automatic and Fastest try everything they can choose from.** Automatic stopped after four
+  protocols, and Fastest after three servers with two protocols each. Now every protocol gets a try,
+  and Fastest reaches every server before it tries a second protocol on any, for up to three minutes.
+  When nothing gets through, the app says what it tried and what it had no time for.
 - **A VPN that nothing gets through stays on.** It used to turn itself off after a minute, and every
   app went out without it. Now Connect says that nothing is getting through and offers another
   protocol or turning it off, and Nebula keeps trying until it works again. It still turns off

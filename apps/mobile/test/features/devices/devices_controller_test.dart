@@ -243,6 +243,7 @@ _Harness _harness({
   tunnelResolves,
   bool Function()? moveRoute,
   Future<bool> Function()? online,
+  Duration? automaticBudget,
   ServerReachCheck? reach,
   Duration? trafficInterval,
   Duration? trafficRecheck,
@@ -344,6 +345,8 @@ _Harness _harness({
         trafficRecheck ?? const Duration(hours: 1),
       ),
       // Short, so the tests that wait it out do not take a minute each.
+      if (automaticBudget != null)
+        automaticBudgetProvider.overrideWithValue(automaticBudget),
       silentAfterProvider.overrideWithValue(
         deadWindow ?? const Duration(milliseconds: 40),
       ),
@@ -2416,7 +2419,7 @@ void main() {
         expect(history['vless-b-tls']?.successes, 1);
       });
 
-      test('gives up after four, and says none got through', () async {
+      test('tries every protocol once, and says which', () async {
         final harness = _harness(
           tunnelCarries: (_, {bool slow = false}) async => false,
         );
@@ -2428,12 +2431,37 @@ void main() {
         final DevicesState state = harness.container.read(
           devicesControllerProvider,
         );
-        expect(harness.xrayTunnel.connectCalls, 4);
+        // Its ad-block twins are the same inbounds, and get no try.
+        final AppText text = harness.container.read(appTextProvider);
+        final List<String> names = <String>[
+          for (final AvailableProfile p in _manyXrayServer.profiles)
+            if (!p.manualOnly && !p.code.endsWith('-adblock')) p.displayName,
+        ];
+        expect(names.length, greaterThan(4));
+        expect(harness.xrayTunnel.connectCalls, names.length);
         expect(state.tunnelEstablished, isFalse);
-        expect(
-          state.actionErrorMessage,
-          harness.container.read(appTextProvider).errorNoProtocolWorked,
+        expect(state.actionErrorMessage, text.errorNoProtocolWorked);
+        for (final String name in names.take(6)) {
+          expect(state.automaticReport, contains(name));
+        }
+        expect(state.automaticReport, isNot(contains('ran out')));
+      });
+
+      test('out of time, it names what it did not reach', () async {
+        final harness = _harness(
+          tunnelCarries: (_, {bool slow = false}) async => false,
+          automaticBudget: Duration.zero,
         );
+        addTearDown(harness.container.dispose);
+        final DevicesController notifier = await setUpAutomatic(harness);
+
+        await notifier.connect(_deviceId);
+
+        final DevicesState state = harness.container.read(
+          devicesControllerProvider,
+        );
+        expect(harness.xrayTunnel.connectCalls, 1);
+        expect(state.automaticReport, contains('Not tried, time ran out'));
       });
 
       test('stops at once when the device is not online', () async {
@@ -6399,6 +6427,44 @@ void _fastestTests() {
         expect(state.autoServer, isTrue);
       },
     );
+
+    test('reaches every server before a second protocol on any', () async {
+      final List<String> order = <String>[];
+      late ProviderContainer container;
+      final harness = _harness(
+        tunnelCarries: (_, {bool slow = false}) async {
+          final String? at = container
+              .read(devicesControllerProvider)
+              .selectedServerCode;
+          if (order.isEmpty || order.last != at) {
+            order.add(at!);
+          }
+          return at == 's-5';
+        },
+      );
+      container = harness.container;
+      addTearDown(container.dispose);
+      harness.repository.servers = <AvailableServer>[
+        for (int i = 1; i <= 5; i++) server('s-$i', 'Server $i'),
+      ];
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      final DevicesController notifier = container.read(
+        devicesControllerProvider.notifier,
+      );
+      await notifier.load();
+      notifier.chooseFastest();
+      await seed(container, <String, int>{
+        for (int i = 1; i <= 5; i++) 's-$i': 20 * i,
+      });
+
+      await notifier.connect(_deviceId);
+
+      expect(order, <String>['s-1', 's-2', 's-3', 's-4', 's-5']);
+      expect(
+        container.read(devicesControllerProvider).selectedServerCode,
+        's-5',
+      );
+    });
 
     test('a reconnect for a changed setting stays on the server in use; '
         'choosing a server by hand ends Fastest', () async {

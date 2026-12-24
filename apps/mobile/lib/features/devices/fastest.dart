@@ -9,11 +9,9 @@ import 'profile_quality.dart';
 /// and a fresh probe costs a few seconds at Connect.
 const Duration fastestRankingTtl = Duration(minutes: 10);
 
-/// At most this many servers per Fastest connect, each with
-/// [fastestTriesPerServer] protocols, so a network that blocks everything
-/// says so in about two minutes rather than ten.
-const int fastestServers = 3;
-const int fastestTriesPerServer = 2;
+/// Once a server moved data but failed the whole check, every server gets
+/// this many protocols before Fastest settles for it.
+const int fastestRoundsWithFallback = 2;
 
 /// Whether Fastest may pick [server]: in service, and offering a protocol
 /// Automatic would try. A group of this device's own links is the person's
