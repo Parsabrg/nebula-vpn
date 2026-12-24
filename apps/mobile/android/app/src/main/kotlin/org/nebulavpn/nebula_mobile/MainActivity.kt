@@ -60,6 +60,11 @@ class MainActivity : FlutterActivity() {
      */
     private var tunnelRequest: String? = null
 
+    /** The pairing link that opened this activity, until the Dart side takes
+     * it: on a cold start it arrives before Dart is listening. */
+    private var openedLink: String? = null
+    private var linksChannel: MethodChannel? = null
+
     /** One fixed tunnel identity -- this app manages exactly one WireGuard
      * peer per device, never multiple concurrent tunnels. */
     private object NebulaTunnel : Tunnel {
@@ -78,6 +83,17 @@ class MainActivity : FlutterActivity() {
         // outlives the activity: a fresh backend in a reopened app answered
         // "nothing running" and could not take the tunnel down.
         backend = sharedBackend ?: GoBackend(applicationContext).also { sharedBackend = it }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.nebulavpn/links")
+            .also { linksChannel = it }
+            .setMethodCallHandler { call: MethodCall, result: MethodChannel.Result ->
+                if (call.method == "takeLink") {
+                    result.success(openedLink)
+                    openedLink = null
+                } else {
+                    result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .also { tunnelChannel = it }
@@ -210,8 +226,15 @@ class MainActivity : FlutterActivity() {
         // fresh launch can be a tap.
         if (savedInstanceState == null) {
             noteTunnelRequest(intent)
+            // Reopened from the recent apps, the old link comes along again.
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+                openedLink = pairingLink(intent)
+            }
         }
     }
+
+    private fun pairingLink(intent: Intent): String? =
+        intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme == "nebula" }?.toString()
 
     /**
      * Back on the first screen leaves the app running, as Home does.
@@ -228,6 +251,7 @@ class MainActivity : FlutterActivity() {
             // Already running: tell Dart there is something to take.
             tunnelChannel?.invokeMethod("tunnelRequested", null)
         }
+        pairingLink(intent)?.let { linksChannel?.invokeMethod("linkOpened", it) }
     }
 
     /**

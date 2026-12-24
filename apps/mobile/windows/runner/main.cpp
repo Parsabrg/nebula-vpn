@@ -83,6 +83,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       // that was visible already but never drew.
       ::RedrawWindow(running, nullptr, nullptr,
                      RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+      for (const std::string& argument : GetCommandLineArguments()) {
+        if (argument.rfind("nebula:", 0) == 0) {
+          COPYDATASTRUCT link{};
+          link.dwData = kOpenedLinkMessage;
+          link.cbData = static_cast<DWORD>(argument.size());
+          link.lpData = const_cast<char*>(argument.data());
+          ::SendMessageTimeoutW(running, WM_COPYDATA, 0,
+                                reinterpret_cast<LPARAM>(&link),
+                                SMTO_ABORTIFHUNG, 5000, nullptr);
+          break;
+        }
+      }
     }
     if (single_instance != nullptr) {
       ::CloseHandle(single_instance);

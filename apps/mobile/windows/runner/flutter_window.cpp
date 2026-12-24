@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <algorithm>
 #include <optional>
 #include <string>
@@ -28,6 +30,9 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  links_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "org.nebulavpn/links",
+      &flutter::StandardMethodCodec::GetInstance());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   // Started at sign-in ("--hidden", see login_item.dart): the window stays
@@ -51,6 +56,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  links_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -82,6 +88,23 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // ahead of the plugins, so none of them can keep it from being seen.
   if (message == WM_NCDESTROY) {
     PostQuitMessage(0);
+  }
+
+  // A pairing link opened while the app runs: the second launch passes it on
+  // and ends (main.cpp). Any program can send this, so it is only text for
+  // the app to check and ask about.
+  if (message == WM_COPYDATA) {
+    const auto* copied = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (copied != nullptr && copied->dwData == kOpenedLinkMessage) {
+      if (links_ && copied->lpData != nullptr && copied->cbData <= 4096) {
+        links_->InvokeMethod(
+            "linkOpened",
+            std::make_unique<flutter::EncodableValue>(
+                std::string(static_cast<const char*>(copied->lpData),
+                            copied->cbData)));
+      }
+      return TRUE;
+    }
   }
 
   // Shown again after being hidden -- from the tray, by a second launch

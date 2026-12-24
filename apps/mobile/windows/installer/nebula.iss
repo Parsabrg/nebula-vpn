@@ -49,6 +49,12 @@ Source: "{#BundleDir}\*"; DestDir: "{app}"; Excludes: "nebula_mobile.exe"; Flags
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\NebulaVPN.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\NebulaVPN.exe"; Tasks: desktopicon
 
+; A tapped pairing link (nebula://pair?...) opens the app, which asks first.
+[Registry]
+Root: HKLM; Subkey: "Software\Classes\nebula"; ValueType: string; ValueData: "URL:Nebula VPN"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\nebula"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\nebula\shell\open\command"; ValueType: string; ValueData: """{app}\NebulaVPN.exe"" ""%1"""
+
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
