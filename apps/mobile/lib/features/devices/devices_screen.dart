@@ -9,7 +9,6 @@ import '../../core/format/dates.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/theme/color_tokens.dart';
-import '../../core/widgets/country_flag.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
@@ -153,16 +152,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
         .where((AccountDevice d) => !d.isCurrent)
         .toList();
 
-    ServerPlace? placeOfDevice(AccountDevice d) {
-      for (final String code in d.serverCodes) {
-        final ServerLabel? label = labels[code];
-        if (label != null) {
-          return label.place;
-        }
-      }
-      return null;
-    }
-
     // One place and how many more: every server a device ever used made
     // rows four lines long.
     String placesOf(AccountDevice d) {
@@ -240,8 +229,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
                                 text.deviceThisDeviceBadge,
                                 if (online) text.deviceOnNow,
                                 // No live credential: said, not left blank.
-                                if (placeOfDevice(mine) == null)
-                                  text.deviceNoPeer,
+                                if (placesOf(mine).isEmpty) text.deviceNoPeer,
                               ].join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -256,8 +244,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
                     ],
                   ),
                 ),
-                if (placeOfDevice(mine) case final ServerPlace place)
-                  PlaceFlags(exit: place.country, via: place.via),
               ],
             ),
           ),
@@ -282,12 +268,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen>
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    if (placeOfDevice(device) case final ServerPlace place)
-                      PlaceFlags(
-                        exit: place.country,
-                        via: place.via,
-                        width: 22,
-                      ),
                     if (state.revokingDeviceId == device.id)
                       const Padding(
                         padding: EdgeInsets.all(13),
