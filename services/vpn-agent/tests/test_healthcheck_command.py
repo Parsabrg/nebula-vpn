@@ -269,12 +269,43 @@ def test_the_onfailure_entry_point_reports_the_named_unit(
     monkeypatch.setattr(_ARGV, ["nebula-agent-alert", "nebula-backup.service"])
     monkeypatch.setattr(healthcheck, "_journal_tail", lambda _u, lines=20: "b2 upload refused")
     monkeypatch.setattr(alerting, "Mailer", _Mailer)
+    monkeypatch.setattr(healthcheck, "_UNIT_ALERTS", tmp_path / "alerts")
     _Mailer.sent = {}
 
     healthcheck.alert_unit_main()
 
     assert "nebula-backup.service failed" in _Mailer.sent["subject"]
     assert "b2 upload refused" in _Mailer.sent["body"], "the journal tail must reach the reader"
+
+
+def test_a_unit_that_keeps_failing_is_mailed_about_once_an_hour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(healthcheck, "get_settings", lambda: _configured(tmp_path))
+    monkeypatch.setattr(healthcheck, "_journal_tail", lambda _u, lines=20: "")
+    monkeypatch.setattr(healthcheck, "_UNIT_ALERTS", tmp_path)
+
+    def mailed(unit: str, mailer: type = _Mailer) -> bool:
+        monkeypatch.setattr(_ARGV, ["nebula-agent-alert", unit])
+        monkeypatch.setattr(alerting, "Mailer", mailer)
+        _Mailer.sent = {}
+        healthcheck.alert_unit_main()
+        return bool(_Mailer.sent)
+
+    class _Refusing(_Mailer):
+        def send(self, *, subject: str, body: str) -> str:
+            raise alerting.AlertNotSent("refused")
+
+    with pytest.raises(SystemExit):
+        mailed("nebula-xray.service", _Refusing)
+    # One the provider refused does not count as sent.
+    assert mailed("nebula-xray.service")
+    assert not mailed("nebula-xray.service")
+    assert mailed("nebula-backup.service"), "another unit has its own hour"
+
+    earlier = datetime.now(UTC) - timedelta(minutes=61)
+    (tmp_path / "nebula-xray.service").write_text(f"{earlier.isoformat()}\n", encoding="utf-8")
+    assert mailed("nebula-xray.service")
 
 
 def test_the_onfailure_entry_point_leaves_a_joined_server_to_the_first(

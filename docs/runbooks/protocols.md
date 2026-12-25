@@ -37,6 +37,15 @@ offers a protocol that is new there within a minute. A protocol turned off on
 a server is not withdrawn on the server's word yet: `--configure` prints the
 command for the control plane.
 
+### TCP speed on lossy lines (BBR)
+
+`NEBULA_BBR` (`on`, the default, or `off`) sets the kernel's TCP congestion
+control through `/etc/sysctl.d/98-nebula-bbr.conf`. `on` uses BBR with the
+`fq` queue where the kernel offers it, and leaves an algorithm other than
+`cubic` or `reno` chosen by hand alone. `off` goes back to `cubic`. Hysteria2
+and WireGuard run over UDP and are not affected. The panel's protocol settings
+of each server have it too.
+
 ### Post-quantum key exchange (TLS)
 
 `NEBULA_TLS_PQ` (`auto`, the default, `on` or `off`) sets the key exchange

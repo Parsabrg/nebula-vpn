@@ -406,7 +406,7 @@ def test_a_reinstall_at_the_device_limit_still_connects() -> None:
 def test_an_unusable_device_id_still_counts_against_the_device_limit() -> None:
     # Falling through to registration must not become a way around the limit.
     foreign = UUID("dddddddd-dddd-4ddd-8ddd-dddddddddddd")
-    database = ScriptedSession(scalar_values=(user(), None, 3))
+    database = ScriptedSession(scalar_values=(user(), None, 3), scalars_values=([],))
     auth, _redis = service(ScriptedFactory(database))
 
     with pytest.raises(DeviceLimitReached):
@@ -418,7 +418,7 @@ def test_an_unusable_device_id_still_counts_against_the_device_limit() -> None:
 def test_reaching_the_device_limit_is_audited_against_the_account() -> None:
     # The password was right, so this denial is the account's and says why.
     # Without a row it looks exactly like a mistyped password.
-    database = ScriptedSession(scalar_values=(user(), 3))
+    database = ScriptedSession(scalar_values=(user(), 3), scalars_values=([],))
     auth, _redis = service(ScriptedFactory(database))
 
     with pytest.raises(AuthenticationRejected):
@@ -653,7 +653,7 @@ def test_login_rate_limit_is_audited_and_device_quota_fails_closed() -> None:
     # Refused on the account bucket; the network one is never reached.
     assert [[b.namespace for b in call] for call in redis.buckets] == [["user-account"]]
 
-    quota_database = ScriptedSession(scalar_values=(user(), 3))
+    quota_database = ScriptedSession(scalar_values=(user(), 3), scalars_values=([],))
     quota, _ = service(ScriptedFactory(quota_database))
     with pytest.raises(AuthenticationRejected):
         asyncio.run(

@@ -73,6 +73,10 @@ _ALLOW_LINE = re.compile(r"# From NEBULA_ADMIN_ALLOW=(\S+) ")
 # nginx); readable by anyone, unlike the installer's own state file.
 TLS_GROUPS_FILE = Path("/etc/nginx/conf.d/nebula-tls-groups.conf")
 TlsPq = Literal["auto", "on", "off"]
+# The same for NEBULA_BBR, and what the kernel uses now.
+BBR_FILE = Path("/etc/sysctl.d/98-nebula-bbr.conf")
+CONGESTION_FILE = Path("/proc/sys/net/ipv4/tcp_congestion_control")
+Bbr = Literal["on", "off"]
 
 
 class ProtocolState(BaseModel):
@@ -104,6 +108,10 @@ class ProtocolsResponse(BaseModel):
     # offers X25519MLKEM768 now (auto is off where OpenSSL is older than 3.5).
     tls_pq: TlsPq | None = None
     tls_pq_active: bool = False
+    # NEBULA_BBR, None on a server set up before it; and whether the kernel
+    # uses BBR now (one without it, or a container, cannot).
+    bbr: Bbr | None = None
+    bbr_active: bool = False
 
 
 class EmailRequest(BaseModel):
@@ -126,6 +134,7 @@ class ProtocolsRequest(BaseModel):
     hop: str = Field(pattern=r"^(|[0-9]{4,5}-[0-9]{4,5})$")
     # None: left as it is.
     tls_pq: TlsPq | None = None
+    bbr: Bbr | None = None
 
 
 class Accepted(BaseModel):
@@ -290,6 +299,19 @@ def tls_key_exchange(path: Path | None = None) -> tuple[TlsPq | None, bool]:
     return (setting[1] if setting else None), active  # type: ignore[return-value]
 
 
+def congestion_control(
+    path: Path | None = None, kernel: Path | None = None
+) -> tuple[Bbr | None, bool]:
+    """The NEBULA_BBR setting and whether the kernel uses BBR."""
+
+    try:
+        setting = re.search(r"NEBULA_BBR=(on|off)\b", (path or BBR_FILE).read_text("utf-8"))
+        active = (kernel or CONGESTION_FILE).read_text("utf-8").strip() == "bbr"
+    except OSError:
+        return None, False
+    return (setting[1] if setting else None), active  # type: ignore[return-value]
+
+
 def read_job(folder: Path, now: float) -> JobState | None:
     request = folder / "request.json"
     if request.is_file():
@@ -321,6 +343,7 @@ def read_job(folder: Path, now: float) -> JobState | None:
 @router.post("/state", response_model=ProtocolsResponse)
 def protocols(settings: Annotated[Settings, Depends(_settings)]) -> ProtocolsResponse:
     tls_pq, tls_pq_active = tls_key_exchange()
+    bbr, bbr_active = congestion_control()
     return ProtocolsResponse(
         protocols=[
             ProtocolState(name=name, enabled=enabled, port=port)
@@ -334,6 +357,8 @@ def protocols(settings: Annotated[Settings, Depends(_settings)]) -> ProtocolsRes
         admin_allow=admin_allow(Path(str(settings.admin_allow_file))),
         tls_pq=tls_pq,
         tls_pq_active=tls_pq_active,
+        bbr=bbr,
+        bbr_active=bbr_active,
     )
 
 
@@ -382,6 +407,8 @@ def change(
     }
     if payload.tls_pq is not None:
         body["tls_pq"] = payload.tls_pq
+    if payload.bbr is not None:
+        body["bbr"] = payload.bbr
     return Accepted(job=_submit(folder, body))
 
 

@@ -11,6 +11,20 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **A server set to "Out of service" keeps no keys.** Before, every key on it went on working, also
   of a phone that was signed out later. Whoever is connected there is cut off; when the server is
   back, the app gets a new key by itself.
+- **Signing out of a device frees its place.** A signed-out device counted against the device limit
+  for good, so signing out everywhere could leave no way to sign in again.
+- **A service that keeps failing is mailed about once an hour,** not at every failed start, which
+  could use up the mail plan that invitations and password resets need.
+- **People can be invited without a mail service.** The admin panel shows a new account's activation
+  code to pass on by hand, and no longer says an email was sent when it was only queued.
+- **A newly approved person can connect right away.** Approving gives access to all servers and
+  protocols, unless the box for it is unticked. Before, they had none until it was given on another
+  page, which nothing mentioned.
+- **Faster downloads on weak connections.** The installer turns on BBR, which keeps its speed where
+  packets get lost, such as mobile data. Off with `NEBULA_BBR=off`, or per server in the admin panel.
+- **Signing out, blocking or reaching the data limit ends a connection that is already open, with
+  every protocol.** With REALITY Vision a running download went on until it finished. Removing one
+  person no longer drops everyone else on the server for a moment either. Both come with Xray 26.12.22.
 - **REALITY works on servers with a local or private DNS address,** Ubuntu's default among them. The
   protocols connected and then carried nothing, because the firewall kept Xray from that DNS.
 - **Adding or removing a device no longer drops everyone** on a server where Shadowsocks-2022 is on

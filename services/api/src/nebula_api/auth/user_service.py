@@ -925,12 +925,7 @@ class UserAuthService:
             )
             if reused is not None:
                 return reused
-        active_devices = await session.scalar(
-            select(func.count())
-            .select_from(Device)
-            .where(Device.user_id == user.id, Device.state == LifecycleState.ACTIVE)
-        )
-        if active_devices is None or active_devices >= user.device_limit:
+        if not await self._make_room(session, user=user, now=now, request_id=request_id):
             # The password was right, so unlike the denials above this one is
             # attributed to the account. Without the row, an account at its
             # device limit is indistinguishable from a mistyped password.
@@ -968,6 +963,74 @@ class UserAuthService:
         session.add(device)
         return device
 
+    async def _make_room(
+        self, session: AsyncSession, *, user: User, now: datetime, request_id: UUID
+    ) -> bool:
+        """Whether one more device fits, giving up signed-out ones if it must.
+
+        A signed-out device stays listed, and signing in there again reuses
+        it, until its place is needed: then the ones unused longest go.
+        Otherwise a person who signed out everywhere could sign in nowhere.
+        The caller holds the account's row lock, so the count cannot move.
+        """
+
+        active = await session.scalar(
+            select(func.count())
+            .select_from(Device)
+            .where(Device.user_id == user.id, Device.state == LifecycleState.ACTIVE)
+        )
+        if active is None:
+            return False
+        too_many = active + 1 - user.device_limit
+        if too_many <= 0:
+            return True
+        last_used = (
+            select(func.max(UserSession.last_seen_at))
+            .where(UserSession.device_id == Device.id)
+            .scalar_subquery()
+        )
+        signed_out = (
+            await session.scalars(
+                select(Device)
+                .where(
+                    Device.user_id == user.id,
+                    Device.state == LifecycleState.ACTIVE,
+                    # The link for other apps never has a session of its own.
+                    Device.platform != DevicePlatform.IOS,
+                    ~select(UserSession.id)
+                    .where(
+                        UserSession.device_id == Device.id,
+                        UserSession.state == LifecycleState.ACTIVE,
+                        UserSession.expires_at > now,
+                    )
+                    .exists(),
+                )
+                .order_by(func.coalesce(last_used, Device.created_at), Device.id)
+                .limit(too_many)
+                .with_for_update()
+            )
+        ).all()
+        if len(signed_out) < too_many:
+            return False
+        for device in signed_out:
+            device.state = LifecycleState.REVOKED
+            device.revoked_at = now
+            device.updated_at = now
+            await revoke_device_credentials(session, device.id, now)
+            _add_audit(
+                session,
+                actor_kind="user",
+                actor_id=user.id,
+                target_kind="device",
+                target_id=device.id,
+                event_code="device_state_changed",
+                outcome="succeeded",
+                request_id=request_id,
+                reason_code="place_given_up",
+            )
+        await session.flush()
+        return True
+
     async def new_subscription(self, *, user_id: UUID, request_id: UUID) -> str:
         """A new subscription link's secret, replacing the account's last one.
 
@@ -1001,12 +1064,7 @@ class UserAuthService:
                 device.updated_at = now
                 await revoke_device_credentials(session, device.id, now)
             await session.flush()
-            active = await session.scalar(
-                select(func.count())
-                .select_from(Device)
-                .where(Device.user_id == user_id, Device.state == LifecycleState.ACTIVE)
-            )
-            if active is None or active >= user.device_limit:
+            if not await self._make_room(session, user=user, now=now, request_id=request_id):
                 await session.rollback()
                 raise DeviceLimitReached
             device = Device(

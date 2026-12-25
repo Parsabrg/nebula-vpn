@@ -9,9 +9,14 @@ import { answered } from "@/lib/api/action-result";
 import type { AccountRequestListItem } from "@/lib/account-requests";
 import { ConfirmDialog } from "./confirm-dialog";
 import { useAnnounce } from "./decision-notes";
+import { CheckRow } from "./field";
 import { endedSession } from "@/lib/end-session";
 import { LocalTime } from "@/components/local-time";
 import { label } from "@/lib/labels";
+
+// Queued, not delivered: only the worker learns whether mail works at all.
+const EMAIL_ON_ITS_WAY =
+  "The activation email is queued. If it does not arrive, open the person under Users and choose Show activation code.";
 
 /** Approving would be refused; say why before anyone presses it. */
 function TakenNote({ children }: { children: string }) {
@@ -22,6 +27,7 @@ export function RequestRow({ request }: { request: AccountRequestListItem }) {
   const [approveOpen, setApproveOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [withAccess, setWithAccess] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [decision, setDecision] = useState<"approved" | "rejected" | null>(
     null,
@@ -41,11 +47,13 @@ export function RequestRow({ request }: { request: AccountRequestListItem }) {
 
   function handleApprove() {
     startTransition(async () => {
-      const result = await answered(approveAccountRequest(request.id));
+      const result = await answered(
+        approveAccountRequest(request.id, withAccess),
+      );
       if (result.ok) {
         setApproveOpen(false);
         setDecision("approved");
-        announce(`Approved ${request.email}: activation email sent.`);
+        announce(`Approved ${request.email}. ${EMAIL_ON_ITS_WAY}`);
       } else if (!endedSession(result)) {
         setError(result.message);
       }
@@ -79,7 +87,7 @@ export function RequestRow({ request }: { request: AccountRequestListItem }) {
           <span className={`badge badge--${decision}`}>{label(decision)}</span>{" "}
           <small>
             {decision === "approved"
-              ? `Activation email sent to ${request.email}`
+              ? EMAIL_ON_ITS_WAY
               : "A not-approved email was sent"}
           </small>
         </td>
@@ -127,7 +135,19 @@ export function RequestRow({ request }: { request: AccountRequestListItem }) {
           error={error}
           onConfirm={handleApprove}
         >
-          <p>This sends an activation email to {request.email}.</p>
+          <p>
+            This sends an activation email to {request.email}. Without a mail
+            service, pass on the activation code instead: it is on the
+            person&rsquo;s page under Users.
+          </p>
+          <CheckRow checked={withAccess} onChange={setWithAccess}>
+            Give access to all servers and protocols
+          </CheckRow>
+          <p className="field__hint">
+            {withAccess
+              ? "They can connect as soon as they have set a password. You can take any of it away later."
+              : "They cannot connect until you give them a server and a protocol on their page."}
+          </p>
         </ConfirmDialog>
         <ConfirmDialog
           open={rejectOpen}

@@ -63,6 +63,9 @@ _BACKUP_MAX_AGE = timedelta(hours=36)  # fires daily, with up to 30m of jitter
 # been failing for a fortnight with nobody told.
 _CERT_WARN_DAYS = 14
 
+_UNIT_ALERTS = Path("/run/nebula-alert")
+_UNIT_ALERT_EVERY = timedelta(hours=1)
+
 _UNITS = ("nebula-vpn-agent", "nebula-xray", "nebula-hysteria")
 
 # Containers whose failure produces no event anywhere else. `usage` enforces
@@ -541,9 +544,9 @@ def alert_unit_main() -> None:
     """The OnFailure= entry point: report that one named unit failed.
 
     Takes the unit name as its only argument, because systemd expands %n into
-    it. Sends unconditionally rather than through should_send(): a unit
-    entering `failed` is an edge, not a level, so there is nothing to
-    de-duplicate and suppressing it would be suppressing the only notice.
+    it. At most one mail an hour for each unit: one that is restarted and
+    fails again enters `failed` every few seconds, and a mail each time used
+    up the mail plan that invitations and password resets need too.
     """
 
     unit = sys.argv[1] if len(sys.argv) > 1 else "an unnamed unit"
@@ -558,6 +561,14 @@ def alert_unit_main() -> None:
         # Failing here too would only leave a second failed unit behind.
         print(f"{unit} failed; no alert recipient here, so the first server reports it")
         return
+    now = datetime.now(UTC)
+    # Under /run, the only writable path of the unit; lost at a restart, which
+    # costs one more mail at most.
+    sent = _UNIT_ALERTS / unit.replace("/", "_")
+    _, last = _read_state(sent)
+    if last is not None and timedelta(0) <= now - last < _UNIT_ALERT_EVERY:
+        print(f"{unit} failed again; mailed at {last:%H:%M} UTC, next at most an hour later")
+        return
     body = "\n".join(
         [
             f"{unit} entered a failed state on {settings.alert_hostname}.",
@@ -565,6 +576,8 @@ def alert_unit_main() -> None:
             "Last 20 journal lines:",
             "",
             _journal_tail(unit),
+            "",
+            "If it keeps failing, the next mail about it comes in an hour at the earliest.",
             "",
             "Runbook: docs/runbooks/monitoring.md",
         ]
@@ -575,6 +588,7 @@ def alert_unit_main() -> None:
         )
     except AlertNotSent as error:
         raise SystemExit(f"alert could not be sent: {error}") from error
+    _write_state(sent, unit, now)
     print(f"alert sent ({message_id})")
 
 

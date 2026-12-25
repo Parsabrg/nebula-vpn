@@ -365,6 +365,34 @@ def test_approve_creates_user_and_activation_and_stages_email() -> None:
     assert len(outbox.staged) == 1
 
 
+def test_approve_gives_every_server_and_protocol_only_when_asked() -> None:
+    profiles, servers = [uuid4(), uuid4()], [uuid4()]
+    for with_access in (True, False):
+        request = pending_request()
+        session = ScriptedSession(
+            scalar_values=[request, None],
+            scalars_values=[profiles, servers] if with_access else [],
+        )
+        instance, _redis, _outbox = service(ScriptedFactory(session))
+
+        asyncio.run(
+            instance.approve(
+                account_request_id=request.id,
+                admin_id=ADMIN_ID,
+                network_prefix="203.0.113.0/24",
+                request_id=REQUEST_ID,
+                with_access=with_access,
+            )
+        )
+
+        added = [type(item).__name__ for item in session.added]
+        assert added.count("UserProtocolPermission") == (2 if with_access else 0)
+        assert added.count("UserServerAssignment") == (1 if with_access else 0)
+        reasons = [a.reason_code for a in session.added if isinstance(a, AuditLog)]
+        assert reasons.count("granted") == (2 if with_access else 0)
+        assert session.commits == 1
+
+
 def test_approve_is_idempotent_for_already_approved_request() -> None:
     request = pending_request(state=RequestState.APPROVED, user_id=USER_ID)
     session = ScriptedSession(scalar_values=[request])
@@ -786,6 +814,25 @@ class TestReissuingAnActivation:
         entry = next(a for a in session.added if isinstance(a, AuditLog))
         assert entry.actor_kind == "admin"
         assert entry.actor_id == admin_id
+
+    def test_a_shown_code_is_returned_and_nothing_is_emailed(self) -> None:
+        user = _pending_user()
+        session = ScriptedSession(scalar_values=[user, _approved_request(user)])
+        instance, _redis, outbox = service(ScriptedFactory(session))
+        admin_id = uuid4()
+
+        code, expires_at = asyncio.run(
+            instance.show_activation(email=user.email, admin_id=admin_id)
+        )
+
+        assert code
+        assert expires_at > NOW
+        assert not outbox.staged
+        assert not any(isinstance(added, EmailDelivery) for added in session.added)
+        activation = next(a for a in session.added if isinstance(a, UserActivation))
+        assert code.encode() not in bytes(activation.token_digest)
+        entry = next(a for a in session.added if isinstance(a, AuditLog))
+        assert (entry.actor_id, entry.reason_code) == (admin_id, "activation_shown")
 
     def test_an_account_with_no_request_behind_it_is_refused(self) -> None:
         # Nothing creates such a user today, but the foreign key means the
