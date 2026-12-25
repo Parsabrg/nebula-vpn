@@ -42,4 +42,8 @@ LockPersonality=true
 MemoryDenyWriteExecute=true
 CapabilityBoundingSet=
 ReadOnlyPaths=/etc/nebula/secrets
+# When each unit was last mailed about, so one that keeps failing is mailed
+# about once an hour. Kept between runs of this oneshot.
+RuntimeDirectory=nebula-alert
+RuntimeDirectoryPreserve=yes
 UMask=0077

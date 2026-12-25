@@ -8,6 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Signing out of a device frees its place.** A signed-out device counted against the device limit
+  for good, so signing out everywhere could leave no way to sign in again.
+- **A service that keeps failing is mailed about once an hour,** not at every failed start, which
+  could use up the mail plan that invitations and password resets need.
 - **People can be invited without a mail service.** The admin panel shows a new account's activation
   code to pass on by hand, and no longer says an email was sent when it was only queued.
 - **A newly approved person can connect right away.** Approving gives access to all servers and
