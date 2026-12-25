@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Faster downloads on weak connections.** The installer turns on BBR, which keeps its speed where
+  packets get lost, such as mobile data. Off with `NEBULA_BBR=off`, or per server in the admin panel.
 - **Signing out, blocking or reaching the data limit ends a connection that is already open, with
   every protocol.** With REALITY Vision a running download went on until it finished. Removing one
   person no longer drops everyone else on the server for a moment either. Both come with Xray 26.12.22.

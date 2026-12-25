@@ -122,6 +122,16 @@ def test_an_unknown_tls_key_exchange_setting_is_refused(value: object) -> None:
         wrapper.check(_request(tls_pq=value), wrapper.RESERVED)
 
 
+def test_the_bbr_setting_is_checked_and_passed_on_only_when_asked(tmp_path: Path) -> None:
+    asked = wrapper.check(_request(bbr="off", tls_pq="on"), wrapper.RESERVED)
+    assert wrapper.environment(asked, tmp_path)["NEBULA_BBR"] == "off"
+    left = wrapper.check(_request(), wrapper.RESERVED)
+    assert "NEBULA_BBR" not in wrapper.environment(left, tmp_path)
+    for value in ("auto", "", 1, "on; reboot"):
+        with pytest.raises(wrapper.Refused, match="BBR"):
+            wrapper.check(_request(bbr=value), wrapper.RESERVED)
+
+
 def test_upstreams_are_checked_and_written_with_the_rest_kept(tmp_path: Path) -> None:
     for raw, reason in [
         ({"job": JOB, "dns": []}, "from 1 to 8 upstreams"),

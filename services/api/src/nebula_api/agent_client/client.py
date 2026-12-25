@@ -83,7 +83,7 @@ class AgentResponseInvalid(AgentClientError):
 
 # Fields newer than some agents, which reject what they do not know: left
 # out unless set, so a request that does not use them reads as it always did.
-_SENT_ONLY_WHEN_SET = ("preshared_key", "tls_pq")
+_SENT_ONLY_WHEN_SET = ("preshared_key", "tls_pq", "bbr")
 
 
 def _agent_base_url(agent_host: str, agent_port: int) -> str:
@@ -217,6 +217,9 @@ class AgentProtocols(BaseModel):
     # agents older than the setting.
     tls_pq: Literal["auto", "on", "off"] | None = None
     tls_pq_active: bool = False
+    # NEBULA_BBR and whether the kernel uses BBR; absent likewise.
+    bbr: Literal["on", "off"] | None = None
+    bbr_active: bool = False
 
 
 class SetAdminEmailRequest(BaseModel):
@@ -238,6 +241,7 @@ class SetProtocolsRequest(BaseModel):
     hop: str
     # None: left as it is.
     tls_pq: Literal["auto", "on", "off"] | None = None
+    bbr: Literal["on", "off"] | None = None
 
 
 class _ProtocolsAck(BaseModel):

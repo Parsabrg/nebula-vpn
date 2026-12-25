@@ -79,6 +79,9 @@ class ProtocolsView(BaseModel):
     # is in use (auto needs OpenSSL 3.5+).
     tls_pq: Literal["auto", "on", "off"] | None
     tls_pq_active: bool
+    # TCP congestion control (NEBULA_BBR), likewise.
+    bbr: Literal["on", "off"] | None
+    bbr_active: bool
 
 
 class ProtocolsChoice(BaseModel):
@@ -88,6 +91,7 @@ class ProtocolsChoice(BaseModel):
     wg_port: int = Field(ge=1, le=65_535)
     hop: str = Field(pattern=r"^(|[0-9]{4,5}-[0-9]{4,5})$")
     tls_pq: Literal["auto", "on", "off"] | None = None
+    bbr: Literal["on", "off"] | None = None
 
 
 class DnsChoice(BaseModel):
@@ -174,6 +178,8 @@ async def get_protocols(server_id: UUID, request: Request, response: Response) -
         dns_upstreams=state.dns_upstreams,
         tls_pq=state.tls_pq,
         tls_pq_active=state.tls_pq_active,
+        bbr=state.bbr,
+        bbr_active=state.bbr_active,
     )
 
 
@@ -228,6 +234,7 @@ async def set_protocols(
                 wg_port=choice.wg_port,
                 hop=choice.hop,
                 tls_pq=choice.tls_pq,
+                bbr=choice.bbr,
             )
         )
 

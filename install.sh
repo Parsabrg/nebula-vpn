@@ -238,6 +238,37 @@ tls_key_exchange() {
   return 0
 }
 
+# TCP congestion control for what this server sends (NEBULA_BBR, on by
+# default): BBR keeps its speed on lossy lines such as mobile data, where the
+# kernel's default, cubic, falls to a fraction of it. Another algorithm chosen
+# by hand stays. Set from the admin panel too.
+tcp_bbr() {
+  local file=/etc/sysctl.d/98-nebula-bbr.conf was now
+  NEBULA_BBR=${NEBULA_BBR:-$(sed -n 's/^NEBULA_BBR=//p' "$STATE" 2>/dev/null | tail -1 || true)}
+  NEBULA_BBR=${NEBULA_BBR:-on}
+  case "$NEBULA_BBR" in on|off) ;; *) die "NEBULA_BBR is on or off, not '$NEBULA_BBR'" ;; esac
+  remember NEBULA_BBR "$NEBULA_BBR"
+  was=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)
+  printf '# NEBULA_BBR=%s (install.sh). Changed from the admin panel or install.sh --configure.\n' "$NEBULA_BBR" > $file
+  if [ "$NEBULA_BBR" = off ]; then
+    [ "$was" != bbr ] || sysctl -qw net.ipv4.tcp_congestion_control=cubic net.core.default_qdisc=fq_codel || true
+  else
+    case "$was" in cubic|reno|bbr) ;; *) echo "  TCP: ${was:-unknown}, set by hand, kept"; return 0 ;; esac
+    modprobe tcp_bbr 2>/dev/null || true
+    # A container cannot load it, and some kernels do not have it.
+    if ! grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null; then
+      echo "  TCP: $was. This kernel does not offer BBR."; return 0
+    fi
+    printf 'net.core.default_qdisc = fq\nnet.ipv4.tcp_congestion_control = bbr\n' >> $file
+    echo tcp_bbr > /etc/modules-load.d/nebula-bbr.conf
+    sysctl -q -p $file 2>/dev/null || true
+  fi
+  now=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)
+  ok "TCP congestion control: $now"
+  # A listening socket keeps the algorithm it was opened with.
+  [ "$was" = "$now" ] || { restart_running nginx; restart_running nebula-xray; }
+}
+
 # A new backup key, shown once and deleted from the server when the operator
 # has stored it elsewhere: a copy here would open every backup to whoever
 # takes the server. Without a terminal it is kept in $ETC/backup-key.txt, so
@@ -479,7 +510,7 @@ if [ "${1:-}" = --uninstall ]; then
   done
   systemctl disable --now "wg-quick@$WGIF" >/dev/null 2>&1 || true
   systemctl daemon-reload
-  rm -f "/etc/wireguard/$WGIF.conf" /etc/sysctl.d/99-nebula-forward.conf /etc/polkit-1/rules.d/49-nebula-xray-agent.rules
+  rm -f "/etc/wireguard/$WGIF.conf" /etc/sysctl.d/99-nebula-forward.conf /etc/sysctl.d/98-nebula-bbr.conf /etc/modules-load.d/nebula-bbr.conf /etc/polkit-1/rules.d/49-nebula-xray-agent.rules
   rm -rf $ETC /var/lib/nebula /opt/nebula-vpn-agent /opt/nebula-awscli
   # nebula-xray: the XHTTP site's name on servers set up before this installer.
   rm -f /etc/nginx/sites-enabled/nebula /etc/nginx/sites-available/nebula /etc/nginx/sites-available/nebula-acme \
@@ -1513,6 +1544,7 @@ hops() { awk '/^# nebula-hysteria-hop/,/^COMMIT/' "$1" | sort; }
 local_dns_redirect /etc/ufw/before.rules
 printf 'net.ipv4.ip_forward=1\n' > /etc/sysctl.d/99-nebula-forward.conf
 sysctl -q -p /etc/sysctl.d/99-nebula-forward.conf
+tcp_bbr
 sed -i 's|^#\?net/ipv4/ip_forward=.*|net/ipv4/ip_forward=1|' /etc/ufw/sysctl.conf
 ufw route allow in on "$WGIF" out on "$WAN" comment nebula-wireguard >/dev/null
 nat_live_clear /etc/ufw/before.rules

@@ -11,6 +11,8 @@ export interface ProtocolsChoice {
   hop: string;
   /** Sent only when changed: post-quantum key exchange in nginx. */
   tls_pq?: "auto" | "on" | "off";
+  /** Sent only when changed: TCP congestion control. */
+  bbr?: "on" | "off";
 }
 
 const REASONS: Record<string, string> = {
