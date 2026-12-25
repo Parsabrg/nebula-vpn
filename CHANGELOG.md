@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **A server set to "Out of service" keeps no keys.** Before, every key on it went on working, also
+  of a phone that was signed out later. Whoever is connected there is cut off; when the server is
+  back, the app gets a new key by itself.
 - **REALITY works on servers with a local or private DNS address,** Ubuntu's default among them. The
   protocols connected and then carried nothing, because the firewall kept Xray from that DNS.
 - **Adding or removing a device no longer drops everyone** on a server where Shadowsocks-2022 is on
