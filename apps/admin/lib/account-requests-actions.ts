@@ -29,12 +29,14 @@ function toItem(body: AccountRequestItemBody): AccountRequestListItem {
 
 export async function approveAccountRequest(
   id: string,
+  withAccess: boolean,
 ): Promise<ActionResult<AccountRequestListItem>> {
   return toActionResult(
     apiFetch<AccountRequestItemBody>(
       `/v1/admin/account-requests/${encodeURIComponent(id)}/approve`,
       {
         method: "POST",
+        body: { with_access: withAccess },
       },
     ).then(toItem),
   );

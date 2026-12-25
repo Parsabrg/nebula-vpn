@@ -202,7 +202,9 @@ def _session(
     async def _execute(statement: Any) -> MagicMock:
         result = MagicMock()
         # A retired client is no longer a candidate for the batch.
-        batch = [] if unserved else [(client, profile_code, agent_profile_code)]
+        # Nor is any server here out of service, which is a batch of its own.
+        out_of_service = "vpn_servers.state = " in str(statement)
+        batch = [] if unserved or out_of_service else [(client, profile_code, agent_profile_code)]
         result.all = MagicMock(return_value=batch)
         return result
 
@@ -268,7 +270,8 @@ def test_a_server_that_does_not_answer_is_asked_three_times_a_pass() -> None:
     session = _session(client=client, credential=_credential())
     batch = MagicMock()
     batch.all = MagicMock(return_value=[(client, "vless-xhttp-tls", None)] * 5)
-    session.execute = AsyncMock(return_value=batch)
+    nothing = MagicMock(all=MagicMock(return_value=[]))
+    session.execute = AsyncMock(side_effect=[batch, nothing])
     agent = FakeXrayAgent(reconcile=AgentResponseAmbiguous("read timeout"))
 
     summary = _run(session, agent)

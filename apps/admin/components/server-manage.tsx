@@ -22,9 +22,9 @@ import { MutationButton } from "./mutation-button";
 const STATE_MEANING: Record<ServerState, string> = {
   active: "Offered to the app and takes new connections.",
   maintenance:
-    "Takes no new connections and leaves the app's server list. Tunnels already on it keep running, and their traffic and revocations are still handled.",
+    "Leaves the app's server list and hands out no new keys. Devices that already have one can keep using it, and their traffic and revocations are still handled.",
   disabled:
-    "Out of service: not offered, and its traffic and revocations are no longer handled. For a server being retired or rebuilt.",
+    "Out of service: not offered, and every key is taken off it, so whoever is connected there is cut off. For a server being retired or rebuilt.",
 };
 
 const STATES: readonly ServerState[] = ["active", "maintenance", "disabled"];

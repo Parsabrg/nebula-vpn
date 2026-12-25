@@ -133,10 +133,11 @@ def test_a_run_that_never_finished_reads_as_failed(folder: Path) -> None:
 def test_the_tls_key_exchange_setting_goes_into_the_request(
     client: TestClient, folder: Path
 ) -> None:
-    body = {"protocols": {"grpc": 8447}, "wg_port": 51820, "hop": "", "tls_pq": "off"}
+    body = {"protocols": {"grpc": 8447}, "wg_port": 51820, "hop": "", "tls_pq": "off", "bbr": "off"}
     assert client.post("/v1/protocols", json=body).status_code == 202
     written = json.loads((folder / "request.json").read_text(encoding="utf-8"))
     assert written["tls_pq"] == "off"
+    assert written["bbr"] == "off"
 
 
 def test_the_tls_key_exchange_is_read_from_nginx_s_file(
@@ -157,6 +158,16 @@ def test_the_tls_key_exchange_is_read_from_nginx_s_file(
     monkeypatch.setattr(v1_protocols, "TLS_GROUPS_FILE", groups)
     state = client.post("/v1/protocols/state").json()
     assert (state["tls_pq"], state["tls_pq_active"]) == ("auto", False)
+
+
+def test_the_state_says_whether_bbr_is_set_and_in_use(tmp_path: Path) -> None:
+    setting, kernel = tmp_path / "98-nebula-bbr.conf", tmp_path / "congestion"
+    kernel.write_text("cubic\n", encoding="utf-8")
+    assert v1_protocols.congestion_control(setting, kernel) == (None, False)
+    setting.write_text("# NEBULA_BBR=on (install.sh).\n", encoding="utf-8")
+    assert v1_protocols.congestion_control(setting, kernel) == ("on", False)
+    kernel.write_text("bbr\n", encoding="utf-8")
+    assert v1_protocols.congestion_control(setting, kernel) == ("on", True)
 
 
 def test_a_joined_server_s_upstreams_become_a_request(

@@ -123,6 +123,13 @@ class ActivationReissuedResponse(AuthModel):
     expires_at: datetime
 
 
+class ActivationCodeResponse(AuthModel):
+    """Shown once: only its digest is stored."""
+
+    code: str
+    expires_at: datetime
+
+
 class ChangeIdentityRequest(AuthModel):
     """Leave a field out to keep it; an empty username removes it."""
 

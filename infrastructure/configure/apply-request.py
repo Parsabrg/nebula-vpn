@@ -62,6 +62,8 @@ EMAIL = re.compile(
 LETSENCRYPT_ACCOUNTS = Path("/etc/letsencrypt/accounts")
 # NEBULA_TLS_PQ: post-quantum key exchange in nginx.
 TLS_PQ = ("auto", "on", "off")
+# NEBULA_BBR: TCP congestion control.
+BBR = ("on", "off")
 
 
 class Refused(ValueError):
@@ -140,6 +142,8 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
     if not isinstance(raw, dict) or set(raw) not in (
         fields,
         fields | {"tls_pq"},
+        fields | {"bbr"},
+        fields | {"tls_pq", "bbr"},
         {"job", "dns"},
         {"job", "admin_allow"},
         {"job", "admin_email"},
@@ -160,6 +164,9 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
     tls_pq = raw.get("tls_pq")
     if tls_pq is not None and tls_pq not in TLS_PQ:
         raise Refused("the TLS key exchange setting is not auto, on or off")
+    bbr = raw.get("bbr")
+    if bbr is not None and bbr not in BBR:
+        raise Refused("the BBR setting is not on or off")
     protocols, hop = raw["protocols"], raw["hop"]
     if not isinstance(protocols, dict) or not set(protocols) <= set(PROTOCOLS):
         raise Refused("an unknown protocol")
@@ -202,6 +209,8 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
     }
     if tls_pq is not None:
         checked["tls_pq"] = tls_pq
+    if bbr is not None:
+        checked["bbr"] = bbr
     return checked
 
 
@@ -224,6 +233,8 @@ def environment(request: dict[str, object], codes_file: Path) -> dict[str, str]:
         env[f"NEBULA_XRAY_{name.upper()}_PORT"] = str(port)
     if "tls_pq" in request:
         env["NEBULA_TLS_PQ"] = str(request["tls_pq"])
+    if "bbr" in request:
+        env["NEBULA_BBR"] = str(request["bbr"])
     return env
 
 

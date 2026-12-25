@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nebula_api import deployment_settings
+from nebula_api.access.service import give_everything
 from nebula_api.accounts.email_outbox import (
     EmailOutboxRedisClient,
     EmailOutboxUnavailable,
@@ -295,7 +296,14 @@ class AccountRequestService:
         admin_id: UUID,
         network_prefix: str,
         request_id: UUID,
+        with_access: bool = False,
     ) -> AccountRequestSummary:
+        """Make the account and send its activation.
+
+        [with_access] gives it every server and protocol in the same
+        transaction; without it the account has none until one is given.
+        """
+
         now = self._now()
         async with self._session_factory() as session:
             await self._require_rate_limit(
@@ -362,6 +370,10 @@ class AccountRequestService:
             account_request.decided_at = now
             account_request.reviewed_by_admin_id = admin_id
             account_request.user_id = user_id
+            if with_access:
+                await give_everything(
+                    session, user_id=user_id, admin_id=admin_id, request_id=request_id, now=now
+                )
 
             raw_token = issue_opaque_token(self._settings.token_key_version)
             digest = digest_opaque_token(
@@ -447,11 +459,25 @@ class AccountRequestService:
         links to one account is the kind of thing that is fine until the first
         one leaks.
 
-        Returns when the new link expires. The token itself is never returned
-        and never printed -- it goes to the address on the account, which is
-        the one place it is already going to have to arrive.
+        Returns when the new link expires. The token itself is not returned:
+        it goes to the address on the account (see `show_activation`).
         """
 
+        _, expires_at = await self._renew_activation(email=email, admin_id=admin_id, send=True)
+        return expires_at
+
+    async def show_activation(self, *, email: str, admin_id: UUID) -> tuple[str, datetime]:
+        """A fresh activation code for the administrator to pass on.
+
+        For a deployment without a mail service, or a mail that never came.
+        Nothing is sent, and any earlier code stops working, as above.
+        """
+
+        return await self._renew_activation(email=email, admin_id=admin_id, send=False)
+
+    async def _renew_activation(
+        self, *, email: str, admin_id: UUID | None, send: bool
+    ) -> tuple[str, datetime]:
         now = self._now()
         async with self._session_factory() as session:
             user = await session.scalar(select(User).where(User.email == email))
@@ -511,19 +537,20 @@ class AccountRequestService:
                 )
             )
             delivery_id = uuid4()
-            session.add(
-                EmailDelivery(
-                    id=delivery_id,
-                    deduplication_key=uuid4(),
-                    template_code="user_activation",
-                    recipient_address=user.email,
-                    subject_kind="user",
-                    subject_id=user.id,
-                    state="pending",
-                    attempt_count=0,
-                    available_at=now,
+            if send:
+                session.add(
+                    EmailDelivery(
+                        id=delivery_id,
+                        deduplication_key=uuid4(),
+                        template_code="user_activation",
+                        recipient_address=user.email,
+                        subject_kind="user",
+                        subject_id=user.id,
+                        state="pending",
+                        attempt_count=0,
+                        available_at=now,
+                    )
                 )
-            )
             # The same event the approval records, because it is the same
             # thing happening again: that request's activation link being
             # sent. `actor_kind` and `event_code` are both closed vocabularies
@@ -543,7 +570,7 @@ class AccountRequestService:
                     event_code="account_request_changed",
                     outcome="succeeded",
                     request_id=uuid4(),
-                    reason_code="activation_reissued",
+                    reason_code="activation_reissued" if send else "activation_shown",
                 )
             else:
                 add_audit_event(
@@ -561,6 +588,8 @@ class AccountRequestService:
             recipient = user.email
             await session.commit()
 
+        if not send:
+            return raw_token, expires_at
         await self._stage_delivery(
             delivery_id=delivery_id,
             payload={
@@ -572,7 +601,7 @@ class AccountRequestService:
             },
             ttl_seconds=self._settings.activation_token_ttl_hours * 3_600,
         )
-        return expires_at
+        return raw_token, expires_at
 
     async def reject(
         self,

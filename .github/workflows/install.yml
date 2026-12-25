@@ -118,6 +118,8 @@ jobs:
         run: |
           set -eu
           systemctl is-active nebula-vpn-agent nebula-xray nebula-hysteria wg-quick@wg0 nginx
+          [ "$(sysctl -n net.ipv4.tcp_congestion_control)" = bbr ]
+          ss -Hltni 'sport = :8447' | grep -qw bbr  # Xray's sockets, not only the setting
           # Through nginx to the API, which asks for a session.
           code=$(curl -sS --cacert /etc/letsencrypt/live/panel.$NEBULA_DOMAIN/fullchain.pem -o /dev/null -w '%{http_code}' \
             --resolve api.$NEBULA_DOMAIN:8444:127.0.0.1 https://api.$NEBULA_DOMAIN:8444/v1/routes/)

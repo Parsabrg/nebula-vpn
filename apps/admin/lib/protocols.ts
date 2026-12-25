@@ -25,6 +25,10 @@ export interface ServerProtocols {
   tls_pq: TlsPq | null;
   /** Whether nginx offers X25519MLKEM768 now (auto needs OpenSSL 3.5+). */
   tls_pq_active: boolean;
+  /** BBR (install.sh's NEBULA_BBR); null where the installer predates it. */
+  bbr: "on" | "off" | null;
+  /** Whether the server's kernel uses BBR now. */
+  bbr_active: boolean;
   /** A joined server's resolver upstreams; null on the first server. */
   dns_upstreams: string[] | null;
 }

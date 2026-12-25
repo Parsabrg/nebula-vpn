@@ -130,23 +130,22 @@ def xray_outbound(answer: dict[str, object], client_uuid: str) -> dict[str, obje
     protocol = answer.get("protocol", "vless")
     if protocol == "shadowsocks":
         settings: dict[str, object] = {
-            "servers": [
-                {
-                    "address": address,
-                    "port": port,
-                    "method": answer["method"],
-                    "password": answer["password"],
-                }
-            ]
+            "address": address,
+            "port": port,
+            "method": answer["method"],
+            "password": answer["password"],
         }
     elif protocol == "vmess":
-        users = [{"id": client_uuid, "security": "auto"}]
-        settings = {"vnext": [{"address": address, "port": port, "users": users}]}
+        settings = {"address": address, "port": port, "id": client_uuid, "security": "auto"}
     else:
-        users = [{"id": client_uuid, "encryption": answer.get("encryption") or "none"}]
+        settings = {
+            "address": address,
+            "port": port,
+            "id": client_uuid,
+            "encryption": answer.get("encryption") or "none",
+        }
         if answer.get("flow"):
-            users[0]["flow"] = answer["flow"]
-        settings = {"vnext": [{"address": address, "port": port, "users": users}]}
+            settings["flow"] = answer["flow"]
     return {"protocol": protocol, "settings": settings, "streamSettings": stream}
 
 
@@ -180,20 +179,24 @@ def check_xray(agent: Agent, code: str, workdir: Path, socks_port: int) -> str:
             lines += ["socks5:", f"  listen: 127.0.0.1:{socks_port}"]
             path = workdir / f"{code}.yaml"
             path.write_text("\n".join(lines) + "\n")
-            command = ["hysteria", "client", "-c", str(path)]
+            command, given = ["hysteria", "client", "-c", str(path)], b""
         else:
             config = {
                 "log": {"loglevel": "warning"},
                 "inbounds": [{"listen": "127.0.0.1", "port": socks_port, "protocol": "socks"}],
                 "outbounds": [xray_outbound(answer, client_uuid)],
             }
-            path = workdir / f"{code}.json"
-            path.write_text(json.dumps(config))
-            command = ["xray", "run", "-config", str(path)]
+            # Over stdin: it carries the credential.
+            command, given = ["xray", "run", "-config", "stdin:"], json.dumps(config).encode()
         log = workdir / f"{code}.log"
         with log.open("w") as sink:
-            client = subprocess.Popen(command, stdout=sink, stderr=subprocess.STDOUT)
+            client = subprocess.Popen(
+                command, stdin=subprocess.PIPE, stdout=sink, stderr=subprocess.STDOUT
+            )
             try:
+                assert client.stdin is not None
+                client.stdin.write(given)
+                client.stdin.close()
                 time.sleep(2)
                 outcome = fetch(proxy=f"127.0.0.1:{socks_port}")
             finally:
