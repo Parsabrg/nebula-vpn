@@ -40,7 +40,10 @@ from nebula_api.models.topology import (
 )
 from nebula_api.models.types import CapabilityState, ProtocolEngine, ServerState
 from nebula_api.models.usage import CredentialUsage
-from nebula_api.provisioning.reconciliation import ReconciliationSummary
+from nebula_api.provisioning.reconciliation import (
+    ReconciliationSummary,
+    mark_orphaned_revoking,
+)
 from nebula_api.topology_seed import SS2022_PROFILE_CODE
 
 Clock = Callable[[], datetime]
@@ -262,8 +265,8 @@ class TopologyAdminService:
 
         Maintenance takes no new connections and leaves the app's server list,
         while the tunnels it already serves keep running, counted and
-        repaired. Disabled is out of service: not offered, not counted, not
-        repaired -- for a server being retired or rebuilt.
+        repaired. Disabled is out of service: not offered, not counted, and
+        every key is taken off it -- for a server being retired or rebuilt.
         """
 
         async with self._session_factory() as session:
@@ -285,7 +288,7 @@ class TopologyAdminService:
                 reason_code=f"server_{state.value}",
             )
             await session.commit()
-            return VpnServerEntry(
+            entry = VpnServerEntry(
                 id=server.id,
                 code=server.code,
                 display_name=server.display_name,
@@ -294,6 +297,12 @@ class TopologyAdminService:
                 maximum_devices=server.maximum_devices,
                 country=server.country,
             )
+        if state is ServerState.DISABLED:
+            # After the commit, so a key being made now sees the state or is
+            # seen here. The usage loop takes them off within seconds.
+            await mark_orphaned_revoking(self._session_factory, WireGuardPeer, self._clock)
+            await mark_orphaned_revoking(self._session_factory, XrayClient, self._clock)
+        return entry
 
     async def set_vpn_server_name(
         self,

@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **A server set to "Out of service" keeps no keys.** Before, every key on it went on working, also
+  of a phone that was signed out later. Whoever is connected there is cut off; when the server is
+  back, the app gets a new key by itself.
 - **Signing out of a device frees its place.** A signed-out device counted against the device limit
   for good, so signing out everywhere could leave no way to sign in again.
 - **A service that keeps failing is mailed about once an hour,** not at every failed start, which

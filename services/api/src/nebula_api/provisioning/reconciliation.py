@@ -74,6 +74,7 @@ from nebula_api.models.types import (
     LifecycleState,
     OperationState,
     ProvisioningState,
+    ServerState,
 )
 from nebula_api.provisioning.revocation import unless_revoking
 from nebula_api.provisioning.wireguard_psk import PresharedKeyUnreadable, read_preshared_key
@@ -223,21 +224,25 @@ async def run_reconciliation(
     summary = ReconciliationSummary()
     # Before choosing candidates, not after: a peer marked here lands in this
     # same sweep rather than waiting for the next one.
-    await _mark_orphaned_revoking(session_factory, WireGuardPeer, clock)
+    await mark_orphaned_revoking(session_factory, WireGuardPeer, clock)
     async with session_factory() as session:
-        peers = (
-            await session.scalars(
-                select(WireGuardPeer)
-                .join(VPNServer, WireGuardPeer.vpn_server_id == VPNServer.id)
-                .where(
-                    VPNServer.state.in_(RUNNING_SERVER_STATES),
-                    WireGuardPeer.state.in_(_CANDIDATE_STATES),
-                    *([WireGuardPeer.id == target_id] if target_id is not None else []),
+        peers = [
+            peer
+            for group in _server_groups(WireGuardPeer)
+            for peer in (
+                await session.scalars(
+                    select(WireGuardPeer)
+                    .join(VPNServer, WireGuardPeer.vpn_server_id == VPNServer.id)
+                    .where(
+                        group,
+                        WireGuardPeer.state.in_(_CANDIDATE_STATES),
+                        *([WireGuardPeer.id == target_id] if target_id is not None else []),
+                    )
+                    .order_by(*_most_pressing_first(WireGuardPeer))
+                    .limit(settings.reconciliation_batch_size)
                 )
-                .order_by(*_most_pressing_first(WireGuardPeer))
-                .limit(settings.reconciliation_batch_size)
-            )
-        ).all()
+            ).all()
+        ]
         server_ids = {peer.vpn_server_id for peer in peers}
         servers = {
             server.id: server
@@ -271,6 +276,31 @@ async def run_reconciliation(
     return summary
 
 
+def _server_groups(
+    model: type[WireGuardPeer] | type[XrayClient],
+) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+    """Running servers, then the removals on ones out of service.
+
+    A batch each, the running servers first: a server that is gone for good
+    keeps its removals waiting, and enough of them in one shared batch would
+    hold back a removal on a server people use.
+    """
+
+    return (
+        VPNServer.state.in_(RUNNING_SERVER_STATES),
+        (VPNServer.state == ServerState.DISABLED.value)
+        & (model.state == ProvisioningState.REVOKING.value),
+    )
+
+
+def _unreachable(summary: ReconciliationSummary, server: VPNServer) -> None:
+    """A problem, unless the server is out of service: that one may be gone
+    for good, and its removals are simply tried again by the next sweep."""
+
+    if server.state != ServerState.DISABLED.value:
+        summary.ambiguous += 1
+
+
 def _most_pressing_first(
     model: type[WireGuardPeer] | type[XrayClient],
 ) -> tuple[ColumnElement[int], ColumnElement[float]]:
@@ -292,12 +322,17 @@ def _most_pressing_first(
     )
 
 
-async def _mark_orphaned_revoking[Row: (WireGuardPeer, XrayClient)](
+async def mark_orphaned_revoking[Row: (WireGuardPeer, XrayClient)](
     session_factory: SessionFactory,
     model: type[Row],
     clock: Clock,
 ) -> int:
-    """Hand any credential whose owner is gone to the revoke path.
+    """Hand any credential whose owner is gone, or whose server is out of
+    service, to the revoke path.
+
+    Nothing looks after the credentials of a server out of service, so one
+    left there kept working after its device was signed out. A device gets a
+    new one when the server is back and it connects there again.
 
     Revoking a device and disabling a user both mark their credentials
     REVOKING directly, so in the normal case this finds nothing. It exists for
@@ -320,10 +355,12 @@ async def _mark_orphaned_revoking[Row: (WireGuardPeer, XrayClient)](
                 select(model)
                 .join(Device, model.device_id == Device.id)
                 .join(User, Device.user_id == User.id)
+                .join(VPNServer, model.vpn_server_id == VPNServer.id)
                 .where(
                     model.state.in_(_ORPHANABLE_STATES),
                     (Device.state == LifecycleState.REVOKED)
-                    | (User.state == AccountState.DISABLED),
+                    | (User.state == AccountState.DISABLED)
+                    | (VPNServer.state == ServerState.DISABLED.value),
                 )
                 .with_for_update(of=model)
             )
@@ -340,7 +377,7 @@ async def _mark_orphaned_revoking[Row: (WireGuardPeer, XrayClient)](
                 credential.state = ProvisioningState.REVOKING.value
             marked += 1
             _LOGGER.warning(
-                "%s %s is live but its owner is not; marking revoking",
+                "%s %s is live but its owner or server is not; marking revoking",
                 model.__name__,
                 row.id,
             )
@@ -381,7 +418,7 @@ async def _reconcile_one(
                 )
             )
     except (AgentUnreachable, AgentResponseAmbiguous, AgentResponseInvalid, AgentRejected) as error:
-        summary.ambiguous += 1
+        _unreachable(summary, server)
         _count_unanswered(summary, server, _reconciliation_error_code(error))
         _LOGGER.warning("reconciliation could not reach peer %s: %s", peer.id, error)
         await _record(
@@ -787,23 +824,27 @@ async def run_xray_reconciliation(
     removals first, across every active VPN server -- or only `target_id`."""
 
     summary = ReconciliationSummary()
-    await _mark_orphaned_revoking(session_factory, XrayClient, clock)
+    await mark_orphaned_revoking(session_factory, XrayClient, clock)
     await _retire_unserved_xray_clients(session_factory, clock)
     async with session_factory() as session:
-        rows = (
-            await session.execute(
-                select(XrayClient, ProtocolProfile.code, ProtocolProfile.agent_profile_code)
-                .join(VPNServer, XrayClient.vpn_server_id == VPNServer.id)
-                .join(ProtocolProfile, XrayClient.protocol_profile_id == ProtocolProfile.id)
-                .where(
-                    VPNServer.state.in_(RUNNING_SERVER_STATES),
-                    XrayClient.state.in_(_CANDIDATE_STATES),
-                    *([XrayClient.id == target_id] if target_id is not None else []),
+        rows = [
+            row
+            for group in _server_groups(XrayClient)
+            for row in (
+                await session.execute(
+                    select(XrayClient, ProtocolProfile.code, ProtocolProfile.agent_profile_code)
+                    .join(VPNServer, XrayClient.vpn_server_id == VPNServer.id)
+                    .join(ProtocolProfile, XrayClient.protocol_profile_id == ProtocolProfile.id)
+                    .where(
+                        group,
+                        XrayClient.state.in_(_CANDIDATE_STATES),
+                        *([XrayClient.id == target_id] if target_id is not None else []),
+                    )
+                    .order_by(*_most_pressing_first(XrayClient))
+                    .limit(settings.reconciliation_batch_size)
                 )
-                .order_by(*_most_pressing_first(XrayClient))
-                .limit(settings.reconciliation_batch_size)
-            )
-        ).all()
+            ).all()
+        ]
         server_ids = {client.vpn_server_id for client, _, _ in rows}
         servers = {
             server.id: server
@@ -951,7 +992,7 @@ async def _reconcile_one_xray_client(
                 )
             )
     except (AgentUnreachable, AgentResponseAmbiguous, AgentResponseInvalid, AgentRejected) as error:
-        summary.ambiguous += 1
+        _unreachable(summary, server)
         _count_unanswered(summary, server, _reconciliation_error_code(error))
         _LOGGER.warning("reconciliation could not reach xray client %s: %s", client.id, error)
         await _record(

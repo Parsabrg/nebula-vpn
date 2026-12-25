@@ -6,7 +6,7 @@ implementation would be a second chance to leave a credential live on the
 server while the database called it revoked.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import exists, select
@@ -18,7 +18,10 @@ from nebula_api.models.provisioning import (
     WireGuardPeer,
     XrayClient,
 )
-from nebula_api.models.types import ProvisioningState
+from nebula_api.models.topology import VPNServer
+from nebula_api.models.types import ProvisioningState, ServerState
+
+_OUT_OF_SERVICE_RETRY = timedelta(minutes=10)
 
 _LIVE_CREDENTIAL_STATES = (
     ProvisioningState.REQUESTED.value,
@@ -107,12 +110,24 @@ async def credentials_awaiting_removal(session_factory: SessionFactory) -> bool:
     Cheap to ask every minute, and what decides whether the usage job runs
     reconciliation: whatever marked it -- a spent allowance, an admin, a
     lapsed grant -- the credential leaves the server in the same run.
+
+    On a server out of service only at first: it may never answer again, and
+    asking every few seconds for good helps nobody. The sweep still tries.
     """
+
+    recently = datetime.now(UTC) - _OUT_OF_SERVICE_RETRY
 
     async with session_factory() as session:
         for model in (WireGuardPeer, XrayClient):
             waiting = await session.scalar(
-                select(exists().where(model.state == ProvisioningState.REVOKING.value))
+                select(
+                    exists().where(
+                        model.state == ProvisioningState.REVOKING.value,
+                        VPNServer.id == model.vpn_server_id,
+                        (VPNServer.state != ServerState.DISABLED.value)
+                        | (model.updated_at > recently),
+                    )
+                )
             )
             if waiting:
                 return True
