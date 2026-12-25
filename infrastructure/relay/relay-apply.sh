@@ -204,7 +204,7 @@ CONF
     proxy+="        limit_req zone=nebula_api burst=20 nodelay;\n"
     proxy+="        access_log /var/log/nginx/nebula-sub.log nebula_sub;\n"
     # nginx's error lines quote the request line, secret included.
-    proxy+="        error_log /var/log/nginx/error.log crit;\n"
+    proxy+="        error_log /var/log/nginx/error.log alert;\n"
     proxy+="    }\n"
     proxy+="    # nebula-sub-proxy end\n"
     awk -v block="$proxy" '/^ *location \/v1\/ \{/ && !done { printf "%s", block; done = 1 } { print }' \

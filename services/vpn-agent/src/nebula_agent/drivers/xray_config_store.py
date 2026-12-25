@@ -432,6 +432,9 @@ def render_xray_server_config(
         # Counters are off by default and cost nothing to keep: Xray only
         # accumulates what `policy` asks for, and reading them is a local gRPC
         # call on a loopback-only port.
+        # Below `error` Xray writes client addresses and the names of failed
+        # lookups; docs/privacy.md says no server keeps either.
+        "log": {"access": "none", "loglevel": "error"},
         "stats": {},
         "api": {"tag": _STATS_API_TAG, "services": services},
         "policy": {
