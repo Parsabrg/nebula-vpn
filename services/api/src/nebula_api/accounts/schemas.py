@@ -34,6 +34,11 @@ class ActivationConfirmRequest(AuthModel):
     _password_size = field_validator("new_password")(_bounded_password)
 
 
+class AccountApprovalRequest(AuthModel):
+    # Every server and protocol at once, or none until given by hand.
+    with_access: bool = False
+
+
 class AccountRequestDecisionRequest(AuthModel):
     reason: str | None = Field(default=None, max_length=64)
 

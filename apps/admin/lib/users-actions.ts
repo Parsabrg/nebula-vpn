@@ -125,6 +125,18 @@ export async function reissueActivation(
   );
 }
 
+/** A new activation code to pass on by hand; earlier ones stop working. */
+export async function showActivationCode(
+  userId: string,
+): Promise<ActionResult<{ code: string; expiresAt: string }>> {
+  return toActionResult(
+    apiFetch<{ code: string; expires_at: string }>(
+      `/v1/admin/users/${encodeURIComponent(userId)}/activation-code`,
+      { method: "POST" },
+    ).then((body) => ({ code: body.code, expiresAt: body.expires_at })),
+  );
+}
+
 /** Deletes the account strictly (see docs/privacy.md). */
 export async function deleteUser(userId: string): Promise<ActionResult<null>> {
   return toActionResult(

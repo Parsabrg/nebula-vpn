@@ -14,6 +14,7 @@ from nebula_api.auth.redis_state import AuthStateUnavailable
 from nebula_api.models.types import AdminRole
 from nebula_api.usage.service import AccountUsage, DeviceActivity, UsageService
 from nebula_api.user_management.schemas import (
+    ActivationCodeResponse,
     ActivationReissuedResponse,
     ChangeIdentityRequest,
     DeviceListItem,
@@ -478,6 +479,39 @@ async def reissue_activation(
         _raise_user_management_error(error)
     apply_auth_response_headers(response)
     return ActivationReissuedResponse(expires_at=expires_at)
+
+
+@router.post("/{user_id}/activation-code", response_model=ActivationCodeResponse)
+async def activation_code(
+    user_id: UUID, request: Request, response: Response
+) -> ActivationCodeResponse:
+    """A new activation code to pass on by hand; nothing is emailed."""
+
+    principal = await authorize_admin_mutation(
+        request, allowed_roles=_MUTATION_ROLES, require_step_up=True
+    )
+    accounts = cast(
+        AccountRequestService | None, getattr(request.app.state, "account_request_service", None)
+    )
+    detail = await _service(request).get_user_detail(user_id)
+    if detail is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_GENERIC_DETAIL)
+    if accounts is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="User management is temporarily unavailable",
+        )
+    try:
+        code, expires_at = await accounts.show_activation(
+            email=detail.user.email, admin_id=principal.admin_id
+        )
+    except ActivationNotReissued as error:
+        # Says why (already active, no request on file); only admins see it.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
+    except AuthStateUnavailable as error:
+        _raise_user_management_error(error)
+    apply_auth_response_headers(response)
+    return ActivationCodeResponse(code=code, expires_at=expires_at)
 
 
 @router.post("/{user_id}/delete", status_code=status.HTTP_204_NO_CONTENT)

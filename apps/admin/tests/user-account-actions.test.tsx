@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
 const actions = vi.hoisted(() => ({
   deleteUser: vi.fn(),
   reissueActivation: vi.fn(),
+  showActivationCode: vi.fn(),
 }));
 vi.mock("@/lib/users-actions", () => actions);
 
@@ -33,6 +34,29 @@ describe("UserAccountActions", () => {
     expect(
       screen.getByRole("button", { name: "Send activation email again" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows a code to pass on when email does not work", async () => {
+    actions.showActivationCode.mockResolvedValue({
+      ok: true,
+      data: { code: "abc-123", expiresAt: "2030-01-01T00:00:00Z" },
+    });
+    const user = userEvent.setup();
+    render(
+      <UserAccountActions
+        userId="u"
+        email="a@x.test"
+        state="pending_activation"
+      />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Show activation code" }),
+    );
+    expect(actions.showActivationCode).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Show code" }));
+
+    expect(await screen.findByText("abc-123")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy code/ })).toBeEnabled();
   });
 
   it("offers no second deletion of an account deleted already", () => {

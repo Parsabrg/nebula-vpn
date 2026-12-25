@@ -187,6 +187,9 @@ class FakeAccountRequestService:
             raise self.error
         return NOW
 
+    async def show_activation(self, *, email: str, admin_id: UUID) -> tuple[str, datetime]:
+        return "the-code", await self.reissue_activation(email=email, admin_id=admin_id)
+
 
 class FakeUsageService:
     def __init__(self, usage: AccountUsage | None = None) -> None:
@@ -765,6 +768,23 @@ class TestReissueActivation:
         assert response.status_code == 200
         assert accounts.calls == [(service.detail.user.email, ADMIN_ID)]  # type: ignore[union-attr]
         assert response.json()["expires_at"].startswith(NOW.date().isoformat())
+
+    def test_the_code_is_shown_only_after_a_fresh_confirmation(self) -> None:
+        for step_up, status in ((False, 403), (True, 200)):
+            accounts = FakeAccountRequestService()
+            with make_client(
+                user_service=self._service_with_user(),
+                admin_service=FakeAdminAuthService(step_up=step_up),
+                account_request_service=accounts,
+            ) as client:
+                headers = _authenticated_headers(client)
+                response = client.post(
+                    f"/v1/admin/users/{USER_ID}/activation-code", headers=headers, json={}
+                )
+            assert response.status_code == status
+            assert len(accounts.calls) == int(step_up)
+        assert response.json()["code"] == "the-code"
+        assert response.headers["cache-control"] == "no-store"
 
     def test_says_why_it_was_not_sent(self) -> None:
         accounts = FakeAccountRequestService()
