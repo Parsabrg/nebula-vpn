@@ -418,6 +418,7 @@ def test_no_dns_redirect_leaves_the_config_as_it_was() -> None:
     assert all(o["tag"] != "nebula-dns" for o in config["outbounds"])
     assert all(r["outboundTag"] != "nebula-dns" for r in config["routing"]["rules"])
 
+
 def test_xray_logs_no_addresses() -> None:
     config = json.loads(
         render_xray_server_config(
