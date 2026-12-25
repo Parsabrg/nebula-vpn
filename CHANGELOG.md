@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **The servers' logs no longer hold people's addresses.** Hysteria2 wrote the address of each device
+  that connected and the sites that failed to open; Xray and nginx wrote some addresses too. Updating
+  stops this and prints the command that deletes the old lines.
 - A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
   until somebody corrected them under Server health, DNS records.
 - Changing a protocol in the admin panel no longer needs the image registry. The change rebuilt the
