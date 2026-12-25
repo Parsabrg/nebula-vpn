@@ -1826,8 +1826,10 @@ systemctl enable --now nebula-xray nebula-hysteria >/dev/null 2>&1
 [ -z "$DNS_NEW$LOGS_OLD" ] || { sleep 5; systemctl restart nebula-xray; }
 if [ -n "$LOGS_OLD" ]; then
   systemctl restart nebula-hysteria
-  warn "earlier versions wrote people's addresses to this server's logs; new lines no longer do. To delete the old ones (this clears the WHOLE system journal and nginx's old logs):
-       journalctl --rotate && journalctl --vacuum-time=1s && rm -f /var/log/nginx/{access,error}.log.* && truncate -s 0 /var/log/nginx/{access,error}.log"
+  warn "earlier versions wrote people's addresses to this server's logs; new lines no longer do. To delete the old ones (this clears the WHOLE system log and nginx's):
+       journalctl --rotate && journalctl --vacuum-time=1s
+       rm -f /var/log/syslog.* /var/log/nginx/{access,error}.log.*
+       truncate -c -s 0 /var/log/syslog /var/log/nginx/{access,error}.log"
 fi
 ok "agent running; server enrolled${JOIN_URL:+ with $JOIN_URL}"
 
