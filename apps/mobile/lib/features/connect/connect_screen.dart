@@ -102,7 +102,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: NebulaNotice(
-              text: AppText.of(context).sitesMissingNotice,
+              text: state.autoServer
+                  ? AppText.of(context).sitesMissingFastestNotice
+                  : AppText.of(context).sitesMissingNotice,
               kind: NebulaNoticeKind.warning,
             ),
           ),

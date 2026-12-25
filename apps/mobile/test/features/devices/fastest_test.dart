@@ -73,20 +73,17 @@ void main() {
         'near': <String, ProtocolHistory>{blockedSitesRecord: near},
       },
     );
-    final DateTime hourAgo = now.subtract(const Duration(hours: 1));
-    expect(rank(ProtocolHistory(failures: 1, lastFailureAt: hourAgo)), <String>[
+    final DateTime lately = now.subtract(const Duration(minutes: 30));
+    expect(rank(ProtocolHistory(failures: 1, lastFailureAt: lately)), <String>[
       'far',
       'silent',
       'near',
     ]);
-    // Opened since, or found out too long ago: the quickest again.
+    // Opened since, or one protocol said so over an hour ago, which may have
+    // been a throttled way to a good server: the quickest again.
     expect(
       rank(
-        ProtocolHistory(
-          failures: 1,
-          lastFailureAt: hourAgo,
-          lastSuccessAt: now,
-        ),
+        ProtocolHistory(failures: 1, lastFailureAt: lately, lastSuccessAt: now),
       ).first,
       'near',
     );
@@ -94,11 +91,36 @@ void main() {
       rank(
         ProtocolHistory(
           failures: 1,
-          lastFailureAt: now.subtract(const Duration(days: 2)),
+          lastFailureAt: now.subtract(const Duration(hours: 2)),
         ),
       ).first,
       'near',
     );
+  });
+
+  test('found out whichever way it is reached, it stays last for a week', () {
+    List<String> rank(int days) => _rank(
+      <AvailableServer>[_server('near'), _server('far')],
+      latency: const <String, ServerLatency>{
+        'near': ServerLatency.reachable(10),
+        'far': ServerLatency.reachable(300),
+      },
+      history: <String, Map<String, ProtocolHistory>>{
+        'near': <String, ProtocolHistory>{
+          blockedSitesEveryWayRecord: ProtocolHistory(
+            failures: 1,
+            lastFailureAt: DateTime.utc(
+              2026,
+              12,
+              7,
+              11,
+            ).subtract(Duration(days: days)),
+          ),
+        },
+      },
+    );
+    expect(rank(6), <String>['far', 'near']);
+    expect(rank(7), <String>['near', 'far']);
   });
 
   test('faster round trip first; no answer last; unmeasured between', () {

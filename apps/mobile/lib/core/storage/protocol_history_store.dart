@@ -90,19 +90,23 @@ const String blockedSitesRecord = '#sites';
 /// The same, where it does not depend on the way to the server.
 const String blockedSitesEveryWayRecord = '#sites-every-way';
 
-/// Whether [record] in [history] was a failure last, less than a day before
-/// [now]: long enough to spare the next connects, short enough to notice a
-/// server whose line was changed.
+/// The same, through one protocol.
+String blockedSitesThrough(String profileCode) => '#sites:$profileCode';
+
+/// Whether [record] in [history] was a failure last, less than [within]
+/// before [now]: long enough not to find it out again at every connect,
+/// short enough to notice a server whose line was changed.
 bool failedLately(
   Map<String, ProtocolHistory> history,
   String record,
-  DateTime now,
-) {
+  DateTime now, {
+  Duration within = const Duration(days: 7),
+}) {
   final DateTime? failed = history[record]?.lastFailureAt;
   final DateTime? worked = history[record]?.lastSuccessAt;
   return failed != null &&
       (worked == null || failed.isAfter(worked)) &&
-      now.difference(failed) < const Duration(days: 1);
+      now.difference(failed) < within;
 }
 
 ProtocolHistory _apply(

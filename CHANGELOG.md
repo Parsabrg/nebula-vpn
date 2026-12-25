@@ -147,6 +147,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   key again first, which took eight seconds for each one.
 - **Fastest puts a server last when sites such as YouTube do not open through it**, however quick it
   answers. It is used only when nothing better gets through, and Connect then says so.
+  The app remembers this for a week on each network, instead of finding it out at every connect.
 - **Automatic remembers what works on each network separately.** What is blocked on mobile data no
   longer counts against a protocol on Wi-Fi, and its test before connecting uses next to no mobile
   data.

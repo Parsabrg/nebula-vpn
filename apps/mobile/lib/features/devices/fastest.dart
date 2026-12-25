@@ -52,10 +52,17 @@ List<AvailableServer> rankServers({
   // In a country that blocks sites, a server in it answers quickest and
   // opens none of them. Told by what opened through it, not by its country:
   // elsewhere the nearest server is the right one, and a relay leaves the
-  // internet somewhere else than it is entered.
+  // internet somewhere else than it is entered. One protocol saying so may
+  // be a throttled way to a good server: that holds for an hour only.
   final Set<String> closed = <String>{
     for (final AvailableServer server in candidates)
-      if (failedLately(history(server.code), blockedSitesRecord, now))
+      if (failedLately(history(server.code), blockedSitesEveryWayRecord, now) ||
+          failedLately(
+            history(server.code),
+            blockedSitesRecord,
+            now,
+            within: const Duration(hours: 1),
+          ))
         server.code,
   };
   final List<int> order = List<int>.generate(candidates.length, (int i) => i)

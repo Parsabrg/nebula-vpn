@@ -292,30 +292,25 @@ mixin _Connecting on _DevicesCore {
           return null;
         }
         if (state.tunnelEstablished) {
-          await _recordProtocol(
-            serverCode,
+          await _recordSites(serverCode, <String>[
             blockedSitesRecord,
-            ProtocolOutcome.success,
-          );
-          if (halfEverywhere) {
-            await _recordProtocol(
-              serverCode,
-              blockedSitesEveryWayRecord,
-              ProtocolOutcome.success,
-            );
-          }
+            blockedSitesThrough(profile.code),
+            if (halfEverywhere) blockedSitesEveryWayRecord,
+          ], ProtocolOutcome.success);
           return null;
         }
         if (_endsEveryTry(state.actionErrorMessage)) {
           return null;
         }
-        if (!halfEverywhere && await _halfEverywhere(server, order)) {
-          halfEverywhere = true;
-          for (final String record in <String>[
-            blockedSitesRecord,
-            blockedSitesEveryWayRecord,
-          ]) {
-            await _recordProtocol(serverCode, record, ProtocolOutcome.failure);
+        if (_passedHalf(serverCode, profile.code)) {
+          await _recordSites(serverCode, <String>[
+            blockedSitesThrough(profile.code),
+          ], ProtocolOutcome.failure);
+          if (halfEverywhere || await _halfEverywhere(server)) {
+            halfEverywhere = true;
+            await _recordSites(serverCode, <String>[
+              blockedSitesEveryWayRecord,
+            ], ProtocolOutcome.failure);
           }
         }
         if (!settle) {
@@ -344,7 +339,7 @@ mixin _Connecting on _DevicesCore {
         return null;
       }
       if (state.tunnelEstablished) {
-        state = state.copyWith(sitesMissing: true);
+        state = state.copyWith(sitesMissing: _sitesThroughTunnel);
         return null;
       }
     }
@@ -361,23 +356,47 @@ mixin _Connecting on _DevicesCore {
   bool _passedHalf(String serverCode, String profileCode) =>
       _halfPassed[serverCode]?.contains(profileCode) ?? false;
 
-  /// Whether two protocols that moved data but failed the whole check say so
-  /// of [server] itself. One way to it being throttled looks the same --
-  /// direct, small sites load and video stalls, while the CDN route is fine
-  /// -- so they must have gone different ways, or no other way be left in
-  /// [order]. A way not known counts as another one.
-  Future<bool> _halfEverywhere(
-    AvailableServer server,
-    List<AvailableProfile> order,
+  /// Whether other sites go through the VPN at all: with "sanctioned services
+  /// only" they do not, and say nothing about the server.
+  bool get _sitesThroughTunnel =>
+      ref.read(advancedSettingsControllerProvider).routingMode !=
+      RoutingMode.sanctionedOnly;
+
+  Future<void> _recordSites(
+    String serverCode,
+    List<String> records,
+    ProtocolOutcome outcome,
   ) async {
-    final Set<String> half = _halfPassed[server.code] ?? const <String>{};
-    if (half.length < 2) {
-      return false;
+    if (!_sitesThroughTunnel) {
+      return;
     }
+    for (final String record in records) {
+      await _recordProtocol(serverCode, record, outcome);
+    }
+  }
+
+  /// Whether the protocols that moved data but failed the whole check, now or
+  /// within the week, say so of [server] itself. One way to it being throttled
+  /// looks the same -- direct, small sites load and video stalls, while the
+  /// CDN route is fine -- so they must have gone different ways, or no other
+  /// way be left. A way not known counts as another one.
+  Future<bool> _halfEverywhere(AvailableServer server) async {
+    Map<String, ProtocolHistory> history = const <String, ProtocolHistory>{};
+    try {
+      history = ref
+          .read(protocolHistoryStoreProvider)
+          .forServer(_onNetwork(server.code));
+    } catch (_) {
+      // Only what this connect found, then.
+    }
+    final DateTime now = DateTime.now().toUtc();
+    // A protocol and its ad-block twin are one inbound, with one answer.
+    final Map<String, (bool, String?)> inbounds = <String, (bool, String?)>{};
     final XrayCredentialStore store = ref.read(xrayCredentialStoreProvider);
-    final Set<String?> gone = <String?>{};
-    final Set<String?> left = <String?>{};
-    for (final AvailableProfile p in order) {
+    for (final AvailableProfile p in server.profiles) {
+      if (p.manualOnly) {
+        continue;
+      }
       String? way;
       if (p.protocolCode == wireguardProtocolCode) {
         way = server.publicHost;
@@ -393,10 +412,24 @@ mixin _Connecting on _DevicesCore {
             ? 'cdn'
             : saved.serverAddress;
       }
-      (half.contains(p.code) ? gone : left).add(way);
+      final (bool, String?)? twin = inbounds[_inboundOf(p.code)];
+      inbounds[_inboundOf(p.code)] = (
+        (twin?.$1 ?? false) ||
+            _passedHalf(server.code, p.code) ||
+            failedLately(history, blockedSitesThrough(p.code), now),
+        way ?? twin?.$2,
+      );
     }
-    return (gone.contains('cdn') && gone.length > 1) ||
-        (!left.contains(null) && gone.containsAll(left));
+    final Set<String?> gone = <String?>{};
+    final Set<String?> left = <String?>{};
+    int half = 0;
+    for (final (bool passedHalf, String? way) in inbounds.values) {
+      (passedHalf ? gone : left).add(way);
+      half += passedHalf ? 1 : 0;
+    }
+    return half > 1 &&
+        ((gone.contains('cdn') && gone.length > 1) ||
+            (!left.contains(null) && gone.containsAll(left)));
   }
 
   /// Whether the last protocol test of [serverCode] still counts: taken on
@@ -619,11 +652,9 @@ mixin _Connecting on _DevicesCore {
           // the server and not this network, and it goes last from now on.
           for (final String other in _halfPassed.keys) {
             if (other != server.code) {
-              await _recordProtocol(
-                other,
+              await _recordSites(other, <String>[
                 blockedSitesRecord,
-                ProtocolOutcome.failure,
-              );
+              ], ProtocolOutcome.failure);
             }
           }
           return;
@@ -656,7 +687,7 @@ mixin _Connecting on _DevicesCore {
         return;
       }
       if (state.tunnelEstablished) {
-        state = state.copyWith(sitesMissing: true);
+        state = state.copyWith(sitesMissing: _sitesThroughTunnel);
         return;
       }
     }
