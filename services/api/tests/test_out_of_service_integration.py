@@ -163,6 +163,21 @@ def test_a_server_out_of_service_loses_its_keys_and_gets_new_ones_back() -> None
         assert f"{codes[0]}.internal" in dead.asked
         assert summary.ambiguous == dead.asked.count(f"{codes[1]}.internal") == 1
         assert await states() == ["revoking", "active"]
+        # Nor does it hold back a removal on a server in use, however small
+        # the batch.
+        await execute(
+            "UPDATE wireguard_peers SET state = 'revoking' WHERE device_id = :id", id=device_id
+        )
+        dead = _DeadServer()
+        one = settings.model_copy(update={"reconciliation_batch_size": 1})
+        await run_reconciliation(factory, dead, one, _key_material())
+        assert dead.asked == [f"{codes[1]}.internal", f"{codes[0]}.internal"]
+        await execute(
+            "UPDATE wireguard_peers SET state = 'active' WHERE device_id = :id AND "
+            "vpn_server_id = (SELECT id FROM vpn_servers WHERE code = :code)",
+            id=device_id,
+            code=codes[1],
+        )
         # And not every few seconds for ever.
         await execute(
             "UPDATE wireguard_peers SET updated_at = now() - interval '11 minutes' "

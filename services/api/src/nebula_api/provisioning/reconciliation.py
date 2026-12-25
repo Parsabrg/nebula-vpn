@@ -226,19 +226,23 @@ async def run_reconciliation(
     # same sweep rather than waiting for the next one.
     await mark_orphaned_revoking(session_factory, WireGuardPeer, clock)
     async with session_factory() as session:
-        peers = (
-            await session.scalars(
-                select(WireGuardPeer)
-                .join(VPNServer, WireGuardPeer.vpn_server_id == VPNServer.id)
-                .where(
-                    _worth_asking(WireGuardPeer),
-                    WireGuardPeer.state.in_(_CANDIDATE_STATES),
-                    *([WireGuardPeer.id == target_id] if target_id is not None else []),
+        peers = [
+            peer
+            for group in _server_groups(WireGuardPeer)
+            for peer in (
+                await session.scalars(
+                    select(WireGuardPeer)
+                    .join(VPNServer, WireGuardPeer.vpn_server_id == VPNServer.id)
+                    .where(
+                        group,
+                        WireGuardPeer.state.in_(_CANDIDATE_STATES),
+                        *([WireGuardPeer.id == target_id] if target_id is not None else []),
+                    )
+                    .order_by(*_most_pressing_first(WireGuardPeer))
+                    .limit(settings.reconciliation_batch_size)
                 )
-                .order_by(*_most_pressing_first(WireGuardPeer))
-                .limit(settings.reconciliation_batch_size)
-            )
-        ).all()
+            ).all()
+        ]
         server_ids = {peer.vpn_server_id for peer in peers}
         servers = {
             server.id: server
@@ -272,11 +276,20 @@ async def run_reconciliation(
     return summary
 
 
-def _worth_asking(model: type[WireGuardPeer] | type[XrayClient]) -> ColumnElement[bool]:
-    """Every running server, and one out of service only for its removals."""
+def _server_groups(
+    model: type[WireGuardPeer] | type[XrayClient],
+) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+    """Running servers, then the removals on ones out of service.
 
-    return VPNServer.state.in_(RUNNING_SERVER_STATES) | (
-        model.state == ProvisioningState.REVOKING.value
+    A batch each, the running servers first: a server that is gone for good
+    keeps its removals waiting, and enough of them in one shared batch would
+    hold back a removal on a server people use.
+    """
+
+    return (
+        VPNServer.state.in_(RUNNING_SERVER_STATES),
+        (VPNServer.state == ServerState.DISABLED.value)
+        & (model.state == ProvisioningState.REVOKING.value),
     )
 
 
@@ -814,20 +827,24 @@ async def run_xray_reconciliation(
     await mark_orphaned_revoking(session_factory, XrayClient, clock)
     await _retire_unserved_xray_clients(session_factory, clock)
     async with session_factory() as session:
-        rows = (
-            await session.execute(
-                select(XrayClient, ProtocolProfile.code, ProtocolProfile.agent_profile_code)
-                .join(VPNServer, XrayClient.vpn_server_id == VPNServer.id)
-                .join(ProtocolProfile, XrayClient.protocol_profile_id == ProtocolProfile.id)
-                .where(
-                    _worth_asking(XrayClient),
-                    XrayClient.state.in_(_CANDIDATE_STATES),
-                    *([XrayClient.id == target_id] if target_id is not None else []),
+        rows = [
+            row
+            for group in _server_groups(XrayClient)
+            for row in (
+                await session.execute(
+                    select(XrayClient, ProtocolProfile.code, ProtocolProfile.agent_profile_code)
+                    .join(VPNServer, XrayClient.vpn_server_id == VPNServer.id)
+                    .join(ProtocolProfile, XrayClient.protocol_profile_id == ProtocolProfile.id)
+                    .where(
+                        group,
+                        XrayClient.state.in_(_CANDIDATE_STATES),
+                        *([XrayClient.id == target_id] if target_id is not None else []),
+                    )
+                    .order_by(*_most_pressing_first(XrayClient))
+                    .limit(settings.reconciliation_batch_size)
                 )
-                .order_by(*_most_pressing_first(XrayClient))
-                .limit(settings.reconciliation_batch_size)
-            )
-        ).all()
+            ).all()
+        ]
         server_ids = {client.vpn_server_id for client, _, _ in rows}
         servers = {
             server.id: server

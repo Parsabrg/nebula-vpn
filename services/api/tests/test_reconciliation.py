@@ -160,7 +160,9 @@ def make_session(
             result.all = MagicMock(return_value=list(orphaned or []))
             return result
         entity = _entity_of(statement)
-        result.all = MagicMock(return_value=lists.get(entity, []))
+        # No server here is out of service, so their batch is empty.
+        out_of_service = "vpn_servers.state = " in str(statement)
+        result.all = MagicMock(return_value=[] if out_of_service else lists.get(entity, []))
         return result
 
     session.scalar = AsyncMock(side_effect=_scalar)
