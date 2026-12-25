@@ -141,19 +141,19 @@ SOAR_BINARIES = {
 # Hysteria2; the `aether` binary of each release archive is taken, and its
 # Psiphon for "Leave outside Iran" (the archives also carry Tor's, unused). No x86
 # build is published, so 32-bit emulators have no WARP.
-AETHER_RELEASE = "https://github.com/Parsabrg/Aether/releases/download/v2.5.4-nebula.1/"
+AETHER_RELEASE = "https://github.com/Parsabrg/Aether/releases/download/v2.5.4-nebula.2/"
 AETHER_ARCHIVES = {
     "arm64-v8a": (
         "aether-android-arm64.tar.gz",
-        "30b76f265fd5cdcdea2eb147afb85ccde7eea3185d1d868ba81744519527d1db",
+        "85abdc9206c342429ba83ad17d9cd0daacdedf57e69bb3ef371cf67db953192e",
     ),
     "armeabi-v7a": (
         "aether-android-armv7.tar.gz",
-        "e22752b04fe77f9936aea0c538c3d2d68a76ace16d984eb89c824a459e811c66",
+        "0527d297f897a459d5d126a5c9ff24feda93f1fbd6d0f94e3b1b48e17cdace7d",
     ),
     "x86_64": (
         "aether-android-x86_64.tar.gz",
-        "583fdf51e681e61d5aa89b775a28f973c41cdd642fa73a111de9b75ace90ac40",
+        "0ad690cf5b304cbe37c3819850b0309bcc8236d13ea67f9e987181a628e15ae8",
     ),
 }
 

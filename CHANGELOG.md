@@ -132,6 +132,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **WARP comes back in seconds after a change between Wi-Fi and mobile data.** On Android the
+  connection stayed on the network the phone had left, and the gateway that had been working was
+  then set aside for five minutes as if it had failed. The app now follows the phone to its new
+  network and goes back to the same gateway.
+- WARP leaves a gateway that connects and then goes silent after about 13 seconds, for one that has
+  worked before, instead of trying the silent one again. A gateway it gave up on is no longer the
+  first one tried at the next start.
 - **Test under Servers works for your own links.** A group of pasted links or a subscription always
   said "no answer". It now shows the fastest link that answers, and a grey "--" where nothing could
   be measured.
