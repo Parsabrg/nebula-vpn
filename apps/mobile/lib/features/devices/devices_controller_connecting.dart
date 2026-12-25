@@ -8,6 +8,7 @@ mixin _Connecting on _DevicesCore {
     String deviceId, {
     AvailableServer? server,
     bool measureSpeed,
+    _PreConnectTest? quick,
   });
 
   @override
@@ -67,6 +68,10 @@ mixin _Connecting on _DevicesCore {
         }
       }
 
+      _network = await _networkName();
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
       if (rank && profileCode == automaticProfileCode) {
         await _connectFastest(attempt: attempt, deviceId: deviceId);
       } else if (profileCode == automaticProfileCode) {
@@ -144,7 +149,7 @@ mixin _Connecting on _DevicesCore {
     try {
       await ref
           .read(protocolHistoryStoreProvider)
-          .record(serverCode, profileCode, outcome);
+          .record(_onNetwork(serverCode), profileCode, outcome);
     } catch (_) {
       // A record that could not be kept only costs ordering later.
     }
@@ -198,29 +203,23 @@ mixin _Connecting on _DevicesCore {
     }
     Map<String, ProtocolHistory> history = <String, ProtocolHistory>{};
     try {
-      history = ref.read(protocolHistoryStoreProvider).forServer(serverCode);
+      history = ref
+          .read(protocolHistoryStoreProvider)
+          .forServer(_onNetwork(serverCode));
     } catch (_) {
       // No history is the same as none.
     }
-    // Nothing measured this run (a fresh install, or the app restarted):
+    // Nothing measured lately on this network (a fresh install, the app
+    // restarted, Wi-Fi left for mobile data):
     // test first, so the choice rests on this network today. Without it a
     // first connect took the list's default order (XHTTP first), and after a
     // restart Automatic went back to what had worked while Hysteria2 was
     // several times faster. Only before a tunnel is up, where the test goes
     // direct, and for a few seconds: the ranking uses what landed by then.
     if (tries.triedOn(serverCode).isEmpty &&
-        state.delaysFor(server.code).isEmpty &&
+        !_testHoldsFor(server.code) &&
         !state.tunnelEstablished) {
-      try {
-        // Round trips only: no download on every connect (data allowance).
-        await pingProtocols(
-          deviceId,
-          server: server,
-          measureSpeed: false,
-        ).timeout(_preConnectTestBudget);
-      } catch (_) {
-        // Timed out or failed: rank with what is there.
-      }
+      await _testBeforeConnecting(deviceId, server);
       if (!ref.mounted || _cancelled(attempt)) {
         return null;
       }
@@ -266,7 +265,10 @@ mixin _Connecting on _DevicesCore {
         }
         if (tries.outOfTime ||
             (_dataOnlyProfile != null &&
-                tries.triedOn(serverCode).length >= _triesWithFallback)) {
+                tries.triedOn(serverCode).length >=
+                    (_halfCheckServers.contains(_onNetwork(serverCode))
+                        ? 1
+                        : _triesWithFallback))) {
           break;
         }
         state = state.copyWith(actionErrorMessage: () => null);
@@ -294,6 +296,9 @@ mixin _Connecting on _DevicesCore {
     // reach YouTube (a server inside Iran), which no protocol changes.
     final String? dataOnly = _dataOnlyProfile;
     _dataOnlyProfile = null;
+    if (dataOnly != null) {
+      _halfCheckServers.add(_onNetwork(serverCode));
+    }
     if (!settle) {
       return dataOnly;
     }
@@ -317,6 +322,65 @@ mixin _Connecting on _DevicesCore {
       );
     }
     return null;
+  }
+
+  /// Whether the last protocol test of [serverCode] still counts: taken on
+  /// this network, and not too long ago.
+  bool _testHoldsFor(String serverCode) {
+    final ({String network, DateTime at})? taken = _testTaken;
+    return state.delaysFor(serverCode).isNotEmpty &&
+        taken != null &&
+        taken.network == _network &&
+        DateTime.now().difference(taken.at) <
+            (_onUnmetered ? _testHolds : _testHoldsMetered);
+  }
+
+  /// The protocol test before a connect, for as long as it takes to know
+  /// one that answers and [_firstAnswerGrace] more. Waiting for all of them
+  /// made every first connect as slow as the one protocol a network blocks.
+  Future<void> _testBeforeConnecting(
+    String deviceId,
+    AvailableServer server,
+  ) async {
+    if (state.pinging) {
+      return; // The person's own test: its results rank as they land.
+    }
+    final _PreConnectTest test = _PreConnectTest();
+    final Completer<void> enough = Completer<void>();
+    void done() {
+      if (!enough.isCompleted) {
+        enough.complete();
+      }
+    }
+
+    final Timer budget = Timer(_preConnectTestBudget, done);
+    Timer? grace;
+    test.onAnswer = () => grace ??= Timer(_firstAnswerGrace, done);
+    // Round trips only: no download on every connect (data allowance).
+    unawaited(
+      pingProtocols(
+        deviceId,
+        server: server,
+        measureSpeed: false,
+        quick: test,
+      ).then((_) => done(), onError: (Object _) => done()),
+    );
+    await enough.future;
+    budget.cancel();
+    grace?.cancel();
+    test.ended = true;
+    if (!ref.mounted) {
+      return;
+    }
+    // Not asked to the end: untested, which is not the same as failed.
+    state = state.copyWith(
+      pinging: false,
+      protocolDelays: <String, ProtocolDelay>{
+        for (final MapEntry<String, ProtocolDelay> e
+            in state.protocolDelays.entries)
+          if (e.value.outcome != DelayOutcome.testing) e.key: e.value,
+      },
+    );
   }
 
   /// What [run] tried, and what it had no time for, by server when there was
@@ -410,7 +474,8 @@ mixin _Connecting on _DevicesCore {
       servers: state.servers,
       latency: ref.read(serverLatencyProvider).results,
       history: (String code) =>
-          histories?.forServer(code) ?? const <String, ProtocolHistory>{},
+          histories?.forServer(_onNetwork(code)) ??
+          const <String, ProtocolHistory>{},
       delays: state.delaysFor,
       now: now.toUtc(),
     );
@@ -819,6 +884,7 @@ mixin _Connecting on _DevicesCore {
 
   /// The network this connect is on, as the DNS tunnel's resolver lists
   /// name it; '' when it cannot be told.
+  @override
   Future<String> _networkKey() async {
     try {
       // Bounded: a platform that never answers must not hold the connect.

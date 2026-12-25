@@ -41,10 +41,15 @@ mixin _SpeedTests on _DevicesCore {
   /// before a connect takes round trips only, as up to ten seconds of
   /// download per protocol on every connect used up an account's data
   /// allowance.
+  ///
+  /// [quick] is the test before a connect: it can be ended early, tests the
+  /// protocols this device holds a key for first, takes the server's list as
+  /// it is, and on mobile data asks for next to nothing.
   Future<void> pingProtocols(
     String deviceId, {
     AvailableServer? server,
     bool measureSpeed = true,
+    _PreConnectTest? quick,
   }) async {
     server ??= state.selectedServer;
     if (server == null || state.pinging) {
@@ -65,16 +70,27 @@ mixin _SpeedTests on _DevicesCore {
     // tested where it no longer is, and read -1 until the app restarted.
     final String code = server.code;
     AvailableServer? fresh;
-    try {
-      final List<AvailableServer> servers = await _repository
-          .listAvailableServers();
-      if (!ref.mounted) {
-        return;
+    if (quick == null) {
+      _network = await _networkName();
+    }
+    _testTaken = (network: _network, at: DateTime.now());
+    _testUrl = quick == null || _onUnmetered
+        ? _protocolTestUrl
+        : _delayProbeUrl;
+    if (quick == null) {
+      try {
+        final List<AvailableServer> servers = await _repository
+            .listAvailableServers();
+        if (!ref.mounted) {
+          return;
+        }
+        state = state.copyWith(servers: servers);
+        fresh = servers
+            .where((AvailableServer s) => s.code == code)
+            .firstOrNull;
+      } catch (_) {
+        // Offline or the server unreachable: test what is already listed.
       }
-      state = state.copyWith(servers: servers);
-      fresh = servers.where((AvailableServer s) => s.code == code).firstOrNull;
-    } catch (_) {
-      // Offline or the server unreachable: test what is already listed.
     }
     final AvailableServer tested = fresh ?? server;
     AdvancedSettings settings = ref.read(advancedSettingsControllerProvider);
@@ -85,7 +101,7 @@ mixin _SpeedTests on _DevicesCore {
     final Map<AvailableProfile, XrayClientResult> spoofed =
         <AvailableProfile, XrayClientResult>{};
     void record(AvailableProfile profile, ProtocolDelay delay) {
-      if (!ref.mounted) {
+      if (!ref.mounted || (quick?.ended ?? false)) {
         return;
       }
       state = state.copyWith(
@@ -94,6 +110,9 @@ mixin _SpeedTests on _DevicesCore {
           profile.code: delay,
         },
       );
+      if (delay.outcome == DelayOutcome.measured) {
+        quick?.onAnswer?.call();
+      }
     }
 
     final List<Future<void>> measuring = <Future<void>>[];
@@ -122,7 +141,13 @@ mixin _SpeedTests on _DevicesCore {
       }
     }
 
-    for (final AvailableProfile profile in tested.profiles) {
+    final List<AvailableProfile> profiles = quick == null
+        ? tested.profiles
+        : await _keysHeldFirst(tested);
+    for (final AvailableProfile profile in profiles) {
+      if (quick?.ended ?? false) {
+        return;
+      }
       // Measured here it would be plain VLESS Encryption, not the tunnel.
       if (isDnsTunnelProfile(profile.code)) {
         continue;
@@ -159,6 +184,10 @@ mixin _SpeedTests on _DevicesCore {
       }
       measuring.add(() async {
         await slot();
+        if (quick?.ended ?? false) {
+          release();
+          return;
+        }
         try {
           await _measureOne(
             deviceId,
@@ -185,6 +214,9 @@ mixin _SpeedTests on _DevicesCore {
       );
     }
     await Future.wait(measuring);
+    if (quick?.ended ?? false) {
+      return;
+    }
     if (settings.decoySni.auto &&
         spoofed.isNotEmpty &&
         spoofed.keys.every(
@@ -250,6 +282,25 @@ mixin _SpeedTests on _DevicesCore {
       return;
     }
     state = state.copyWith(pinging: false);
+  }
+
+  /// [server]'s protocols, those this device holds a key for first: they are
+  /// tested without asking the server for anything.
+  Future<List<AvailableProfile>> _keysHeldFirst(AvailableServer server) async {
+    final XrayCredentialStore store = ref.read(xrayCredentialStoreProvider);
+    final List<AvailableProfile> held = <AvailableProfile>[];
+    final List<AvailableProfile> rest = <AvailableProfile>[];
+    for (final AvailableProfile profile in server.profiles) {
+      final bool has =
+          await _recalled(
+            store,
+            serverCode: server.code,
+            profileCode: profile.code,
+          ) !=
+          null;
+      (has ? held : rest).add(profile);
+    }
+    return <AvailableProfile>[...held, ...rest];
   }
 
   Future<void> _measureOne(
@@ -482,9 +533,7 @@ mixin _SpeedTests on _DevicesCore {
 
   Future<ProtocolDelay> _measure(String config) async {
     try {
-      return _delayFrom(
-        await _xrayTunnel.measureDelay(config, url: _protocolTestUrl),
-      );
+      return _delayFrom(await _xrayTunnel.measureDelay(config, url: _testUrl));
     } catch (_) {
       return const ProtocolDelay.failed();
     }

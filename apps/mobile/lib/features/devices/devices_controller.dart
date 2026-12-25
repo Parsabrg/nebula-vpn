@@ -79,8 +79,10 @@ String _inboundOf(String profileCode) => profileCode.endsWith('-adblock')
     : profileCode;
 
 /// Once something moved data but failed the whole check, this many protocols
-/// on a server are enough before settling for it.
-const int _triesWithFallback = 4;
+/// on a server are enough before settling for it: a second one failing the
+/// same way says it is the server's own line, or the address the check asks,
+/// and not the protocol. Four cost over a minute on such a server.
+const int _triesWithFallback = 2;
 
 /// How many names per server the closing message spells out.
 const int _namedTries = 6;
@@ -88,6 +90,22 @@ const int _namedTries = 6;
 /// How long Automatic waits for the protocol test it runs when nothing on
 /// the server has been measured yet; the ranking uses what landed by then.
 const Duration _preConnectTestBudget = Duration(seconds: 8);
+
+/// How much longer it waits once one protocol has answered: long enough for
+/// a quicker one started with it, without waiting for one that never will.
+const Duration _firstAnswerGrace = Duration(milliseconds: 700);
+
+/// How long a protocol test still says something about the network it was
+/// taken on; longer where a new one costs the person's mobile data.
+const Duration _testHolds = Duration(minutes: 10);
+const Duration _testHoldsMetered = Duration(hours: 1);
+
+/// The test Automatic runs before it connects: ended once enough is known.
+/// Ended, it asks for no more keys, starts no more tests and records nothing.
+class _PreConnectTest {
+  bool ended = false;
+  void Function()? onAnswer;
+}
 
 /// The counters when this device last received anything over the tunnel.
 typedef TrafficMark = ({int rx, int tx, DateTime at});
@@ -251,6 +269,44 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// YouTube (one inside Iran) fails the full check on every protocol; this
   /// is the one Automatic settles on then, instead of "nothing worked".
   String? _dataOnlyProfile;
+
+  /// Servers found to pass only half the data check on this run of the app,
+  /// by [_onNetwork]: the next connect settles at once instead of proving it
+  /// again.
+  final Set<String> _halfCheckServers = <String>{};
+
+  /// The network of this connect ([_networkName]); '' when unknown.
+  String _network = '';
+
+  /// Where and when the results in [DevicesState.protocolDelays] were taken.
+  ({String network, DateTime at})? _testTaken;
+
+  /// What a protocol test asks for; see [_protocolTestUrl].
+  String _testUrl = _protocolTestUrl;
+
+  /// [serverCode] as the protocol record names it: one record for each
+  /// network, as what gets through at home may be blocked on mobile data.
+  String _onNetwork(String serverCode, [String? network]) {
+    final String on = network ?? _network;
+    return on.isEmpty ? serverCode : '$on|$serverCode';
+  }
+
+  /// Which network this device is on, for remembering what works there:
+  /// Wi-Fi or a computer's line by its local range, mobile data by its
+  /// operator. Never sent anywhere. '' when it cannot be told.
+  Future<String> _networkName() async {
+    final String key = await _networkKey();
+    if (!DnsTunnelResolvers.unmetered(key)) {
+      return key;
+    }
+    return '$key ${await localRange()}'.trim();
+  }
+
+  /// Not this person's mobile data, as far as can be told.
+  bool get _onUnmetered =>
+      DnsTunnelResolvers.unmetered(_network.split(' ').first);
+
+  Future<String> _networkKey();
 
   /// The ways automatic WARP tried in this connect, as warpRouteLabel names them.
   final Set<String> _warpTried = <String>{};
@@ -442,7 +498,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       try {
         last = ref
             .read(protocolHistoryStoreProvider)
-            .forServer(serverCode)[profileCode];
+            .forServer(
+              _onNetwork(serverCode, await _networkName()),
+            )[profileCode];
       } catch (_) {
         // No history is the same as none.
       }

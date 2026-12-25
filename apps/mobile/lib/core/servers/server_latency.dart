@@ -341,6 +341,33 @@ List<AvailableServer> sortByLatency(
   return ordered;
 }
 
+/// Adapters of tunnels, containers and virtual machines: not the line this
+/// device is on.
+final RegExp _virtualAdapter = RegExp(
+  r'tun|tap|wg|ppp|nebula|docker|veth|virbr|^br-|vmnet|vbox|virtual|'
+  r'vethernet|wsl|hyper-v|loopback',
+  caseSensitive: false,
+);
+
+/// The local address range of this device's own line ('192.168.1'), which
+/// tells one home or office network from another; '' when there is none.
+Future<String> localRange() async {
+  try {
+    final List<NetworkInterface> interfaces = await NetworkInterface.list(
+      type: InternetAddressType.IPv4,
+    );
+    final List<String> ranges = <String>[
+      for (final NetworkInterface i in interfaces)
+        if (!_virtualAdapter.hasMatch(i.name))
+          for (final InternetAddress a in i.addresses)
+            a.address.substring(0, a.address.lastIndexOf('.')),
+    ]..sort();
+    return ranges.join(',');
+  } catch (_) {
+    return '';
+  }
+}
+
 /// Which network this device is on, as far as latency cares: its
 /// interfaces and their addresses. Wi-Fi to mobile data, or one Wi-Fi to
 /// another, changes it, and figures taken on the last network stop counting.

@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// What happened the times this device used one protocol on one server.
+/// What happened the times this device used one protocol on one server, on
+/// one network (the caller puts the network into the server's name).
 ///
 /// Kept on the device only: nothing here is sent anywhere. Counts and times,
 /// no addresses or credentials, so plain preferences are enough.
@@ -80,6 +81,8 @@ ProtocolHistory _forgiven(ProtocolHistory h) => ProtocolHistory(
 /// last month is not buried forever once the network changes.
 const int _countCeiling = 20;
 
+const int _recordsKept = 100;
+
 ProtocolHistory _apply(
   ProtocolHistory history,
   ProtocolOutcome outcome,
@@ -153,8 +156,10 @@ class SharedPreferencesProtocolHistoryStore implements ProtocolHistoryStore {
     DateTime? at,
   }) async {
     final Map<String, dynamic> all = _all();
+    // Taken out and put back last, so the one unused longest is first.
     final Map<String, dynamic> server =
-        (all[serverCode] as Map<String, dynamic>?) ?? <String, dynamic>{};
+        (all.remove(serverCode) as Map<String, dynamic>?) ??
+        <String, dynamic>{};
     final ProtocolHistory current = server[profileCode] == null
         ? const ProtocolHistory()
         : ProtocolHistory.fromJson(server[profileCode] as Map<String, dynamic>);
@@ -164,6 +169,10 @@ class SharedPreferencesProtocolHistoryStore implements ProtocolHistoryStore {
       at ?? DateTime.now().toUtc(),
     ).toJson();
     all[serverCode] = server;
+    // One record for each server on each network: a traveller meets many.
+    while (all.length > _recordsKept) {
+      all.remove(all.keys.first);
+    }
     await _preferences.setString(_key, jsonEncode(all));
   }
 
