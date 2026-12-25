@@ -4,7 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { isErased } from "@/lib/account-name";
 import type { UserState } from "@/lib/users";
-import { deleteUser, reissueActivation } from "@/lib/users-actions";
+import {
+  deleteUser,
+  reissueActivation,
+  showActivationCode,
+} from "@/lib/users-actions";
+import { CopyButton } from "./copy-button";
 import { LocalTime } from "./local-time";
 import { MutationButton } from "./mutation-button";
 
@@ -20,6 +25,10 @@ export function UserAccountActions({
 }) {
   const router = useRouter();
   const [linkExpiresAt, setLinkExpiresAt] = useState<string | null>(null);
+  const [shown, setShown] = useState<{
+    code: string;
+    expiresAt: string;
+  } | null>(null);
 
   // Deleted already: the row is kept, under a placeholder address, for its
   // audit entries and traffic totals. The API refuses a second deletion, and
@@ -47,8 +56,43 @@ export function UserAccountActions({
             </p>
           }
           action={() => reissueActivation(userId)}
-          onSuccess={(sent) => setLinkExpiresAt(sent.expiresAt)}
+          onSuccess={(sent) => {
+            setLinkExpiresAt(sent.expiresAt);
+            setShown(null);
+          }}
         />
+      ) : null}
+      {state === "pending_activation" ? (
+        <MutationButton
+          triggerLabel="Show activation code"
+          triggerClassName="button"
+          confirmTitle="Show an activation code"
+          confirmLabel="Show code"
+          confirmBody={
+            <p>
+              For passing on yourself when email does not work. It is shown
+              once, and any earlier link or code for {email} stops working.
+              Whoever has the code can set the password of this account.
+            </p>
+          }
+          action={() => showActivationCode(userId)}
+          onSuccess={(made) => {
+            setShown(made);
+            setLinkExpiresAt(null);
+          }}
+        />
+      ) : null}
+      {shown ? (
+        <div role="status" className="field">
+          <p>
+            Send this code to {email}. In the app they choose{" "}
+            <strong>I have a code</strong> on the sign-in screen, enter it and
+            set a password. It works once, until{" "}
+            <LocalTime value={shown.expiresAt} />.
+          </p>
+          <code className="activation-code">{shown.code}</code>
+          <CopyButton text={shown.code} label="Copy code" />
+        </div>
       ) : null}
       {linkExpiresAt ? (
         <p role="status">

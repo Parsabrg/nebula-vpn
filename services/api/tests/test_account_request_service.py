@@ -787,6 +787,25 @@ class TestReissuingAnActivation:
         assert entry.actor_kind == "admin"
         assert entry.actor_id == admin_id
 
+    def test_a_shown_code_is_returned_and_nothing_is_emailed(self) -> None:
+        user = _pending_user()
+        session = ScriptedSession(scalar_values=[user, _approved_request(user)])
+        instance, _redis, outbox = service(ScriptedFactory(session))
+        admin_id = uuid4()
+
+        code, expires_at = asyncio.run(
+            instance.show_activation(email=user.email, admin_id=admin_id)
+        )
+
+        assert code
+        assert expires_at > NOW
+        assert not outbox.staged
+        assert not any(isinstance(added, EmailDelivery) for added in session.added)
+        activation = next(a for a in session.added if isinstance(a, UserActivation))
+        assert code.encode() not in bytes(activation.token_digest)
+        entry = next(a for a in session.added if isinstance(a, AuditLog))
+        assert (entry.actor_id, entry.reason_code) == (admin_id, "activation_shown")
+
     def test_an_account_with_no_request_behind_it_is_refused(self) -> None:
         # Nothing creates such a user today, but the foreign key means the
         # insert would fail rather than degrade -- so it is refused here,
