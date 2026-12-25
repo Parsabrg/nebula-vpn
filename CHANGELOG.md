@@ -372,6 +372,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - The password manager offers to update a saved password after signing in with a different
   one, and after changing the password in the app. Before, the sign-in screen closed before
   it was told, so a changed password was never offered.
+- When Automatic WARP finds no way through, it says which ways it tried: HTTP/2, HTTP/3, WireGuard.
 - WARP connects by itself: "Setup" in WARP settings is Automatic by default. Each connect
   tries Xray over HTTP/2, then Aether over HTTP/3 (its opening packets look like a call's
   start), then Aether over HTTP/2, and keeps the first that carries data; on Wi-Fi, and on

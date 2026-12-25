@@ -573,6 +573,14 @@ List<WarpRoute> warpRouteOrder(
   ];
 }
 
+/// How a [route] reads in "Tried: ...". Names, the same in every language; which
+/// engine dials HTTP/2 makes no difference to the network.
+String warpRouteLabel(WarpRoute route) => switch (route) {
+  WarpRoute.xrayHttp2 || WarpRoute.aetherHttp2 => 'HTTP/2',
+  WarpRoute.aetherHttp3 => 'HTTP/3',
+  WarpRoute.aetherWireguard => 'WireGuard',
+};
+
 /// Countries Psiphon can leave from (its AvailableEgressRegions), as ISO
 /// codes. Psiphon offers what its servers cover today; one asked for that
 /// has none right now does not connect, so Automatic stays the default.

@@ -186,10 +186,14 @@ void main() {
           servers: const <AvailableServer>[warp],
           selectedServerCode: kWarpServerCode,
           actionErrorMessage: en.errorNoProtocolWorked,
+          automaticReport: en.automaticTried('HTTP/3'),
         ),
         preferences: preferences,
       );
-      expect(find.text(en.errorWarpNoWay), findsOneWidget);
+      expect(
+        find.text('${en.errorWarpNoWay}\n${en.automaticTried('HTTP/3')}'),
+        findsOneWidget,
+      );
       expect(find.text(en.errorNoProtocolWorked), findsNothing);
       expect(find.text(en.warpOpenSettings), findsOneWidget);
 
