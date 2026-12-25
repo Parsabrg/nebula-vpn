@@ -12,6 +12,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   for good, so signing out everywhere could leave no way to sign in again.
 - **A service that keeps failing is mailed about once an hour,** not at every failed start, which
   could use up the mail plan that invitations and password resets need.
+- **People can be invited without a mail service.** The admin panel shows a new account's activation
+  code to pass on by hand, and no longer says an email was sent when it was only queued.
+- **A newly approved person can connect right away.** Approving gives access to all servers and
+  protocols, unless the box for it is unticked. Before, they had none until it was given on another
+  page, which nothing mentioned.
 - **Faster downloads on weak connections.** The installer turns on BBR, which keeps its speed where
   packets get lost, such as mobile data. Off with `NEBULA_BBR=off`, or per server in the admin panel.
 - **Signing out, blocking or reaching the data limit ends a connection that is already open, with

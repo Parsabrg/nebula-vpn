@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from nebula_api.accounts.schemas import (
+    AccountApprovalRequest,
     AccountRequestDecisionRequest,
     AccountRequestListItem,
     AccountRequestListResponse,
@@ -178,7 +179,10 @@ async def list_pending(request: Request, response: Response) -> AccountRequestLi
 
 @admin_router.post("/{account_request_id}/approve", response_model=AccountRequestListItem)
 async def approve(
-    account_request_id: UUID, request: Request, response: Response
+    account_request_id: UUID,
+    request: Request,
+    response: Response,
+    payload: AccountApprovalRequest | None = None,
 ) -> AccountRequestListItem:
     admin_id = await _authorize_reviewer(request)
     try:
@@ -187,6 +191,7 @@ async def approve(
             admin_id=admin_id,
             network_prefix=client_network_prefix(request),
             request_id=uuid4(),
+            with_access=payload is not None and payload.with_access,
         )
     except (AccountRequestRejected, AuthStateUnavailable) as error:
         _raise_account_request_error(error)

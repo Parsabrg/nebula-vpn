@@ -54,6 +54,7 @@ class FakeAccountRequestService:
         self.pending: list[AccountRequestSummary] = []
         self.decision: AccountRequestSummary | None = None
         self.approve_calls: list[UUID] = []
+        self.with_access: list[bool] = []
         self.reject_calls: list[tuple[UUID, str | None]] = []
 
     def _raise_if_needed(self) -> None:
@@ -68,10 +69,11 @@ class FakeAccountRequestService:
         return self.pending
 
     async def approve(
-        self, *, account_request_id: UUID, admin_id: UUID, **_kwargs: object
+        self, *, account_request_id: UUID, admin_id: UUID, with_access: bool, **_kwargs: object
     ) -> AccountRequestSummary:
         self._raise_if_needed()
         self.approve_calls.append(account_request_id)
+        self.with_access.append(with_access)
         return self.decision or _summary(account_request_id)
 
     async def reject(
@@ -334,6 +336,21 @@ def test_admin_reject_succeeds_for_operator() -> None:
     assert response.status_code == 200
     assert response.json()["state"] == "rejected"
     assert service.reject_calls == [(account_request_id, "not eligible")]
+
+
+def test_admin_approve_passes_on_whether_to_give_access() -> None:
+    service = FakeAccountRequestService()
+    url = f"/v1/admin/account-requests/{uuid4()}/approve"
+    for kwargs, expected in (
+        ({"json": {"with_access": True}}, True),
+        ({"json": {"with_access": False}}, False),
+        ({"json": {}}, False),  # A panel from before the box.
+    ):
+        with make_client(account_service=service) as client:
+            headers = _authenticated_admin_headers(client)
+            response = client.post(url, headers=headers, **kwargs)
+        assert response.status_code == 200
+        assert service.with_access[-1] is expected
 
 
 def test_admin_approve_maps_domain_and_admin_auth_failures() -> None:
