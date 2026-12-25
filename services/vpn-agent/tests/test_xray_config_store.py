@@ -417,3 +417,30 @@ def test_no_dns_redirect_leaves_the_config_as_it_was() -> None:
     )
     assert all(o["tag"] != "nebula-dns" for o in config["outbounds"])
     assert all(r["outboundTag"] != "nebula-dns" for r in config["routing"]["rules"])
+
+
+def test_xray_logs_no_addresses() -> None:
+    config = json.loads(
+        render_xray_server_config(
+            DesiredXrayState(), (XHTTP_PROFILE,), tls_cert_file=None, tls_key_file=None
+        )
+    )
+    assert config["log"] == {"access": "none", "loglevel": "error"}
+
+
+def test_the_other_server_programs_log_no_addresses() -> None:
+    """What docs/privacy.md promises: Hysteria2 below `error` and nginx below
+    `alert` write the caller's address."""
+
+    infrastructure = Path(__file__).resolve().parents[3] / "infrastructure"
+    unit = (infrastructure / "systemd" / "nebula-hysteria.service").read_text("utf-8")
+    assert "\nEnvironment=HYSTERIA_LOG_LEVEL=error\n" in unit
+    for name in ("nebula-hysteria.service", "nebula-xray.service"):
+        text = (infrastructure / "systemd" / name).read_text("utf-8")
+        assert "\nLogFilterPatterns=~ http2?:\\x20\n" in text
+    for name in ("nebula-8444.conf", "xray-8445.conf"):
+        blocks = (infrastructure / "nginx" / name).read_text("utf-8").split("\nserver {")[1:]
+        assert blocks
+        for block in blocks:
+            assert "\n    access_log off;\n" in block
+            assert "\n    error_log /var/log/nginx/error.log alert;\n" in block

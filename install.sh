@@ -1790,6 +1790,10 @@ fi
 WG_PORT=$(agentget NEBULA_WG_LISTEN_PORT); WG_PORT=${WG_PORT:-51820}
 sed -i "s#^NEBULA_WG_PUBLIC_ENDPOINT=.*#NEBULA_WG_PUBLIC_ENDPOINT=$PUBLIC_IP:$WG_PORT#" $ETC/agent.env
 chown root:nebula-agent $ETC/agent.env; chmod 0640 $ETC/agent.env
+# Older versions logged addresses. An engine that runs keeps its log level until
+# it is restarted, so note it before the files are replaced.
+LOGS_OLD=""
+grep -qs 'HYSTERIA_LOG_LEVEL=info' /etc/systemd/system/nebula-hysteria.service && LOGS_OLD=1
 cp "$REPO/services/vpn-agent/deploy/nebula-vpn-agent.service" "$REPO"/infrastructure/systemd/nebula-{xray,hysteria}.service \
   "$REPO/infrastructure/systemd/nebula-alert@.service" /etc/systemd/system/
 for unit in nebula-configure.service nebula-configure.path; do
@@ -1836,7 +1840,14 @@ for _ in $(seq 1 30); do [ -f /etc/nebula/xray/config.json ] && break; sleep 1; 
 systemctl enable --now nebula-xray nebula-hysteria >/dev/null 2>&1
 # ponytail: a fixed pause for the agent to render the new DNS rule; a slower
 # agent leaves the old one until Xray's next restart.
-[ -z "$DNS_NEW" ] || { sleep 5; systemctl restart nebula-xray; }
+[ -z "$DNS_NEW$LOGS_OLD" ] || { sleep 5; systemctl restart nebula-xray; }
+if [ -n "$LOGS_OLD" ]; then
+  systemctl restart nebula-hysteria
+  warn "earlier versions wrote people's addresses to this server's logs; new lines no longer do. To delete the old ones (this clears the WHOLE system log and nginx's):
+       journalctl --rotate && journalctl --vacuum-time=1s
+       rm -f /var/log/syslog.* /var/log/nginx/{access,error}.log.*
+       truncate -c -s 0 /var/log/syslog /var/log/nginx/{access,error}.log"
+fi
 ok "agent running; server enrolled${JOIN_URL:+ with $JOIN_URL}"
 
 if [ -z "$JOIN_URL" ]; then

@@ -39,12 +39,18 @@ StartLimitBurst=50
 OnFailure=nebula-alert@%n.service
 
 [Service]
+# The web server code inside prints refused handshakes with the caller's
+# address at every log level: dropped before the journal keeps them (systemd
+# 253 or later; docs/privacy.md).
+LogFilterPatterns=~ http2?:\x20
 Type=simple
 ExecStart=/usr/local/bin/hysteria server --config /etc/nebula/hysteria/config.yaml
 WorkingDirectory=~
 User=root
 Group=root
-Environment=HYSTERIA_LOG_LEVEL=info
+# Not `info` or `warn`: they write each person's address and the sites that
+# failed to open, which docs/privacy.md says no server keeps.
+Environment=HYSTERIA_LOG_LEVEL=error
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW
 NoNewPrivileges=true
