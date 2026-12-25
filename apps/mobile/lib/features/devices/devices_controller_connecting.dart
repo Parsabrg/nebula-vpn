@@ -323,6 +323,13 @@ mixin _Connecting on _DevicesCore {
   /// more than one.
   String _automaticReport(_AutomaticRun run) {
     final AppText text = ref.read(appTextProvider);
+    // WARP is one entry with several ways to connect: those are the news, and
+    // with a way set by hand there is none.
+    if (run.tried.keys.every((String code) => code == kWarpServerCode)) {
+      return _warpTried.isEmpty
+          ? ''
+          : text.automaticTried(_warpTried.join(', '));
+    }
     String list(Map<String, List<String>> of) => <String>[
       for (final MapEntry<String, List<String>> e in of.entries)
         if (e.value.isNotEmpty)
@@ -1027,6 +1034,9 @@ mixin _Connecting on _DevicesCore {
       // Automatic WARP: this connect runs the first route still to try, the
       // one that carried data on this network last time first.
       List<WarpRoute> routes = const <WarpRoute>[];
+      if (warpRoutes == null) {
+        _warpTried.clear();
+      }
       String warpNetwork = '';
       if (settings.warp.auto &&
           (result.transport == kWarpTransport ||
@@ -1046,6 +1056,7 @@ mixin _Connecting on _DevicesCore {
           warp: warpRouteSettings(settings.warp, routes.first),
         );
         _mark('warp: automatic, ${routes.first.name}');
+        _warpTried.add(warpRouteLabel(routes.first));
       }
       final bool sniAuto = await _chooseMasqueSni(
         result,

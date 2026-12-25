@@ -6743,10 +6743,9 @@ void _automaticWarpTests() {
     await w.notifier.connect(freeDeviceId);
 
     expect(w.ran, <String>['h3', 'h2', 'wg', 'h2', 'h2', 'h2', 'h2']);
-    expect(
-      w.container.read(devicesControllerProvider).tunnelEstablished,
-      isFalse,
-    );
+    final DevicesState state = w.container.read(devicesControllerProvider);
+    expect(state.tunnelEstablished, isFalse);
+    expect(state.automaticReport, 'Tried: HTTP/3, HTTP/2, WireGuard.');
   });
 }
 
