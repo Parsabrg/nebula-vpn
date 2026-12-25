@@ -102,12 +102,12 @@ trap 'leaving "$?" "$BASH_COMMAND"' EXIT
 STATE=$ETC/install.conf
 COMPOSE_FILE=$REPO/infrastructure/compose/production.yaml
 PROJECT=nebula-production
-XRAY_VERSION=26.11.9
+XRAY_VERSION=26.12.22
 HYSTERIA_VERSION=2.14.1
-# From the publishers' own.dgst / hashes.txt, checked 2026-12-17.
+# From the publishers' own.dgst / hashes.txt, checked 2026-12-25.
 declare -A XRAY_SHA=(
-  [amd64]=b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82
-  [arm64]=64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be
+  [amd64]=70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e
+  [arm64]=8285bb6947cd549abdee391ec022860bdf1230a410b4fc57bd2ecbedbe9c4bd6
 )
 declare -A HYSTERIA_SHA=(
   [amd64]=365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115
@@ -236,6 +236,37 @@ tls_key_exchange() {
     [ "$NEBULA_TLS_PQ" = auto ] && echo "  TLS groups: X25519, P-256. Post-quantum needs OpenSSL 3.5+ (Ubuntu 26.04)."
   fi
   return 0
+}
+
+# TCP congestion control for what this server sends (NEBULA_BBR, on by
+# default): BBR keeps its speed on lossy lines such as mobile data, where the
+# kernel's default, cubic, falls to a fraction of it. Another algorithm chosen
+# by hand stays. Set from the admin panel too.
+tcp_bbr() {
+  local file=/etc/sysctl.d/98-nebula-bbr.conf was now
+  NEBULA_BBR=${NEBULA_BBR:-$(sed -n 's/^NEBULA_BBR=//p' "$STATE" 2>/dev/null | tail -1 || true)}
+  NEBULA_BBR=${NEBULA_BBR:-on}
+  case "$NEBULA_BBR" in on|off) ;; *) die "NEBULA_BBR is on or off, not '$NEBULA_BBR'" ;; esac
+  remember NEBULA_BBR "$NEBULA_BBR"
+  was=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)
+  printf '# NEBULA_BBR=%s (install.sh). Changed from the admin panel or install.sh --configure.\n' "$NEBULA_BBR" > $file
+  if [ "$NEBULA_BBR" = off ]; then
+    [ "$was" != bbr ] || sysctl -qw net.ipv4.tcp_congestion_control=cubic net.core.default_qdisc=fq_codel || true
+  else
+    case "$was" in cubic|reno|bbr) ;; *) echo "  TCP: ${was:-unknown}, set by hand, kept"; return 0 ;; esac
+    modprobe tcp_bbr 2>/dev/null || true
+    # A container cannot load it, and some kernels do not have it.
+    if ! grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null; then
+      echo "  TCP: $was. This kernel does not offer BBR."; return 0
+    fi
+    printf 'net.core.default_qdisc = fq\nnet.ipv4.tcp_congestion_control = bbr\n' >> $file
+    echo tcp_bbr > /etc/modules-load.d/nebula-bbr.conf
+    sysctl -q -p $file 2>/dev/null || true
+  fi
+  now=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)
+  ok "TCP congestion control: $now"
+  # A listening socket keeps the algorithm it was opened with.
+  [ "$was" = "$now" ] || { restart_running nginx; restart_running nebula-xray; }
 }
 
 # A new backup key, shown once and deleted from the server when the operator
@@ -479,7 +510,7 @@ if [ "${1:-}" = --uninstall ]; then
   done
   systemctl disable --now "wg-quick@$WGIF" >/dev/null 2>&1 || true
   systemctl daemon-reload
-  rm -f "/etc/wireguard/$WGIF.conf" /etc/sysctl.d/99-nebula-forward.conf /etc/polkit-1/rules.d/49-nebula-xray-agent.rules
+  rm -f "/etc/wireguard/$WGIF.conf" /etc/sysctl.d/99-nebula-forward.conf /etc/sysctl.d/98-nebula-bbr.conf /etc/modules-load.d/nebula-bbr.conf /etc/polkit-1/rules.d/49-nebula-xray-agent.rules
   rm -rf $ETC /var/lib/nebula /opt/nebula-vpn-agent /opt/nebula-awscli
   # nebula-xray: the XHTTP site's name on servers set up before this installer.
   rm -f /etc/nginx/sites-enabled/nebula /etc/nginx/sites-available/nebula /etc/nginx/sites-available/nebula-acme \
@@ -1457,6 +1488,23 @@ if ! grep -q 'dport 5354' /etc/ufw/before.rules; then
   awk -v r="$rules" '/uid-owner nebula-xray/ && !done { printf "%s", r; done = 1 } { print }' /etc/ufw/before.rules \
     > $WORK/ufw-before && cat $WORK/ufw-before > /etc/ufw/before.rules
 fi
+# The other: this machine's own DNS servers, port 53 only. Xray looks up the
+# site REALITY borrows through them, and they are usually on a blocked address
+# (Ubuntu's 127.0.0.53, a provider's private one). Tunnelled users still do not
+# get there: Xray's own routing refuses them these ranges. Written again on
+# every run, as the servers can change.
+for family in 4 6; do
+  file=/etc/ufw/before.rules chain=ufw-before-output
+  [ $family = 4 ] || { file=/etc/ufw/before6.rules; chain=ufw6-before-output; }
+  rules=""
+  while read -r ns; do
+    case $family$ns in 4*:* | 6*[!0-9a-fA-F:]* | 4*[!0-9.]*) continue ;; esac
+    for proto in udp tcp; do
+      rules+="-A $chain -m owner --uid-owner nebula-xray -d $ns -p $proto --dport 53 -m comment --comment nebula-own-dns -j ACCEPT\n"; done
+  done < <(awk '$1 == "nameserver" {sub(/%.*/, "", $2); print $2}' /etc/resolv.conf | sort -u)
+  awk -v r="$rules" '/nebula-own-dns/ { next } /uid-owner nebula-xray/ && !done { printf "%s", r; done = 1 } { print }' $file \
+    > $WORK/ufw-dns && cat $WORK/ufw-dns > $file
+done
 # WireGuard clients reach the internet: forwarding, NAT on the outgoing
 # interface and a ufw route. Without them a fresh server's WireGuard carried
 # nothing (the first server was fixed by hand). Clients may not reach this
@@ -1496,6 +1544,7 @@ hops() { awk '/^# nebula-hysteria-hop/,/^COMMIT/' "$1" | sort; }
 local_dns_redirect /etc/ufw/before.rules
 printf 'net.ipv4.ip_forward=1\n' > /etc/sysctl.d/99-nebula-forward.conf
 sysctl -q -p /etc/sysctl.d/99-nebula-forward.conf
+tcp_bbr
 sed -i 's|^#\?net/ipv4/ip_forward=.*|net/ipv4/ip_forward=1|' /etc/ufw/sysctl.conf
 ufw route allow in on "$WGIF" out on "$WAN" comment nebula-wireguard >/dev/null
 nat_live_clear /etc/ufw/before.rules

@@ -419,7 +419,7 @@ def test_the_tls_key_exchange_setting_is_shown_and_passed_on(world: World) -> No
         assert (shown["tls_pq"], shown["tls_pq_active"]) == (None, False)
         response = client.post(
             f"/v1/admin/vpn-servers/{NL}/protocols",
-            json={**BODY, "tls_pq": "on"},
+            json={**BODY, "tls_pq": "on", "bbr": "off"},
             headers=HEADERS,
         )
         refused = client.post(
@@ -429,6 +429,7 @@ def test_the_tls_key_exchange_setting_is_shown_and_passed_on(world: World) -> No
         )
     assert response.status_code == 202
     assert world.sent[0].tls_pq == "on"
+    assert world.sent[0].bbr == "off"
     assert refused.status_code == 422
 
 

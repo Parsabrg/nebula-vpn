@@ -34,6 +34,8 @@ const STATE: ServerProtocols = {
   job: null,
   tls_pq: "auto",
   tls_pq_active: false,
+  bbr: "on",
+  bbr_active: true,
   dns_upstreams: ["https://1.1.1.1/dns-query"],
 };
 
@@ -125,6 +127,29 @@ describe("ProtocolsControl", () => {
       "s1",
       expect.objectContaining({ tls_pq: "off" }),
     );
+  });
+
+  it("turns BBR off, and hides it on a server without the setting", async () => {
+    setServerProtocols.mockResolvedValue({ ok: true, data: { job: "j" } });
+    const user = userEvent.setup();
+    const label = "Faster on weak connections (BBR)";
+    const { unmount } = render(
+      <ProtocolsControl serverId="s1" initial={STATE} />,
+    );
+    await user.selectOptions(screen.getByLabelText(label), "off");
+    await user.click(
+      screen.getByRole("button", { name: "Apply on the server" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(setServerProtocols).toHaveBeenCalledWith(
+      "s1",
+      expect.objectContaining({ bbr: "off" }),
+    );
+    unmount();
+    render(
+      <ProtocolsControl serverId="s1" initial={{ ...STATE, bbr: null }} />,
+    );
+    expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
   });
 });
 
