@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Faster downloads on weak connections.** The installer turns on BBR, which keeps its speed where
+  packets get lost, such as mobile data. Off with `NEBULA_BBR=off`, or per server in the admin panel.
 - A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
   until somebody corrected them under Server health, DNS records.
 - Changing a protocol in the admin panel no longer needs the image registry. The change rebuilt the

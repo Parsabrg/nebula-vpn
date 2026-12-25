@@ -59,6 +59,7 @@ export function ProtocolsControl({
   const [wg, setWg] = useState(String(initial.wg_port));
   const [hop, setHop] = useState(initial.hop);
   const [tlsPq, setTlsPq] = useState<TlsPq>(initial.tls_pq ?? "auto");
+  const [bbr, setBbr] = useState<"on" | "off">(initial.bbr ?? "on");
   const [sent, setSent] = useState(false);
   const busy =
     initial.job !== null && ["pending", "running"].includes(initial.job.state);
@@ -83,6 +84,7 @@ export function ProtocolsControl({
     wg_port: Number(wg),
     hop,
     ...(tlsPq !== (initial.tls_pq ?? "auto") ? { tls_pq: tlsPq } : {}),
+    ...(initial.bbr && bbr !== initial.bbr ? { bbr } : {}),
   });
 
   return (
@@ -208,6 +210,27 @@ export function ProtocolsControl({
           <option value="off">Off</option>
         </select>
       </div>
+      {initial.bbr ? (
+        <div className="field">
+          <label className="field__label" htmlFor={`bbr-${serverId}`}>
+            Faster on weak connections (BBR)
+          </label>
+          <p className="field__hint" id={`bbr-${serverId}-hint`}>
+            Keeps downloads fast where packets get lost, such as mobile data. It
+            covers every protocol over TCP.{" "}
+            {initial.bbr_active ? "Working now." : "Not working now."}
+          </p>
+          <select
+            id={`bbr-${serverId}`}
+            aria-describedby={`bbr-${serverId}-hint`}
+            value={bbr}
+            onChange={(event) => setBbr(event.target.value as "on" | "off")}
+          >
+            <option value="on">On (recommended)</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+      ) : null}
       <div className="button-row">
         {valid && !busy ? (
           <MutationButton
