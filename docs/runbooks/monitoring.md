@@ -20,7 +20,8 @@ server becoming unreachable from the country its users are in.
 `nebula-alert@.service` is a template. Any unit carrying
 `OnFailure=nebula-alert@%n.service` sends one email when it fails, with the
 last 20 journal lines in the body. `%n` is the failing unit's name, so one
-template serves every unit.
+template serves every unit. A unit that keeps failing is mailed about at most
+once an hour; its journal has every failure.
 
 Wired into `nebula-reconcile`, `nebula-backup`, `nebula-xray`,
 `nebula-hysteria`, `nebula-compose`, and `nebula-vpn-agent`.

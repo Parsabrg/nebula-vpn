@@ -8,6 +8,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Signing out of a device frees its place.** A signed-out device counted against the device limit
+  for good, so signing out everywhere could leave no way to sign in again.
+- **A service that keeps failing is mailed about once an hour,** not at every failed start, which
+  could use up the mail plan that invitations and password resets need.
 - **REALITY works on servers with a local or private DNS address,** Ubuntu's default among them. The
   protocols connected and then carried nothing, because the firewall kept Xray from that DNS.
 - **Adding or removing a device no longer drops everyone** on a server where Shadowsocks-2022 is on
