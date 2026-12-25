@@ -139,6 +139,15 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Automatic connects sooner the first time.** It goes on shortly after the first protocol answers
+  its test, instead of waiting up to eight seconds for one the network blocks.
+- **Automatic remembers what works on each network separately.** What is blocked on mobile data no
+  longer counts against a protocol on Wi-Fi, and its test before connecting uses next to no mobile
+  data.
+- On a server where part of the check after connecting never passes, Automatic settles after two
+  protocols instead of four, and after one the next time.
+- The Devices tab no longer shows a country flag. It was the country of a server the device had used,
+  and read as where the device is.
 - Windows: the window opened from the tray icon could stay white until it was resized. It no longer
   does.
 - **WARP comes back in seconds after a change between Wi-Fi and mobile data.** On Android the
