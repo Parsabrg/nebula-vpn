@@ -127,11 +127,66 @@ Future<ServerLatency> measureServer(
   AvailableServer server, {
   Duration timeout = kLatencyTimeout,
 }) async {
+  if (server.publicHost.isEmpty) {
+    return _measureLinks(server.profiles, timeout);
+  }
   final int? port = probePortFor(server);
   if (port == null) {
     return const ServerLatency.unmeasurable();
   }
   return measureEndpoint(server.publicHost, port, timeout: timeout);
+}
+
+/// A group of the device's own links, each on a server of its own: the
+/// fastest answer of the first batch that has one. "No answer" only when
+/// every link was tried; with some left out (UDP, or past the last batch)
+/// the group is unmeasured.
+// ponytail: 24 addresses at most, so a long dead subscription takes 9 s.
+Future<ServerLatency> _measureLinks(
+  List<AvailableProfile> links,
+  Duration timeout,
+) async {
+  const int batch = 8;
+  const int most = 24;
+  final Set<(String, int)> endpoints = <(String, int)>{
+    for (final AvailableProfile link in links)
+      if (!link.requiresUdp)
+        if ((link.host, link.requiredPort)
+            case (final String host, final int port) when host.isNotEmpty)
+          (host, port),
+  };
+  for (
+    int start = 0;
+    start < endpoints.length && start < most;
+    start += batch
+  ) {
+    final List<ServerLatency> answers = <ServerLatency>[
+      for (final ServerLatency reading in await Future.wait(
+        endpoints
+            .skip(start)
+            .take(batch)
+            .map(
+              ((String, int) e) =>
+                  measureEndpoint(e.$1, e.$2, timeout: timeout),
+            ),
+      ))
+        if (reading.status == LatencyStatus.reachable) reading,
+    ];
+    if (answers.isNotEmpty) {
+      return answers.reduce(
+        (ServerLatency a, ServerLatency b) => a.sortKey <= b.sortKey ? a : b,
+      );
+    }
+  }
+  final bool triedAll =
+      endpoints.isNotEmpty &&
+      endpoints.length <= most &&
+      links.every(
+        (AvailableProfile l) => !l.requiresUdp && l.requiredPort != null,
+      );
+  return triedAll
+      ? const ServerLatency.unreachable()
+      : const ServerLatency.unmeasurable();
 }
 
 /// Measures every server, a few at a time, and returns what answered.

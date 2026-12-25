@@ -20,8 +20,10 @@ AvailableProfile _profile({
   String protocolCode = 'vless',
   int? requiredPort = 8445,
   bool requiresUdp = false,
+  String? host,
 }) {
   return AvailableProfile(
+    host: host,
     code: code,
     displayName: code,
     protocolId: 'protocol-id',
@@ -150,6 +152,44 @@ void main() {
 
       expect(latency.status, LatencyStatus.unmeasurable);
       expect(latency.label(lookupAppText(const Locale('en'))), '--');
+    });
+
+    test('a group of own links answers when one of its links does', () async {
+      final ServerSocket listener = await ServerSocket.bind('127.0.0.1', 0);
+      final ServerSocket closed = await ServerSocket.bind('127.0.0.1', 0);
+      final int deadPort = closed.port;
+      await closed.close();
+      addTearDown(() async => listener.close());
+      listener.listen((Socket socket) => socket.destroy());
+      AvailableProfile link(int port, {bool udp = false}) =>
+          _profile(host: '127.0.0.1', requiredPort: port, requiresUdp: udp);
+      Future<LatencyStatus> of(List<AvailableProfile> links) async =>
+          (await measureServer(
+            _server('own', host: '', profiles: links),
+            timeout: const Duration(seconds: 2),
+          )).status;
+
+      expect(
+        await of(<AvailableProfile>[link(deadPort), link(listener.port)]),
+        LatencyStatus.reachable,
+      );
+      // Past the first batch, too.
+      expect(
+        await of(<AvailableProfile>[
+          for (int i = 1; i <= 8; i++) link(i),
+          link(listener.port),
+        ]),
+        LatencyStatus.reachable,
+      );
+      expect(
+        await of(<AvailableProfile>[link(deadPort)]),
+        LatencyStatus.unreachable,
+      );
+      // The UDP link may well work: not "no answer".
+      expect(
+        await of(<AvailableProfile>[link(deadPort), link(8450, udp: true)]),
+        LatencyStatus.unmeasurable,
+      );
     });
 
     test('every server gets a reading', () async {

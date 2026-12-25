@@ -24,6 +24,7 @@ class AvailableProfile {
     required this.protocolId,
     required this.protocolCode,
     required this.adBlock,
+    this.host,
     this.requiredPort,
     this.requiresUdp = false,
   });
@@ -41,6 +42,10 @@ class AvailableProfile {
   /// True for a profile's ad-blocking sibling (e.g. "VLESS XHTTP (Ad-block)").
   /// The server list leaves these out; Settings' "Block ads" replaces them.
   final bool adBlock;
+
+  /// The address of a link in a group of the device's own links: the group
+  /// has none ([AvailableServer.publicHost] is empty). Null otherwise.
+  final String? host;
 
   /// Where this profile is reached, so a server can be measured before it is
   /// chosen. Nullable: a profile without one is not broken, it is one that

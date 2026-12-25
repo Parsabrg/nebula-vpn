@@ -132,6 +132,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Test under Servers works for your own links.** A group of pasted links or a subscription always
+  said "no answer". It now shows the fastest link that answers, and a grey "--" where nothing could
+  be measured.
 - **A corrected link is used as pasted.** After deleting a link and pasting a new one for the same
   server and key, the first connection still used the old one's DNS servers, obfuscation or ECH.
 - **Android phones with a 32-bit processor: WireGuard no longer stops the app.** Connecting with
