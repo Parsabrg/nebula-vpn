@@ -26,7 +26,9 @@ bool fastestCandidate(AvailableServer server) =>
 /// Each server scores its best protocol's quality (this device's own record
 /// of what got through, and the last real-delay and speed test) plus the
 /// TCP round trip just measured. A server that did not answer goes last;
-/// one never measured sits in the middle. Stable for equal scores.
+/// one never measured sits in the middle. After all of them, however quick,
+/// come those that blocked sites did not open through. Stable for equal
+/// scores.
 List<AvailableServer> rankServers({
   required List<AvailableServer> servers,
   required Map<String, ServerLatency> latency,
@@ -47,8 +49,28 @@ List<AvailableServer> rankServers({
         now,
       ),
   };
+  // In a country that blocks sites, a server in it answers quickest and
+  // opens none of them. Told by what opened through it, not by its country:
+  // elsewhere the nearest server is the right one, and a relay leaves the
+  // internet somewhere else than it is entered. One protocol saying so may
+  // be a throttled way to a good server: that holds for an hour only.
+  final Set<String> closed = <String>{
+    for (final AvailableServer server in candidates)
+      if (failedLately(history(server.code), blockedSitesEveryWayRecord, now) ||
+          failedLately(
+            history(server.code),
+            blockedSitesRecord,
+            now,
+            within: const Duration(hours: 1),
+          ))
+        server.code,
+  };
   final List<int> order = List<int>.generate(candidates.length, (int i) => i)
     ..sort((int a, int b) {
+      final bool last = closed.contains(candidates[a].code);
+      if (last != closed.contains(candidates[b].code)) {
+        return last ? 1 : -1;
+      }
       final int by = score[candidates[b].code]!.compareTo(
         score[candidates[a].code]!,
       );

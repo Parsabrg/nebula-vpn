@@ -341,6 +341,42 @@ List<AvailableServer> sortByLatency(
   return ordered;
 }
 
+/// Adapters of tunnels, containers and virtual machines: not the line this
+/// device is on.
+final RegExp _virtualAdapter = RegExp(
+  r'tun|tap|wg|ppp|nebula|docker|veth|virbr|^br-|vmnet|vbox|virtual|'
+  r'vethernet|wsl|hyper-v|loopback',
+  caseSensitive: false,
+);
+
+/// The local address range of this device's own line ('192.168.1'), which
+/// tells one home or office network from another; '' when there is none.
+/// [wifiOnly] on a phone, which keeps mobile data up beside Wi-Fi: its
+/// address changes, and the same Wi-Fi read as a new network each time.
+Future<String> localRange({bool wifiOnly = false}) async {
+  try {
+    final List<NetworkInterface> interfaces = await NetworkInterface.list(
+      type: InternetAddressType.IPv4,
+    );
+    return rangeOf(<(String, String)>[
+      for (final NetworkInterface i in interfaces)
+        for (final InternetAddress a in i.addresses) (i.name, a.address),
+    ], wifiOnly: wifiOnly);
+  } catch (_) {
+    return '';
+  }
+}
+
+/// [localRange] from (adapter, IPv4 address) pairs.
+String rangeOf(List<(String, String)> addresses, {bool wifiOnly = false}) {
+  final List<String> ranges = <String>{
+    for (final (String name, String address) in addresses)
+      if (wifiOnly ? name.startsWith('wlan') : !_virtualAdapter.hasMatch(name))
+        address.substring(0, address.lastIndexOf('.')),
+  }.toList()..sort();
+  return ranges.join(',');
+}
+
 /// Which network this device is on, as far as latency cares: its
 /// interfaces and their addresses. Wi-Fi to mobile data, or one Wi-Fi to
 /// another, changes it, and figures taken on the last network stop counting.

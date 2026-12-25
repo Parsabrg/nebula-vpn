@@ -122,6 +122,7 @@ class FakeXrayTunnelController implements XrayTunnelController {
   Future<int?> measureDelay(String config, {required String url}) async {
     measuredConfigs.add(config);
     await measureGate?.future;
+    await holdFor?.call(config);
     return delayFor(config);
   }
 
@@ -137,6 +138,9 @@ class FakeXrayTunnelController implements XrayTunnelController {
 
   /// Holds every delay test open until completed.
   Completer<void>? measureGate;
+
+  /// Holds the delay test of one config open for as long as this takes.
+  Future<void>? Function(String config)? holdFor;
 
   /// Every config the delay test was run on, in order.
   final List<String> measuredConfigs = <String>[];

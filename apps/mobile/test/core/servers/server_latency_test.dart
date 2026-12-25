@@ -48,6 +48,24 @@ AvailableServer _server(
 }
 
 void main() {
+  test('the same Wi-Fi is one network while mobile data changes under it', () {
+    String at(String mobile) => rangeOf(<(String, String)>[
+      ('wlan0', '192.168.1.20'),
+      ('rmnet_data1', mobile),
+    ], wifiOnly: true);
+    expect(at('10.20.30.40'), '192.168.1');
+    expect(at('10.99.1.2'), at('10.20.30.40'));
+    // On a computer: its own line, not the adapters of tunnels.
+    expect(
+      rangeOf(<(String, String)>[
+        ('Ethernet', '192.168.7.4'),
+        ('vEthernet (WSL)', '172.20.0.1'),
+        ('NebulaVPN', '10.8.0.2'),
+      ]),
+      '192.168.7',
+    );
+  });
+
   group('choosing what to probe', () {
     test('picks the first TCP profile that publishes a port', () {
       final AvailableServer server = _server(

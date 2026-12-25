@@ -98,6 +98,16 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           view: view,
           serverUnreachable: ref.watch(authNotifierProvider) is AuthUnreachable,
         ),
+        if (view == ConnectView.protected && state.sitesMissing)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: NebulaNotice(
+              text: state.autoServer
+                  ? AppText.of(context).sitesMissingFastestNotice
+                  : AppText.of(context).sitesMissingNotice,
+              kind: NebulaNoticeKind.warning,
+            ),
+          ),
         // Without an account there is no limit to run into.
         if (!free) const DataLimitNotice(),
       ],
@@ -385,6 +395,8 @@ class ConnectStateBlock extends StatelessWidget {
                 ? text.statusConnected
                 : '${text.rowSession} · '
                       '${formatTunnelDuration(traffic!.elapsed!)}',
+          ConnectView.connecting when state.pinging =>
+            text.statusFindingProtocol,
           ConnectView.connecting => text.statusHandshake,
           ConnectView.notProtected =>
             freeMode ? text.statusNoTunnel : text.statusPeerOnly,

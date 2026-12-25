@@ -8,6 +8,7 @@ mixin _Connecting on _DevicesCore {
     String deviceId, {
     AvailableServer? server,
     bool measureSpeed,
+    _PreConnectTest? quick,
   });
 
   @override
@@ -34,39 +35,43 @@ mixin _Connecting on _DevicesCore {
       ..reset()
       ..start();
     _mark('tap');
+    _halfPassed.clear();
     final int attempt = ++_attemptCounter;
     _liveAttempt = attempt;
     final Future<void>? previous = _attemptRun;
     final Completer<void> run = Completer<void>();
     _attemptRun = run.future;
+    // Shown as connecting from here on. Automatic tests first, and for those
+    // seconds the screen said Off, with nothing to cancel, and then connected
+    // as if by itself.
+    state = state.copyWith(isSubmitting: true, actionErrorMessage: () => null);
     try {
       if (previous != null) {
         // A cancelled attempt can still be undoing what it started. Its
         // teardown landing after this one's tunnel came up would take the
         // new connection down with it, so this one waits its turn.
-        state = state.copyWith(
-          isSubmitting: true,
-          actionErrorMessage: () => null,
-        );
         await previous;
         if (!ref.mounted || _cancelled(attempt)) {
           return;
         }
-        state = state.copyWith(isSubmitting: false);
+        // Its teardown says "not connecting" at its end.
+        state = state.copyWith(isSubmitting: true);
       }
       if (state.internetBlocked) {
         // Connecting needs the network, and the next session its own block.
-        state = state.copyWith(isSubmitting: true);
         await unblockInternet();
         if (!ref.mounted || _cancelled(attempt)) {
           return;
         }
-        state = state.copyWith(isSubmitting: false);
         if (state.internetBlocked) {
           return;
         }
       }
 
+      _network = await _networkName();
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
       if (rank && profileCode == automaticProfileCode) {
         await _connectFastest(attempt: attempt, deviceId: deviceId);
       } else if (profileCode == automaticProfileCode) {
@@ -86,6 +91,10 @@ mixin _Connecting on _DevicesCore {
     } finally {
       if (_liveAttempt == attempt) {
         _liveAttempt = 0;
+        // However it ended, it is not connecting any more.
+        if (ref.mounted && state.isSubmitting) {
+          state = state.copyWith(isSubmitting: false);
+        }
       }
       run.complete();
       if (identical(_attemptRun, run.future)) {
@@ -144,7 +153,7 @@ mixin _Connecting on _DevicesCore {
     try {
       await ref
           .read(protocolHistoryStoreProvider)
-          .record(serverCode, profileCode, outcome);
+          .record(_onNetwork(serverCode), profileCode, outcome);
     } catch (_) {
       // A record that could not be kept only costs ordering later.
     }
@@ -198,29 +207,24 @@ mixin _Connecting on _DevicesCore {
     }
     Map<String, ProtocolHistory> history = <String, ProtocolHistory>{};
     try {
-      history = ref.read(protocolHistoryStoreProvider).forServer(serverCode);
+      history = ref
+          .read(protocolHistoryStoreProvider)
+          .forServer(_onNetwork(serverCode));
     } catch (_) {
       // No history is the same as none.
     }
-    // Nothing measured this run (a fresh install, or the app restarted):
+    // Nothing measured lately on this network (a fresh install, the app
+    // restarted, Wi-Fi left for mobile data):
     // test first, so the choice rests on this network today. Without it a
     // first connect took the list's default order (XHTTP first), and after a
     // restart Automatic went back to what had worked while Hysteria2 was
     // several times faster. Only before a tunnel is up, where the test goes
     // direct, and for a few seconds: the ranking uses what landed by then.
     if (tries.triedOn(serverCode).isEmpty &&
-        state.delaysFor(server.code).isEmpty &&
+        !_testHoldsFor(server.code) &&
         !state.tunnelEstablished) {
-      try {
-        // Round trips only: no download on every connect (data allowance).
-        await pingProtocols(
-          deviceId,
-          server: server,
-          measureSpeed: false,
-        ).timeout(_preConnectTestBudget);
-      } catch (_) {
-        // Timed out or failed: rank with what is there.
-      }
+      await _testBeforeConnecting(deviceId, server);
+      _mark('tested before connecting');
       if (!ref.mounted || _cancelled(attempt)) {
         return null;
       }
@@ -259,6 +263,12 @@ mixin _Connecting on _DevicesCore {
     final AppText text = ref.read(appTextProvider);
     _choosingAutomatically = true;
     _dataOnlyProfile = null;
+    // Known from before: it settles at once instead of proving it again.
+    bool halfEverywhere = failedLately(
+      history,
+      blockedSitesEveryWayRecord,
+      DateTime.now().toUtc(),
+    );
     try {
       for (final AvailableProfile profile in order) {
         if (!ref.mounted || _cancelled(attempt)) {
@@ -266,7 +276,8 @@ mixin _Connecting on _DevicesCore {
         }
         if (tries.outOfTime ||
             (_dataOnlyProfile != null &&
-                tries.triedOn(serverCode).length >= _triesWithFallback)) {
+                (halfEverywhere ||
+                    tries.triedOn(serverCode).length >= _triesWithFallback))) {
           break;
         }
         state = state.copyWith(actionErrorMessage: () => null);
@@ -277,11 +288,30 @@ mixin _Connecting on _DevicesCore {
           serverCode: serverCode,
           profileCode: profile.code,
         );
-        if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
+        if (!ref.mounted || _cancelled(attempt)) {
+          return null;
+        }
+        if (state.tunnelEstablished) {
+          await _recordSites(serverCode, <String>[
+            blockedSitesRecord,
+            blockedSitesThrough(profile.code),
+            if (halfEverywhere) blockedSitesEveryWayRecord,
+          ], ProtocolOutcome.success);
           return null;
         }
         if (_endsEveryTry(state.actionErrorMessage)) {
           return null;
+        }
+        if (_passedHalf(serverCode, profile.code)) {
+          await _recordSites(serverCode, <String>[
+            blockedSitesThrough(profile.code),
+          ], ProtocolOutcome.failure);
+          if (halfEverywhere || await _halfEverywhere(server)) {
+            halfEverywhere = true;
+            await _recordSites(serverCode, <String>[
+              blockedSitesEveryWayRecord,
+            ], ProtocolOutcome.failure);
+          }
         }
         if (!settle) {
           break;
@@ -305,7 +335,11 @@ mixin _Connecting on _DevicesCore {
         serverCode: serverCode,
         profileCode: dataOnly,
       );
-      if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
+      if (!ref.mounted || _cancelled(attempt)) {
+        return null;
+      }
+      if (state.tunnelEstablished) {
+        state = state.copyWith(sitesMissing: _sitesThroughTunnel);
         return null;
       }
     }
@@ -317,6 +351,157 @@ mixin _Connecting on _DevicesCore {
       );
     }
     return null;
+  }
+
+  bool _passedHalf(String serverCode, String profileCode) =>
+      _halfPassed[serverCode]?.contains(profileCode) ?? false;
+
+  /// Whether other sites go through the VPN at all: with "sanctioned services
+  /// only" they do not, and say nothing about the server.
+  bool get _sitesThroughTunnel =>
+      ref.read(advancedSettingsControllerProvider).routingMode !=
+      RoutingMode.sanctionedOnly;
+
+  Future<void> _recordSites(
+    String serverCode,
+    List<String> records,
+    ProtocolOutcome outcome,
+  ) async {
+    if (!_sitesThroughTunnel) {
+      return;
+    }
+    for (final String record in records) {
+      await _recordProtocol(serverCode, record, outcome);
+    }
+  }
+
+  /// Whether the protocols that moved data but failed the whole check, now or
+  /// within the week, say so of [server] itself. One way to it being throttled
+  /// looks the same -- direct, small sites load and video stalls, while the
+  /// CDN route is fine -- so they must have gone different ways, or no other
+  /// way be left. A way not known counts as another one.
+  Future<bool> _halfEverywhere(AvailableServer server) async {
+    Map<String, ProtocolHistory> history = const <String, ProtocolHistory>{};
+    try {
+      history = ref
+          .read(protocolHistoryStoreProvider)
+          .forServer(_onNetwork(server.code));
+    } catch (_) {
+      // Only what this connect found, then.
+    }
+    final DateTime now = DateTime.now().toUtc();
+    // A protocol and its ad-block twin are one inbound, with one answer.
+    final Map<String, (bool, String?)> inbounds = <String, (bool, String?)>{};
+    final XrayCredentialStore store = ref.read(xrayCredentialStoreProvider);
+    for (final AvailableProfile p in server.profiles) {
+      if (p.manualOnly) {
+        continue;
+      }
+      String? way;
+      if (p.protocolCode == wireguardProtocolCode) {
+        way = server.publicHost;
+      } else {
+        final XrayClientResult? saved = await _recalled(
+          store,
+          serverCode: server.code,
+          profileCode: p.code,
+        );
+        way = saved == null
+            ? null
+            : isCloudflareRoute(saved)
+            ? 'cdn'
+            : saved.serverAddress;
+      }
+      final (bool, String?)? twin = inbounds[_inboundOf(p.code)];
+      inbounds[_inboundOf(p.code)] = (
+        (twin?.$1 ?? false) ||
+            _passedHalf(server.code, p.code) ||
+            failedLately(history, blockedSitesThrough(p.code), now),
+        way ?? twin?.$2,
+      );
+    }
+    final Set<String?> gone = <String?>{};
+    final Set<String?> left = <String?>{};
+    int half = 0;
+    for (final (bool passedHalf, String? way) in inbounds.values) {
+      (passedHalf ? gone : left).add(way);
+      half += passedHalf ? 1 : 0;
+    }
+    return half > 1 &&
+        ((gone.contains('cdn') && gone.length > 1) ||
+            (!left.contains(null) && gone.containsAll(left)));
+  }
+
+  /// Whether the last protocol test of [serverCode] still counts: taken on
+  /// this network, and not too long ago.
+  bool _testHoldsFor(String serverCode) {
+    final ({String network, DateTime at})? taken = _testTaken;
+    return state.delaysFor(serverCode).isNotEmpty &&
+        taken != null &&
+        taken.network == _network &&
+        DateTime.now().difference(taken.at) <
+            (_onUnmetered ? _testHolds : _testHoldsMetered);
+  }
+
+  /// The protocol test before a connect, for as long as it takes to know
+  /// one that answers and [_firstAnswerGrace] more. Waiting for all of them
+  /// made every first connect as slow as the one protocol a network blocks.
+  Future<void> _testBeforeConnecting(
+    String deviceId,
+    AvailableServer server,
+  ) async {
+    if (state.pinging) {
+      return; // The person's own test: its results rank as they land.
+    }
+    // What an earlier test on this network found stays where this one does
+    // not reach, and so do the speeds, which this one does not measure.
+    final Map<String, ProtocolDelay> before = _testTaken?.network == _network
+        ? state.delaysFor(server.code)
+        : const <String, ProtocolDelay>{};
+    final _PreConnectTest test = _PreConnectTest(
+      _onUnmetered ? _protocolTestUrl : _delayProbeUrl,
+    );
+    final Completer<void> enough = Completer<void>();
+    void done() {
+      if (!enough.isCompleted) {
+        enough.complete();
+      }
+    }
+
+    final Timer budget = Timer(_preConnectTestBudget, done);
+    Timer? grace;
+    test.onAnswer = () => grace ??= Timer(_firstAnswerGrace, done);
+    // Round trips only: no download on every connect (data allowance).
+    unawaited(
+      pingProtocols(
+        deviceId,
+        server: server,
+        measureSpeed: false,
+        quick: test,
+      ).then((_) => done(), onError: (Object _) => done()),
+    );
+    await enough.future;
+    budget.cancel();
+    grace?.cancel();
+    test.ended = true;
+    if (!ref.mounted) {
+      return;
+    }
+    // Not asked to the end: untested, which is not the same as failed.
+    final Map<String, ProtocolDelay> now = <String, ProtocolDelay>{};
+    for (final MapEntry<String, ProtocolDelay> e
+        in state.protocolDelays.entries) {
+      final ProtocolDelay? old = before[e.key];
+      final int? ms = e.value.milliseconds;
+      if (ms != null) {
+        now[e.key] = ProtocolDelay.measured(ms, megabits: old?.megabits);
+      } else if (e.value.outcome != DelayOutcome.testing) {
+        now[e.key] = e.value;
+      } else if (old != null && old.outcome != DelayOutcome.testing) {
+        now[e.key] = old;
+      }
+    }
+    state = state.copyWith(pinging: false, protocolDelays: now);
   }
 
   /// What [run] tried, and what it had no time for, by server when there was
@@ -410,7 +595,8 @@ mixin _Connecting on _DevicesCore {
       servers: state.servers,
       latency: ref.read(serverLatencyProvider).results,
       history: (String code) =>
-          histories?.forServer(code) ?? const <String, ProtocolHistory>{},
+          histories?.forServer(_onNetwork(code)) ??
+          const <String, ProtocolHistory>{},
       delays: state.delaysFor,
       now: now.toUtc(),
     );
@@ -461,6 +647,18 @@ mixin _Connecting on _DevicesCore {
           serverCode: server.code,
           run: tries,
         );
+        if (ref.mounted && !_cancelled(attempt) && state.tunnelEstablished) {
+          // The sites opened through this one: where they did not, it is
+          // the server and not this network, and it goes last from now on.
+          for (final String other in _halfPassed.keys) {
+            if (other != server.code) {
+              await _recordSites(other, <String>[
+                blockedSitesRecord,
+              ], ProtocolOutcome.failure);
+            }
+          }
+          return;
+        }
         if (!ref.mounted ||
             _cancelled(attempt) ||
             state.tunnelEstablished ||
@@ -485,7 +683,11 @@ mixin _Connecting on _DevicesCore {
         serverCode: fallback.$1,
         profileCode: fallback.$2,
       );
-      if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
+      if (state.tunnelEstablished) {
+        state = state.copyWith(sitesMissing: _sitesThroughTunnel);
         return;
       }
     }
@@ -727,6 +929,19 @@ mixin _Connecting on _DevicesCore {
         }
         state = state.copyWith(tunnelEstablished: true);
         await disconnect(deviceId, keepConnecting: true);
+        // Data moved, only the page did not come: the peer is good, and a
+        // fresh one would do the same.
+        if (_choosingAutomatically &&
+            _passedHalf(serverCode, protocolProfileCode)) {
+          if (ref.mounted && !_cancelled(attempt)) {
+            state = state.copyWith(
+              isSubmitting: false,
+              actionErrorMessage: () =>
+                  ref.read(appTextProvider).errorTunnelNoTraffic,
+            );
+          }
+          return;
+        }
         if (saved != null) {
           if (!ref.mounted || _cancelled(attempt)) {
             return;
@@ -819,6 +1034,7 @@ mixin _Connecting on _DevicesCore {
 
   /// The network this connect is on, as the DNS tunnel's resolver lists
   /// name it; '' when it cannot be told.
+  @override
   Future<String> _networkKey() async {
     try {
       // Bounded: a platform that never answers must not hold the connect.
@@ -1373,6 +1589,19 @@ mixin _Connecting on _DevicesCore {
             sniCarriedNothing: routes.isEmpty
                 ? const <String>{}
                 : carriedNothing,
+          );
+          return;
+        }
+        // Data moved, only the page did not come: the credential is good, the
+        // server is reached and the device is online. Asking about each took
+        // eight seconds for every protocol Automatic tried.
+        if (_choosingAutomatically &&
+            _passedHalf(serverCode, protocolProfileCode) &&
+            !_cancelled(attempt)) {
+          state = state.copyWith(
+            isSubmitting: false,
+            actionErrorMessage: () =>
+                ref.read(appTextProvider).errorTunnelNoTraffic,
           );
           return;
         }

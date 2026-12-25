@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// What happened the times this device used one protocol on one server.
+/// What happened the times this device used one protocol on one server, on
+/// one network (the caller puts the network into the server's name).
 ///
 /// Kept on the device only: nothing here is sent anywhere. Counts and times,
 /// no addresses or credentials, so plain preferences are enough.
@@ -80,6 +81,34 @@ ProtocolHistory _forgiven(ProtocolHistory h) => ProtocolHistory(
 /// last month is not buried forever once the network changes.
 const int _countCeiling = 20;
 
+const int _recordsKept = 100;
+
+/// Kept in a server's record beside its protocols: whether a site that is
+/// blocked in many countries opened through it.
+const String blockedSitesRecord = '#sites';
+
+/// The same, where it does not depend on the way to the server.
+const String blockedSitesEveryWayRecord = '#sites-every-way';
+
+/// The same, through one protocol.
+String blockedSitesThrough(String profileCode) => '#sites:$profileCode';
+
+/// Whether [record] in [history] was a failure last, less than [within]
+/// before [now]: long enough not to find it out again at every connect,
+/// short enough to notice a server whose line was changed.
+bool failedLately(
+  Map<String, ProtocolHistory> history,
+  String record,
+  DateTime now, {
+  Duration within = const Duration(days: 7),
+}) {
+  final DateTime? failed = history[record]?.lastFailureAt;
+  final DateTime? worked = history[record]?.lastSuccessAt;
+  return failed != null &&
+      (worked == null || failed.isAfter(worked)) &&
+      now.difference(failed) < within;
+}
+
 ProtocolHistory _apply(
   ProtocolHistory history,
   ProtocolOutcome outcome,
@@ -153,8 +182,10 @@ class SharedPreferencesProtocolHistoryStore implements ProtocolHistoryStore {
     DateTime? at,
   }) async {
     final Map<String, dynamic> all = _all();
+    // Taken out and put back last, so the one unused longest is first.
     final Map<String, dynamic> server =
-        (all[serverCode] as Map<String, dynamic>?) ?? <String, dynamic>{};
+        (all.remove(serverCode) as Map<String, dynamic>?) ??
+        <String, dynamic>{};
     final ProtocolHistory current = server[profileCode] == null
         ? const ProtocolHistory()
         : ProtocolHistory.fromJson(server[profileCode] as Map<String, dynamic>);
@@ -164,6 +195,10 @@ class SharedPreferencesProtocolHistoryStore implements ProtocolHistoryStore {
       at ?? DateTime.now().toUtc(),
     ).toJson();
     all[serverCode] = server;
+    // One record for each server on each network: a traveller meets many.
+    while (all.length > _recordsKept) {
+      all.remove(all.keys.first);
+    }
     await _preferences.setString(_key, jsonEncode(all));
   }
 

@@ -562,6 +562,7 @@ XrayClientResult _ir1Credential(String profile) => switch (profile) {
 
 void main() {
   group('automatic WARP', _automaticWarpTests);
+  group('the data check', _dataCheckTests);
 
   group('pingProtocols', () {
     Future<DevicesController> selectMixed(
@@ -2220,6 +2221,12 @@ void main() {
           expect(state.tunnelEstablished, isTrue);
           expect(state.actionErrorMessage, isNull);
           expect(state.selectedProfileCode, automaticProfileCode);
+          expect(state.sitesMissing, isTrue);
+          await notifier.disconnect(_deviceId);
+          expect(
+            harness.container.read(devicesControllerProvider).sitesMissing,
+            isFalse,
+          );
         },
       );
 
@@ -6178,6 +6185,9 @@ void _hostileNetworkTests() {
     _HostileNetwork? network,
     Future<bool> Function()? online,
     ServerReachCheck? reach,
+    Future<bool> Function(LocalProxy?)? movesData,
+    bool bulkMoves = false,
+    List<Override> extra = const <Override>[],
   }) async {
     final _HostileNetwork net = network ?? _HostileNetwork();
     late final FakeXrayTunnelController xray;
@@ -6186,6 +6196,9 @@ void _hostileNetworkTests() {
           net.carries(xray.lastConnectConfig),
       online: online,
       reach: reach,
+      tunnelMovesData: movesData,
+      tunnelMovesBulkData: (_) async => bulkMoves,
+      extra: extra,
     );
     addTearDown(harness.container.dispose);
     xray = harness.xrayTunnel;
@@ -6282,6 +6295,172 @@ void _hostileNetworkTests() {
     expect(setup.xray.connectCalls - before, 1);
     expect(stateOf(setup.container).activeProfileCode, isNot('hysteria2'));
   });
+
+  test('it reads as connecting while Automatic tests, and can be cancelled '
+      'there', () async {
+    final setup = await setUp();
+    final Completer<void> held = Completer<void>();
+    setup.xray.holdFor = (_) => held.future;
+
+    final Future<void> connecting = setup.notifier.connect(_deviceId);
+    expect(stateOf(setup.container).isSubmitting, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(setup.xray.connectCalls, 0);
+    expect(stateOf(setup.container).isSubmitting, isTrue);
+    expect(setup.notifier.canCancelConnect, isTrue);
+
+    setup.notifier.cancelConnect();
+    expect(stateOf(setup.container).isSubmitting, isFalse);
+    held.complete();
+    await connecting;
+    expect(setup.xray.connectCalls, 0);
+    expect(stateOf(setup.container).isSubmitting, isFalse);
+  });
+
+  test('one protocol never answers its test: the connect goes on', () async {
+    final setup = await setUp(network: _HostileNetwork()..udpBlocked = true);
+    final Completer<void> never = Completer<void>();
+    setup.xray.holdFor = (String config) =>
+        config.contains('nebulaHysteriaConfig') ? never.future : null;
+
+    final Stopwatch clock = Stopwatch()..start();
+    await setup.notifier.connect(_deviceId);
+    clock.stop();
+
+    final DevicesState state = stateOf(setup.container);
+    expect(state.tunnelEstablished, isTrue);
+    expect(state.activeProfileCode, isNot('hysteria2'));
+    expect(state.pinging, isFalse);
+    expect(clock.elapsed, lessThan(const Duration(seconds: 4)));
+
+    // The answer that comes after the test was ended changes nothing.
+    never.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(
+      stateOf(setup.container).protocolDelays.containsKey('hysteria2'),
+      isFalse,
+    );
+  });
+
+  test('blocked on one network, tried first again on another', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    final _ScannedDnsPlatform platform = _ScannedDnsPlatform()
+      ..network = 'mobile-00101';
+    final setup = await setUp(
+      extra: <Override>[
+        dnsTunnelResolversProvider.overrideWithValue(
+          DnsTunnelResolvers(
+            preferences,
+            platform: platform,
+            bundled: () async => '1.0.0.1\n',
+            pollEvery: Duration.zero,
+          ),
+        ),
+      ],
+    );
+    final ProtocolHistoryStore store = setup.container.read(
+      protocolHistoryStoreProvider,
+    );
+
+    await setup.notifier.connect(_deviceId);
+    final String used = stateOf(setup.container).activeProfileCode!;
+    await setup.notifier.disconnect(_deviceId);
+
+    expect(store.forServer('mobile-00101|ir-1')[used]?.successes, 1);
+    platform.network = 'mobile-00102';
+    final int tested = setup.xray.measuredConfigs.length;
+    await setup.notifier.connect(_deviceId);
+    // Another network: its own test, and its own record.
+    expect(setup.xray.measuredConfigs.length, greaterThan(tested));
+    expect(store.forServer('mobile-00102|ir-1'), isNotEmpty);
+    expect(store.forServer('mobile-00101|ir-1')[used]?.successes, 1);
+  });
+
+  for (final bool udpBlocked in <bool>[false, true]) {
+    test('direct is throttled, the CDN is fine: it is the CDN that is used '
+        '(UDP blocked: $udpBlocked)', () async {
+      late final FakeXrayTunnelController xray;
+      final setup = await setUp(
+        network: _HostileNetwork()..udpBlocked = udpBlocked,
+        movesData: (_) async =>
+            (xray.lastConnectConfig ?? '').contains('cdn.example.test'),
+        bulkMoves: true,
+      );
+      xray = setup.xray;
+      xray.delayFor = (String config) => !setup.net.carries(config)
+          ? -1
+          : config.contains('"cdn.example.test"')
+          ? 400
+          : 40;
+
+      for (int i = 0; i < 2; i++) {
+        await setup.notifier.connect(_deviceId);
+        final DevicesState state = stateOf(setup.container);
+        expect(state.tunnelEstablished, isTrue);
+        expect(state.activeProfileCode, 'vless-ws-tls');
+        await setup.notifier.disconnect(_deviceId);
+      }
+    });
+  }
+
+  test('a speed measured by hand outlives the test before a connect', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    final _ScannedDnsPlatform platform = _ScannedDnsPlatform()
+      ..network = 'mobile-00101';
+    final setup = await setUp(
+      extra: <Override>[
+        dnsTunnelResolversProvider.overrideWithValue(
+          DnsTunnelResolvers(
+            preferences,
+            platform: platform,
+            bundled: () async => '1.0.0.1\n',
+            pollEvery: Duration.zero,
+          ),
+        ),
+      ],
+    );
+    setup.xray.downloadFor = (_) => 25;
+    await setup.notifier.pingProtocols(_deviceId);
+    expect(stateOf(setup.container).protocolDelays['hysteria2']?.megabits, 25);
+    // Its time is up, on the same network.
+    setup.notifier.ageProtocolTest(const Duration(hours: 2));
+    await setup.notifier.connect(_deviceId);
+    expect(stateOf(setup.container).protocolDelays['hysteria2']?.megabits, 25);
+  });
+
+  // The number of ways to the server decides how many protocols it takes to
+  // say it is the server's own line: the CDN is tried before settling.
+  for (final (int protocols, int connects) in <(int, int)>[(2, 3), (3, 4)]) {
+    test('half the data check fails on all $protocols protocols: it settles, '
+        'and at once the next time', () async {
+      final setup = await setUp(movesData: (_) async => false, bulkMoves: true);
+      setup.repository.servers = <AvailableServer>[
+        AvailableServer(
+          code: _ir1.code,
+          displayName: _ir1.displayName,
+          publicHost: _ir1.publicHost,
+          profiles: _ir1.profiles.take(protocols).toList(),
+        ),
+      ];
+      await setup.notifier.load();
+
+      await setup.notifier.connect(_deviceId);
+      expect(stateOf(setup.container).tunnelEstablished, isTrue);
+      // Each tried once, and the first of them brought back.
+      expect(setup.xray.connectCalls, connects);
+      // One key each, from the test: a protocol that moved data is not a
+      // reason to ask the server for its key again. And the check every
+      // finished connect makes.
+      expect(setup.repository.requestXrayClientCalls, protocols + 1);
+
+      await setup.notifier.disconnect(_deviceId);
+      await setup.notifier.connect(_deviceId);
+      expect(stateOf(setup.container).tunnelEstablished, isTrue);
+      expect(setup.xray.connectCalls, connects + 2);
+    });
+  }
 
   test('everything blocked: it stops after four tries and says so', () async {
     final setup = await setUp(
@@ -6395,6 +6574,30 @@ Future<void> _untilOff(ProviderContainer container, Duration interval) async {
   }
 }
 
+void _dataCheckTests() {
+  test('a page that never comes is not waited for once data moved', () async {
+    final Stopwatch clock = Stopwatch()..start();
+    final bool moves = await bothMove(
+      bulk: Future<bool>.value(true),
+      page: Completer<bool>().future,
+      grace: const Duration(milliseconds: 50),
+    );
+    expect(moves, isFalse);
+    expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+    expect(
+      await bothMove(
+        bulk: Future<bool>.delayed(
+          const Duration(milliseconds: 100),
+          () => true,
+        ),
+        page: Future<bool>.value(true),
+        grace: const Duration(milliseconds: 50),
+      ),
+      isTrue,
+    );
+  });
+}
+
 void _fastestTests() {
   group('Fastest', () {
     AvailableServer server(String code, String name) => AvailableServer(
@@ -6460,6 +6663,18 @@ void _fastestTests() {
         expect(state.tunnelEstablished, isTrue);
         expect(state.selectedServerCode, 'de-1');
         expect(state.autoServer, isTrue);
+        expect(state.sitesMissing, isFalse);
+
+        // Remembered on this network: the nearer one is not tried first
+        // again.
+        await notifier.disconnect(_deviceId);
+        final int before = harness.xrayTunnel.connectCalls;
+        await notifier.connect(_deviceId);
+        expect(
+          container.read(devicesControllerProvider).selectedServerCode,
+          'de-1',
+        );
+        expect(harness.xrayTunnel.connectCalls - before, 1);
       },
     );
 
@@ -6751,8 +6966,10 @@ void _automaticWarpTests() {
 
 /// A resolver test that finds the one bundled resolver working at once.
 class _ScannedDnsPlatform implements DnsTunnelPlatform {
+  String network = 'wifi';
+
   @override
-  Future<String> networkKey() async => 'wifi';
+  Future<String> networkKey() async => network;
 
   @override
   Future<List<bool>> inIran(List<String> addresses) async =>

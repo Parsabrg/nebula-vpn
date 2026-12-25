@@ -104,6 +104,7 @@ class DevicesState {
     this.tunnelEstablishedAt,
     this.trafficBaseline,
     this.sanctionsOnly = false,
+    this.sitesMissing = false,
     this.throughWarp,
     this.stall,
     this.traits = ConnectionTraits.none,
@@ -154,6 +155,10 @@ class DevicesState {
   /// connected changes the next connection, not this one, and the Connect
   /// screen must describe the one that is running.
   final bool sanctionsOnly;
+
+  /// Connected to a server that blocked sites do not open through, as nothing
+  /// better got through: said on Connect. Of this connection only.
+  final bool sitesMissing;
 
   /// Whether this connection reaches its server through Cloudflare WARP:
   /// true when it does, false when "Reach servers through WARP" was on but
@@ -284,6 +289,7 @@ class DevicesState {
     tunnelEstablished: false,
     tunnelEstablishedAt: () => null,
     sanctionsOnly: false,
+    sitesMissing: false,
     throughWarp: () => null,
     stall: () => null,
     traits: ConnectionTraits.none,
@@ -339,6 +345,7 @@ class DevicesState {
     DateTime? Function()? tunnelEstablishedAt,
     TunnelTraffic? Function()? trafficBaseline,
     bool? sanctionsOnly,
+    bool? sitesMissing,
     bool? Function()? throughWarp,
     TunnelStall? Function()? stall,
     ConnectionTraits? traits,
@@ -388,6 +395,7 @@ class DevicesState {
           ? null
           : this.trafficBaseline,
       sanctionsOnly: sanctionsOnly ?? this.sanctionsOnly,
+      sitesMissing: sitesMissing ?? this.sitesMissing,
       throughWarp: throughWarp != null ? throughWarp() : this.throughWarp,
       stall: stall != null ? stall() : this.stall,
       traits: traits ?? this.traits,

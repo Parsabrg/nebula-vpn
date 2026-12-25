@@ -79,7 +79,8 @@ String _inboundOf(String profileCode) => profileCode.endsWith('-adblock')
     : profileCode;
 
 /// Once something moved data but failed the whole check, this many protocols
-/// on a server are enough before settling for it.
+/// on a server are enough before settling for it. Two, where they show it is
+/// the server's own line and not the way to it ([_Connecting._halfEverywhere]).
 const int _triesWithFallback = 4;
 
 /// How many names per server the closing message spells out.
@@ -88,6 +89,27 @@ const int _namedTries = 6;
 /// How long Automatic waits for the protocol test it runs when nothing on
 /// the server has been measured yet; the ranking uses what landed by then.
 const Duration _preConnectTestBudget = Duration(seconds: 8);
+
+/// How much longer it waits once one protocol has answered: long enough for
+/// a quicker one started with it, without waiting for one that never will.
+const Duration _firstAnswerGrace = Duration(milliseconds: 700);
+
+/// How long a protocol test still says something about the network it was
+/// taken on; longer where a new one costs the person's mobile data.
+const Duration _testHolds = Duration(minutes: 10);
+const Duration _testHoldsMetered = Duration(hours: 1);
+
+/// The test Automatic runs before it connects: ended once enough is known.
+/// Ended, it asks for no more keys, starts no more tests and records nothing.
+class _PreConnectTest {
+  _PreConnectTest(this.url);
+
+  /// What it asks for: [_protocolTestUrl], or next to nothing where that
+  /// would be the person's mobile data.
+  final String url;
+  bool ended = false;
+  void Function()? onAnswer;
+}
 
 /// The counters when this device last received anything over the tunnel.
 typedef TrafficMark = ({int rx, int tx, DateTime at});
@@ -251,6 +273,49 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// YouTube (one inside Iran) fails the full check on every protocol; this
   /// is the one Automatic settles on then, instead of "nothing worked".
   String? _dataOnlyProfile;
+
+  /// The protocols of each server that moved data but failed the whole check
+  /// on this connect; [_dataOnlyProfile] is the first on the server tried.
+  final Map<String, Set<String>> _halfPassed = <String, Set<String>>{};
+
+  /// The network of this connect ([_networkName]); '' when unknown.
+  String _network = '';
+
+  /// Where and when the results in [DevicesState.protocolDelays] were taken.
+  ({String network, DateTime at})? _testTaken;
+
+  /// Makes the last protocol test this much older.
+  @visibleForTesting
+  void ageProtocolTest(Duration by) {
+    final ({String network, DateTime at})? taken = _testTaken;
+    if (taken != null) {
+      _testTaken = (network: taken.network, at: taken.at.subtract(by));
+    }
+  }
+
+  /// [serverCode] as the protocol record names it: one record for each
+  /// network, as what gets through at home may be blocked on mobile data.
+  String _onNetwork(String serverCode, [String? network]) {
+    final String on = network ?? _network;
+    return on.isEmpty ? serverCode : '$on|$serverCode';
+  }
+
+  /// Which network this device is on, for remembering what works there:
+  /// Wi-Fi or a computer's line by its local range, mobile data by its
+  /// operator. Never sent anywhere. '' when it cannot be told.
+  Future<String> _networkName() async {
+    final String key = await _networkKey();
+    if (!DnsTunnelResolvers.unmetered(key)) {
+      return key;
+    }
+    return '$key ${await localRange(wifiOnly: key == 'wifi')}'.trim();
+  }
+
+  /// Not this person's mobile data, as far as can be told.
+  bool get _onUnmetered =>
+      DnsTunnelResolvers.unmetered(_network.split(' ').first);
+
+  Future<String> _networkKey();
 
   /// The ways automatic WARP tried in this connect, as warpRouteLabel names them.
   final Set<String> _warpTried = <String>{};
@@ -442,7 +507,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       try {
         last = ref
             .read(protocolHistoryStoreProvider)
-            .forServer(serverCode)[profileCode];
+            .forServer(
+              _onNetwork(serverCode, await _networkName()),
+            )[profileCode];
       } catch (_) {
         // No history is the same as none.
       }
@@ -1047,36 +1114,55 @@ const int _pageProbeBytes = 32768;
 final tunnelMovesDataProvider =
     Provider<Future<bool> Function(LocalProxy? through)>(
       (Ref ref) => (LocalProxy? through) async {
-        final List<bool> both = await Future.wait(<Future<bool>>[
-          _fetches(
-            through,
-            host: 'speed.cloudflare.com',
-            path: '/__down?bytes=$dataProbeBytes',
-            bytes: dataProbeBytes,
-          ),
-          _fetches(
+        _lastBulk = null;
+        final Future<bool> bulk = _fetches(
+          through,
+          host: 'speed.cloudflare.com',
+          path: '/__down?bytes=$dataProbeBytes',
+          bytes: dataProbeBytes,
+        );
+        unawaited(bulk.then((bool ok) => _lastBulk = ok));
+        return bothMove(
+          bulk: bulk,
+          page: _fetches(
             through,
             host: 'www.youtube.com',
             path: '/',
             bytes: _pageProbeBytes,
             redirectAnswers: true,
           ),
-        ]);
-        return both.every((bool ok) => ok);
+        );
       },
     );
 
-/// The Cloudflare half of [tunnelMovesDataProvider] alone: asked only when
-/// the whole check failed while Automatic was choosing.
+/// Both halves of [tunnelMovesDataProvider]. Once [bulk] is down the line is
+/// known to carry data, and [page], a few KB asked for at the same moment,
+/// gets [grace] more: on a server that cannot reach it, waiting out its own
+/// limit cost 12 seconds for every protocol tried.
+@visibleForTesting
+Future<bool> bothMove({
+  required Future<bool> bulk,
+  required Future<bool> page,
+  Duration grace = const Duration(seconds: 4),
+}) async => await bulk && await page.timeout(grace, onTimeout: () => false);
+
+/// What the Cloudflare half of the last [tunnelMovesDataProvider] said.
+bool? _lastBulk;
+
+/// The Cloudflare half of [tunnelMovesDataProvider] alone, asked only when
+/// the whole check failed while Automatic was choosing: what it just said,
+/// or once more if it did not get there.
 final tunnelMovesBulkDataProvider =
     Provider<Future<bool> Function(LocalProxy? through)>(
       (Ref ref) =>
-          (LocalProxy? through) => _fetches(
-            through,
-            host: 'speed.cloudflare.com',
-            path: '/__down?bytes=$dataProbeBytes',
-            bytes: dataProbeBytes,
-          ),
+          (LocalProxy? through) async =>
+              (_lastBulk ?? false) ||
+              await _fetches(
+                through,
+                host: 'speed.cloudflare.com',
+                path: '/__down?bytes=$dataProbeBytes',
+                bytes: dataProbeBytes,
+              ),
     );
 
 /// A GET of [host][path] through the tunnel: answered, and at least [bytes]

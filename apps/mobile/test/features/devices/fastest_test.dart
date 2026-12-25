@@ -60,6 +60,69 @@ void main() {
     );
   });
 
+  test('a server that blocked sites do not open through goes last', () {
+    final DateTime now = DateTime.utc(2026, 12, 7, 12);
+    List<String> rank(ProtocolHistory near) => _rank(
+      <AvailableServer>[_server('near'), _server('far'), _server('silent')],
+      latency: const <String, ServerLatency>{
+        'near': ServerLatency.reachable(10),
+        'far': ServerLatency.reachable(300),
+        'silent': ServerLatency.unreachable(),
+      },
+      history: <String, Map<String, ProtocolHistory>>{
+        'near': <String, ProtocolHistory>{blockedSitesRecord: near},
+      },
+    );
+    final DateTime lately = now.subtract(const Duration(minutes: 30));
+    expect(rank(ProtocolHistory(failures: 1, lastFailureAt: lately)), <String>[
+      'far',
+      'silent',
+      'near',
+    ]);
+    // Opened since, or one protocol said so over an hour ago, which may have
+    // been a throttled way to a good server: the quickest again.
+    expect(
+      rank(
+        ProtocolHistory(failures: 1, lastFailureAt: lately, lastSuccessAt: now),
+      ).first,
+      'near',
+    );
+    expect(
+      rank(
+        ProtocolHistory(
+          failures: 1,
+          lastFailureAt: now.subtract(const Duration(hours: 2)),
+        ),
+      ).first,
+      'near',
+    );
+  });
+
+  test('found out whichever way it is reached, it stays last for a week', () {
+    List<String> rank(int days) => _rank(
+      <AvailableServer>[_server('near'), _server('far')],
+      latency: const <String, ServerLatency>{
+        'near': ServerLatency.reachable(10),
+        'far': ServerLatency.reachable(300),
+      },
+      history: <String, Map<String, ProtocolHistory>>{
+        'near': <String, ProtocolHistory>{
+          blockedSitesEveryWayRecord: ProtocolHistory(
+            failures: 1,
+            lastFailureAt: DateTime.utc(
+              2026,
+              12,
+              7,
+              11,
+            ).subtract(Duration(days: days)),
+          ),
+        },
+      },
+    );
+    expect(rank(6), <String>['far', 'near']);
+    expect(rank(7), <String>['near', 'far']);
+  });
+
   test('faster round trip first; no answer last; unmeasured between', () {
     expect(
       _rank(
