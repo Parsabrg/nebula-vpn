@@ -130,23 +130,22 @@ def xray_outbound(answer: dict[str, object], client_uuid: str) -> dict[str, obje
     protocol = answer.get("protocol", "vless")
     if protocol == "shadowsocks":
         settings: dict[str, object] = {
-            "servers": [
-                {
-                    "address": address,
-                    "port": port,
-                    "method": answer["method"],
-                    "password": answer["password"],
-                }
-            ]
+            "address": address,
+            "port": port,
+            "method": answer["method"],
+            "password": answer["password"],
         }
     elif protocol == "vmess":
-        users = [{"id": client_uuid, "security": "auto"}]
-        settings = {"vnext": [{"address": address, "port": port, "users": users}]}
+        settings = {"address": address, "port": port, "id": client_uuid, "security": "auto"}
     else:
-        users = [{"id": client_uuid, "encryption": answer.get("encryption") or "none"}]
+        settings = {
+            "address": address,
+            "port": port,
+            "id": client_uuid,
+            "encryption": answer.get("encryption") or "none",
+        }
         if answer.get("flow"):
-            users[0]["flow"] = answer["flow"]
-        settings = {"vnext": [{"address": address, "port": port, "users": users}]}
+            settings["flow"] = answer["flow"]
     return {"protocol": protocol, "settings": settings, "streamSettings": stream}
 
 
