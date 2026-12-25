@@ -132,6 +132,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- Windows: the window opened from the tray icon could stay white until it was resized. It no longer
+  does.
 - **WARP comes back in seconds after a change between Wi-Fi and mobile data.** On Android the
   connection stayed on the network the phone had left, and the gateway that had been working was
   then set aside for five minutes as if it had failed. The app now follows the phone to its new
