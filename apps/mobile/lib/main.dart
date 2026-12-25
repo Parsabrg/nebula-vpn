@@ -182,8 +182,10 @@ Future<void> main(List<String> arguments) async {
 
 /// Shows the window and makes sure it is painted. Started hidden at sign-in
 /// and opened from the tray, the window stayed white: Flutter had not drawn
-/// into it while it was hidden. A forced frame
-/// and a one-pixel size nudge make it draw.
+/// into it while it was hidden. On Windows the runner asks for a frame each
+/// time the window is shown (flutter_window.cpp); elsewhere a forced frame and
+/// a one-pixel size nudge make it draw. On Windows that nudge, two size
+/// changes at once, could itself leave the window white for good.
 ///
 /// The window is the one found at start: `getCurrent()` means the active
 /// window, and a hidden one is not, so asking again from the tray found none
@@ -208,6 +210,9 @@ Future<void> _showWindow(Window window) async {
   }
   window.show();
   window.focus();
+  if (Platform.isWindows) {
+    return;
+  }
   WidgetsBinding.instance.scheduleForcedFrame();
   final Size size = window.size.toSize();
   window.setSize(Size(size.width + 1, size.height).toNative(), false);
