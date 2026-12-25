@@ -74,6 +74,7 @@ from nebula_agent.drivers.xray_base import (
 )
 from nebula_agent.drivers.xray_config_store import (
     SS2022_METHOD,
+    SS2022_NOBODY,
     STATS_API_PORT,
     VISION_FLOW,
     DesiredXrayState,
@@ -1016,7 +1017,11 @@ class NativeXrayDriver:
             # VLESS inbounds identify a client by "id", Hysteria2 by "auth",
             # Shadowsocks-2022 by a key made from the UUID.
             if profile.ss2022_server_key is not None:
-                return {str(uuid_from_ss2022_key(str(c.get("password")))) for c in clients}
+                return {
+                    str(uuid_from_ss2022_key(str(c.get("password"))))
+                    for c in clients
+                    if c.get("email") != SS2022_NOBODY["email"]
+                }
             return {str(c.get("id") or c.get("auth")) for c in clients}
         return set()
 

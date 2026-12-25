@@ -178,6 +178,15 @@ jobs:
         # nothing while every service looked healthy.
         # Xray 26.10 trusts only its own roots, so it is handed the CI certificate.
         run: sudo NEBULA_CHECK_CA=/usr/local/share/ca-certificates/nebula-ci.crt python3 infrastructure/check-protocols.py
+      - name: The logs hold no addresses
+        # docs/privacy.md promises it, and every protocol has just been used.
+        run: |
+          set -eu
+          sudo journalctl -q --no-pager -o cat -u nebula-hysteria -u nebula-xray > /tmp/engines.log
+          sudo cat /var/log/nginx/access.log /var/log/nginx/error.log >> /tmp/engines.log 2>/dev/null || true
+          if grep -nE '([0-9]{1,3}\.){3}[0-9]{1,3}|\[[0-9a-f:]+\]:[0-9]+' /tmp/engines.log; then
+            echo "an address was logged"; exit 1
+          fi
       - name: A protocol change from the admin panel reaches root and is made
         # The agent's request file (written here as the agent's user), the
         # path unit, apply-request.py and install.sh --configure: VMess on.
@@ -226,10 +235,12 @@ jobs:
           [ "$(sudo stat -c %a /tmp/configure-result.json)" = 640 ]
       - name: A protocol turned off and XHTTP's port moved, before the next rerun
         # Also a second SSH port, which the firewall has to keep open.
+        # REALITY comes on: it looks its borrowed site up through this machine's
+        # own DNS, 127.0.0.53 here, which the firewall once kept from Xray.
         run: |
           set -eu
           printf 'Port 22\nPort 2222\n' | sudo tee /etc/ssh/sshd_config.d/00-ci-ports.conf >/dev/null
-          sudo -E env NEBULA_PROTOCOLS="grpc tcp hysteria ss2022 vlessenc vmess" NEBULA_XRAY_PUBLIC_PORT=9000 \
+          sudo -E env NEBULA_PROTOCOLS="grpc tcp hysteria ss2022 vlessenc vmess reality" NEBULA_XRAY_PUBLIC_PORT=9000 \
             ./install.sh --configure </dev/null >/dev/null
       - name: Admin allowlist closes the panel and admin API, not the app's API
         run: |
@@ -257,6 +268,8 @@ jobs:
           for port in 9000 8445 443; do ss -ltn | grep -q ":$port " || { echo "nothing on $port"; exit 1; }; done
           sudo grep -qx "NEBULA_ADMIN_PUBLIC_URL=https://panel.$NEBULA_DOMAIN" /etc/nebula/compose.env
           open=$(sudo ufw status); for port in 22 2222 9000 443; do grep -q "^$port/tcp .*ALLOW" <<<"$open" || { echo "$open"; exit 1; }; done
+          grep -qx 'nameserver 127.0.0.53' /etc/resolv.conf || { cat /etc/resolv.conf; echo "this test needs a local DNS address"; exit 1; }
+          grep -q '^vless-reality.*|enabled' <<<"$offered"
           sudo NEBULA_CHECK_CA=/usr/local/share/ca-certificates/nebula-ci.crt python3 infrastructure/check-protocols.py
           sudo rm /etc/ssh/sshd_config.d/00-ci-ports.conf
       - name: Relay forwards only its ports, and comes off again

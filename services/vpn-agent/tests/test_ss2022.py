@@ -20,8 +20,10 @@ import nebula_agent.drivers.xray as xray
 from nebula_agent.drivers.xray import NativeXrayDriver
 from nebula_agent.drivers.xray_base import RevokeXrayClientRequest
 from nebula_agent.drivers.xray_config_store import (
+    DesiredXrayState,
     XrayConfigStore,
     client_email,
+    render_xray_server_config,
     ss2022_user_key,
     uuid_from_ss2022_key,
 )
@@ -99,7 +101,11 @@ def test_provision_serves_shadowsocks_and_hands_out_the_key(
     assert inbound["protocol"] == "shadowsocks"
     assert inbound["listen"] == "0.0.0.0"  # noqa: S104 - asserting the public bind
     assert inbound["settings"]["password"] == _KEY
-    assert inbound["settings"]["clients"] == [
+    nobody, *clients = inbound["settings"]["clients"]
+    assert nobody["email"] == "nobody"
+    # Not derivable from the server key, which every client holds.
+    assert nobody["password"] not in (_KEY, "") and len(base64.b64decode(nobody["password"])) == 16
+    assert clients == [
         {
             "password": ss2022_user_key(request.client_uuid),
             "email": client_email(request.client_uuid),
@@ -118,6 +124,24 @@ def test_a_vless_client_gets_no_shadowsocks_fields(
 
     assert response.protocol == "vless"
     assert response.method is None and response.password is None
+
+
+def test_the_client_list_is_never_empty() -> None:
+    """Xray manages users only on an entry that has one: with none it refused
+    every live update, and each new key restarted it for everyone."""
+
+    profiles = Settings(
+        env="test", xray_ss2022_enabled=True, xray_ss2022_server_key=_KEY
+    ).build_xray_inbound_profiles()
+    config = json.loads(
+        render_xray_server_config(
+            DesiredXrayState(),
+            tuple(p for p in profiles if p.protocol_profile_code == _CODE),
+            tls_cert_file=None,
+            tls_key_file=None,
+        )
+    )
+    assert [c["email"] for c in config["inbounds"][0]["settings"]["clients"]] == ["nobody"]
 
 
 def test_users_come_and_go_without_a_restart(
@@ -146,7 +170,7 @@ def test_users_come_and_go_without_a_restart(
 
     # One restart, for the first client ever; the rest went through the API.
     assert fake.restarts == 1
-    assert fake.served_emails(_CODE) == {client_email(second.client_uuid)}
+    assert fake.served_emails(_CODE) == {client_email(second.client_uuid), "nobody"}
     added = json.loads(fake.stdin[-1])["inbounds"][0]
     # `adu` builds the user from the inbound's own settings, key and method.
     assert added["protocol"] == "shadowsocks"
