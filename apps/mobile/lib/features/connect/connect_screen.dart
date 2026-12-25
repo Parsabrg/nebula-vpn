@@ -98,6 +98,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           view: view,
           serverUnreachable: ref.watch(authNotifierProvider) is AuthUnreachable,
         ),
+        if (view == ConnectView.protected && state.sitesMissing)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: NebulaNotice(
+              text: AppText.of(context).sitesMissingNotice,
+              kind: NebulaNoticeKind.warning,
+            ),
+          ),
         // Without an account there is no limit to run into.
         if (!free) const DataLimitNotice(),
       ],

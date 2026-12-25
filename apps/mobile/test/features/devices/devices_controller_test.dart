@@ -2221,6 +2221,12 @@ void main() {
           expect(state.tunnelEstablished, isTrue);
           expect(state.actionErrorMessage, isNull);
           expect(state.selectedProfileCode, automaticProfileCode);
+          expect(state.sitesMissing, isTrue);
+          await notifier.disconnect(_deviceId);
+          expect(
+            harness.container.read(devicesControllerProvider).sitesMissing,
+            isFalse,
+          );
         },
       );
 
@@ -6657,6 +6663,18 @@ void _fastestTests() {
         expect(state.tunnelEstablished, isTrue);
         expect(state.selectedServerCode, 'de-1');
         expect(state.autoServer, isTrue);
+        expect(state.sitesMissing, isFalse);
+
+        // Remembered on this network: the nearer one is not tried first
+        // again.
+        await notifier.disconnect(_deviceId);
+        final int before = harness.xrayTunnel.connectCalls;
+        await notifier.connect(_deviceId);
+        expect(
+          container.read(devicesControllerProvider).selectedServerCode,
+          'de-1',
+        );
+        expect(harness.xrayTunnel.connectCalls - before, 1);
       },
     );
 

@@ -83,9 +83,6 @@ String _inboundOf(String profileCode) => profileCode.endsWith('-adblock')
 /// the server's own line and not the way to it ([_Connecting._halfEverywhere]).
 const int _triesWithFallback = 4;
 
-/// How long a server is remembered as passing only half the data check.
-const Duration _halfCheckHolds = Duration(hours: 1);
-
 /// How many names per server the closing message spells out.
 const int _namedTries = 6;
 
@@ -277,14 +274,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// is the one Automatic settles on then, instead of "nothing worked".
   String? _dataOnlyProfile;
 
-  /// The protocols that moved data but failed the whole check on the current
-  /// Automatic try; [_dataOnlyProfile] is the first of them.
-  final Set<String> _halfPassed = <String>{};
-
-  /// Servers found to pass only half the data check whichever way they are
-  /// reached, by [_onNetwork], and when: the next connect settles at once
-  /// instead of proving it again.
-  final Map<String, DateTime> _halfCheckServers = <String, DateTime>{};
+  /// The protocols of each server that moved data but failed the whole check
+  /// on this connect; [_dataOnlyProfile] is the first on the server tried.
+  final Map<String, Set<String>> _halfPassed = <String, Set<String>>{};
 
   /// The network of this connect ([_networkName]); '' when unknown.
   String _network = '';

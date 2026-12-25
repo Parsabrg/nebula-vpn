@@ -35,6 +35,7 @@ mixin _Connecting on _DevicesCore {
       ..reset()
       ..start();
     _mark('tap');
+    _halfPassed.clear();
     final int attempt = ++_attemptCounter;
     _liveAttempt = attempt;
     final Future<void>? previous = _attemptRun;
@@ -262,12 +263,12 @@ mixin _Connecting on _DevicesCore {
     final AppText text = ref.read(appTextProvider);
     _choosingAutomatically = true;
     _dataOnlyProfile = null;
-    _halfPassed.clear();
-    final String half = _onNetwork(serverCode);
-    final DateTime? knownHalf = _halfCheckServers[half];
-    bool halfEverywhere =
-        knownHalf != null &&
-        DateTime.now().difference(knownHalf) < _halfCheckHolds;
+    // Known from before: it settles at once instead of proving it again.
+    bool halfEverywhere = failedLately(
+      history,
+      blockedSitesEveryWayRecord,
+      DateTime.now().toUtc(),
+    );
     try {
       for (final AvailableProfile profile in order) {
         if (!ref.mounted || _cancelled(attempt)) {
@@ -291,7 +292,18 @@ mixin _Connecting on _DevicesCore {
           return null;
         }
         if (state.tunnelEstablished) {
-          _halfCheckServers.remove(half);
+          await _recordProtocol(
+            serverCode,
+            blockedSitesRecord,
+            ProtocolOutcome.success,
+          );
+          if (halfEverywhere) {
+            await _recordProtocol(
+              serverCode,
+              blockedSitesEveryWayRecord,
+              ProtocolOutcome.success,
+            );
+          }
           return null;
         }
         if (_endsEveryTry(state.actionErrorMessage)) {
@@ -299,7 +311,12 @@ mixin _Connecting on _DevicesCore {
         }
         if (!halfEverywhere && await _halfEverywhere(server, order)) {
           halfEverywhere = true;
-          _halfCheckServers[half] = DateTime.now();
+          for (final String record in <String>[
+            blockedSitesRecord,
+            blockedSitesEveryWayRecord,
+          ]) {
+            await _recordProtocol(serverCode, record, ProtocolOutcome.failure);
+          }
         }
         if (!settle) {
           break;
@@ -323,7 +340,11 @@ mixin _Connecting on _DevicesCore {
         serverCode: serverCode,
         profileCode: dataOnly,
       );
-      if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
+      if (!ref.mounted || _cancelled(attempt)) {
+        return null;
+      }
+      if (state.tunnelEstablished) {
+        state = state.copyWith(sitesMissing: true);
         return null;
       }
     }
@@ -337,6 +358,9 @@ mixin _Connecting on _DevicesCore {
     return null;
   }
 
+  bool _passedHalf(String serverCode, String profileCode) =>
+      _halfPassed[serverCode]?.contains(profileCode) ?? false;
+
   /// Whether two protocols that moved data but failed the whole check say so
   /// of [server] itself. One way to it being throttled looks the same --
   /// direct, small sites load and video stalls, while the CDN route is fine
@@ -346,7 +370,8 @@ mixin _Connecting on _DevicesCore {
     AvailableServer server,
     List<AvailableProfile> order,
   ) async {
-    if (_halfPassed.length < 2) {
+    final Set<String> half = _halfPassed[server.code] ?? const <String>{};
+    if (half.length < 2) {
       return false;
     }
     final XrayCredentialStore store = ref.read(xrayCredentialStoreProvider);
@@ -368,7 +393,7 @@ mixin _Connecting on _DevicesCore {
             ? 'cdn'
             : saved.serverAddress;
       }
-      (_halfPassed.contains(p.code) ? gone : left).add(way);
+      (half.contains(p.code) ? gone : left).add(way);
     }
     return (gone.contains('cdn') && gone.length > 1) ||
         (!left.contains(null) && gone.containsAll(left));
@@ -589,6 +614,20 @@ mixin _Connecting on _DevicesCore {
           serverCode: server.code,
           run: tries,
         );
+        if (ref.mounted && !_cancelled(attempt) && state.tunnelEstablished) {
+          // The sites opened through this one: where they did not, it is
+          // the server and not this network, and it goes last from now on.
+          for (final String other in _halfPassed.keys) {
+            if (other != server.code) {
+              await _recordProtocol(
+                other,
+                blockedSitesRecord,
+                ProtocolOutcome.failure,
+              );
+            }
+          }
+          return;
+        }
         if (!ref.mounted ||
             _cancelled(attempt) ||
             state.tunnelEstablished ||
@@ -613,7 +652,11 @@ mixin _Connecting on _DevicesCore {
         serverCode: fallback.$1,
         profileCode: fallback.$2,
       );
-      if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
+      if (state.tunnelEstablished) {
+        state = state.copyWith(sitesMissing: true);
         return;
       }
     }
@@ -858,7 +901,7 @@ mixin _Connecting on _DevicesCore {
         // Data moved, only the page did not come: the peer is good, and a
         // fresh one would do the same.
         if (_choosingAutomatically &&
-            _halfPassed.contains(protocolProfileCode)) {
+            _passedHalf(serverCode, protocolProfileCode)) {
           if (ref.mounted && !_cancelled(attempt)) {
             state = state.copyWith(
               isSubmitting: false,
@@ -1522,7 +1565,7 @@ mixin _Connecting on _DevicesCore {
         // server is reached and the device is online. Asking about each took
         // eight seconds for every protocol Automatic tried.
         if (_choosingAutomatically &&
-            _halfPassed.contains(protocolProfileCode) &&
+            _passedHalf(serverCode, protocolProfileCode) &&
             !_cancelled(attempt)) {
           state = state.copyWith(
             isSubmitting: false,

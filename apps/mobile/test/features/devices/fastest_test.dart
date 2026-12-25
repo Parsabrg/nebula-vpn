@@ -60,6 +60,47 @@ void main() {
     );
   });
 
+  test('a server that blocked sites do not open through goes last', () {
+    final DateTime now = DateTime.utc(2026, 12, 7, 12);
+    List<String> rank(ProtocolHistory near) => _rank(
+      <AvailableServer>[_server('near'), _server('far'), _server('silent')],
+      latency: const <String, ServerLatency>{
+        'near': ServerLatency.reachable(10),
+        'far': ServerLatency.reachable(300),
+        'silent': ServerLatency.unreachable(),
+      },
+      history: <String, Map<String, ProtocolHistory>>{
+        'near': <String, ProtocolHistory>{blockedSitesRecord: near},
+      },
+    );
+    final DateTime hourAgo = now.subtract(const Duration(hours: 1));
+    expect(rank(ProtocolHistory(failures: 1, lastFailureAt: hourAgo)), <String>[
+      'far',
+      'silent',
+      'near',
+    ]);
+    // Opened since, or found out too long ago: the quickest again.
+    expect(
+      rank(
+        ProtocolHistory(
+          failures: 1,
+          lastFailureAt: hourAgo,
+          lastSuccessAt: now,
+        ),
+      ).first,
+      'near',
+    );
+    expect(
+      rank(
+        ProtocolHistory(
+          failures: 1,
+          lastFailureAt: now.subtract(const Duration(days: 2)),
+        ),
+      ).first,
+      'near',
+    );
+  });
+
   test('faster round trip first; no answer last; unmeasured between', () {
     expect(
       _rank(

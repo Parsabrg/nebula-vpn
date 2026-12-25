@@ -83,6 +83,28 @@ const int _countCeiling = 20;
 
 const int _recordsKept = 100;
 
+/// Kept in a server's record beside its protocols: whether a site that is
+/// blocked in many countries opened through it.
+const String blockedSitesRecord = '#sites';
+
+/// The same, where it does not depend on the way to the server.
+const String blockedSitesEveryWayRecord = '#sites-every-way';
+
+/// Whether [record] in [history] was a failure last, less than a day before
+/// [now]: long enough to spare the next connects, short enough to notice a
+/// server whose line was changed.
+bool failedLately(
+  Map<String, ProtocolHistory> history,
+  String record,
+  DateTime now,
+) {
+  final DateTime? failed = history[record]?.lastFailureAt;
+  final DateTime? worked = history[record]?.lastSuccessAt;
+  return failed != null &&
+      (worked == null || failed.isAfter(worked)) &&
+      now.difference(failed) < const Duration(days: 1);
+}
+
 ProtocolHistory _apply(
   ProtocolHistory history,
   ProtocolOutcome outcome,

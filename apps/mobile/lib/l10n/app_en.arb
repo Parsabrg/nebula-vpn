@@ -264,6 +264,7 @@
   "savedCredentialNotice": "Connected with credentials saved on this device. The server was not reached to confirm them.",
   "@savedCredentialNotice": {"description": "Shown on Connect when the tunnel was raised from a credential already on the device."},
   "statusDisconnected": "Disconnected",
+  "sitesMissingNotice": "Connected, but sites such as YouTube do not open through this server. If you need them, choose another server.",
   "statusFindingProtocol": "Finding a protocol that works",
   "statusHandshake": "Handshake",
   "@statusHandshake": {"description": "Status line while the tunnel is being negotiated."},

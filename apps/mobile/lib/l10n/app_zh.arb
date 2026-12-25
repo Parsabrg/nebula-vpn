@@ -194,6 +194,7 @@
   "offlineNotice": "无法连接服务器。显示的是你已保存的设置。",
   "savedCredentialNotice": "已使用本机保存的凭据连接。未能联系服务器进行确认。",
   "statusDisconnected": "已断开",
+  "sitesMissingNotice": "已连接，但 YouTube 等网站无法通过此服务器打开。如有需要，请选择其他服务器。",
   "statusFindingProtocol": "正在寻找可用的协议",
   "statusHandshake": "握手中",
   "statusConnected": "已连接",
