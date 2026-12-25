@@ -13,8 +13,8 @@ data, and the one to ask about it. The terms of use are in
 ## Never collected
 
 - The sites and addresses you visit, and the contents of your traffic. The
-  servers' Xray and Hysteria2 keep no connection log; checked on the live
-  server: no connection lines at all.
+  servers' Xray and Hysteria2 are set to log their own errors only, not
+  connections.
 - Your DNS lookups.
 - Your IP address. No database table has a column for it, and the web server keeps no access log.
 - Your password (only a slow, salted Argon2id hash of it is stored), and
