@@ -1457,6 +1457,23 @@ if ! grep -q 'dport 5354' /etc/ufw/before.rules; then
   awk -v r="$rules" '/uid-owner nebula-xray/ && !done { printf "%s", r; done = 1 } { print }' /etc/ufw/before.rules \
     > $WORK/ufw-before && cat $WORK/ufw-before > /etc/ufw/before.rules
 fi
+# The other: this machine's own DNS servers, port 53 only. Xray looks up the
+# site REALITY borrows through them, and they are usually on a blocked address
+# (Ubuntu's 127.0.0.53, a provider's private one). Tunnelled users still do not
+# get there: Xray's own routing refuses them these ranges. Written again on
+# every run, as the servers can change.
+for family in 4 6; do
+  file=/etc/ufw/before.rules chain=ufw-before-output
+  [ $family = 4 ] || { file=/etc/ufw/before6.rules; chain=ufw6-before-output; }
+  rules=""
+  while read -r ns; do
+    case $family$ns in 4*:* | 6*[!0-9a-fA-F:]* | 4*[!0-9.]*) continue ;; esac
+    for proto in udp tcp; do
+      rules+="-A $chain -m owner --uid-owner nebula-xray -d $ns -p $proto --dport 53 -m comment --comment nebula-own-dns -j ACCEPT\n"; done
+  done < <(awk '$1 == "nameserver" {sub(/%.*/, "", $2); print $2}' /etc/resolv.conf | sort -u)
+  awk -v r="$rules" '/nebula-own-dns/ { next } /uid-owner nebula-xray/ && !done { printf "%s", r; done = 1 } { print }' $file \
+    > $WORK/ufw-dns && cat $WORK/ufw-dns > $file
+done
 # WireGuard clients reach the internet: forwarding, NAT on the outgoing
 # interface and a ufw route. Without them a fresh server's WireGuard carried
 # nothing (the first server was fixed by hand). Clients may not reach this
@@ -1773,6 +1790,10 @@ fi
 WG_PORT=$(agentget NEBULA_WG_LISTEN_PORT); WG_PORT=${WG_PORT:-51820}
 sed -i "s#^NEBULA_WG_PUBLIC_ENDPOINT=.*#NEBULA_WG_PUBLIC_ENDPOINT=$PUBLIC_IP:$WG_PORT#" $ETC/agent.env
 chown root:nebula-agent $ETC/agent.env; chmod 0640 $ETC/agent.env
+# Older versions logged addresses. An engine that runs keeps its log level until
+# it is restarted, so note it before the files are replaced.
+LOGS_OLD=""
+grep -qs 'HYSTERIA_LOG_LEVEL=info' /etc/systemd/system/nebula-hysteria.service && LOGS_OLD=1
 cp "$REPO/services/vpn-agent/deploy/nebula-vpn-agent.service" "$REPO"/infrastructure/systemd/nebula-{xray,hysteria}.service \
   "$REPO/infrastructure/systemd/nebula-alert@.service" /etc/systemd/system/
 for unit in nebula-configure.service nebula-configure.path; do
@@ -1819,7 +1840,14 @@ for _ in $(seq 1 30); do [ -f /etc/nebula/xray/config.json ] && break; sleep 1; 
 systemctl enable --now nebula-xray nebula-hysteria >/dev/null 2>&1
 # ponytail: a fixed pause for the agent to render the new DNS rule; a slower
 # agent leaves the old one until Xray's next restart.
-[ -z "$DNS_NEW" ] || { sleep 5; systemctl restart nebula-xray; }
+[ -z "$DNS_NEW$LOGS_OLD" ] || { sleep 5; systemctl restart nebula-xray; }
+if [ -n "$LOGS_OLD" ]; then
+  systemctl restart nebula-hysteria
+  warn "earlier versions wrote people's addresses to this server's logs; new lines no longer do. To delete the old ones (this clears the WHOLE system log and nginx's):
+       journalctl --rotate && journalctl --vacuum-time=1s
+       rm -f /var/log/syslog.* /var/log/nginx/{access,error}.log.*
+       truncate -c -s 0 /var/log/syslog /var/log/nginx/{access,error}.log"
+fi
 ok "agent running; server enrolled${JOIN_URL:+ with $JOIN_URL}"
 
 if [ -z "$JOIN_URL" ]; then
