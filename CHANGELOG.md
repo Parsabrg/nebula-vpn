@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **REALITY works on servers with a local or private DNS address,** Ubuntu's default among them. The
+  protocols connected and then carried nothing, because the firewall kept Xray from that DNS.
 - A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
   until somebody corrected them under Server health, DNS records.
 - Changing a protocol in the admin panel no longer needs the image registry. The change rebuilt the
