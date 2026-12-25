@@ -183,7 +183,8 @@ async def exercise_subscription(database_url: str, redis_url: str) -> None:
             Settings(env="test", token_key_version=2),
         )
         assert (await rotated.subscription_owner(second) or (None,))[0] == user_id
-        # A real device at the limit leaves no room for a link.
+        # A signed-in device at the limit leaves no room for a link.
+        device_id = uuid4()
         async with engine.begin() as connection:
             await connection.execute(
                 text(
@@ -196,7 +197,15 @@ async def exercise_subscription(database_url: str, redis_url: str) -> None:
                     "INSERT INTO devices (id, user_id, name, platform, client_version, state) "
                     "VALUES (:id, :user, 'phone', 'android', '1', 'active')"
                 ),
-                {"id": uuid4(), "user": user_id},
+                {"id": device_id, "user": user_id},
+            )
+            await connection.execute(
+                text(
+                    "INSERT INTO user_sessions (id, user_id, device_id, family_id, state, "
+                    "expires_at) VALUES (:id, :user, :device, :id, 'active', "
+                    "now() + interval '1 day')"
+                ),
+                {"id": uuid4(), "user": user_id, "device": device_id},
             )
         with pytest.raises(DeviceLimitReached):
             await service.new_subscription(user_id=user_id, request_id=uuid4())
@@ -204,6 +213,9 @@ async def exercise_subscription(database_url: str, redis_url: str) -> None:
             await service.new_subscription(user_id=uuid4(), request_id=uuid4())
     finally:
         async with engine.begin() as connection:
+            await connection.execute(
+                text("DELETE FROM user_sessions WHERE user_id = :id"), {"id": user_id}
+            )
             await connection.execute(
                 text("DELETE FROM devices WHERE user_id = :id"), {"id": user_id}
             )
