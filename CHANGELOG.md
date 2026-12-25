@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **REALITY works on servers with a local or private DNS address,** Ubuntu's default among them. The
+  protocols connected and then carried nothing, because the firewall kept Xray from that DNS.
 - **Adding or removing a device no longer drops everyone** on a server where Shadowsocks-2022 is on
   but nobody uses it yet. Xray restarted for every such change.
 - **The servers' logs no longer hold people's addresses.** Hysteria2 wrote the address of each device

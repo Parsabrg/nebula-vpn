@@ -1457,6 +1457,23 @@ if ! grep -q 'dport 5354' /etc/ufw/before.rules; then
   awk -v r="$rules" '/uid-owner nebula-xray/ && !done { printf "%s", r; done = 1 } { print }' /etc/ufw/before.rules \
     > $WORK/ufw-before && cat $WORK/ufw-before > /etc/ufw/before.rules
 fi
+# The other: this machine's own DNS servers, port 53 only. Xray looks up the
+# site REALITY borrows through them, and they are usually on a blocked address
+# (Ubuntu's 127.0.0.53, a provider's private one). Tunnelled users still do not
+# get there: Xray's own routing refuses them these ranges. Written again on
+# every run, as the servers can change.
+for family in 4 6; do
+  file=/etc/ufw/before.rules chain=ufw-before-output
+  [ $family = 4 ] || { file=/etc/ufw/before6.rules; chain=ufw6-before-output; }
+  rules=""
+  while read -r ns; do
+    case $family$ns in 4*:* | 6*[!0-9a-fA-F:]* | 4*[!0-9.]*) continue ;; esac
+    for proto in udp tcp; do
+      rules+="-A $chain -m owner --uid-owner nebula-xray -d $ns -p $proto --dport 53 -m comment --comment nebula-own-dns -j ACCEPT\n"; done
+  done < <(awk '$1 == "nameserver" {sub(/%.*/, "", $2); print $2}' /etc/resolv.conf | sort -u)
+  awk -v r="$rules" '/nebula-own-dns/ { next } /uid-owner nebula-xray/ && !done { printf "%s", r; done = 1 } { print }' $file \
+    > $WORK/ufw-dns && cat $WORK/ufw-dns > $file
+done
 # WireGuard clients reach the internet: forwarding, NAT on the outgoing
 # interface and a ufw route. Without them a fresh server's WireGuard carried
 # nothing (the first server was fixed by hand). Clients may not reach this
