@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nebula_api import deployment_settings
+from nebula_api.access.service import give_everything
 from nebula_api.accounts.email_outbox import (
     EmailOutboxRedisClient,
     EmailOutboxUnavailable,
@@ -295,7 +296,14 @@ class AccountRequestService:
         admin_id: UUID,
         network_prefix: str,
         request_id: UUID,
+        with_access: bool = False,
     ) -> AccountRequestSummary:
+        """Make the account and send its activation.
+
+        [with_access] gives it every server and protocol in the same
+        transaction; without it the account has none until one is given.
+        """
+
         now = self._now()
         async with self._session_factory() as session:
             await self._require_rate_limit(
@@ -362,6 +370,10 @@ class AccountRequestService:
             account_request.decided_at = now
             account_request.reviewed_by_admin_id = admin_id
             account_request.user_id = user_id
+            if with_access:
+                await give_everything(
+                    session, user_id=user_id, admin_id=admin_id, request_id=request_id, now=now
+                )
 
             raw_token = issue_opaque_token(self._settings.token_key_version)
             digest = digest_opaque_token(

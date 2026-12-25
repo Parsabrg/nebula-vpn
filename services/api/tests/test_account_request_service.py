@@ -365,6 +365,34 @@ def test_approve_creates_user_and_activation_and_stages_email() -> None:
     assert len(outbox.staged) == 1
 
 
+def test_approve_gives_every_server_and_protocol_only_when_asked() -> None:
+    profiles, servers = [uuid4(), uuid4()], [uuid4()]
+    for with_access in (True, False):
+        request = pending_request()
+        session = ScriptedSession(
+            scalar_values=[request, None],
+            scalars_values=[profiles, servers] if with_access else [],
+        )
+        instance, _redis, _outbox = service(ScriptedFactory(session))
+
+        asyncio.run(
+            instance.approve(
+                account_request_id=request.id,
+                admin_id=ADMIN_ID,
+                network_prefix="203.0.113.0/24",
+                request_id=REQUEST_ID,
+                with_access=with_access,
+            )
+        )
+
+        added = [type(item).__name__ for item in session.added]
+        assert added.count("UserProtocolPermission") == (2 if with_access else 0)
+        assert added.count("UserServerAssignment") == (1 if with_access else 0)
+        reasons = [a.reason_code for a in session.added if isinstance(a, AuditLog)]
+        assert reasons.count("granted") == (2 if with_access else 0)
+        assert session.commits == 1
+
+
 def test_approve_is_idempotent_for_already_approved_request() -> None:
     request = pending_request(state=RequestState.APPROVED, user_id=USER_ID)
     session = ScriptedSession(scalar_values=[request])

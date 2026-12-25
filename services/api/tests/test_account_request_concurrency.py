@@ -96,12 +96,14 @@ def test_concurrent_approvals_create_exactly_one_user_and_activation() -> None:
                     admin_id=admin_id,
                     network_prefix="203.0.113.0/24",
                     request_id=uuid4(),
+                    with_access=True,
                 ),
                 service.approve(
                     account_request_id=account_request_id,
                     admin_id=admin_id,
                     network_prefix="203.0.113.0/24",
                     request_id=uuid4(),
+                    with_access=True,
                 ),
             )
             assert results[0].id == results[1].id == account_request_id
@@ -130,6 +132,18 @@ def test_concurrent_approvals_create_exactly_one_user_and_activation() -> None:
                     ),
                     {"user_id": user_id},
                 )
+                # Every protocol once, though two approvals ran.
+                granted, offered = (
+                    await connection.execute(
+                        text(
+                            "SELECT (SELECT count(*) FROM user_protocol_permissions "
+                            "WHERE user_id = :user_id AND state = 'enabled'), "
+                            "(SELECT count(*) FROM protocol_profiles WHERE state <> 'deprecated')"
+                        ),
+                        {"user_id": user_id},
+                    )
+                ).one()
+                assert granted == offered > 0
             return cast(int, user_count), cast(int, activation_count), cast(int, delivery_count)
         finally:
             async with engine.begin() as connection:
@@ -157,6 +171,11 @@ def test_concurrent_approvals_create_exactly_one_user_and_activation() -> None:
                     {"id": account_request_id},
                 )
                 if user_id_to_delete is not None:
+                    for table in ("user_protocol_permissions", "user_server_assignments"):
+                        await connection.execute(
+                            text(f"DELETE FROM {table} WHERE user_id = :id"),  # noqa: S608
+                            {"id": user_id_to_delete},
+                        )
                     await connection.execute(
                         text("DELETE FROM users WHERE id = :id"), {"id": user_id_to_delete}
                     )

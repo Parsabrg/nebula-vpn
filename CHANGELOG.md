@@ -10,6 +10,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Servers
 - **People can be invited without a mail service.** The admin panel shows a new account's activation
   code to pass on by hand, and no longer says an email was sent when it was only queued.
+- **A newly approved person can connect right away.** Approving gives access to all servers and
+  protocols, unless the box for it is unticked. Before, they had none until it was given on another
+  page, which nothing mentioned.
 - **Adding or removing a device no longer drops everyone** on a server where Shadowsocks-2022 is on
   but nobody uses it yet. Xray restarted for every such change.
 - **The servers' logs no longer hold people's addresses.** Hysteria2 wrote the address of each device

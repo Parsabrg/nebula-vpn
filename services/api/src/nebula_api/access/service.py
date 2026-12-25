@@ -13,7 +13,8 @@ one concurrency mechanism, not two.
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from uuid import UUID
+from typing import Literal
+from uuid import UUID, uuid4
 
 from sqlalchemy import ColumnElement, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +29,12 @@ from nebula_api.models.topology import (
     UserServerAssignment,
     VPNServer,
 )
-from nebula_api.models.types import AccountState, CapabilityState, LifecycleState
+from nebula_api.models.types import (
+    AccountState,
+    CapabilityState,
+    LifecycleState,
+    ProfileState,
+)
 from nebula_api.settings import Settings
 
 Clock = Callable[[], datetime]
@@ -570,6 +576,64 @@ def _assignment_summary(row: UserServerAssignment, server: VPNServer) -> Assignm
         assigned_at=row.assigned_at,
         expires_at=row.expires_at,
         revoked_at=row.revoked_at,
+    )
+
+
+async def give_everything(
+    session: AsyncSession, *, user_id: UUID, admin_id: UUID, request_id: UUID, now: datetime
+) -> None:
+    """Every server and protocol there is, for an account made in [session].
+
+    Nobody else can see the account yet, so there is nothing to lock or to
+    find already granted. The caller commits.
+    """
+
+    profiles = await session.scalars(
+        select(ProtocolProfile.id).where(ProtocolProfile.state != ProfileState.DEPRECATED.value)
+    )
+    # One out of service too: it may come back, and hands out nothing meanwhile.
+    servers = await session.scalars(select(VPNServer.id))
+    for profile_id in profiles.all():
+        permission = UserProtocolPermission(
+            id=uuid4(),
+            user_id=user_id,
+            protocol_profile_id=profile_id,
+            granted_by_admin_id=admin_id,
+            state=CapabilityState.ENABLED.value,
+            granted_at=now,
+        )
+        session.add(permission)
+        _audit_new_access(session, "permission", permission.id, admin_id, request_id)
+    for server_id in servers.all():
+        assignment = UserServerAssignment(
+            id=uuid4(),
+            user_id=user_id,
+            vpn_server_id=server_id,
+            assigned_by_admin_id=admin_id,
+            state=LifecycleState.ACTIVE.value,
+            assigned_at=now,
+        )
+        session.add(assignment)
+        _audit_new_access(session, "assignment", assignment.id, admin_id, request_id)
+
+
+def _audit_new_access(
+    session: AsyncSession,
+    kind: Literal["permission", "assignment"],
+    target_id: UUID,
+    admin_id: UUID,
+    request_id: UUID,
+) -> None:
+    add_audit_event(
+        session,
+        actor_kind="admin",
+        actor_id=admin_id,
+        target_kind=kind,
+        target_id=target_id,
+        event_code=f"{kind}_changed",
+        outcome="succeeded",
+        request_id=request_id,
+        reason_code="granted" if kind == "permission" else "assigned",
     )
 
 
