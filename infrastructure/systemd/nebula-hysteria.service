@@ -39,6 +39,10 @@ StartLimitBurst=50
 OnFailure=nebula-alert@%n.service
 
 [Service]
+# The web server code inside prints refused handshakes with the caller's
+# address at every log level: dropped before the journal keeps them (systemd
+# 253 or later; docs/privacy.md).
+LogFilterPatterns=~ http2?:\x20
 Type=simple
 ExecStart=/usr/local/bin/hysteria server --config /etc/nebula/hysteria/config.yaml
 WorkingDirectory=~

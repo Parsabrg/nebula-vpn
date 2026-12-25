@@ -435,6 +435,9 @@ def test_the_other_server_programs_log_no_addresses() -> None:
     infrastructure = Path(__file__).resolve().parents[3] / "infrastructure"
     unit = (infrastructure / "systemd" / "nebula-hysteria.service").read_text("utf-8")
     assert "\nEnvironment=HYSTERIA_LOG_LEVEL=error\n" in unit
+    for name in ("nebula-hysteria.service", "nebula-xray.service"):
+        text = (infrastructure / "systemd" / name).read_text("utf-8")
+        assert "\nLogFilterPatterns=~ http2?:\\x20\n" in text
     for name in ("nebula-8444.conf", "xray-8445.conf"):
         blocks = (infrastructure / "nginx" / name).read_text("utf-8").split("\nserver {")[1:]
         assert blocks
