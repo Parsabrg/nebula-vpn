@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Adding or removing a device no longer drops everyone** on a server where Shadowsocks-2022 is on
+  but nobody uses it yet. Xray restarted for every such change.
 - A rebuilt server's DNS tunnels work at once. Their DNS records kept pointing at the old address
   until somebody corrected them under Server health, DNS records.
 - Changing a protocol in the admin panel no longer needs the image registry. The change rebuilt the
