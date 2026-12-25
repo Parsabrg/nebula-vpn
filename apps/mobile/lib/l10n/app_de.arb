@@ -194,6 +194,7 @@
   "offlineNotice": "Der Server ist nicht erreichbar. Ihre gespeicherten Einstellungen werden angezeigt.",
   "savedCredentialNotice": "Mit auf diesem Gerät gespeicherten Zugangsdaten verbunden. Der Server war nicht erreichbar, um sie zu bestätigen.",
   "statusDisconnected": "Getrennt",
+  "statusFindingProtocol": "Suche ein funktionierendes Protokoll",
   "statusHandshake": "Handshake",
   "statusConnected": "Verbunden",
   "statusPeerOnly": "Nur Peer · kein Tunnel",

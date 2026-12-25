@@ -141,6 +141,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - **Automatic connects sooner the first time.** It goes on shortly after the first protocol answers
   its test, instead of waiting up to eight seconds for one the network blocks.
+- **The app reads "Connecting" from the first moment** and can be cancelled there. While Automatic
+  tested the protocols it read "Off", then connected as if by itself.
+- Automatic moves on at once from a protocol that only half works. It asked the server for the same
+  key again first, which took eight seconds for each one.
 - **Automatic remembers what works on each network separately.** What is blocked on mobile data no
   longer counts against a protocol on Wi-Fi, and its test before connecting uses next to no mobile
   data.

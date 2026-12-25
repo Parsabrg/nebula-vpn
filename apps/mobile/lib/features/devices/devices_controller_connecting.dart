@@ -40,29 +40,28 @@ mixin _Connecting on _DevicesCore {
     final Future<void>? previous = _attemptRun;
     final Completer<void> run = Completer<void>();
     _attemptRun = run.future;
+    // Shown as connecting from here on. Automatic tests first, and for those
+    // seconds the screen said Off, with nothing to cancel, and then connected
+    // as if by itself.
+    state = state.copyWith(isSubmitting: true, actionErrorMessage: () => null);
     try {
       if (previous != null) {
         // A cancelled attempt can still be undoing what it started. Its
         // teardown landing after this one's tunnel came up would take the
         // new connection down with it, so this one waits its turn.
-        state = state.copyWith(
-          isSubmitting: true,
-          actionErrorMessage: () => null,
-        );
         await previous;
         if (!ref.mounted || _cancelled(attempt)) {
           return;
         }
-        state = state.copyWith(isSubmitting: false);
+        // Its teardown says "not connecting" at its end.
+        state = state.copyWith(isSubmitting: true);
       }
       if (state.internetBlocked) {
         // Connecting needs the network, and the next session its own block.
-        state = state.copyWith(isSubmitting: true);
         await unblockInternet();
         if (!ref.mounted || _cancelled(attempt)) {
           return;
         }
-        state = state.copyWith(isSubmitting: false);
         if (state.internetBlocked) {
           return;
         }
@@ -91,6 +90,10 @@ mixin _Connecting on _DevicesCore {
     } finally {
       if (_liveAttempt == attempt) {
         _liveAttempt = 0;
+        // However it ended, it is not connecting any more.
+        if (ref.mounted && state.isSubmitting) {
+          state = state.copyWith(isSubmitting: false);
+        }
       }
       run.complete();
       if (identical(_attemptRun, run.future)) {
@@ -220,6 +223,7 @@ mixin _Connecting on _DevicesCore {
         !_testHoldsFor(server.code) &&
         !state.tunnelEstablished) {
       await _testBeforeConnecting(deviceId, server);
+      _mark('tested before connecting');
       if (!ref.mounted || _cancelled(attempt)) {
         return null;
       }
@@ -851,6 +855,19 @@ mixin _Connecting on _DevicesCore {
         }
         state = state.copyWith(tunnelEstablished: true);
         await disconnect(deviceId, keepConnecting: true);
+        // Data moved, only the page did not come: the peer is good, and a
+        // fresh one would do the same.
+        if (_choosingAutomatically &&
+            _halfPassed.contains(protocolProfileCode)) {
+          if (ref.mounted && !_cancelled(attempt)) {
+            state = state.copyWith(
+              isSubmitting: false,
+              actionErrorMessage: () =>
+                  ref.read(appTextProvider).errorTunnelNoTraffic,
+            );
+          }
+          return;
+        }
         if (saved != null) {
           if (!ref.mounted || _cancelled(attempt)) {
             return;
@@ -1498,6 +1515,19 @@ mixin _Connecting on _DevicesCore {
             sniCarriedNothing: routes.isEmpty
                 ? const <String>{}
                 : carriedNothing,
+          );
+          return;
+        }
+        // Data moved, only the page did not come: the credential is good, the
+        // server is reached and the device is online. Asking about each took
+        // eight seconds for every protocol Automatic tried.
+        if (_choosingAutomatically &&
+            _halfPassed.contains(protocolProfileCode) &&
+            !_cancelled(attempt)) {
+          state = state.copyWith(
+            isSubmitting: false,
+            actionErrorMessage: () =>
+                ref.read(appTextProvider).errorTunnelNoTraffic,
           );
           return;
         }

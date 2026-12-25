@@ -562,6 +562,7 @@ XrayClientResult _ir1Credential(String profile) => switch (profile) {
 
 void main() {
   group('automatic WARP', _automaticWarpTests);
+  group('the data check', _dataCheckTests);
 
   group('pingProtocols', () {
     Future<DevicesController> selectMixed(
@@ -6289,6 +6290,27 @@ void _hostileNetworkTests() {
     expect(stateOf(setup.container).activeProfileCode, isNot('hysteria2'));
   });
 
+  test('it reads as connecting while Automatic tests, and can be cancelled '
+      'there', () async {
+    final setup = await setUp();
+    final Completer<void> held = Completer<void>();
+    setup.xray.holdFor = (_) => held.future;
+
+    final Future<void> connecting = setup.notifier.connect(_deviceId);
+    expect(stateOf(setup.container).isSubmitting, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(setup.xray.connectCalls, 0);
+    expect(stateOf(setup.container).isSubmitting, isTrue);
+    expect(setup.notifier.canCancelConnect, isTrue);
+
+    setup.notifier.cancelConnect();
+    expect(stateOf(setup.container).isSubmitting, isFalse);
+    held.complete();
+    await connecting;
+    expect(setup.xray.connectCalls, 0);
+    expect(stateOf(setup.container).isSubmitting, isFalse);
+  });
+
   test('one protocol never answers its test: the connect goes on', () async {
     final setup = await setUp(network: _HostileNetwork()..udpBlocked = true);
     final Completer<void> never = Completer<void>();
@@ -6422,6 +6444,10 @@ void _hostileNetworkTests() {
       expect(stateOf(setup.container).tunnelEstablished, isTrue);
       // Each tried once, and the first of them brought back.
       expect(setup.xray.connectCalls, connects);
+      // One key each, from the test: a protocol that moved data is not a
+      // reason to ask the server for its key again. And the check every
+      // finished connect makes.
+      expect(setup.repository.requestXrayClientCalls, protocols + 1);
 
       await setup.notifier.disconnect(_deviceId);
       await setup.notifier.connect(_deviceId);
@@ -6540,6 +6566,30 @@ Future<void> _untilOff(ProviderContainer container, Duration interval) async {
     }
     await Future<void>.delayed(interval);
   }
+}
+
+void _dataCheckTests() {
+  test('a page that never comes is not waited for once data moved', () async {
+    final Stopwatch clock = Stopwatch()..start();
+    final bool moves = await bothMove(
+      bulk: Future<bool>.value(true),
+      page: Completer<bool>().future,
+      grace: const Duration(milliseconds: 50),
+    );
+    expect(moves, isFalse);
+    expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+    expect(
+      await bothMove(
+        bulk: Future<bool>.delayed(
+          const Duration(milliseconds: 100),
+          () => true,
+        ),
+        page: Future<bool>.value(true),
+        grace: const Duration(milliseconds: 50),
+      ),
+      isTrue,
+    );
+  });
 }
 
 void _fastestTests() {

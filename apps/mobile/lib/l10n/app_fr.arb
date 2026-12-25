@@ -194,6 +194,7 @@
   "offlineNotice": "Le serveur est injoignable. Vos paramètres enregistrés sont affichés.",
   "savedCredentialNotice": "Connecté avec des identifiants enregistrés sur cet appareil. Le serveur n'a pas pu être joint pour les confirmer.",
   "statusDisconnected": "Déconnecté",
+  "statusFindingProtocol": "Recherche d’un protocole qui fonctionne",
   "statusHandshake": "Négociation",
   "statusConnected": "Connecté",
   "statusPeerOnly": "Pair seul · sans tunnel",

@@ -1122,36 +1122,55 @@ const int _pageProbeBytes = 32768;
 final tunnelMovesDataProvider =
     Provider<Future<bool> Function(LocalProxy? through)>(
       (Ref ref) => (LocalProxy? through) async {
-        final List<bool> both = await Future.wait(<Future<bool>>[
-          _fetches(
-            through,
-            host: 'speed.cloudflare.com',
-            path: '/__down?bytes=$dataProbeBytes',
-            bytes: dataProbeBytes,
-          ),
-          _fetches(
+        _lastBulk = null;
+        final Future<bool> bulk = _fetches(
+          through,
+          host: 'speed.cloudflare.com',
+          path: '/__down?bytes=$dataProbeBytes',
+          bytes: dataProbeBytes,
+        );
+        unawaited(bulk.then((bool ok) => _lastBulk = ok));
+        return bothMove(
+          bulk: bulk,
+          page: _fetches(
             through,
             host: 'www.youtube.com',
             path: '/',
             bytes: _pageProbeBytes,
             redirectAnswers: true,
           ),
-        ]);
-        return both.every((bool ok) => ok);
+        );
       },
     );
 
-/// The Cloudflare half of [tunnelMovesDataProvider] alone: asked only when
-/// the whole check failed while Automatic was choosing.
+/// Both halves of [tunnelMovesDataProvider]. Once [bulk] is down the line is
+/// known to carry data, and [page], a few KB asked for at the same moment,
+/// gets [grace] more: on a server that cannot reach it, waiting out its own
+/// limit cost 12 seconds for every protocol tried.
+@visibleForTesting
+Future<bool> bothMove({
+  required Future<bool> bulk,
+  required Future<bool> page,
+  Duration grace = const Duration(seconds: 4),
+}) async => await bulk && await page.timeout(grace, onTimeout: () => false);
+
+/// What the Cloudflare half of the last [tunnelMovesDataProvider] said.
+bool? _lastBulk;
+
+/// The Cloudflare half of [tunnelMovesDataProvider] alone, asked only when
+/// the whole check failed while Automatic was choosing: what it just said,
+/// or once more if it did not get there.
 final tunnelMovesBulkDataProvider =
     Provider<Future<bool> Function(LocalProxy? through)>(
       (Ref ref) =>
-          (LocalProxy? through) => _fetches(
-            through,
-            host: 'speed.cloudflare.com',
-            path: '/__down?bytes=$dataProbeBytes',
-            bytes: dataProbeBytes,
-          ),
+          (LocalProxy? through) async =>
+              (_lastBulk ?? false) ||
+              await _fetches(
+                through,
+                host: 'speed.cloudflare.com',
+                path: '/__down?bytes=$dataProbeBytes',
+                bytes: dataProbeBytes,
+              ),
     );
 
 /// A GET of [host][path] through the tunnel: answered, and at least [bytes]

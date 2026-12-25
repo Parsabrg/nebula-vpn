@@ -194,6 +194,7 @@
   "offlineNotice": "Sunucuya ulaşılamıyor. Kaydedilmiş ayarlarınız gösteriliyor.",
   "savedCredentialNotice": "Bu cihazda kayıtlı kimlik bilgileriyle bağlanıldı. Bunları doğrulamak için sunucuya ulaşılamadı.",
   "statusDisconnected": "Bağlı değil",
+  "statusFindingProtocol": "Çalışan bir protokol aranıyor",
   "statusHandshake": "El sıkışma",
   "statusConnected": "Bağlı",
   "statusPeerOnly": "Yalnızca eş · tünel yok",

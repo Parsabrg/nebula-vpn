@@ -385,6 +385,8 @@ class ConnectStateBlock extends StatelessWidget {
                 ? text.statusConnected
                 : '${text.rowSession} · '
                       '${formatTunnelDuration(traffic!.elapsed!)}',
+          ConnectView.connecting when state.pinging =>
+            text.statusFindingProtocol,
           ConnectView.connecting => text.statusHandshake,
           ConnectView.notProtected =>
             freeMode ? text.statusNoTunnel : text.statusPeerOnly,

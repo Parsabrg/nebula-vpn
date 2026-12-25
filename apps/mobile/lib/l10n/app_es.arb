@@ -194,6 +194,7 @@
   "offlineNotice": "No se puede conectar con el servidor. Se muestran tus ajustes guardados.",
   "savedCredentialNotice": "Conectado con credenciales guardadas en este dispositivo. No se pudo contactar con el servidor para confirmarlas.",
   "statusDisconnected": "Desconectado",
+  "statusFindingProtocol": "Buscando un protocolo que funcione",
   "statusHandshake": "Negociando",
   "statusConnected": "Conectado",
   "statusPeerOnly": "Solo par · sin túnel",

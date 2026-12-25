@@ -264,6 +264,7 @@
   "savedCredentialNotice": "Connected with credentials saved on this device. The server was not reached to confirm them.",
   "@savedCredentialNotice": {"description": "Shown on Connect when the tunnel was raised from a credential already on the device."},
   "statusDisconnected": "Disconnected",
+  "statusFindingProtocol": "Finding a protocol that works",
   "statusHandshake": "Handshake",
   "@statusHandshake": {"description": "Status line while the tunnel is being negotiated."},
   "statusConnected": "Connected",

@@ -201,6 +201,7 @@
   "offlineNotice": "سرور در دسترس نیست. تنظیمات ذخیره‌شده‌ی شما نمایش داده می‌شود.",
   "savedCredentialNotice": "با اطلاعات ذخیره‌شده روی این دستگاه وصل شد. برای تأیید آن‌ها سرور در دسترس نبود.",
   "statusDisconnected": "قطع‌شده",
+  "statusFindingProtocol": "در حال یافتن پروتکلی که کار کند",
   "statusHandshake": "در حال برقراری",
   "statusConnected": "متصل",
   "statusPeerOnly": "فقط ثبت همتا · بدون تونل",
