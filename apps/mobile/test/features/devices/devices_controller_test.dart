@@ -6349,20 +6349,86 @@ void _hostileNetworkTests() {
     expect(store.forServer('mobile-00101|ir-1')[used]?.successes, 1);
   });
 
-  test('half the data check fails on every protocol: two tries, not four, '
-      'and one the next time', () async {
-    final setup = await setUp(movesData: (_) async => false, bulkMoves: true);
+  for (final bool udpBlocked in <bool>[false, true]) {
+    test('direct is throttled, the CDN is fine: it is the CDN that is used '
+        '(UDP blocked: $udpBlocked)', () async {
+      late final FakeXrayTunnelController xray;
+      final setup = await setUp(
+        network: _HostileNetwork()..udpBlocked = udpBlocked,
+        movesData: (_) async =>
+            (xray.lastConnectConfig ?? '').contains('cdn.example.test'),
+        bulkMoves: true,
+      );
+      xray = setup.xray;
+      xray.delayFor = (String config) => !setup.net.carries(config)
+          ? -1
+          : config.contains('"cdn.example.test"')
+          ? 400
+          : 40;
 
-    await setup.notifier.connect(_deviceId);
-    expect(stateOf(setup.container).tunnelEstablished, isTrue);
-    // Two tried, and the first of them brought back.
-    expect(setup.xray.connectCalls, 3);
+      for (int i = 0; i < 2; i++) {
+        await setup.notifier.connect(_deviceId);
+        final DevicesState state = stateOf(setup.container);
+        expect(state.tunnelEstablished, isTrue);
+        expect(state.activeProfileCode, 'vless-ws-tls');
+        await setup.notifier.disconnect(_deviceId);
+      }
+    });
+  }
 
-    await setup.notifier.disconnect(_deviceId);
+  test('a speed measured by hand outlives the test before a connect', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    final _ScannedDnsPlatform platform = _ScannedDnsPlatform()
+      ..network = 'mobile-00101';
+    final setup = await setUp(
+      extra: <Override>[
+        dnsTunnelResolversProvider.overrideWithValue(
+          DnsTunnelResolvers(
+            preferences,
+            platform: platform,
+            bundled: () async => '1.0.0.1\n',
+            pollEvery: Duration.zero,
+          ),
+        ),
+      ],
+    );
+    setup.xray.downloadFor = (_) => 25;
+    await setup.notifier.pingProtocols(_deviceId);
+    expect(stateOf(setup.container).protocolDelays['hysteria2']?.megabits, 25);
+    // Its time is up, on the same network.
+    setup.notifier.ageProtocolTest(const Duration(hours: 2));
     await setup.notifier.connect(_deviceId);
-    expect(stateOf(setup.container).tunnelEstablished, isTrue);
-    expect(setup.xray.connectCalls, lessThanOrEqualTo(5));
+    expect(stateOf(setup.container).protocolDelays['hysteria2']?.megabits, 25);
   });
+
+  // The number of ways to the server decides how many protocols it takes to
+  // say it is the server's own line: the CDN is tried before settling.
+  for (final (int protocols, int connects) in <(int, int)>[(2, 3), (3, 4)]) {
+    test('half the data check fails on all $protocols protocols: it settles, '
+        'and at once the next time', () async {
+      final setup = await setUp(movesData: (_) async => false, bulkMoves: true);
+      setup.repository.servers = <AvailableServer>[
+        AvailableServer(
+          code: _ir1.code,
+          displayName: _ir1.displayName,
+          publicHost: _ir1.publicHost,
+          profiles: _ir1.profiles.take(protocols).toList(),
+        ),
+      ];
+      await setup.notifier.load();
+
+      await setup.notifier.connect(_deviceId);
+      expect(stateOf(setup.container).tunnelEstablished, isTrue);
+      // Each tried once, and the first of them brought back.
+      expect(setup.xray.connectCalls, connects);
+
+      await setup.notifier.disconnect(_deviceId);
+      await setup.notifier.connect(_deviceId);
+      expect(stateOf(setup.container).tunnelEstablished, isTrue);
+      expect(setup.xray.connectCalls, connects + 2);
+    });
+  }
 
   test('everything blocked: it stops after four tries and says so', () async {
     final setup = await setUp(

@@ -74,9 +74,6 @@ mixin _SpeedTests on _DevicesCore {
       _network = await _networkName();
     }
     _testTaken = (network: _network, at: DateTime.now());
-    _testUrl = quick == null || _onUnmetered
-        ? _protocolTestUrl
-        : _delayProbeUrl;
     if (quick == null) {
       try {
         final List<AvailableServer> servers = await _repository
@@ -197,19 +194,21 @@ mixin _SpeedTests on _DevicesCore {
             settings,
             record,
             answered,
+            quick,
           );
         } finally {
           release();
         }
       }());
     }
-    if (wireguard.isNotEmpty) {
+    if (wireguard.isNotEmpty && !(quick?.ended ?? false)) {
       measuring.add(
         _pingWireGuard(
           deviceId: deviceId,
           serverCode: tested.code,
           profiles: wireguard,
           record: record,
+          quick: quick,
         ),
       );
     }
@@ -311,14 +310,16 @@ mixin _SpeedTests on _DevicesCore {
     AdvancedSettings settings,
     void Function(AvailableProfile, ProtocolDelay) record,
     Map<AvailableProfile, _Answered> answered,
+    _PreConnectTest? quick,
   ) async {
     XrayClientResult used = credential;
     List<CdnDial> dials = await _cdnDialsFor(credential);
     CdnDial dial = dials.first;
-    ProtocolDelay delay = await _measureXray(credential, settings, dial);
+    ProtocolDelay delay = await _measureXray(credential, settings, dial, quick);
     // Not for a link of the device's own: asked again it is the same link.
     final bool ownLink = isOwnLinkCode(tested.code);
     if (delay.outcome == DelayOutcome.failed &&
+        !(quick?.ended ?? false) &&
         (!ownLink || dials.length > 1)) {
       // Once more, as the server gives the credential now. A saved one
       // can name an address the server has since given up: after its
@@ -341,7 +342,7 @@ mixin _SpeedTests on _DevicesCore {
       // blocked one costs its full timeout, and Automatic waits for this.
       final List<ProtocolDelay> delays = await Future.wait(
         <Future<ProtocolDelay>>[
-          for (final CdnDial d in dials) _measureXray(used, settings, d),
+          for (final CdnDial d in dials) _measureXray(used, settings, d, quick),
         ],
       );
       final int first = delays.indexWhere(
@@ -466,10 +467,14 @@ mixin _SpeedTests on _DevicesCore {
   Future<ProtocolDelay> _measureXray(
     XrayClientResult credential,
     AdvancedSettings settings,
-    CdnDial dial,
-  ) async {
+    CdnDial dial, [
+    _PreConnectTest? quick,
+  ]) async {
     try {
-      return await _measure(await _probeConfig(credential, settings, dial));
+      return await _measure(
+        await _probeConfig(credential, settings, dial),
+        quick,
+      );
     } catch (_) {
       return const ProtocolDelay.failed();
     }
@@ -486,6 +491,7 @@ mixin _SpeedTests on _DevicesCore {
     required String serverCode,
     required List<AvailableProfile> profiles,
     required void Function(AvailableProfile, ProtocolDelay) record,
+    _PreConnectTest? quick,
   }) async {
     final bool connected =
         state.tunnelEstablished &&
@@ -522,6 +528,7 @@ mixin _SpeedTests on _DevicesCore {
           privateKeyBase64: keyPair.privateKeyBase64,
           peer: peer,
         ),
+        quick,
       );
     } catch (_) {
       // No peer is a failed test.
@@ -531,9 +538,14 @@ mixin _SpeedTests on _DevicesCore {
     }
   }
 
-  Future<ProtocolDelay> _measure(String config) async {
+  Future<ProtocolDelay> _measure(String config, _PreConnectTest? quick) async {
     try {
-      return _delayFrom(await _xrayTunnel.measureDelay(config, url: _testUrl));
+      return _delayFrom(
+        await _xrayTunnel.measureDelay(
+          config,
+          url: quick?.url ?? _protocolTestUrl,
+        ),
+      );
     } catch (_) {
       return const ProtocolDelay.failed();
     }

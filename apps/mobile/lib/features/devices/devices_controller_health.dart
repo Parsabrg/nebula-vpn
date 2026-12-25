@@ -725,11 +725,14 @@ mixin _HealthChecks on _DevicesCore {
         _mark('traffic data: ${moves ? 'moved' : 'stalled'}');
         _lastCheckAnsweredThenStalled = !moves;
         if (!moves &&
-            _dataOnlyProfile == null &&
+            !_halfPassed.contains(state.activeProfileCode) &&
             await ref.read(tunnelMovesBulkDataProvider)(
               viaProxy ? _tunnelProxy : null,
             )) {
-          _dataOnlyProfile = state.activeProfileCode;
+          _dataOnlyProfile ??= state.activeProfileCode;
+          if (state.activeProfileCode case final String half) {
+            _halfPassed.add(half);
+          }
           // Data moved; only one site failed. Nothing is cut here.
           _lastCheckAnsweredThenStalled = false;
           _mark('traffic data: bulk only ($_dataOnlyProfile kept)');

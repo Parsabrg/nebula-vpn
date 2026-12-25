@@ -79,10 +79,12 @@ String _inboundOf(String profileCode) => profileCode.endsWith('-adblock')
     : profileCode;
 
 /// Once something moved data but failed the whole check, this many protocols
-/// on a server are enough before settling for it: a second one failing the
-/// same way says it is the server's own line, or the address the check asks,
-/// and not the protocol. Four cost over a minute on such a server.
-const int _triesWithFallback = 2;
+/// on a server are enough before settling for it. Two, where they show it is
+/// the server's own line and not the way to it ([_Connecting._halfEverywhere]).
+const int _triesWithFallback = 4;
+
+/// How long a server is remembered as passing only half the data check.
+const Duration _halfCheckHolds = Duration(hours: 1);
 
 /// How many names per server the closing message spells out.
 const int _namedTries = 6;
@@ -103,6 +105,11 @@ const Duration _testHoldsMetered = Duration(hours: 1);
 /// The test Automatic runs before it connects: ended once enough is known.
 /// Ended, it asks for no more keys, starts no more tests and records nothing.
 class _PreConnectTest {
+  _PreConnectTest(this.url);
+
+  /// What it asks for: [_protocolTestUrl], or next to nothing where that
+  /// would be the person's mobile data.
+  final String url;
   bool ended = false;
   void Function()? onAnswer;
 }
@@ -270,10 +277,14 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// is the one Automatic settles on then, instead of "nothing worked".
   String? _dataOnlyProfile;
 
-  /// Servers found to pass only half the data check on this run of the app,
-  /// by [_onNetwork]: the next connect settles at once instead of proving it
-  /// again.
-  final Set<String> _halfCheckServers = <String>{};
+  /// The protocols that moved data but failed the whole check on the current
+  /// Automatic try; [_dataOnlyProfile] is the first of them.
+  final Set<String> _halfPassed = <String>{};
+
+  /// Servers found to pass only half the data check whichever way they are
+  /// reached, by [_onNetwork], and when: the next connect settles at once
+  /// instead of proving it again.
+  final Map<String, DateTime> _halfCheckServers = <String, DateTime>{};
 
   /// The network of this connect ([_networkName]); '' when unknown.
   String _network = '';
@@ -281,8 +292,14 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// Where and when the results in [DevicesState.protocolDelays] were taken.
   ({String network, DateTime at})? _testTaken;
 
-  /// What a protocol test asks for; see [_protocolTestUrl].
-  String _testUrl = _protocolTestUrl;
+  /// Makes the last protocol test this much older.
+  @visibleForTesting
+  void ageProtocolTest(Duration by) {
+    final ({String network, DateTime at})? taken = _testTaken;
+    if (taken != null) {
+      _testTaken = (network: taken.network, at: taken.at.subtract(by));
+    }
+  }
 
   /// [serverCode] as the protocol record names it: one record for each
   /// network, as what gets through at home may be blocked on mobile data.
@@ -299,7 +316,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     if (!DnsTunnelResolvers.unmetered(key)) {
       return key;
     }
-    return '$key ${await localRange()}'.trim();
+    return '$key ${await localRange(wifiOnly: key == 'wifi')}'.trim();
   }
 
   /// Not this person's mobile data, as far as can be told.

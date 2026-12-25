@@ -258,6 +258,12 @@ mixin _Connecting on _DevicesCore {
     final AppText text = ref.read(appTextProvider);
     _choosingAutomatically = true;
     _dataOnlyProfile = null;
+    _halfPassed.clear();
+    final String half = _onNetwork(serverCode);
+    final DateTime? knownHalf = _halfCheckServers[half];
+    bool halfEverywhere =
+        knownHalf != null &&
+        DateTime.now().difference(knownHalf) < _halfCheckHolds;
     try {
       for (final AvailableProfile profile in order) {
         if (!ref.mounted || _cancelled(attempt)) {
@@ -265,10 +271,8 @@ mixin _Connecting on _DevicesCore {
         }
         if (tries.outOfTime ||
             (_dataOnlyProfile != null &&
-                tries.triedOn(serverCode).length >=
-                    (_halfCheckServers.contains(_onNetwork(serverCode))
-                        ? 1
-                        : _triesWithFallback))) {
+                (halfEverywhere ||
+                    tries.triedOn(serverCode).length >= _triesWithFallback))) {
           break;
         }
         state = state.copyWith(actionErrorMessage: () => null);
@@ -279,11 +283,19 @@ mixin _Connecting on _DevicesCore {
           serverCode: serverCode,
           profileCode: profile.code,
         );
-        if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
+        if (!ref.mounted || _cancelled(attempt)) {
+          return null;
+        }
+        if (state.tunnelEstablished) {
+          _halfCheckServers.remove(half);
           return null;
         }
         if (_endsEveryTry(state.actionErrorMessage)) {
           return null;
+        }
+        if (!halfEverywhere && await _halfEverywhere(server, order)) {
+          halfEverywhere = true;
+          _halfCheckServers[half] = DateTime.now();
         }
         if (!settle) {
           break;
@@ -296,9 +308,6 @@ mixin _Connecting on _DevicesCore {
     // reach YouTube (a server inside Iran), which no protocol changes.
     final String? dataOnly = _dataOnlyProfile;
     _dataOnlyProfile = null;
-    if (dataOnly != null) {
-      _halfCheckServers.add(_onNetwork(serverCode));
-    }
     if (!settle) {
       return dataOnly;
     }
@@ -324,6 +333,43 @@ mixin _Connecting on _DevicesCore {
     return null;
   }
 
+  /// Whether two protocols that moved data but failed the whole check say so
+  /// of [server] itself. One way to it being throttled looks the same --
+  /// direct, small sites load and video stalls, while the CDN route is fine
+  /// -- so they must have gone different ways, or no other way be left in
+  /// [order]. A way not known counts as another one.
+  Future<bool> _halfEverywhere(
+    AvailableServer server,
+    List<AvailableProfile> order,
+  ) async {
+    if (_halfPassed.length < 2) {
+      return false;
+    }
+    final XrayCredentialStore store = ref.read(xrayCredentialStoreProvider);
+    final Set<String?> gone = <String?>{};
+    final Set<String?> left = <String?>{};
+    for (final AvailableProfile p in order) {
+      String? way;
+      if (p.protocolCode == wireguardProtocolCode) {
+        way = server.publicHost;
+      } else {
+        final XrayClientResult? saved = await _recalled(
+          store,
+          serverCode: server.code,
+          profileCode: p.code,
+        );
+        way = saved == null
+            ? null
+            : isCloudflareRoute(saved)
+            ? 'cdn'
+            : saved.serverAddress;
+      }
+      (_halfPassed.contains(p.code) ? gone : left).add(way);
+    }
+    return (gone.contains('cdn') && gone.length > 1) ||
+        (!left.contains(null) && gone.containsAll(left));
+  }
+
   /// Whether the last protocol test of [serverCode] still counts: taken on
   /// this network, and not too long ago.
   bool _testHoldsFor(String serverCode) {
@@ -345,7 +391,14 @@ mixin _Connecting on _DevicesCore {
     if (state.pinging) {
       return; // The person's own test: its results rank as they land.
     }
-    final _PreConnectTest test = _PreConnectTest();
+    // What an earlier test on this network found stays where this one does
+    // not reach, and so do the speeds, which this one does not measure.
+    final Map<String, ProtocolDelay> before = _testTaken?.network == _network
+        ? state.delaysFor(server.code)
+        : const <String, ProtocolDelay>{};
+    final _PreConnectTest test = _PreConnectTest(
+      _onUnmetered ? _protocolTestUrl : _delayProbeUrl,
+    );
     final Completer<void> enough = Completer<void>();
     void done() {
       if (!enough.isCompleted) {
@@ -373,14 +426,20 @@ mixin _Connecting on _DevicesCore {
       return;
     }
     // Not asked to the end: untested, which is not the same as failed.
-    state = state.copyWith(
-      pinging: false,
-      protocolDelays: <String, ProtocolDelay>{
-        for (final MapEntry<String, ProtocolDelay> e
-            in state.protocolDelays.entries)
-          if (e.value.outcome != DelayOutcome.testing) e.key: e.value,
-      },
-    );
+    final Map<String, ProtocolDelay> now = <String, ProtocolDelay>{};
+    for (final MapEntry<String, ProtocolDelay> e
+        in state.protocolDelays.entries) {
+      final ProtocolDelay? old = before[e.key];
+      final int? ms = e.value.milliseconds;
+      if (ms != null) {
+        now[e.key] = ProtocolDelay.measured(ms, megabits: old?.megabits);
+      } else if (e.value.outcome != DelayOutcome.testing) {
+        now[e.key] = e.value;
+      } else if (old != null && old.outcome != DelayOutcome.testing) {
+        now[e.key] = old;
+      }
+    }
+    state = state.copyWith(pinging: false, protocolDelays: now);
   }
 
   /// What [run] tried, and what it had no time for, by server when there was

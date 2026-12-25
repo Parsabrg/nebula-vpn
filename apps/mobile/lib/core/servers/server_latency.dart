@@ -351,21 +351,30 @@ final RegExp _virtualAdapter = RegExp(
 
 /// The local address range of this device's own line ('192.168.1'), which
 /// tells one home or office network from another; '' when there is none.
-Future<String> localRange() async {
+/// [wifiOnly] on a phone, which keeps mobile data up beside Wi-Fi: its
+/// address changes, and the same Wi-Fi read as a new network each time.
+Future<String> localRange({bool wifiOnly = false}) async {
   try {
     final List<NetworkInterface> interfaces = await NetworkInterface.list(
       type: InternetAddressType.IPv4,
     );
-    final List<String> ranges = <String>[
+    return rangeOf(<(String, String)>[
       for (final NetworkInterface i in interfaces)
-        if (!_virtualAdapter.hasMatch(i.name))
-          for (final InternetAddress a in i.addresses)
-            a.address.substring(0, a.address.lastIndexOf('.')),
-    ]..sort();
-    return ranges.join(',');
+        for (final InternetAddress a in i.addresses) (i.name, a.address),
+    ], wifiOnly: wifiOnly);
   } catch (_) {
     return '';
   }
+}
+
+/// [localRange] from (adapter, IPv4 address) pairs.
+String rangeOf(List<(String, String)> addresses, {bool wifiOnly = false}) {
+  final List<String> ranges = <String>{
+    for (final (String name, String address) in addresses)
+      if (wifiOnly ? name.startsWith('wlan') : !_virtualAdapter.hasMatch(name))
+        address.substring(0, address.lastIndexOf('.')),
+  }.toList()..sort();
+  return ranges.join(',');
 }
 
 /// Which network this device is on, as far as latency cares: its
