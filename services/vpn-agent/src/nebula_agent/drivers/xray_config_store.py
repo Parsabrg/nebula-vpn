@@ -26,6 +26,7 @@ import base64
 import hashlib
 import json
 import os
+import secrets
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -108,6 +109,16 @@ class XrayInboundProfile:
 
 
 SS2022_METHOD = "2022-blake3-aes-128-gcm"
+
+
+# Always in the client list. With an empty one Xray runs Shadowsocks without
+# users and refuses every live update, so each key added or removed on the
+# server restarted Xray and dropped everyone. Random, never derived from the
+# server key: every client holds that one.
+SS2022_NOBODY = {
+    "password": base64.b64encode(secrets.token_bytes(16)).decode(),
+    "email": "nobody",
+}
 
 
 def ss2022_user_key(client_uuid: UUID) -> str:
@@ -313,11 +324,14 @@ def render_xray_server_config(
                 "password": profile.ss2022_server_key,
                 "network": "tcp,udp",
                 "clients": [
-                    {
-                        "password": ss2022_user_key(c.client_uuid),
-                        "email": client_email(c.client_uuid),
-                    }
-                    for c in clients
+                    SS2022_NOBODY,
+                    *(
+                        {
+                            "password": ss2022_user_key(c.client_uuid),
+                            "email": client_email(c.client_uuid),
+                        }
+                        for c in clients
+                    ),
                 ],
             }
         else:

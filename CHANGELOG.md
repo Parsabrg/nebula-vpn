@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Adding or removing a device no longer drops everyone** on a server where Shadowsocks-2022 is on
+  but nobody uses it yet. Xray restarted for every such change.
 - **The servers' logs no longer hold people's addresses.** Hysteria2 wrote the address of each device
   that connected and the sites that failed to open; Xray and nginx wrote some addresses too. Updating
   stops this and prints the command that deletes the old lines.
