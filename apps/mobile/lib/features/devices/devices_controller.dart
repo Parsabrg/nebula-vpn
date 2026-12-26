@@ -100,10 +100,11 @@ const Duration _firstAnswerGrace = Duration(milliseconds: 700);
 const Duration _testHolds = Duration(hours: 6);
 
 /// Fastest's comparison: how long an answer is waited for, and for more after
-/// the first; how many downloads and how long they get; and how many links of
+/// the first; how many kinds of protocol and downloads, and how long those get; and how many links of
 /// one group of the device's own are asked.
-const Duration _answerBudget = Duration(seconds: 5);
-const Duration _answerGrace = Duration(milliseconds: 1500);
+const Duration _answerBudget = Duration(seconds: 6);
+const Duration _answerGrace = Duration(milliseconds: 2000);
+const int _comparedKinds = 4;
 const int _comparedDownloads = 6;
 const Duration _downloadBudget = Duration(seconds: 8);
 const int _comparedOfOneGroup = 24;

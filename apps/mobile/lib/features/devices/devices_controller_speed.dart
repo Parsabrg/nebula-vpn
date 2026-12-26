@@ -12,6 +12,11 @@ typedef _Compared = ({
   int milliseconds,
 });
 
+/// What a network tells apart: the same on every server.
+String _kindOf(_Compared c) =>
+    '${c.client.protocol}/${c.client.transport}/'
+    '${c.client.transportSecurity}/${c.client.flow}';
+
 /// The protocol test: latency for every protocol, then download speed.
 mixin _SpeedTests on _DevicesCore {
   /// The server refused this account a credential (allowance used up,
@@ -341,6 +346,7 @@ mixin _SpeedTests on _DevicesCore {
 
     final Timer budget = Timer(_answerBudget, done);
     Timer? grace;
+    bool fetching = false;
     Future<void> ask(
       String server,
       String profile,
@@ -367,12 +373,18 @@ mixin _SpeedTests on _DevicesCore {
         dial: dial,
         milliseconds: ms,
       ));
-      grace ??= Timer(_answerGrace, done);
+      // With keys still to be fetched, not before a few kinds have answered:
+      // the first one would otherwise win for being asked first.
+      if (!fetching || answered.map(_kindOf).toSet().length >= _comparedKinds) {
+        grace ??= Timer(_answerGrace, done);
+      }
     }
 
     Future<void> askAll() async {
       final List<Future<void> Function()> held = <Future<void> Function()>[];
       final List<(String, String)> keyless = <(String, String)>[];
+      final Map<(String, String), String> protocolOf =
+          <(String, String), String>{};
       for (final AvailableServer server in servers) {
         final bool own = isOwnLinkCode(server.code);
         final Set<String> inbounds = <String>{};
@@ -403,9 +415,21 @@ mixin _SpeedTests on _DevicesCore {
             held.add(() => ask(server.code, p.code, key));
           } else if (!own) {
             keyless.add((server.code, p.code));
+            protocolOf[(server.code, p.code)] = p.protocolCode;
           }
         }
       }
+      // One of each protocol first: a new device may have time for few.
+      final Set<String> asked = <String>{};
+      final List<(String, String)> ordered = <(String, String)>[
+        for (final (String, String) k in keyless)
+          if (asked.add(protocolOf[k]!)) k,
+      ];
+      ordered.addAll(<(String, String)>[
+        for (final (String, String) k in keyless)
+          if (!ordered.contains(k)) k,
+      ]);
+      fetching = ordered.isNotEmpty;
       final Iterator<Future<void> Function()> next = held.iterator;
       Future<void> worker() async {
         while (!enough.isCompleted && next.moveNext()) {
@@ -415,7 +439,7 @@ mixin _SpeedTests on _DevicesCore {
 
       Future<void> fetchKeys() async {
         final List<Future<void>> asking = <Future<void>>[];
-        for (final (String server, String profile) in keyless) {
+        for (final (String server, String profile) in ordered) {
           if (enough.isCompleted || !ref.mounted) {
             break;
           }
@@ -445,44 +469,69 @@ mixin _SpeedTests on _DevicesCore {
       return false;
     }
 
-    // How fast: the quickest answer of every kind of protocol first, as a
-    // network slows some kinds and not others, then the next quickest. Two at
-    // a time: all at once they would share the line and look alike.
+    // How fast: the quickest answer of a few kinds of protocol, as a network
+    // slows some kinds and not others; then the winner's kind on the other
+    // servers. Two at a time: all at once they would share the line and look
+    // alike.
     answered.sort((a, b) => a.milliseconds.compareTo(b.milliseconds));
-    final Set<String> kinds = <String>{};
-    final List<_Compared> firsts = <_Compared>[
-      for (final _Compared c in answered)
-        if (kinds.add(
-          '${c.client.protocol}/${c.client.transport}/'
-          '${c.client.transportSecurity}/${c.client.flow}',
-        ))
-          c,
-    ];
-    final Iterator<_Compared> next = <_Compared>[
-      ...firsts,
-      ...answered.where((_Compared c) => !firsts.contains(c)),
-    ].take(_comparedDownloads).iterator;
     final Map<_Compared, double> speeds = <_Compared, double>{};
     bool over = false;
-    Future<void> worker() async {
-      while (!over && next.moveNext()) {
-        final _Compared c = next.current;
-        try {
-          final double? megabits = await _xrayTunnel.measureDownload(
-            await _probeConfig(c.client, settings, c.dial),
-            url: _compareUrl,
-          );
-          if (megabits != null && !over) {
-            speeds[c] = megabits;
+    Future<void> download(Iterable<_Compared> those) async {
+      final Iterator<_Compared> next = those.iterator;
+      Future<void> worker() async {
+        while (!over && next.moveNext()) {
+          final _Compared c = next.current;
+          try {
+            final double? megabits = await _xrayTunnel.measureDownload(
+              await _probeConfig(c.client, settings, c.dial),
+              url: _compareUrl,
+            );
+            if (megabits != null && !over) {
+              speeds[c] = megabits;
+            }
+          } catch (_) {
+            // Not measured, then.
           }
-        } catch (_) {
-          // Not measured, then.
         }
       }
+
+      await Future.wait(<Future<void>>[worker(), worker()]);
+    }
+
+    Future<void> downloadAll() async {
+      final Set<String> kinds = <String>{};
+      final List<_Compared> firsts = answered
+          .where((_Compared c) => kinds.add(_kindOf(c)))
+          .take(_comparedKinds)
+          .toList();
+      await download(firsts);
+      if (over || speeds.isEmpty) {
+        return;
+      }
+      final _Compared best = speeds.keys.reduce(
+        (_Compared a, _Compared b) => speeds[a]! >= speeds[b]! ? a : b,
+      );
+      final Set<String> places = <String>{best.server};
+      final List<_Compared> rest = answered
+          .where((_Compared c) => !firsts.contains(c))
+          .toList();
+      final List<_Compared> elsewhere = <_Compared>[
+        for (final _Compared c in rest)
+          if (_kindOf(c) == _kindOf(best) && places.add(c.server)) c,
+        // A server that answered with other kinds only.
+        for (final _Compared c in rest)
+          if (places.add(c.server)) c,
+      ];
+      await download(
+        <_Compared>[
+          ...elsewhere,
+          ...rest.where((_Compared c) => !elsewhere.contains(c)),
+        ].take(_comparedDownloads - firsts.length),
+      );
     }
 
     await Future.any(<Future<void>>[
-      Future.wait(<Future<void>>[worker(), worker()]),
+      downloadAll(),
       Future<void>.delayed(_downloadBudget),
     ]);
     over = true;

@@ -6938,6 +6938,42 @@ void _fastestTests() {
         expect(state.activeProfileCode, 'hysteria2');
       });
 
+      test('the quickest protocol on every server', () async {
+        const List<String> codes = <String>['vless-a', 'vless-b', 'vless-c'];
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[
+            for (final String s in <String>['near', 'far'])
+              AvailableServer(
+                code: s,
+                displayName: s,
+                publicHost: '$s.example.test',
+                profiles: <AvailableProfile>[
+                  for (final String p in codes)
+                    AvailableProfile(
+                      code: p,
+                      displayName: p,
+                      protocolId: p,
+                      protocolCode: 'vless',
+                      adBlock: false,
+                    ),
+                ],
+              ),
+          ],
+        );
+        // The far one answers last on everything, and is the quick one.
+        t.xray.delayFor = (String config) =>
+            config.contains('far.test') ? 300 : 40;
+        t.xray.downloadFor = (String config) =>
+            config.contains('far.test') ? 30 : 9;
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).selectedServerCode,
+          'far',
+        );
+      });
+
       test('links added by hand as well', () async {
         final t = await start(
           'wifi',
