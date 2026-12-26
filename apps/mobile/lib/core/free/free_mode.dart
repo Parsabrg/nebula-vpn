@@ -167,6 +167,13 @@ String _mannerKey(XrayClientResult c) => <Object?>[
   ?c.dnsTunnel,
 ].join('|');
 
+/// What two links listed as one connection have in common; null for a link
+/// this app cannot connect with.
+String? _listKey(String link) {
+  final XrayClientResult? c = parseLink(link)?.client;
+  return c == null ? null : '${_connectionKey(c)}|${_mannerKey(c)}';
+}
+
 /// Every usable profile: the person's own, then their subscriptions'. A link
 /// that no longer reads is left out rather than offered and failed, and one
 /// already listed under another name only adds its subscription to the first
@@ -314,6 +321,48 @@ class FreeProfilesNotifier extends AsyncNotifier<List<FreeProfile>> {
       await future;
     }
     return true;
+  }
+
+  /// Whether a link added by hand, other than [besides], connects to the same
+  /// place in the same way: two are listed as one, so the second would seem
+  /// not to be saved.
+  Future<bool> has(String link, {String? besides}) async {
+    final String? wanted = _listKey(link);
+    return wanted != (besides == null ? null : _listKey(besides)) &&
+        (await ref.read(freeLinkStoreProvider).read()).any(
+          (String kept) => _listKey(kept) == wanted,
+        );
+  }
+
+  /// Puts [link] in the place of [old], or adds it without one. Its new code,
+  /// which is made from what it connects to; null when this app cannot
+  /// connect with it.
+  Future<String?> save(String link, {String? old}) async {
+    final String wanted = link.trim();
+    final String? key = _listKey(wanted);
+    if (key == null) {
+      return null;
+    }
+    final FreeLinkStore store = ref.read(freeLinkStoreProvider);
+    final List<String> links = await store.read();
+    // Others that are the same connection under another name were never
+    // listed; left in place, they would appear once this one changes.
+    final String? oldKey = old == null ? null : _listKey(old);
+    final int at = oldKey == null
+        ? -1
+        : links.indexWhere((String kept) => _listKey(kept) == oldKey);
+    await store.write(<String>[
+      for (final (int i, String kept) in links.indexed)
+        if (i == at) wanted else if (at < 0 || _listKey(kept) != oldKey) kept,
+      if (at < 0) wanted,
+    ]);
+    ref.invalidateSelf();
+    for (final FreeProfile p in await future) {
+      if (_listKey(p.link) == key) {
+        return p.code;
+      }
+    }
+    return null;
   }
 
   /// Removes the links added by hand with these codes (as listed).

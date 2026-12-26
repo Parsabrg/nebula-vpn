@@ -401,6 +401,19 @@ String? _base64Text(String text) {
   }
 }
 
+/// Whether [password] is a key the 2022 cipher [method] takes: 16 or 32 bytes
+/// in Base64, or several joined by colons. The engine starts with no other.
+bool _is2022Key(String method, String password) {
+  final int length = method.contains('aes-128') ? 16 : 32;
+  return password.split(':').every((String key) {
+    try {
+      return base64.decode(key).length == length;
+    } on FormatException {
+      return false;
+    }
+  });
+}
+
 /// `ss://`, in SIP002 form (`ss://base64(method:password)@host:port`, or
 /// the user info in plain text) or the older all-Base64 form. A plugin is
 /// refused: the app runs none.
@@ -439,6 +452,7 @@ ImportedProfile? _parseShadowsocks(String text) {
   if (!mask.ok ||
       method == null ||
       password.isEmpty ||
+      (method.startsWith('2022-') && !_is2022Key(method, password)) ||
       link.host.isEmpty ||
       port == null) {
     return null;

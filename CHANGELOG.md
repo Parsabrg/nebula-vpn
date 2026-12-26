@@ -156,6 +156,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Change your own connections.** Tap a link under Your links to edit it, copy it, duplicate it or remove it. Every setting the app reads can be changed, in fields or as text.
+- **Add a connection by hand.** Choose a protocol and fill in the details, for when you have the settings but no link.
+- **"Next" on the keyboard goes to the next field.** With the keyboard open it could jump to the button at the bottom instead.
 - **Automatic connects sooner the first time.** It goes on shortly after the first protocol answers
   its test, instead of waiting up to eight seconds for one the network blocks.
 - **The app reads "Connecting" from the first moment** and can be cancelled there. While Automatic

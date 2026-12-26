@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/free/free_mode.dart';
 import '../../core/free/subscriptions.dart';
 import '../../core/network/error_copy.dart';
+import '../../core/platform/sensitive_clipboard.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/warp/warp_settings.dart';
@@ -20,6 +21,7 @@ import '../../core/widgets/nebula/nebula_surface.dart';
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../pairing/qr_scan.dart';
+import 'link_editor_screen.dart';
 
 /// The third tab with no server: the relays this app connects through, where
 /// one's own is added, and the way back to a server.
@@ -274,32 +276,89 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
     }
   }
 
+  /// A row's actions, from the bottom of the screen.
+  Future<String?> _actions(List<(String, IconData, String)> actions) =>
+      showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (BuildContext context) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: NebulaRowGroup(
+              children: <Widget>[
+                for (final (String action, IconData icon, String title)
+                    in actions)
+                  NebulaRow(
+                    icon: icon,
+                    title: title,
+                    onTap: () => Navigator.of(context).pop(action),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Future<void> _edit({String? link, String? scheme, bool copy = false}) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (BuildContext context) =>
+              LinkEditorScreen(link: link, scheme: scheme, copy: copy),
+        ),
+      );
+
+  Future<void> _profileActions(FreeProfile profile) async {
+    final AppText text = AppText.of(context);
+    final String? action = await _actions(<(String, IconData, String)>[
+      ('edit', Icons.edit_outlined, text.linkEdit),
+      ('copy', Icons.copy, text.linkCopy),
+      ('duplicate', Icons.control_point_duplicate, text.linkDuplicate),
+      ('remove', Icons.close, text.freeRemove),
+    ]);
+    if (!mounted) {
+      return;
+    }
+    switch (action) {
+      case 'edit':
+        await _edit(link: profile.link);
+      case 'copy':
+        await copySensitive(profile.link);
+        if (mounted) {
+          showNebulaSnackbar(context, text.linkCopied);
+        }
+      case 'duplicate':
+        await _edit(link: profile.link, copy: true);
+      case 'remove':
+        if (await showNebulaConfirm(
+          context,
+          title: text.linkRemove(profile.name),
+          action: text.freeRemove,
+          cancel: text.cancel,
+          destructive: true,
+        )) {
+          await _remove(profile);
+        }
+    }
+  }
+
+  Future<void> _addByHand() async {
+    final String? scheme = await _actions(<(String, IconData, String)>[
+      for (final MapEntry<String, String> kind in linkKinds.entries)
+        (kind.key, Icons.add, kind.value),
+    ]);
+    if (scheme != null && mounted) {
+      await _edit(scheme: scheme);
+    }
+  }
+
   /// A subscription's row opens its two actions.
   Future<void> _subscriptionActions(Subscription subscription) async {
     final AppText text = AppText.of(context);
-    final String? action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: NebulaRowGroup(
-            children: <Widget>[
-              NebulaRow(
-                icon: Icons.edit_outlined,
-                title: text.subscriptionRename,
-                onTap: () => Navigator.of(context).pop('rename'),
-              ),
-              NebulaRow(
-                icon: Icons.close,
-                title: text.freeRemove,
-                onTap: () => Navigator.of(context).pop('remove'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final String? action = await _actions(<(String, IconData, String)>[
+      ('rename', Icons.edit_outlined, text.subscriptionRename),
+      ('remove', Icons.close, text.freeRemove),
+    ]);
     switch (action) {
       case 'rename':
         await _renameSubscription(subscription);
@@ -344,6 +403,18 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
           ],
         ),
       ),
+      const SizedBox(height: 10),
+      NebulaRowGroup(
+        children: <Widget>[
+          NebulaRow(
+            icon: Icons.edit_note,
+            title: text.linkAddByHand,
+            subtitle: text.linkAddByHandMeta,
+            trailing: NebulaRowTrailing.chevron(context),
+            onTap: _refreshing ? null : _addByHand,
+          ),
+        ],
+      ),
       if (subscriptions.isNotEmpty) ...<Widget>[
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -383,11 +454,8 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
               NebulaRow(
                 title: profile.name,
                 subtitle: LocalServerRepository.displayNameOf(profile.client),
-                trailing: _IconAction(
-                  icon: Icons.close,
-                  tooltip: text.freeRemove,
-                  onPressed: () => _remove(profile),
-                ),
+                trailing: NebulaRowTrailing.chevron(context),
+                onTap: () => _profileActions(profile),
               ),
           ],
         ),
@@ -460,27 +528,6 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
       ],
     );
   }
-}
-
-/// A 44 px icon button in a row, named for screen readers.
-class _IconAction extends StatelessWidget {
-  const _IconAction({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-    icon: Icon(icon, size: 20, color: context.palette.textMuted),
-    onPressed: onPressed,
-  );
 }
 
 /// One of the two big actions on Your links.
