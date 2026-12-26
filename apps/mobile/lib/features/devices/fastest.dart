@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../core/free/free_mode.dart';
 import '../../core/servers/server_latency.dart';
 import '../../core/servers/server_repository.dart';
@@ -39,6 +41,11 @@ List<AvailableServer> rankServers({
   final List<AvailableServer> candidates = servers
       .where(fastestCandidate)
       .toList();
+  final double top = candidates.fold<double>(
+    0,
+    (double most, AvailableServer s) =>
+        math.max(most, _speed(s, history(s.code), delays(s.code), now)),
+  );
   final Map<String, double> score = <String, double>{
     for (final AvailableServer server in candidates)
       server.code: _serverScore(
@@ -47,6 +54,7 @@ List<AvailableServer> rankServers({
         history(server.code),
         delays(server.code),
         now,
+        top,
       ),
   };
   // In a country that blocks sites, a server in it answers quickest and
@@ -85,7 +93,20 @@ double _serverScore(
   Map<String, ProtocolHistory> history,
   Map<String, ProtocolDelay> delays,
   DateTime now,
+  double top,
 ) {
+  final double path = switch (latency?.status) {
+    LatencyStatus.reachable =>
+      40 * (1 - latency!.milliseconds!.clamp(0, 1500) / 1500),
+    LatencyStatus.unreachable => -80,
+    LatencyStatus.unmeasurable || null => 0,
+  };
+  // Speed measured here decides, ahead of any server not measured. The ping
+  // counts for little then, and how often a server was used for nothing.
+  final double speed = _speed(server, history, delays, now);
+  if (speed > 0) {
+    return 1000 + 300 * speed / top + path / 2;
+  }
   double best = double.negativeInfinity;
   for (final AvailableProfile profile in server.profiles) {
     if (profile.manualOnly) {
@@ -100,11 +121,23 @@ double _serverScore(
       best = q;
     }
   }
-  final double path = switch (latency?.status) {
-    LatencyStatus.reachable =>
-      40 * (1 - latency!.milliseconds!.clamp(0, 1500) / 1500),
-    LatencyStatus.unreachable => -80,
-    LatencyStatus.unmeasurable || null => 0,
-  };
   return best + path;
 }
+
+/// Megabits a second through the server's quickest protocol, 0 when none was
+/// measured or the measured ones fail now.
+double _speed(
+  AvailableServer server,
+  Map<String, ProtocolHistory> history,
+  Map<String, ProtocolDelay> delays,
+  DateTime now,
+) => server.profiles
+    .where(
+      (AvailableProfile p) =>
+          !p.manualOnly && !failingNow(history[p.code], delays[p.code], now),
+    )
+    .fold<double>(
+      0,
+      (double most, AvailableProfile p) =>
+          math.max(most, delays[p.code]?.megabits ?? 0),
+    );

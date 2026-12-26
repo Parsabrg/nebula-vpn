@@ -178,6 +178,47 @@ void main() {
     );
   });
 
+  test('measured speed decides, over the ping and over habit', () {
+    final DateTime now = DateTime.utc(2026, 12, 7, 12);
+    List<String> rank({DateTime? quickFailedAt}) => _rank(
+      <AvailableServer>[_server('near'), _server('habit'), _server('quick')],
+      latency: const <String, ServerLatency>{
+        'near': ServerLatency.reachable(10),
+        'habit': ServerLatency.reachable(100),
+        'quick': ServerLatency.reachable(400),
+      },
+      history: <String, Map<String, ProtocolHistory>>{
+        'habit': <String, ProtocolHistory>{
+          'vless-xhttp': ProtocolHistory(
+            successes: 50,
+            lastSuccessAt: now.subtract(const Duration(hours: 1)),
+          ),
+        },
+        'quick': <String, ProtocolHistory>{
+          'vless-xhttp': ProtocolHistory(
+            failures: 1,
+            lastFailureAt: quickFailedAt,
+          ),
+        },
+      },
+      delays: const <String, Map<String, ProtocolDelay>>{
+        'habit': <String, ProtocolDelay>{
+          'vless-xhttp': ProtocolDelay.measured(100, megabits: 10),
+        },
+        'quick': <String, ProtocolDelay>{
+          'vless-xhttp': ProtocolDelay.measured(400, megabits: 14),
+        },
+      },
+    );
+
+    expect(rank(), <String>['quick', 'habit', 'near']);
+    // Failing now: the speed it had is no guide.
+    expect(
+      rank(quickFailedAt: now.subtract(const Duration(minutes: 5))).first,
+      'habit',
+    );
+  });
+
   test('latency figures are fresh only on the same network and in time', () {
     final DateTime at = DateTime(2026, 12, 7, 12);
     final ServerLatencyState state = ServerLatencyState(

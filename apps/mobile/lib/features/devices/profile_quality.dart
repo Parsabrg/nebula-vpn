@@ -71,7 +71,7 @@ List<AvailableProfile> rankByQuality(
         (delays[p.code]?.megabits ?? 0) > top ? delays[p.code]!.megabits! : top,
   );
   double speedBonus(AvailableProfile p) {
-    if (_failingNow(histories[p.code], delays[p.code], now)) {
+    if (failingNow(histories[p.code], delays[p.code], now)) {
       return 0;
     }
     final double? megabits = delays[p.code]?.megabits;
@@ -93,7 +93,7 @@ List<AvailableProfile> rankByQuality(
     return ms != null && ms > 0 && ms < best ? ms : best;
   });
   double latencyBonus(AvailableProfile p) {
-    if (_failingNow(histories[p.code], delays[p.code], now)) {
+    if (failingNow(histories[p.code], delays[p.code], now)) {
       return 0;
     }
     final ProtocolDelay? d = delays[p.code];
@@ -123,7 +123,7 @@ List<AvailableProfile> rankByQuality(
               // Cloudflare route outranked a direct protocol that had just
               // passed the test, and Automatic kept picking it.
               : profile.code.contains('xhttp') &&
-                    !_failingNow(
+                    !failingNow(
                       histories[profile.code],
                       delays[profile.code],
                       now,
@@ -158,7 +158,7 @@ ProtocolHistory? _forRanking(ProtocolHistory? history, ProtocolDelay? delay) {
   );
 }
 
-bool _failingNow(ProtocolHistory? h, ProtocolDelay? delay, DateTime now) {
+bool failingNow(ProtocolHistory? h, ProtocolDelay? delay, DateTime now) {
   bool within(DateTime? at) =>
       at != null && now.difference(at) < qualityCooldown;
   return delay?.outcome == DelayOutcome.failed ||
