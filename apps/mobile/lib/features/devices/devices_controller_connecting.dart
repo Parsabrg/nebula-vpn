@@ -567,21 +567,36 @@ mixin _Connecting on _DevicesCore {
     if (_testHoldsFor(serverCode) || state.pinging || _network.isEmpty) {
       return;
     }
-    ProtocolTest? kept;
-    try {
-      kept = ref
-          .read(protocolHistoryStoreProvider)
-          .test(_onNetwork(serverCode));
-    } catch (_) {
-      // None kept, then.
-    }
-    if (kept == null || DateTime.now().difference(kept.at) >= _testHolds) {
+    final ProtocolTest? kept = _keptTest(serverCode);
+    if (kept == null) {
       return;
     }
     _testTaken = (network: _network, at: kept.at);
     state = state.copyWith(
       protocolDelaysServer: () => serverCode,
-      protocolDelays: <String, ProtocolDelay>{
+      protocolDelays: _delaysOf(kept),
+    );
+  }
+
+  /// The test kept for [serverCode] on this network, while it holds.
+  ProtocolTest? _keptTest(String serverCode) {
+    if (_network.isEmpty) {
+      return null;
+    }
+    try {
+      final ProtocolTest? kept = ref
+          .read(protocolHistoryStoreProvider)
+          .test(_onNetwork(serverCode));
+      return kept == null || DateTime.now().difference(kept.at) >= _testHolds
+          ? null
+          : kept;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Map<String, ProtocolDelay> _delaysOf(ProtocolTest kept) =>
+      <String, ProtocolDelay>{
         for (final MapEntry<String, ({int? milliseconds, double? megabits})> e
             in kept.results.entries)
           e.key: e.value.milliseconds == null
@@ -590,8 +605,16 @@ mixin _Connecting on _DevicesCore {
                   e.value.milliseconds!,
                   megabits: e.value.megabits,
                 ),
-      },
-    );
+      };
+
+  /// What is known about [serverCode] on this network: the test in hand,
+  /// else the one kept. Never one taken on another network.
+  Map<String, ProtocolDelay> _delaysHere(String serverCode) {
+    if (_testHoldsFor(serverCode)) {
+      return state.delaysFor(serverCode);
+    }
+    final ProtocolTest? kept = _keptTest(serverCode);
+    return kept == null ? const <String, ProtocolDelay>{} : _delaysOf(kept);
   }
 
   /// The protocol a kept test put first did not get through: the next
@@ -740,14 +763,34 @@ mixin _Connecting on _DevicesCore {
       return;
     }
     final DateTime now = DateTime.now();
-    if (!ref
-        .read(serverLatencyProvider)
-        .freshFor(network, now, fastestRankingTtl)) {
+    final List<AvailableServer> candidates = state.servers
+        .where(fastestCandidate)
+        .toList();
+    // Two servers whose speed is known here are enough to choose by: none is
+    // asked anything then.
+    final ({String network, DateTime at})? compared = _comparedAt;
+    final bool speedsKnown =
+        candidates
+            .where(
+              (AvailableServer s) =>
+                  _delaysHere(s.code).values
+                      .any((ProtocolDelay d) => (d.megabits ?? 0) > 0),
+            )
+            .length >
+        1;
+    final bool comparedLately =
+        compared != null &&
+        compared.network == _network &&
+        now.difference(compared.at) < _testHolds;
+    if (!speedsKnown &&
+        !ref
+            .read(serverLatencyProvider)
+            .freshFor(network, now, fastestRankingTtl)) {
       state = state.copyWith(
         isSubmitting: true,
         actionErrorMessage: () => null,
       );
-      await probe.measure(state.servers.where(fastestCandidate).toList());
+      await probe.measure(candidates);
       if (!ref.mounted || _cancelled(attempt)) {
         return;
       }
@@ -758,15 +801,34 @@ mixin _Connecting on _DevicesCore {
     } catch (_) {
       // No history is the same as none.
     }
-    final List<AvailableServer> ranked = rankServers(
+    List<AvailableServer> rank() => rankServers(
       servers: state.servers,
       latency: ref.read(serverLatencyProvider).results,
       history: (String code) =>
           histories?.forServer(_onNetwork(code)) ??
           const <String, ProtocolHistory>{},
-      delays: state.delaysFor,
+      delays: _delaysHere,
       now: now.toUtc(),
     );
+    List<AvailableServer> ranked = rank();
+    // By speed, where a few megabytes cost nothing; on mobile data by what
+    // is already known.
+    if (!speedsKnown &&
+        !comparedLately &&
+        _onUnmetered &&
+        ranked.length > 1 &&
+        !state.tunnelEstablished) {
+      state = state.copyWith(
+        isSubmitting: true,
+        actionErrorMessage: () => null,
+      );
+      await _compareServers(deviceId, ranked.take(_comparedServers).toList());
+      _mark('compared servers');
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
+      ranked = rank();
+    }
     final AppText text = ref.read(appTextProvider);
     // A server that moved data but failed the whole check (its exit is
     // inside Iran): used only once every ranked server has failed it, so a
@@ -876,6 +938,7 @@ mixin _Connecting on _DevicesCore {
     // Nothing got through on the servers ranked best: the figures are no
     // guide on this network now, and the next connect measures again.
     probe.expire();
+    _comparedAt = null;
     state = state.copyWith(
       isSubmitting: false,
       actionErrorMessage: () => ranked.isEmpty

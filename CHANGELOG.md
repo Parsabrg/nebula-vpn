@@ -158,6 +158,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Fastest goes by measured speed.** It went by the ping, which says how near a server is, not how
+  much of it the network lets through. On Wi-Fi it now fetches half a megabyte through the best two
+  protocols of up to three servers at once, picks the quickest and remembers that for the network for
+  six hours, also over a restart. On mobile data it downloads nothing and goes by what it knows.
 - **Uploads over XHTTP stay fast.** Some networks slow a connection's uploads to a crawl once it is
   about 20 seconds old. The app now moves to a new connection before then, also in the middle of an
   upload.

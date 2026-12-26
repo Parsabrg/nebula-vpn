@@ -6827,6 +6827,88 @@ void _fastestTests() {
       },
     );
 
+    group('compares by speed', () {
+      Future<
+        ({
+          DevicesController notifier,
+          FakeXrayTunnelController xray,
+          ProviderContainer container,
+          _ScannedDnsPlatform platform,
+        })
+      >
+      start(String network) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final SharedPreferences preferences =
+            await SharedPreferences.getInstance();
+        final _ScannedDnsPlatform platform = _ScannedDnsPlatform()
+          ..network = network;
+        final harness = _harness(
+          tunnelCarries: (_, {bool slow = false}) async => true,
+          extra: <Override>[
+            dnsTunnelResolversProvider.overrideWithValue(
+              DnsTunnelResolvers(
+                preferences,
+                platform: platform,
+                bundled: () async => '1.0.0.1\n',
+                pollEvery: Duration.zero,
+              ),
+            ),
+          ],
+        );
+        addTearDown(harness.container.dispose);
+        harness.repository.servers = <AvailableServer>[
+          server('near', 'Near'),
+          server('far', 'Far'),
+        ];
+        harness.repository.requestXrayClientResultFor = (_) =>
+            _xrayClientResult(
+              address: '${harness.repository.lastXrayRequestedServerCode}.test',
+            );
+        // The near one answers a ping first and is slowed down.
+        harness.xrayTunnel.downloadFor = (String config) =>
+            config.contains('far.test') ? 20 : 0.6;
+        final DevicesController notifier = harness.container.read(
+          devicesControllerProvider.notifier,
+        );
+        await notifier.load();
+        notifier.chooseFastest();
+        await seed(harness.container, <String, int>{'near': 10, 'far': 200});
+        return (
+          notifier: notifier,
+          xray: harness.xrayTunnel,
+          container: harness.container,
+          platform: platform,
+        );
+      }
+
+      test('on Wi-Fi, once, and remembers it', () async {
+        final t = await start('wifi');
+        await t.notifier.connect(_deviceId);
+
+        DevicesState state = t.container.read(devicesControllerProvider);
+        expect(state.tunnelEstablished, isTrue);
+        expect(state.selectedServerCode, 'far');
+        expect(t.xray.downloadConfigs, hasLength(2));
+
+        await t.notifier.disconnect(_deviceId);
+        await t.notifier.connect(_deviceId);
+        state = t.container.read(devicesControllerProvider);
+        expect(state.selectedServerCode, 'far');
+        expect(t.xray.downloadConfigs, hasLength(2));
+      });
+
+      test('never on mobile data', () async {
+        final t = await start('mobile-00101');
+        await t.notifier.connect(_deviceId);
+
+        expect(t.xray.downloadConfigs, isEmpty);
+        expect(
+          t.container.read(devicesControllerProvider).selectedServerCode,
+          'near',
+        );
+      });
+    });
+
     test('out of time, it leaves the other servers alone', () async {
       final harness = _harness(
         tunnelCarries: (_, {bool slow = false}) async => false,
