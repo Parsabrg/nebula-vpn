@@ -913,7 +913,25 @@ Map<String, dynamic> _vlessStreamSettings(XrayClientResult result) {
   };
   switch (result.transport) {
     case 'xhttp':
-      streamSettings['xhttpSettings'] = <String, dynamic>{'path': result.path};
+      streamSettings['xhttpSettings'] = <String, dynamic>{
+        'path': result.path,
+        // In pieces, each its own request: one stream for the whole upload,
+        // the engine's choice under REALITY, stays on the connection it
+        // started on. A server elsewhere may take only that one, so a link
+        // added by hand keeps it.
+        if (result.clientId != 'imported' ||
+            result.transportSecurity != 'reality')
+          'mode': 'packet-up',
+        // Some networks slow a connection's uploads to a crawl once it is
+        // about 16 s old, unless it sent much before then; a new one is
+        // fast. So requests move to a new one in time. The other two are the
+        // engine's own defaults, which it drops when any of them is set.
+        'xmux': <String, dynamic>{
+          'maxConnections': 3,
+          'hMaxRequestTimes': '600-900',
+          'hMaxReusableSecs': '8-12',
+        },
+      };
     case 'grpc':
       streamSettings['grpcSettings'] = <String, dynamic>{
         'serviceName': result.serviceName,

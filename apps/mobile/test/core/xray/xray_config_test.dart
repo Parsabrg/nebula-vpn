@@ -252,6 +252,47 @@ void main() {
       );
     });
 
+    test('XHTTP uploads in pieces, on connections that are still new', () {
+      Map<String, dynamic> xhttp(String security, String clientId) {
+        final Map<String, dynamic> config = jsonDecode(
+          renderXrayClientConfigJson(
+            XrayClientResult(
+              clientId: clientId,
+              uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
+              serverAddress: 'ams-1.example.test',
+              port: 443,
+              sni: 'www.example.org',
+              adBlock: false,
+              transport: 'xhttp',
+              transportSecurity: security,
+              path: '/x',
+              realityPublicKey: 'abc',
+            ),
+            localProxy: _localProxy,
+          ),
+        ) as Map<String, dynamic>;
+        final Map<String, dynamic> outbound =
+            (config['outbounds'] as List<dynamic>).first
+                as Map<String, dynamic>;
+        return (outbound['streamSettings']
+                as Map<String, dynamic>)['xhttpSettings']
+            as Map<String, dynamic>;
+      }
+
+      for (final String security in <String>['tls', 'reality']) {
+        expect(xhttp(security, 'c1')['mode'], 'packet-up');
+        // All of them: the engine drops its defaults when one is set.
+        expect(xhttp(security, 'c1')['xmux'], <String, dynamic>{
+          'maxConnections': 3,
+          'hMaxRequestTimes': '600-900',
+          'hMaxReusableSecs': '8-12',
+        });
+      }
+      // A server elsewhere may take only the engine's own choice.
+      expect(xhttp('reality', 'imported').containsKey('mode'), isFalse);
+      expect(xhttp('reality', 'imported')['xmux'], isNotNull);
+    });
+
     test('renders a vless/xhttp/tls outbound with the given peer fields', () {
       const XrayClientResult result = XrayClientResult(
         clientId: 'client-1',

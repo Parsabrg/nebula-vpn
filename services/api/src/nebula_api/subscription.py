@@ -66,6 +66,18 @@ _builds: dict[UUID, asyncio.Task[tuple[list[str], bool]]] = {}
 _partial: dict[UUID, list[str]] = {}
 _FIRST_ANSWER_SECONDS = 10.0
 
+# The engine's own two defaults, dropped when any is set, and a short life.
+_XHTTP_EXTRA = json.dumps(
+    {
+        "xmux": {
+            "maxConnections": 3,
+            "hMaxRequestTimes": "600-900",
+            "hMaxReusableSecs": "8-12",
+        }
+    },
+    separators=(",", ":"),
+)
+
 
 def _remember(device_id: UUID, links: list[str]) -> None:
     now = time.monotonic()
@@ -371,6 +383,10 @@ def share_link(c: XrayClientResponse, name: str) -> str | None:
     if network in ("ws", "xhttp"):
         query["path"] = c.path or "/"
         query["host"] = c.sni
+    if network == "xhttp":
+        # As the app connects: uploads in pieces, each on a connection still
+        # new, which some networks need for them to be fast.
+        query |= {"mode": "packet-up", "extra": _XHTTP_EXTRA}
     if network == "grpc":
         query |= {"serviceName": c.service_name or "", "mode": "gun"}
     secret = quote((c.password if c.protocol == "trojan" else str(c.uuid)) or "", safe="")

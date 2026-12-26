@@ -67,6 +67,20 @@ def test_websocket_and_grpc_carry_their_settings() -> None:
     assert grpc is not None and "serviceName=svc" in grpc and "mode=gun" in grpc
 
 
+def test_xhttp_link_uploads_in_pieces_on_new_connections() -> None:
+    link = share_link(_credential(transport="xhttp", path="/x"), "x")
+    assert link is not None
+    query = {k: v[0] for k, v in parse_qs(urlsplit(link).query).items()}
+    assert query["mode"] == "packet-up"
+    # Read as JSON by the apps; all of xmux, as the engine drops its defaults
+    # when one is set.
+    assert json.loads(query["extra"])["xmux"] == {
+        "maxConnections": 3,
+        "hMaxRequestTimes": "600-900",
+        "hMaxReusableSecs": "8-12",
+    }
+
+
 def test_vmess_link_is_base64_json() -> None:
     link = share_link(
         _credential(protocol="vmess", transport="websocket", transport_security="none", path="/v"),
