@@ -398,6 +398,7 @@ const List<String> decoySiteCandidates = <String>[
   'www.apple.com',
   'www.bing.com',
   'www.speedtest.net',
+  'chatgpt.com',
 ];
 
 /// A decoy site as the core takes it: a host name with a dot, lower-case,
