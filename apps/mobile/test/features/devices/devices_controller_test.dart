@@ -6828,6 +6828,22 @@ void _fastestTests() {
     );
 
     group('compares by speed', () {
+      AvailableServer mixed(String code) => AvailableServer(
+        code: code,
+        displayName: code,
+        publicHost: '$code.example.test',
+        profiles: <AvailableProfile>[
+          ...server(code, code).profiles,
+          const AvailableProfile(
+            code: 'hysteria2',
+            displayName: 'Hysteria2',
+            protocolId: 'p-2',
+            protocolCode: 'hysteria2',
+            adBlock: false,
+          ),
+        ],
+      );
+
       Future<
         ({
           DevicesController notifier,
@@ -6836,7 +6852,7 @@ void _fastestTests() {
           _ScannedDnsPlatform platform,
         })
       >
-      start(String network) async {
+      start(String network, {List<AvailableServer>? servers}) async {
         SharedPreferences.setMockInitialValues(<String, Object>{});
         final SharedPreferences preferences =
             await SharedPreferences.getInstance();
@@ -6856,14 +6872,16 @@ void _fastestTests() {
           ],
         );
         addTearDown(harness.container.dispose);
-        harness.repository.servers = <AvailableServer>[
-          server('near', 'Near'),
-          server('far', 'Far'),
-        ];
-        harness.repository.requestXrayClientResultFor = (_) =>
-            _xrayClientResult(
-              address: '${harness.repository.lastXrayRequestedServerCode}.test',
-            );
+        harness.repository.servers =
+            servers ??
+            <AvailableServer>[server('near', 'Near'), server('far', 'Far')];
+        harness.repository.requestXrayClientResultFor = (String profile) =>
+            profile == 'hysteria2'
+            ? _hysteriaClientResult()
+            : _xrayClientResult(
+                address:
+                    '${harness.repository.lastXrayRequestedServerCode}.test',
+              );
         // The near one answers a ping first and is slowed down.
         harness.xrayTunnel.downloadFor = (String config) =>
             config.contains('far.test') ? 20 : 0.6;
@@ -6895,6 +6913,63 @@ void _fastestTests() {
         state = t.container.read(devicesControllerProvider);
         expect(state.selectedServerCode, 'far');
         expect(t.xray.downloadConfigs, hasLength(2));
+      });
+
+      test('the protocol, not only the server', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[mixed('near'), mixed('far')],
+        );
+        // XHTTP is what this device always used; Hysteria2 is the quick one,
+        // and answers last.
+        for (int i = 0; i < 30; i++) {
+          await t.container
+              .read(protocolHistoryStoreProvider)
+              .record('far', 'vless-xhttp-tls', ProtocolOutcome.success);
+        }
+        t.xray.delayFor = (String config) =>
+            config.contains('ams-3.example.test') ? 400 : 90;
+        t.xray.downloadFor = (String config) =>
+            config.contains('ams-3.example.test') ? 40 : 15;
+        await t.notifier.connect(_deviceId);
+
+        final DevicesState state = t.container.read(devicesControllerProvider);
+        expect(state.tunnelEstablished, isTrue);
+        expect(state.activeProfileCode, 'hysteria2');
+      });
+
+      test('links added by hand as well', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[
+            server('near', 'Near'),
+            AvailableServer(
+              code: 'free-mine',
+              displayName: 'Mine',
+              publicHost: '',
+              profiles: <AvailableProfile>[
+                for (int i = 0; i < 60; i++)
+                  AvailableProfile(
+                    code: 'link-$i',
+                    displayName: 'Link $i',
+                    protocolId: 'link-$i',
+                    protocolCode: 'vless',
+                    adBlock: false,
+                  ),
+              ],
+            ),
+          ],
+        );
+        t.xray.downloadFor = (String config) =>
+            config.contains('free-mine.test') ? 25 : 5;
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).selectedServerCode,
+          'free-mine',
+        );
+        // A long list costs no more than a short one.
+        expect(t.xray.downloadConfigs.length, lessThanOrEqualTo(6));
       });
 
       test('never on mobile data', () async {

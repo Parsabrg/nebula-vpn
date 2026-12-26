@@ -766,33 +766,41 @@ mixin _Connecting on _DevicesCore {
     final List<AvailableServer> candidates = state.servers
         .where(fastestCandidate)
         .toList();
-    // Two servers whose speed is known here are enough to choose by: none is
-    // asked anything then.
-    final ({String network, DateTime at})? compared = _comparedAt;
+    // Two protocols whose speed is known here are enough to choose by: nothing
+    // is asked anything then.
     final bool speedsKnown =
         candidates
-            .where(
-              (AvailableServer s) =>
-                  _delaysHere(s.code).values
-                      .any((ProtocolDelay d) => (d.megabits ?? 0) > 0),
-            )
+            .expand((AvailableServer s) => _delaysHere(s.code).values)
+            .where((ProtocolDelay d) => (d.megabits ?? 0) > 0)
             .length >
         1;
-    final bool comparedLately =
-        compared != null &&
-        compared.network == _network &&
-        now.difference(compared.at) < _testHolds;
-    if (!speedsKnown &&
-        !ref
-            .read(serverLatencyProvider)
-            .freshFor(network, now, fastestRankingTtl)) {
+    final ({String network, DateTime at})? compared = _comparedAt;
+    if (!speedsKnown) {
       state = state.copyWith(
         isSubmitting: true,
         actionErrorMessage: () => null,
       );
-      await probe.measure(candidates);
+      // By speed, where a few megabytes cost nothing; on mobile data, or with
+      // nothing measured, by the ping and what is already known.
+      final bool measured =
+          _onUnmetered &&
+          !state.tunnelEstablished &&
+          !(compared != null &&
+              compared.network == _network &&
+              now.difference(compared.at) < _testHolds) &&
+          await _compareProtocols(deviceId, candidates);
+      _mark('compared protocols');
       if (!ref.mounted || _cancelled(attempt)) {
         return;
+      }
+      if (!measured &&
+          !ref
+              .read(serverLatencyProvider)
+              .freshFor(network, now, fastestRankingTtl)) {
+        await probe.measure(candidates);
+        if (!ref.mounted || _cancelled(attempt)) {
+          return;
+        }
       }
     }
     ProtocolHistoryStore? histories;
@@ -801,7 +809,7 @@ mixin _Connecting on _DevicesCore {
     } catch (_) {
       // No history is the same as none.
     }
-    List<AvailableServer> rank() => rankServers(
+    final List<AvailableServer> ranked = rankServers(
       servers: state.servers,
       latency: ref.read(serverLatencyProvider).results,
       history: (String code) =>
@@ -810,25 +818,6 @@ mixin _Connecting on _DevicesCore {
       delays: _delaysHere,
       now: now.toUtc(),
     );
-    List<AvailableServer> ranked = rank();
-    // By speed, where a few megabytes cost nothing; on mobile data by what
-    // is already known.
-    if (!speedsKnown &&
-        !comparedLately &&
-        _onUnmetered &&
-        ranked.length > 1 &&
-        !state.tunnelEstablished) {
-      state = state.copyWith(
-        isSubmitting: true,
-        actionErrorMessage: () => null,
-      );
-      await _compareServers(deviceId, ranked.take(_comparedServers).toList());
-      _mark('compared servers');
-      if (!ref.mounted || _cancelled(attempt)) {
-        return;
-      }
-      ranked = rank();
-    }
     final AppText text = ref.read(appTextProvider);
     // A server that moved data but failed the whole check (its exit is
     // inside Iran): used only once every ranked server has failed it, so a

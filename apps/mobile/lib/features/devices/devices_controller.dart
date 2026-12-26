@@ -99,12 +99,14 @@ const Duration _firstAnswerGrace = Duration(milliseconds: 700);
 /// the protocol it put first not getting through ends it.
 const Duration _testHolds = Duration(hours: 6);
 
-/// Fastest's comparison: how many servers, how many protocols of each, how
-/// long at most, and how long a slower one is waited for after the first.
-const int _comparedServers = 3;
-const int _comparedProtocols = 2;
-const Duration _compareBudget = Duration(seconds: 6);
-const Duration _compareGrace = Duration(milliseconds: 1500);
+/// Fastest's comparison: how long an answer is waited for, and for more after
+/// the first; how many downloads and how long they get; and how many links of
+/// one group of the device's own are asked.
+const Duration _answerBudget = Duration(seconds: 5);
+const Duration _answerGrace = Duration(milliseconds: 1500);
+const int _comparedDownloads = 6;
+const Duration _downloadBudget = Duration(seconds: 8);
+const int _comparedOfOneGroup = 24;
 
 /// The test Automatic runs before it connects: ended once enough is known.
 /// Ended, it asks for no more keys, starts no more tests and records nothing.
@@ -155,7 +157,7 @@ const String _delayProbeUrl = 'https://www.gstatic.com/generate_204';
 const String _protocolTestUrl =
     'https://speed.cloudflare.com/__down?bytes=$dataProbeBytes';
 
-/// What Fastest fetches through each server it compares: enough to tell a
+/// What Fastest fetches through each protocol it compares: enough to tell a
 /// slowed route from a quick one, little enough for several at once.
 const String _compareUrl = 'https://speed.cloudflare.com/__down?bytes=500000';
 
@@ -299,7 +301,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// Where and when the results in [DevicesState.protocolDelays] were taken.
   ({String network, DateTime at})? _testTaken;
 
-  /// When Fastest last compared the servers by speed, and where.
+  /// When Fastest last compared speeds, and where.
   ({String network, DateTime at})? _comparedAt;
 
   /// Makes the last protocol test this much older.
@@ -1066,7 +1068,10 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     ProtocolOutcome outcome,
   );
   Future<void> _keepTest();
-  Future<void> _compareServers(String deviceId, List<AvailableServer> servers);
+  Future<bool> _compareProtocols(
+    String deviceId,
+    List<AvailableServer> servers,
+  );
   Future<String?> _findDecoySite(
     XrayClientResult credential,
     AdvancedSettings settings, {

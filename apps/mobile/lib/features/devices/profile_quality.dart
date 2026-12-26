@@ -75,6 +75,10 @@ List<AvailableProfile> rankByQuality(
       return 0;
     }
     final double? megabits = delays[p.code]?.megabits;
+    // The quickest measured one leads, whatever was used most before.
+    if (megabits == fastest) {
+      return 1000;
+    }
     return 150 * (megabits == null ? 0.5 : megabits / fastest);
   }
 

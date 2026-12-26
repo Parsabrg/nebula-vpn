@@ -48,7 +48,7 @@ List<String> _rank(
 ).map((AvailableServer s) => s.code).toList();
 
 void main() {
-  test('leaves out maintenance, own links and manual-only servers', () {
+  test('leaves out maintenance and manual-only servers', () {
     expect(
       _rank(<AvailableServer>[
         _server('de'),
@@ -56,7 +56,7 @@ void main() {
         _server('free-abc'),
         _server('ss-only', profiles: const <AvailableProfile>[_ss]),
       ]),
-      <String>['de'],
+      <String>['de', 'free-abc'],
     );
   });
 

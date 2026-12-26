@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import '../../core/free/free_mode.dart';
 import '../../core/servers/server_latency.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/storage/protocol_history_store.dart';
@@ -16,11 +15,9 @@ const Duration fastestRankingTtl = Duration(minutes: 10);
 const int fastestRoundsWithFallback = 2;
 
 /// Whether Fastest may pick [server]: in service, and offering a protocol
-/// Automatic would try. A group of this device's own links is the person's
-/// own pick and stays out.
+/// Automatic would try. The device's own links take part like any server.
 bool fastestCandidate(AvailableServer server) =>
     !server.maintenance &&
-    !isOwnLinkCode(server.code) &&
     server.profiles.any((AvailableProfile p) => !p.manualOnly);
 
 /// The candidate servers, best first.
