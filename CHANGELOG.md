@@ -158,6 +158,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **The automatic decoy site has one more name to try**, for networks where the others are held back.
 - **Uploads over XHTTP stay fast.** Some networks slow a connection's uploads to a crawl once it is
   about 20 seconds old. The app now moves to a new connection before then, also in the middle of an
   upload.
