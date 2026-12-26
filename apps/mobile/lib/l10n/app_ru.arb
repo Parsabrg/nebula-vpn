@@ -523,6 +523,7 @@
   "warpScanIronclad": "Надёжно: настоящий запрос к каждому",
   "warpObfuscation": "Обфускация",
   "warpAutomatic": "Автоматически",
+  "warpNoiseDefault": "По умолчанию",
   "warpNoiseLight": "Лёгкая",
   "warpNoiseFirewall": "Файрвол",
   "warpNoiseBalanced": "Сбалансированная",

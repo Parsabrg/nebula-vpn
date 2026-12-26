@@ -592,6 +592,62 @@ void main() {
       return notifier;
     }
 
+    test('Automatic looks for another site when nothing gets through, and '
+        'remembers it for this network', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final _ScannedDnsPlatform platform = _ScannedDnsPlatform()
+        ..network = 'mobile-00101';
+      late final FakeXrayTunnelController xray;
+      // The filter here lets nothing naming www.google.com through.
+      bool passes(String config) =>
+          RegExp(r'Decoy222\.auto\.(?!www\.google\.com)[a-z]').hasMatch(config);
+      final harness = _harness(
+        tunnelCarries: (_, {bool slow = false}) async =>
+            passes(xray.lastConnectConfig ?? ''),
+        extra: <Override>[
+          foundOnNetworkProvider.overrideWithValue(FoundOnNetwork(preferences)),
+          dnsTunnelResolversProvider.overrideWithValue(
+            DnsTunnelResolvers(
+              preferences,
+              platform: platform,
+              bundled: () async => '1.0.0.1\n',
+              pollEvery: Duration.zero,
+            ),
+          ),
+        ],
+      );
+      xray = harness.xrayTunnel;
+      addTearDown(harness.container.dispose);
+      final DevicesController notifier = await selectMixed(harness);
+      final AdvancedSettingsController settings = harness.container.read(
+        advancedSettingsControllerProvider.notifier,
+      );
+      await settings.setDecoySniEnabled(enabled: true);
+      xray.delayFor = (String config) => passes(config) ? 80 : -1;
+      String site() => harness.container
+          .read(advancedSettingsControllerProvider)
+          .decoySni
+          .site;
+
+      await notifier.connect(_deviceId);
+
+      expect(
+        harness.container.read(devicesControllerProvider).tunnelEstablished,
+        isTrue,
+      );
+      expect(site(), decoySiteCandidates[1]);
+
+      // Another site found elsewhere since: here, this one is used again.
+      await notifier.disconnect(_deviceId);
+      await settings.setFoundDecoySite('www.google.com');
+      final int before = xray.connectCalls;
+      await notifier.connect(_deviceId);
+      expect(site(), decoySiteCandidates[1]);
+      expect(xray.connectCalls - before, 1);
+    });
+
     test(
       'finds a decoy site that gets through, then measures with it',
       () async {
@@ -6403,6 +6459,99 @@ void _hostileNetworkTests() {
       }
     });
   }
+
+  test('a restart keeps what the last test on this network found, until the '
+      'protocol it put first does not get through', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    Future<
+      ({
+        _HostileNetwork net,
+        DevicesController notifier,
+        ProviderContainer container,
+        FakeServerRepository repository,
+        FakeXrayTunnelController xray,
+      })
+    >
+    launch(ProtocolTest? kept, {String network = 'mobile-00101'}) async {
+      final setup = await setUp(
+        extra: <Override>[
+          dnsTunnelResolversProvider.overrideWithValue(
+            DnsTunnelResolvers(
+              preferences,
+              platform: _ScannedDnsPlatform()..network = network,
+              bundled: () async => '1.0.0.1\n',
+              pollEvery: Duration.zero,
+            ),
+          ),
+        ],
+      );
+      await setup.container
+          .read(protocolHistoryStoreProvider)
+          .saveTest('mobile-00101|ir-1', kept);
+      return setup;
+    }
+
+    ProtocolTest? keptBy(ProviderContainer container) =>
+        container.read(protocolHistoryStoreProvider).test('mobile-00101|ir-1');
+
+    final first = await launch(null);
+    await first.notifier.connect(_deviceId);
+    expect(first.xray.measuredConfigs, isNotEmpty);
+    final ProtocolTest? kept = keptBy(first.container);
+    expect(kept, isNotNull);
+
+    final second = await launch(kept);
+    await second.notifier.connect(_deviceId);
+    expect(stateOf(second.container).tunnelEstablished, isTrue);
+    expect(second.xray.measuredConfigs, isEmpty);
+    expect(
+      stateOf(second.container).activeProfileCode,
+      stateOf(first.container).activeProfileCode,
+    );
+
+    // Tested through the tunnel that is up, everything answers: not kept.
+    final connected = await launch(kept);
+    await connected.notifier.connect(_deviceId);
+    final int connects = connected.xray.connectCalls;
+    await connected.container
+        .read(protocolHistoryStoreProvider)
+        .saveTest('mobile-00101|ir-1', null);
+    await connected.notifier.pingProtocols(_deviceId);
+    expect(keptBy(connected.container), isNull);
+    expect(connected.xray.connectCalls, connects);
+
+    // No key from the server is no word about the protocol.
+    final keyless = await launch(null);
+    keyless.repository.requestXrayClientResultFor = (String profile) =>
+        profile == 'hysteria2' ? _ir1Credential(profile) : null;
+    keyless.repository.requestXrayClientResult = null;
+    await keyless.notifier.pingProtocols(_deviceId);
+    expect(
+      stateOf(keyless.container).protocolDelays.values
+          .where((ProtocolDelay d) => d.outcome == DelayOutcome.failed),
+      isNotEmpty,
+    );
+    expect(keptBy(keyless.container)?.results.keys, <String>['hysteria2']);
+
+    // Another network, or too long ago: tested.
+    final elsewhere = await launch(kept, network: 'mobile-00102');
+    await elsewhere.notifier.connect(_deviceId);
+    expect(elsewhere.xray.measuredConfigs, isNotEmpty);
+    final later = await launch((
+      at: kept!.at.subtract(const Duration(hours: 6)),
+      results: kept.results,
+    ));
+    await later.notifier.connect(_deviceId);
+    expect(later.xray.measuredConfigs, isNotEmpty);
+
+    // Wrong about the first one: dropped, and the next connect tests.
+    final wrong = await launch(kept);
+    // In every config: everything is blocked.
+    wrong.net.blocked.add('outbounds');
+    await wrong.notifier.connect(_deviceId);
+    expect(keptBy(wrong.container), isNull);
+  });
 
   test('a speed measured by hand outlives the test before a connect', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});

@@ -523,6 +523,7 @@
   "warpScanIronclad": "الأوثق: طلب حقيقي لكل عنوان",
   "warpObfuscation": "التمويه",
   "warpAutomatic": "تلقائي",
+  "warpNoiseDefault": "افتراضي",
   "warpNoiseLight": "خفيف",
   "warpNoiseFirewall": "جدار حماية",
   "warpNoiseBalanced": "متوازن",

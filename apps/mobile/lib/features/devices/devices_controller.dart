@@ -95,9 +95,9 @@ const Duration _preConnectTestBudget = Duration(seconds: 8);
 const Duration _firstAnswerGrace = Duration(milliseconds: 700);
 
 /// How long a protocol test still says something about the network it was
-/// taken on; longer where a new one costs the person's mobile data.
-const Duration _testHolds = Duration(minutes: 10);
-const Duration _testHoldsMetered = Duration(hours: 1);
+/// taken on. Not longer: a line is another one in the evening. Before that,
+/// the protocol it put first not getting through ends it.
+const Duration _testHolds = Duration(hours: 6);
 
 /// The test Automatic runs before it connects: ended once enough is known.
 /// Ended, it asks for no more keys, starts no more tests and records nothing.
@@ -281,6 +281,10 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// The network of this connect ([_networkName]); '' when unknown.
   String _network = '';
 
+  /// Protocols the last test had no key for (the server out of reach, or
+  /// "too many attempts"): shown as failed, and not tested at all.
+  final Set<String> _withoutKey = <String>{};
+
   /// Where and when the results in [DevicesState.protocolDelays] were taken.
   ({String network, DateTime at})? _testTaken;
 
@@ -290,6 +294,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     final ({String network, DateTime at})? taken = _testTaken;
     if (taken != null) {
       _testTaken = (network: taken.network, at: taken.at.subtract(by));
+      unawaited(_keepTest());
     }
   }
 
@@ -309,6 +314,43 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       return key;
     }
     return '$key ${await localRange(wifiOnly: key == 'wifi')}'.trim();
+  }
+
+  /// Puts the sites and names the app found on this network back in use,
+  /// where they are its own to choose.
+  Future<void> _takeWhatWorkedHere() async {
+    try {
+      final FoundOnNetwork found = ref.read(foundOnNetworkProvider);
+      final AdvancedSettings settings = ref.read(
+        advancedSettingsControllerProvider,
+      );
+      final AdvancedSettingsController controller = ref.read(
+        advancedSettingsControllerProvider.notifier,
+      );
+      final String? site = found.read(_network, FoundOnNetwork.decoySite);
+      if (settings.decoySni.auto &&
+          site != null &&
+          site != settings.decoySni.site) {
+        await controller.setFoundDecoySite(site);
+      }
+      final String? sni = found.read(_network, FoundOnNetwork.masqueSni);
+      if (settings.warp.masqueSniAuto &&
+          sni != null &&
+          sni != settings.warp.masqueSni) {
+        await controller.setWarp(settings.warp.copyWith(masqueSni: sni));
+      }
+    } catch (_) {
+      // The last found anywhere stays in use, and is tested as always.
+    }
+  }
+
+  /// Remembers [value] as what worked on this network.
+  Future<void> _found(String what, String value) async {
+    try {
+      await ref.read(foundOnNetworkProvider).write(_network, what, value);
+    } catch (_) {
+      // Found again next time.
+    }
   }
 
   /// Not this person's mobile data, as far as can be told.
@@ -1009,6 +1051,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     String profileCode,
     ProtocolOutcome outcome,
   );
+  Future<void> _keepTest();
+  Future<String?> _findDecoySite(
+    XrayClientResult credential,
+    AdvancedSettings settings, {
+    bool Function()? stop,
+  });
   bool _cancelled(int attempt);
   Future<void> _stopLeftoverTunnel();
   Future<void> disconnect(String deviceId, {bool keepConnecting = false});

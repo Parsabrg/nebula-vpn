@@ -523,6 +523,7 @@
   "warpScanIronclad": "最稳妥：每个都发真实请求",
   "warpObfuscation": "混淆",
   "warpAutomatic": "自动",
+  "warpNoiseDefault": "默认",
   "warpNoiseLight": "轻度",
   "warpNoiseFirewall": "防火墙",
   "warpNoiseBalanced": "均衡",

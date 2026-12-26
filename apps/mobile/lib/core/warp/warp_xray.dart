@@ -289,11 +289,12 @@ Future<String?> firstPassingSni(
     current,
     ...masqueSniCandidates.where((String n) => n != current),
   ].where((String n) => !skip.contains(n)).toList();
-  final List<bool> passed = await Future.wait(<Future<bool>>[
+  final List<Future<bool>> passed = <Future<bool>>[
     for (final String name in names) knock(gateway, name, timeout),
-  ]);
+  ];
   for (int i = 0; i < names.length; i++) {
-    if (passed[i]) {
+    // In order, so a blocked name further down is not waited for.
+    if (await passed[i]) {
       return names[i];
     }
   }

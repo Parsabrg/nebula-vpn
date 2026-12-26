@@ -68,7 +68,30 @@ abstract interface class ProtocolHistoryStore {
   /// keeping the counts: the dial changed, so they no longer say whether a
   /// protocol works now.
   Future<void> forgetRecentFailures();
+
+  /// The last protocol test kept under [key] (a server on a network).
+  ProtocolTest? test(String key);
+
+  /// Keeps [test] under [key], in place of the one before; null drops it.
+  Future<void> saveTest(String key, ProtocolTest? test);
 }
+
+/// What a test of a server's protocols found, by profile code. No
+/// milliseconds: it did not answer.
+typedef ProtocolTest = ({
+  DateTime at,
+  Map<String, ({int? milliseconds, double? megabits})> results,
+});
+
+ProtocolTest _answeredOnly(ProtocolTest test) => (
+  at: test.at,
+  results: <String, ({int? milliseconds, double? megabits})>{
+    for (final MapEntry<String, ({int? milliseconds, double? megabits})> e
+        in test.results.entries)
+      if (e.value.milliseconds != null && (e.value.megabits ?? 1) > 0)
+        e.key: e.value,
+  },
+);
 
 ProtocolHistory _forgiven(ProtocolHistory h) => ProtocolHistory(
   successes: h.successes,
@@ -147,12 +170,13 @@ class SharedPreferencesProtocolHistoryStore implements ProtocolHistoryStore {
   SharedPreferencesProtocolHistoryStore(this._preferences);
 
   static const String _key = 'nebula.protocol_history';
+  static const String _testsKey = 'nebula.protocol_tests';
 
   final SharedPreferences _preferences;
 
-  Map<String, dynamic> _all() {
+  Map<String, dynamic> _all([String key = _key]) {
     try {
-      final String? raw = _preferences.getString(_key);
+      final String? raw = _preferences.getString(key);
       return raw == null
           ? <String, dynamic>{}
           : jsonDecode(raw) as Map<String, dynamic>;
@@ -215,6 +239,56 @@ class SharedPreferencesProtocolHistoryStore implements ProtocolHistoryStore {
       }
     }
     await _preferences.setString(_key, jsonEncode(all));
+    for (final String key in _all(_testsKey).keys) {
+      if (test(key) case final ProtocolTest kept) {
+        await saveTest(key, _answeredOnly(kept));
+      }
+    }
+  }
+
+  @override
+  ProtocolTest? test(String key) {
+    try {
+      final Map<String, dynamic>? json =
+          _all(_testsKey)[key] as Map<String, dynamic>?;
+      return json == null
+          ? null
+          : (
+              at: DateTime.fromMillisecondsSinceEpoch(
+                json['at'] as int,
+                isUtc: true,
+              ),
+              results: (json['r'] as Map<String, dynamic>).map(
+                (String code, dynamic r) => MapEntry(code, (
+                  milliseconds: (r as List<dynamic>)[0] as int?,
+                  megabits: (r[1] as num?)?.toDouble(),
+                )),
+              ),
+            );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveTest(String key, ProtocolTest? test) async {
+    final Map<String, dynamic> all = _all(_testsKey)..remove(key);
+    if (test != null) {
+      all[key] = <String, dynamic>{
+        'at': test.at.millisecondsSinceEpoch,
+        'r': test.results.map(
+          (String code, ({int? milliseconds, double? megabits}) r) =>
+              MapEntry<String, List<num?>>(code, <num?>[
+                r.milliseconds,
+                r.megabits,
+              ]),
+        ),
+      };
+    }
+    while (all.length > _recordsKept) {
+      all.remove(all.keys.first);
+    }
+    await _preferences.setString(_testsKey, jsonEncode(all));
   }
 }
 
@@ -251,6 +325,21 @@ class InMemoryProtocolHistoryStore implements ProtocolHistoryStore {
   Future<void> forgetRecentFailures() async {
     for (final Map<String, ProtocolHistory> server in _histories.values) {
       server.updateAll((_, ProtocolHistory h) => _forgiven(h));
+    }
+    _tests.updateAll((_, ProtocolTest t) => _answeredOnly(t));
+  }
+
+  final Map<String, ProtocolTest> _tests = <String, ProtocolTest>{};
+
+  @override
+  ProtocolTest? test(String key) => _tests[key];
+
+  @override
+  Future<void> saveTest(String key, ProtocolTest? test) async {
+    if (test == null) {
+      _tests.remove(key);
+    } else {
+      _tests[key] = test;
     }
   }
 }

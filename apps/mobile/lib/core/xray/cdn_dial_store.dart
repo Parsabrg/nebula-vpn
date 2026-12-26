@@ -7,7 +7,36 @@ import '../storage/storage_providers.dart';
 import '../warp/warp_settings.dart';
 import 'xray_config.dart';
 
-/// The Cloudflare dial that last carried traffic, tried first next time.
+/// What the app found to work by itself, by network: one filtered on mobile
+/// data can be fine at home, and one answer for both was looked for again at
+/// every move between them.
+class FoundOnNetwork {
+  FoundOnNetwork(this._preferences);
+
+  final SharedPreferences _preferences;
+
+  static const String decoySite = 'decoy_site';
+  static const String masqueSni = 'masque_sni';
+
+  static String _key(String network, String what) =>
+      'nebula.found.$what.$network';
+
+  String? read(String network, String what) =>
+      network.isEmpty ? null : _preferences.getString(_key(network, what));
+
+  Future<void> write(String network, String what, String value) async {
+    if (network.isNotEmpty) {
+      await _preferences.setString(_key(network, what), value);
+    }
+  }
+}
+
+final foundOnNetworkProvider = Provider<FoundOnNetwork>(
+  (Ref ref) => FoundOnNetwork(ref.watch(sharedPreferencesProvider)),
+);
+
+/// The Cloudflare dial that last carried traffic on a network, tried first
+/// there next time; on one not met before, the last that worked anywhere.
 class LastCdnDial {
   LastCdnDial(this._preferences);
 
@@ -15,8 +44,10 @@ class LastCdnDial {
 
   static const String _key = 'nebula.cdn_dial';
 
-  CdnDial? read() {
-    final String? name = _preferences.getString(_key);
+  CdnDial? read(String network) {
+    final String? name =
+        _preferences.getString('$_key.$network') ??
+        _preferences.getString(_key);
     for (final CdnDial dial in CdnDial.values) {
       if (dial.name == name) {
         return dial;
@@ -25,7 +56,10 @@ class LastCdnDial {
     return null;
   }
 
-  Future<void> write(CdnDial dial) => _preferences.setString(_key, dial.name);
+  Future<void> write(String network, CdnDial dial) async {
+    await _preferences.setString(_key, dial.name);
+    await _preferences.setString('$_key.$network', dial.name);
+  }
 }
 
 final lastCdnDialProvider = Provider<LastCdnDial>(

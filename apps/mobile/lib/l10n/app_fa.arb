@@ -527,6 +527,7 @@
   "warpScanIronclad": "مطمئن‌ترین: یک درخواست واقعی برای هر کدام",
   "warpObfuscation": "مبهم‌سازی",
   "warpAutomatic": "خودکار",
+  "warpNoiseDefault": "پیش‌فرض",
   "warpNoiseLight": "سبک",
   "warpNoiseFirewall": "فایروال",
   "warpNoiseBalanced": "متعادل",

@@ -56,6 +56,10 @@ mixin _SpeedTests on _DevicesCore {
       return;
     }
     _testRefused = false;
+    _withoutKey.clear();
+    // Through a live tunnel everything gets out: true for now, and no word
+    // about the network itself, which is what is kept for the next connect.
+    final bool direct = !state.tunnelEstablished;
     state = state.copyWith(
       pinging: true,
       protocolDelaysServer: () => server!.code,
@@ -72,6 +76,9 @@ mixin _SpeedTests on _DevicesCore {
     AvailableServer? fresh;
     if (quick == null) {
       _network = await _networkName();
+      if (direct) {
+        await _takeWhatWorkedHere();
+      }
     }
     _testTaken = (network: _network, at: DateTime.now());
     if (quick == null) {
@@ -173,6 +180,7 @@ mixin _SpeedTests on _DevicesCore {
         return;
       }
       if (credential == null) {
+        _withoutKey.add(profile.code);
         record(profile, const ProtocolDelay.failed());
         continue;
       }
@@ -230,6 +238,9 @@ mixin _SpeedTests on _DevicesCore {
         await ref
             .read(advancedSettingsControllerProvider.notifier)
             .setFoundDecoySite(site);
+        if (direct) {
+          await _found(FoundOnNetwork.decoySite, site);
+        }
         settings = ref.read(advancedSettingsControllerProvider);
         for (final MapEntry<AvailableProfile, XrayClientResult> entry
             in spoofed.entries) {
@@ -249,6 +260,9 @@ mixin _SpeedTests on _DevicesCore {
     if (!measureSpeed) {
       if (ref.mounted) {
         state = state.copyWith(pinging: false);
+        if (quick == null && direct) {
+          await _keepTest();
+        }
       }
       return;
     }
@@ -281,6 +295,9 @@ mixin _SpeedTests on _DevicesCore {
       return;
     }
     state = state.copyWith(pinging: false);
+    if (direct) {
+      await _keepTest();
+    }
   }
 
   /// [server]'s protocols, those this device holds a key for first: they are
@@ -441,14 +458,19 @@ mixin _SpeedTests on _DevicesCore {
   /// [decoySiteCandidates], each through the real test of [credential], one
   /// after another so the extra engines do not slow the test into false
   /// failures; the first that answers, or null if none does.
+  @override
   Future<String?> _findDecoySite(
     XrayClientResult credential,
-    AdvancedSettings settings,
-  ) async {
+    AdvancedSettings settings, {
+    bool Function()? stop,
+  }) async {
     final CdnDial dial = (await _cdnDialsFor(credential)).first;
     for (final String site in decoySiteCandidates.where(
       (String s) => s != settings.decoySni.site,
     )) {
+      if (stop?.call() ?? false) {
+        return null;
+      }
       final ProtocolDelay delay = await _measureXray(
         credential,
         settings.copyWith(decoySni: settings.decoySni.copyWith(site: site)),

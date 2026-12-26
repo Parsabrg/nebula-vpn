@@ -168,6 +168,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **Fastest puts a server last when sites such as YouTube do not open through it**, however quick it
   answers. It is used only when nothing better gets through, and Connect then says so.
   The app remembers this for a week on each network, instead of finding it out at every connect.
+- **Automatic does not test again what it already knows.** Its results are kept for six hours on each
+  network, over a restart too, and tested again sooner when its first choice stops getting through.
+- **The way through the CDN, WARP's route and server name, and the SNI spoof's site are remembered for
+  each network.** One answer for all of them was looked for again at every move between Wi-Fi and
+  mobile data. When nothing gets through, Automatic now also looks for another site for the spoof.
+- WARP's obfuscation reads "Default" where it read "Automatic": it is one fixed level, not a choice
+  made by testing.
 - **Automatic remembers what works on each network separately.** What is blocked on mobile data no
   longer counts against a protocol on Wi-Fi, and its test before connecting uses next to no mobile
   data.

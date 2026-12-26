@@ -523,6 +523,7 @@
   "warpScanIronclad": "Wasserdicht: je eine echte Anfrage",
   "warpObfuscation": "Verschleierung",
   "warpAutomatic": "Automatisch",
+  "warpNoiseDefault": "Standard",
   "warpNoiseLight": "Leicht",
   "warpNoiseFirewall": "Firewall",
   "warpNoiseBalanced": "Ausgewogen",
