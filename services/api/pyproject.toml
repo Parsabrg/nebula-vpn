@@ -15,7 +15,7 @@ dependencies = [
   "cryptography==51.0.1",
   "dnspython==2.9.2",
   "email-validator==2.4.0",
-  "fastapi==0.168.3",
+  "fastapi==0.168.4",
   "prometheus-client==0.27.0",
   "httpx==0.29.0",
   "pydantic-settings==2.16.4",
@@ -37,7 +37,7 @@ build = ["hatchling==1.33.0"]
 
 [project.optional-dependencies]
 dev = [
-  "hypothesis==6.177.1",
+  "hypothesis==6.177.3",
   "httpx2==2.18.1",
   "mypy==2.5.0",
   "pip-audit==2.10.1",
