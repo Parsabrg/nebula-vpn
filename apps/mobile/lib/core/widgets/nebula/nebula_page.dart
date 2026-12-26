@@ -67,38 +67,42 @@ class NebulaPage extends StatelessWidget {
         child: Column(
           children: <Widget>[
             Expanded(
-              child: ListView(
-                padding: pad.copyWith(bottom: 24),
-                children: <Widget>[
-                  if (showBack) ...<Widget>[
-                    // The design's pushTop: 28 above the back button, 16 on
-                    // a compact phone.
-                    Padding(
-                      padding: EdgeInsets.only(
-                        top: nebulaCompact(context) ? 16 : 28,
-                        bottom: 4,
+              // Its own group: with the keyboard open the footer is above
+              // the next field, and Next went to the footer's button.
+              child: FocusTraversalGroup(
+                child: ListView(
+                  padding: pad.copyWith(bottom: 24),
+                  children: <Widget>[
+                    if (showBack) ...<Widget>[
+                      // The design's pushTop: 28 above the back button, 16 on
+                      // a compact phone.
+                      Padding(
+                        padding: EdgeInsets.only(
+                          top: nebulaCompact(context) ? 16 : 28,
+                          bottom: 4,
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            const NebulaBackButton(),
+                            const Spacer(),
+                            ?trailing,
+                          ],
+                        ),
                       ),
-                      child: Row(
-                        children: <Widget>[
-                          const NebulaBackButton(),
-                          const Spacer(),
-                          ?trailing,
-                        ],
+                      Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                          minimal ? 0 : 4,
+                          4,
+                          0,
+                          4,
+                        ),
+                        child: heading,
                       ),
-                    ),
-                    Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        minimal ? 0 : 4,
-                        4,
-                        0,
-                        4,
-                      ),
-                      child: heading,
-                    ),
-                  ] else
-                    NebulaTabHeader(title: heading, action: trailing),
-                  ...children,
-                ],
+                    ] else
+                      NebulaTabHeader(title: heading, action: trailing),
+                    ...children,
+                  ],
+                ),
               ),
             ),
             if (footer != null)

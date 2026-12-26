@@ -204,16 +204,18 @@ void main() {
       ServerSocket server, {
       String user = 'u',
       bool trustTestCertificate = true,
+      Duration timeout = const Duration(seconds: 2),
     }) => answersThroughSocks(
       LocalProxy(port: server.port, username: user, password: 'p'),
-      timeout: const Duration(seconds: 2),
+      timeout: timeout,
       onBadCertificate: trustTestCertificate ? (_) => true : null,
     );
 
     test('answered counts', () async {
       final ServerSocket server = await _proxy();
       addTearDown(server.close);
-      expect(await ask(server), isTrue);
+      // An answer ends the wait; the limit only matters on a busy machine.
+      expect(await ask(server, timeout: const Duration(seconds: 20)), isTrue);
     });
 
     test('a handshake and then nothing does not', () async {

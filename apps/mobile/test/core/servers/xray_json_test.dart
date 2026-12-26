@@ -144,7 +144,7 @@ void main() {
                   'address': '203.0.113.7',
                   'port': 8388,
                   'method': '2022-blake3-aes-128-gcm',
-                  'password': 'c2VjcmV0c2VjcmV0c2VjcmV0',
+                  'password': 'QUFBQUFBQUFBQUFBQUFBQQ==',
                 },
               ],
             },
