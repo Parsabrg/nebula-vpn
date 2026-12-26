@@ -100,7 +100,7 @@ class WarpSettingsScreen extends ConsumerWidget {
       (WarpScan.ironclad, text.warpScanIronclad),
     ];
     final List<(WarpObfuscation, String)> noises = <(WarpObfuscation, String)>[
-      (WarpObfuscation.auto, text.warpAutomatic),
+      (WarpObfuscation.auto, text.warpNoiseDefault),
       (WarpObfuscation.off, text.off),
       (WarpObfuscation.light, text.warpNoiseLight),
       (WarpObfuscation.firewall, text.warpNoiseFirewall),

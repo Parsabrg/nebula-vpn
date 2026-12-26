@@ -523,6 +523,7 @@
   "warpScanIronclad": "Waterdicht: elk een echt verzoek",
   "warpObfuscation": "Verhulling",
   "warpAutomatic": "Automatisch",
+  "warpNoiseDefault": "Standaard",
   "warpNoiseLight": "Licht",
   "warpNoiseFirewall": "Firewall",
   "warpNoiseBalanced": "Gebalanceerd",

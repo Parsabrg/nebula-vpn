@@ -523,6 +523,7 @@
   "warpScanIronclad": "Sağlam: her birine gerçek istek",
   "warpObfuscation": "Gizleme",
   "warpAutomatic": "Otomatik",
+  "warpNoiseDefault": "Varsayılan",
   "warpNoiseLight": "Hafif",
   "warpNoiseFirewall": "Güvenlik duvarı",
   "warpNoiseBalanced": "Dengeli",

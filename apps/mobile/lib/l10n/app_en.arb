@@ -684,6 +684,7 @@
   "warpScanIronclad": "Ironclad: a real request each",
   "warpObfuscation": "Obfuscation",
   "warpAutomatic": "Automatic",
+  "warpNoiseDefault": "Default",
   "warpNoiseLight": "Light",
   "warpNoiseFirewall": "Firewall",
   "warpNoiseBalanced": "Balanced",

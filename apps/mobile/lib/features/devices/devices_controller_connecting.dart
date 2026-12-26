@@ -72,6 +72,10 @@ mixin _Connecting on _DevicesCore {
       if (!ref.mounted || _cancelled(attempt)) {
         return;
       }
+      await _takeWhatWorkedHere();
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
       if (rank && profileCode == automaticProfileCode) {
         await _connectFastest(attempt: attempt, deviceId: deviceId);
       } else if (profileCode == automaticProfileCode) {
@@ -213,8 +217,9 @@ mixin _Connecting on _DevicesCore {
     } catch (_) {
       // No history is the same as none.
     }
-    // Nothing measured lately on this network (a fresh install, the app
-    // restarted, Wi-Fi left for mobile data):
+    _recallTest(serverCode);
+    // Nothing measured lately on this network (a fresh install, Wi-Fi left
+    // for mobile data the first time):
     // test first, so the choice rests on this network today. Without it a
     // first connect took the list's default order (XHTTP first), and after a
     // restart Automatic went back to what had worked while Hysteria2 was
@@ -302,6 +307,10 @@ mixin _Connecting on _DevicesCore {
         if (_endsEveryTry(state.actionErrorMessage)) {
           return null;
         }
+        if (identical(profile, order.first) &&
+            !_passedHalf(serverCode, profile.code)) {
+          await _dropTest(serverCode);
+        }
         if (_passedHalf(serverCode, profile.code)) {
           await _recordSites(serverCode, <String>[
             blockedSitesThrough(profile.code),
@@ -343,12 +352,87 @@ mixin _Connecting on _DevicesCore {
         return null;
       }
     }
+    // The site the SNI spoof names may be the one thing blocked here.
+    await _tryAnotherSite(
+      attempt: attempt,
+      deviceId: deviceId,
+      server: server,
+      tries: tries,
+    );
+    if (!ref.mounted || state.tunnelEstablished) {
+      return null;
+    }
     if (ref.mounted && !_cancelled(attempt)) {
       state = state.copyWith(
         isSubmitting: false,
         actionErrorMessage: () => text.errorNoProtocolWorked,
         automaticReport: _automaticReport(tries),
       );
+    }
+    return null;
+  }
+
+  /// After every protocol failed: once more with another site named by the
+  /// SNI spoof, when that finds one.
+  Future<void> _tryAnotherSite({
+    required int attempt,
+    required String deviceId,
+    required AvailableServer server,
+    required _AutomaticRun tries,
+  }) async {
+    bool stop() => !ref.mounted || _cancelled(attempt) || tries.outOfTime;
+    if (stop()) {
+      return;
+    }
+    final String? again = await _withAnotherSite(server, stop);
+    if (again == null || !ref.mounted || _cancelled(attempt)) {
+      return;
+    }
+    state = state.copyWith(actionErrorMessage: () => null);
+    await _connectProfile(
+      attempt: attempt,
+      deviceId: deviceId,
+      serverCode: server.code,
+      profileCode: again,
+    );
+  }
+
+  /// Finds another site for the SNI spoof when it is on and automatic: the
+  /// protocol to connect with then, or null when there is nothing to look for
+  /// or nothing got through.
+  Future<String?> _withAnotherSite(
+    AvailableServer server,
+    bool Function() stop,
+  ) async {
+    final AdvancedSettings settings = ref.read(
+      advancedSettingsControllerProvider,
+    );
+    if (!settings.decoySni.enabled || !settings.decoySni.auto) {
+      return null;
+    }
+    final XrayCredentialStore store = ref.read(xrayCredentialStoreProvider);
+    for (final AvailableProfile p in server.profiles) {
+      if (p.manualOnly) {
+        continue;
+      }
+      final XrayClientResult? saved = await _recalled(
+        store,
+        serverCode: server.code,
+        profileCode: p.code,
+      );
+      if (saved == null || !decoySniApplies(saved, settings)) {
+        continue;
+      }
+      final String? site = await _findDecoySite(saved, settings, stop: stop);
+      _mark('spoof: ${site ?? 'no site passed'}');
+      if (site == null || !ref.mounted) {
+        return null;
+      }
+      await ref
+          .read(advancedSettingsControllerProvider.notifier)
+          .setFoundDecoySite(site);
+      await _found(FoundOnNetwork.decoySite, site);
+      return p.code;
     }
     return null;
   }
@@ -439,8 +523,90 @@ mixin _Connecting on _DevicesCore {
     return state.delaysFor(serverCode).isNotEmpty &&
         taken != null &&
         taken.network == _network &&
-        DateTime.now().difference(taken.at) <
-            (_onUnmetered ? _testHolds : _testHoldsMetered);
+        DateTime.now().difference(taken.at) < _testHolds;
+  }
+
+  /// Keeps what the last protocol test found, for the next launch and for
+  /// when another server has been tested in between.
+  @override
+  Future<void> _keepTest() async {
+    final String? server = state.protocolDelaysServer;
+    final ({String network, DateTime at})? taken = _testTaken;
+    // A network without a name could be any: its test is not for the next.
+    if (server == null || taken == null || taken.network.isEmpty) {
+      return;
+    }
+    final Map<String, ({int? milliseconds, double? megabits})> results =
+        <String, ({int? milliseconds, double? megabits})>{
+          for (final MapEntry<String, ProtocolDelay> e
+              in state.protocolDelays.entries)
+            if (e.value.outcome != DelayOutcome.testing &&
+                !_withoutKey.contains(e.key))
+              e.key: (
+                milliseconds: e.value.milliseconds,
+                megabits: e.value.megabits,
+              ),
+        };
+    // Nothing answered: that was the line, not the protocols.
+    final bool useful = results.values.any((r) => r.milliseconds != null);
+    try {
+      await ref
+          .read(protocolHistoryStoreProvider)
+          .saveTest(
+            _onNetwork(server, taken.network),
+            useful ? (at: taken.at.toUtc(), results: results) : null,
+          );
+    } catch (_) {
+      // Not kept: the next launch tests again.
+    }
+  }
+
+  /// Takes up the test kept for [serverCode] on this network, if it is newer
+  /// than what is in hand and still says something.
+  void _recallTest(String serverCode) {
+    if (_testHoldsFor(serverCode) || state.pinging || _network.isEmpty) {
+      return;
+    }
+    ProtocolTest? kept;
+    try {
+      kept = ref
+          .read(protocolHistoryStoreProvider)
+          .test(_onNetwork(serverCode));
+    } catch (_) {
+      // None kept, then.
+    }
+    if (kept == null || DateTime.now().difference(kept.at) >= _testHolds) {
+      return;
+    }
+    _testTaken = (network: _network, at: kept.at);
+    state = state.copyWith(
+      protocolDelaysServer: () => serverCode,
+      protocolDelays: <String, ProtocolDelay>{
+        for (final MapEntry<String, ({int? milliseconds, double? megabits})> e
+            in kept.results.entries)
+          e.key: e.value.milliseconds == null
+              ? const ProtocolDelay.failed()
+              : ProtocolDelay.measured(
+                  e.value.milliseconds!,
+                  megabits: e.value.megabits,
+                ),
+      },
+    );
+  }
+
+  /// The protocol a kept test put first did not get through: the next
+  /// connect tests again.
+  Future<void> _dropTest(String serverCode) async {
+    if (state.protocolDelaysServer == serverCode) {
+      _testTaken = null;
+    }
+    try {
+      await ref
+          .read(protocolHistoryStoreProvider)
+          .saveTest(_onNetwork(serverCode), null);
+    } catch (_) {
+      // It ends by itself.
+    }
   }
 
   /// The protocol test before a connect, for as long as it takes to know
@@ -502,6 +668,7 @@ mixin _Connecting on _DevicesCore {
       }
     }
     state = state.copyWith(pinging: false, protocolDelays: now);
+    await _keepTest();
   }
 
   /// What [run] tried, and what it had no time for, by server when there was
@@ -693,6 +860,18 @@ mixin _Connecting on _DevicesCore {
     }
     if (!ref.mounted || _cancelled(attempt)) {
       return;
+    }
+    if (ranked.isNotEmpty) {
+      _showPicked(ranked.first.code);
+      await _tryAnotherSite(
+        attempt: attempt,
+        deviceId: deviceId,
+        server: ranked.first,
+        tries: tries,
+      );
+      if (!ref.mounted || _cancelled(attempt) || state.tunnelEstablished) {
+        return;
+      }
     }
     // Nothing got through on the servers ranked best: the figures are no
     // guide on this network now, and the next connect measures again.
@@ -1068,7 +1247,7 @@ mixin _Connecting on _DevicesCore {
   /// The Cloudflare dial that carried traffic last, if the store can say.
   CdnDial? _lastCdnDial() {
     try {
-      return ref.read(lastCdnDialProvider).read();
+      return ref.read(lastCdnDialProvider).read(_network);
     } on Object {
       return null;
     }
@@ -1257,7 +1436,7 @@ mixin _Connecting on _DevicesCore {
       if (settings.warp.auto &&
           (result.transport == kWarpTransport ||
               reachesServerThroughWarp(result, settings))) {
-        warpNetwork = await _networkKey();
+        warpNetwork = _network;
         routes =
             warpRoutes ??
             warpRouteOrder(
@@ -1713,6 +1892,10 @@ mixin _Connecting on _DevicesCore {
         );
         return;
       }
+      if (tunnelUp && sniAuto) {
+        // Only now: a name can pass the handshake and be cut after it.
+        await _found(FoundOnNetwork.masqueSni, settings.warp.masqueSni);
+      }
       if (tunnelUp && routes.isNotEmpty) {
         try {
           await ref
@@ -1732,7 +1915,7 @@ mixin _Connecting on _DevicesCore {
       }
       if (tunnelUp && isCloudflareRoute(result)) {
         try {
-          await ref.read(lastCdnDialProvider).write(dial);
+          await ref.read(lastCdnDialProvider).write(_network, dial);
         } on Object {
           // A hint for next time; the connection does not depend on it.
         }

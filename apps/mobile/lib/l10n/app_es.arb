@@ -523,6 +523,7 @@
   "warpScanIronclad": "Infalible: una petición real cada una",
   "warpObfuscation": "Ofuscación",
   "warpAutomatic": "Automático",
+  "warpNoiseDefault": "Predeterminado",
   "warpNoiseLight": "Ligera",
   "warpNoiseFirewall": "Cortafuegos",
   "warpNoiseBalanced": "Equilibrada",
