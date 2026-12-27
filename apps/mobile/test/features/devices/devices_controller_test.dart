@@ -79,6 +79,17 @@ XrayClientResult _xrayClientResult({
   );
 }
 
+const List<String> _kinds = <String>[
+  'xhttp',
+  'ws',
+  'grpc',
+  'tcp',
+  'httpupgrade',
+  'raw',
+  'kcp',
+  'hysteria2',
+];
+
 XrayClientResult _hysteriaClientResult() {
   return const XrayClientResult(
     clientId: 'client-2',
@@ -6971,6 +6982,56 @@ void _fastestTests() {
         expect(
           t.container.read(devicesControllerProvider).selectedServerCode,
           'far',
+        );
+      });
+
+      test('one of each protocol before a second kind of one', () async {
+        final AvailableServer near = AvailableServer(
+          code: 'near',
+          displayName: 'Near',
+          publicHost: 'near.example.test',
+          profiles: <AvailableProfile>[
+            for (final String p in _kinds)
+              AvailableProfile(
+                code: p,
+                displayName: p,
+                protocolId: p,
+                protocolCode: p == 'hysteria2' ? 'hysteria2' : 'vless',
+                adBlock: false,
+              ),
+          ],
+        );
+        final t = await start('wifi', servers: <AvailableServer>[near]);
+        // More kinds of VLESS than are measured, all held and all answering
+        // before Hysteria2, the quick one.
+        for (final String p in _kinds.where((String p) => p != 'hysteria2')) {
+          await t.container
+              .read(xrayCredentialStoreProvider)
+              .write(
+                serverCode: 'near',
+                profileCode: p,
+                credential: XrayClientResult(
+                  clientId: p,
+                  uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
+                  serverAddress: 'near.test',
+                  port: 443,
+                  sni: 'near.test',
+                  transport: p,
+                  transportSecurity: 'tls',
+                  adBlock: false,
+                  path: '/path',
+                ),
+              );
+        }
+        t.xray.delayFor = (String config) =>
+            config.contains('ams-3.example.test') ? 900 : 30;
+        t.xray.downloadFor = (String config) =>
+            config.contains('ams-3.example.test') ? 40 : 15;
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).activeProfileCode,
+          'hysteria2',
         );
       });
 

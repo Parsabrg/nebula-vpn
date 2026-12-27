@@ -7,6 +7,7 @@ typedef _Answered = ({XrayClientResult client, CdnDial dial});
 typedef _Compared = ({
   String server,
   String profile,
+  String protocol,
   XrayClientResult client,
   CdnDial dial,
   int milliseconds,
@@ -346,10 +347,21 @@ mixin _SpeedTests on _DevicesCore {
 
     final Timer budget = Timer(_answerBudget, done);
     Timer? grace;
-    bool fetching = false;
+    // The protocols not heard from yet: neither an answer nor a refusal.
+    final Set<String> unheard = <String>{};
+    // Not before every protocol was heard from: one whose key is still to be
+    // fetched would otherwise lose for being asked last.
+    void heard(String protocol) {
+      unheard.remove(protocol);
+      if (unheard.isEmpty && answered.isNotEmpty) {
+        grace ??= Timer(_answerGrace, done);
+      }
+    }
+
     Future<void> ask(
       String server,
       String profile,
+      String protocol,
       XrayClientResult client,
     ) async {
       final CdnDial dial = (await _cdnDialsFor(client)).first;
@@ -364,20 +376,18 @@ mixin _SpeedTests on _DevicesCore {
       }
       if (ms == null) {
         silent.add((server, profile));
+        heard(protocol);
         return;
       }
       answered.add((
         server: server,
         profile: profile,
+        protocol: protocol,
         client: client,
         dial: dial,
         milliseconds: ms,
       ));
-      // With keys still to be fetched, not before a few kinds have answered:
-      // the first one would otherwise win for being asked first.
-      if (!fetching || answered.map(_kindOf).toSet().length >= _comparedKinds) {
-        grace ??= Timer(_answerGrace, done);
-      }
+      heard(protocol);
     }
 
     Future<void> askAll() async {
@@ -385,6 +395,7 @@ mixin _SpeedTests on _DevicesCore {
       final List<(String, String)> keyless = <(String, String)>[];
       final Map<(String, String), String> protocolOf =
           <(String, String), String>{};
+      final Set<String> asked = <String>{};
       for (final AvailableServer server in servers) {
         final bool own = isOwnLinkCode(server.code);
         final Set<String> inbounds = <String>{};
@@ -412,15 +423,19 @@ mixin _SpeedTests on _DevicesCore {
                   profileCode: p.code,
                 );
           if (key != null) {
-            held.add(() => ask(server.code, p.code, key));
+            asked.add(p.protocolCode);
+            held.add(() => ask(server.code, p.code, p.protocolCode, key));
           } else if (!own) {
             keyless.add((server.code, p.code));
             protocolOf[(server.code, p.code)] = p.protocolCode;
           }
         }
       }
-      // One of each protocol first: a new device may have time for few.
-      final Set<String> asked = <String>{};
+      unheard
+        ..addAll(asked)
+        ..addAll(protocolOf.values);
+      // First the protocols no key is held for, one of each: a new device may
+      // have time for few.
       final List<(String, String)> ordered = <(String, String)>[
         for (final (String, String) k in keyless)
           if (asked.add(protocolOf[k]!)) k,
@@ -429,7 +444,6 @@ mixin _SpeedTests on _DevicesCore {
         for (final (String, String) k in keyless)
           if (!ordered.contains(k)) k,
       ]);
-      fetching = ordered.isNotEmpty;
       final Iterator<Future<void> Function()> next = held.iterator;
       Future<void> worker() async {
         while (!enough.isCompleted && next.moveNext()) {
@@ -448,8 +462,11 @@ mixin _SpeedTests on _DevicesCore {
             serverCode: server,
             profileCode: profile,
           );
+          final String protocol = protocolOf[(server, profile)]!;
           if (key != null) {
-            asking.add(ask(server, profile, key));
+            asking.add(ask(server, profile, protocol, key));
+          } else {
+            heard(protocol);
           }
         }
         await Future.wait(asking);
@@ -499,11 +516,15 @@ mixin _SpeedTests on _DevicesCore {
     }
 
     Future<void> downloadAll() async {
+      // One of each protocol before a second kind of the same one.
+      final Set<String> protocols = <String>{};
       final Set<String> kinds = <String>{};
-      final List<_Compared> firsts = answered
-          .where((_Compared c) => kinds.add(_kindOf(c)))
-          .take(_comparedKinds)
-          .toList();
+      final List<_Compared> firsts = <_Compared>[
+        for (final _Compared c in answered)
+          if (protocols.add(c.protocol) && kinds.add(_kindOf(c))) c,
+        for (final _Compared c in answered)
+          if (kinds.add(_kindOf(c))) c,
+      ].take(_comparedKinds).toList();
       await download(firsts);
       if (over || speeds.isEmpty) {
         return;
