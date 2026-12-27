@@ -36,6 +36,7 @@ class AdvancedSettings {
     this.warp = WarpSettings.defaults,
     this.testConcurrency = defaultTestConcurrency,
     this.decoySni = DecoySniSettings.defaults,
+    this.extraHelp = false,
   });
 
   /// Resolvers the tunnel declares. Empty means "whatever the profile
@@ -88,6 +89,12 @@ class AdvancedSettings {
   /// greeting whole, and turning either on turns the other off. Android,
   /// Linux and Windows only (see `decoySniPlatform`).
   final DecoySniSettings decoySni;
+
+  /// Every change to a plain connection that only helps on a network which
+  /// blocks or slows it, behind one switch: today XHTTP's uploads. Off, a
+  /// connection is as the engine makes it. Its own row in Settings, so the
+  /// Tunnel options' reset leaves it alone.
+  final bool extraHelp;
 
   /// Which traffic goes through the server at all.
   ///
@@ -180,6 +187,7 @@ class AdvancedSettings {
     WarpSettings? warp,
     int? testConcurrency,
     DecoySniSettings? decoySni,
+    bool? extraHelp,
   }) {
     return AdvancedSettings(
       dnsServers: dnsServers ?? this.dnsServers,
@@ -199,6 +207,7 @@ class AdvancedSettings {
       warp: warp ?? this.warp,
       testConcurrency: testConcurrency ?? this.testConcurrency,
       decoySni: decoySni ?? this.decoySni,
+      extraHelp: extraHelp ?? this.extraHelp,
     );
   }
 
@@ -222,6 +231,7 @@ class AdvancedSettings {
         other.logLevel == logLevel &&
         other.fragment == fragment &&
         other.decoySni == decoySni &&
+        other.extraHelp == extraHelp &&
         other.routingMode == routingMode &&
         other.connectionMode == connectionMode &&
         other.localProxyPort == localProxyPort &&
@@ -252,6 +262,7 @@ class AdvancedSettings {
     warp,
     testConcurrency,
     decoySni,
+    extraHelp,
   );
 
   static bool _sameList(List<String> a, List<String> b) {
@@ -549,6 +560,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
   static const String _decoySiteKey = 'nebula.decoy_sni_site';
   static const String _decoyHopsKey = 'nebula.decoy_sni_hops';
   static const String _decoyAutoKey = 'nebula.decoy_sni_auto';
+  static const String _extraHelpKey = 'nebula.extra_help';
 
   final SharedPreferences _preferences;
 
@@ -620,6 +632,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
         },
         auto: _preferences.getBool(_decoyAutoKey) ?? fallback.decoySni.auto,
       ),
+      extraHelp: _preferences.getBool(_extraHelpKey) ?? fallback.extraHelp,
       fragment: FragmentSettings(
         enabled:
             _preferences.getBool(_fragmentKey) ?? fallback.fragment.enabled,
@@ -724,6 +737,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
     await _preferences.setString(_warpKey, jsonEncode(settings.warp.toJson()));
     await _preferences.setInt(_testConcurrencyKey, settings.testConcurrency);
     await _preferences.setBool(_decoySniKey, settings.decoySni.enabled);
+    await _preferences.setBool(_extraHelpKey, settings.extraHelp);
     await _preferences.setString(_decoySiteKey, settings.decoySni.site);
     await _preferences.setInt(_decoyHopsKey, settings.decoySni.hops);
     await _preferences.setBool(_decoyAutoKey, settings.decoySni.auto);

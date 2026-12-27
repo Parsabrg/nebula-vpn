@@ -57,6 +57,9 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
   }
 
   /// Turning it on turns the decoy off: the decoy needs the greeting whole.
+  Future<void> setExtraHelp({required bool enabled}) =>
+      _write(state.copyWith(extraHelp: enabled));
+
   Future<void> setFragmentEnabled({required bool enabled}) {
     return _write(
       state.copyWith(

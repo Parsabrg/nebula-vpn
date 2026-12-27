@@ -312,6 +312,8 @@
   "sniffAutoExplain": "仅在有匹配规则的配置中读取主机名，这也是本应用一直以来的做法。",
   "sniffAlwaysExplain": "从每个连接读取主机名，无论是否需要。",
   "sniffNeverExplain": "从不读取主机名。去广告配置将不再拦截任何内容，因为规则没有可匹配的域名。",
+  "extraHelp": "困难网络下的额外帮助",
+  "extraHelpMeta": "适用于会拖慢 VPN 的网络。保持 XHTTP 上传速度。关闭时使用原始连接。",
   "sectionGettingThrough": "突破封锁",
   "splitTlsHandshake": "分片 TLS 握手",
   "fragmentMeta": "{packets} · {length} 字节",

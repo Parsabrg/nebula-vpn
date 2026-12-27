@@ -8,8 +8,6 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
-- **The link for other apps asks for the same quick XHTTP uploads** as the app (see Apps). Refresh the
-  subscription in the other app to get it.
 - **A server set to "Out of service" keeps no keys.** Before, every key on it went on working, also
   of a phone that was signed out later. Whoever is connected there is cut off; when the server is
   back, the app gets a new key by itself.
@@ -165,9 +163,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   and what stopped answering or turned out slow in use is not picked again.
 - **Connecting is quicker.** The check that data really moves waited for the test site to hang up, a second
   or two after everything had arrived.
-- **Uploads over XHTTP stay fast.** Some networks slow a connection's uploads to a crawl once it is
-  about 20 seconds old. The app now moves to a new connection before then, also in the middle of an
-  upload.
+- **Extra help on difficult networks,** a new switch in Settings, Advanced, off by default. Some networks
+  slow a connection's uploads to a crawl once it is about 20 seconds old. With the switch on, XHTTP
+  moves to a new connection before then, also in the middle of an upload.
 - **Change your own connections.** Tap a link under Your links to edit it, copy it, duplicate it or remove it. Every setting the app reads can be changed, in fields or as text.
 - **Add a connection by hand.** Choose a protocol and fill in the details, for when you have the settings but no link.
 - **"Next" on the keyboard goes to the next field.** With the keyboard open it could jump to the button at the bottom instead.

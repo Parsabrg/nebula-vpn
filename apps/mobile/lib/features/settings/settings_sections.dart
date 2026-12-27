@@ -325,6 +325,19 @@ class AdvancedGroupScreen extends ConsumerWidget {
               ),
           ],
         ),
+        NebulaSectionLabel(text.sectionGettingThrough),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaSwitchRow(
+              title: text.extraHelp,
+              subtitle: text.extraHelpMeta,
+              value: advanced.extraHelp,
+              onChanged: (bool on) => ref
+                  .read(advancedSettingsControllerProvider.notifier)
+                  .setExtraHelp(enabled: on),
+            ),
+          ],
+        ),
         NebulaSectionLabel(text.localProxyMode),
         NebulaRowGroup(
           children: <Widget>[
