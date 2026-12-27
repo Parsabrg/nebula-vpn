@@ -53,11 +53,7 @@ List<AvailableServer> rankServers({
             ),
       )
       .toList();
-  final double top = candidates.fold<double>(
-    0,
-    (double most, AvailableServer s) =>
-        math.max(most, _speed(s, history(s.code), delays(s.code), now)),
-  );
+  final double top = topSpeed(candidates, history, delays, now);
   final Map<String, double> score = <String, double>{
     for (final AvailableServer server in candidates)
       server.code: _serverScore(
@@ -114,10 +110,16 @@ double _serverScore(
     LatencyStatus.unmeasurable || null => 0,
   };
   // Speed measured here decides, ahead of any server not measured. The ping
-  // counts for little then, and how often a server was used for nothing.
-  final double speed = _speed(server, history, delays, now);
-  if (speed > 0) {
-    return 1000 + 300 * speed / top + path / 2;
+  // and how often a server was used count for nothing then.
+  final AvailableProfile? quickest = quickestOf(
+    server,
+    history,
+    delays,
+    now,
+    top,
+  );
+  if (quickest != null) {
+    return 1000 + 300 * settledSpeed(delays[quickest.code], top) / top;
   }
   double best = double.negativeInfinity;
   for (final AvailableProfile profile in server.profiles) {
@@ -136,21 +138,49 @@ double _serverScore(
   return best + path;
 }
 
-/// Megabits a second through the server's quickest protocol, 0 when none was
-/// measured or the measured ones fail now.
-double _speed(
+/// The speed measured quickest on any of [servers], 0 when none was.
+double topSpeed(
+  List<AvailableServer> servers,
+  Map<String, ProtocolHistory> Function(String server) history,
+  Map<String, ProtocolDelay> Function(String server) delays,
+  DateTime now,
+) => <double>[
+  for (final AvailableServer s in servers)
+    for (final AvailableProfile p in _measured(
+      s,
+      history(s.code),
+      delays(s.code),
+      now,
+    ))
+      delays(s.code)[p.code]!.megabits!,
+].fold(0, math.max);
+
+/// What Fastest picks on [server] by the speeds measured, or null when none
+/// was measured or the measured ones fail now.
+AvailableProfile? quickestOf(
   AvailableServer server,
   Map<String, ProtocolHistory> history,
   Map<String, ProtocolDelay> delays,
   DateTime now,
-) => server.profiles
-    .where(
-      (AvailableProfile p) =>
-          automaticMayPick(p, delays[p.code]) &&
-          !failingNow(history[p.code], delays[p.code], now),
-    )
-    .fold<double>(
-      0,
-      (double most, AvailableProfile p) =>
-          math.max(most, delays[p.code]?.megabits ?? 0),
-    );
+  double top,
+) => _measured(server, history, delays, now).fold<AvailableProfile?>(
+  null,
+  (AvailableProfile? most, AvailableProfile p) =>
+      most == null ||
+          settledSpeed(delays[p.code], top) >
+              settledSpeed(delays[most.code], top)
+      ? p
+      : most,
+);
+
+Iterable<AvailableProfile> _measured(
+  AvailableServer server,
+  Map<String, ProtocolHistory> history,
+  Map<String, ProtocolDelay> delays,
+  DateTime now,
+) => server.profiles.where(
+  (AvailableProfile p) =>
+      (delays[p.code]?.megabits ?? 0) > 0 &&
+      automaticMayPick(p, delays[p.code]) &&
+      !failingNow(history[p.code], delays[p.code], now),
+);

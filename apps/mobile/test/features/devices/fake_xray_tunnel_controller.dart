@@ -138,6 +138,7 @@ class FakeXrayTunnelController implements XrayTunnelController {
       return ms == null || ms < 0 ? -1 : 8 / ms;
     }
     if (url.contains('youtube.com')) {
+      await holdSiteFor?.call(config);
       return opensSitesFor(config) ? 1 : -1;
     }
     downloadConfigs.add(config);
@@ -150,6 +151,9 @@ class FakeXrayTunnelController implements XrayTunnelController {
 
   /// Whether a site blocked in many places opens through it.
   bool Function(String config) opensSitesFor = (String _) => true;
+
+  /// Holds that site's answer through one config for as long as this takes.
+  Future<void>? Function(String config)? holdSiteFor;
 
   /// Holds the download of one config open for as long as this takes.
   Future<void>? Function(String config)? holdDownloadFor;

@@ -258,6 +258,7 @@ mixin _Connecting on _DevicesCore {
               history,
               state.delaysFor(server.code),
               DateTime.now().toUtc(),
+              top: run?.top,
             )
             // A protocol and its ad-block twin are one inbound on the server: if
             // one carries nothing so does the other. Trying both spent half of
@@ -639,6 +640,39 @@ mixin _Connecting on _DevicesCore {
     }
   }
 
+  /// Remembers that [profileCode] turned out as slow as [to] in use, for as
+  /// long as the test it corrects holds.
+  @override
+  Future<void> _lowerSpeed(
+    String serverCode,
+    String profileCode,
+    double to,
+  ) async {
+    final ProtocolTest? kept = _keptTest(serverCode);
+    final ({int? milliseconds, double? megabits})? was =
+        kept?.results[profileCode];
+    if (kept == null || was == null || to >= (was.megabits ?? 0)) {
+      return;
+    }
+    if (state.protocolDelaysServer == serverCode) {
+      _testTaken = null;
+    }
+    try {
+      await ref.read(protocolHistoryStoreProvider).saveTest(
+        _onNetwork(serverCode),
+        (
+          at: kept.at,
+          results: <String, ({int? milliseconds, double? megabits})>{
+            ...kept.results,
+            profileCode: (milliseconds: was.milliseconds, megabits: to),
+          },
+        ),
+      );
+    } catch (_) {
+      // Nowhere to keep it.
+    }
+  }
+
   /// The protocol test before a connect, for as long as it takes to know
   /// one that answers and [_firstAnswerGrace] more. Waiting for all of them
   /// made every first connect as slow as the one protocol a network blocks.
@@ -820,21 +854,32 @@ mixin _Connecting on _DevicesCore {
     } catch (_) {
       // No history is the same as none.
     }
+    Map<String, ProtocolHistory> history(String code) =>
+        histories?.forServer(_onNetwork(code)) ??
+        const <String, ProtocolHistory>{};
     List<AvailableServer> rank() => rankServers(
       servers: state.servers,
       latency: ref.read(serverLatencyProvider).results,
-      history: (String code) =>
-          histories?.forServer(_onNetwork(code)) ??
-          const <String, ProtocolHistory>{},
+      history: history,
       delays: _delaysHere,
       now: now.toUtc(),
     );
+    double top() => topSpeed(candidates, history, _delaysHere, now.toUtc());
     List<AvailableServer> ranked = rank();
+    final AvailableProfile? quickest = ranked.isEmpty
+        ? null
+        : quickestOf(
+            ranked.first,
+            history(ranked.first.code),
+            _delaysHere(ranked.first.code),
+            now.toUtc(),
+            top(),
+          );
     // What was quickest here may be blocked by now, and then likely on every
     // server: finding out by connecting would take one long wait for each.
     if (speedsKnown &&
-        ranked.isNotEmpty &&
-        !await _stillAnswers(deviceId, ranked.first)) {
+        quickest != null &&
+        !await _stillAnswers(deviceId, ranked.first.code, quickest)) {
       if (!ref.mounted || _cancelled(attempt)) {
         return;
       }
@@ -859,6 +904,7 @@ mixin _Connecting on _DevicesCore {
     (String, String)? dataOnly;
     final _AutomaticRun tries = _AutomaticRun(
       ref.read(automaticBudgetProvider),
+      top: top(),
     );
     // Named as not tried, should the time run out before its turn.
     for (final AvailableServer server in ranked) {
@@ -2302,9 +2348,12 @@ mixin _Connecting on _DevicesCore {
 /// One press of Connect on Automatic or Fastest: what was tried on each
 /// server, what is left there, and how long it may go on.
 class _AutomaticRun {
-  _AutomaticRun(this.budget);
+  _AutomaticRun(this.budget, {this.top});
 
   final Duration budget;
+
+  /// The quickest speed measured on any server Fastest chooses from.
+  final double? top;
   final Stopwatch _clock = Stopwatch()..start();
   final Map<String, List<String>> tried = <String, List<String>>{};
   final Map<String, List<String>> left = <String, List<String>>{};

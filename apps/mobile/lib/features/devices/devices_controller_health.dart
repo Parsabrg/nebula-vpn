@@ -32,8 +32,10 @@ mixin _HealthChecks on _DevicesCore {
     // request through and stalls seconds later (Cloudflare from Iran):
     // asked again soon, not a minute on.
     _checkTrafficSoon();
+    _checkSpeedIn(ref.read(speedCheckAfterProvider).first);
     _watchStall();
     _stopResumeWatch = ref.read(appResumedProvider)(() {
+      unawaited(_checkSpeed());
       unawaited(_checkTunnel());
       unawaited(_checkTrafficOnResume());
       unawaited(_checkAccess());
@@ -51,6 +53,10 @@ mixin _HealthChecks on _DevicesCore {
     _trafficWatch?.cancel();
     _trafficSoon?.cancel();
     _trafficSoon = null;
+    _speedSoon?.cancel();
+    _speedSoon = null;
+    _speedDue = false;
+    _slowOnce = null;
     _trafficWatch = null;
     _trafficFailedReadings = 0;
     _failingSince = null;
@@ -61,6 +67,97 @@ mixin _HealthChecks on _DevicesCore {
     _lastReceived = null;
     _stopResumeWatch?.call();
     _stopResumeWatch = null;
+  }
+
+  void _checkSpeedIn(Duration wait) {
+    _speedSoon?.cancel();
+    _speedSoon = Timer(wait, () {
+      _speedDue = true;
+      unawaited(_checkSpeed());
+    });
+  }
+
+  /// Whether the tunnel is about as quick in use as when it was compared.
+  ///
+  /// Some networks slow a connection down only once it has run for a while,
+  /// which a short download before the connect cannot see. Under half of what
+  /// was measured, twice, the speed remembered is lowered to what it was, and
+  /// the next connect chooses by that. This one is left alone.
+  ///
+  /// How much the apps move says nothing by itself, as they may want little:
+  /// it is a download of its own that is timed, or what arrived meanwhile
+  /// where that was more. Only where data costs nothing, and once.
+  Future<void> _checkSpeed() async {
+    final String? server = state.connectedServerCode;
+    final String? profile = state.activeProfileCode;
+    if (!_speedDue ||
+        server == null ||
+        profile == null ||
+        state.xrayClient == null ||
+        state.localProxy != null ||
+        state.isSubmitting ||
+        !state.tunnelEstablished ||
+        _slowTunnel ||
+        !_onUnmetered ||
+        // Off screen the timing would be the system's, not the line's: asked
+        // when the app is opened again.
+        !ref.read(trafficCheckMeaningfulProvider)()) {
+      return;
+    }
+    _speedDue = false;
+    final double measured = _delaysHere(server)[profile]?.megabits ?? 0;
+    // Asked again and not only [_onUnmetered]: that one is from the connect,
+    // and Wi-Fi may have been left for mobile data since.
+    if (measured <= 0 || await _networkName() != _network || !ref.mounted) {
+      return;
+    }
+    final Timer? watch = _tunnelWatch;
+    final int? before = await _receivedNow();
+    final DateTime started = DateTime.now();
+    final double? probe = await ref.read(tunnelSpeedProvider)(_tunnelProxy);
+    final int ms = DateTime.now().difference(started).inMilliseconds;
+    if (!ref.mounted) {
+      return;
+    }
+    final int? after = await _receivedNow();
+    final String network = await _networkName();
+    if (!ref.mounted ||
+        watch == null ||
+        !identical(watch, _tunnelWatch) ||
+        probe == null ||
+        // The app was asleep for part of it.
+        ms > 20000 ||
+        network != _network ||
+        state.stall != null) {
+      return;
+    }
+    final double arrived = before == null || after == null || ms == 0
+        ? 0
+        : (after - before) * 8 / (ms * 1000);
+    final double speed = math.max(probe, arrived);
+    if (speed * 2 >= measured) {
+      return;
+    }
+    final double? earlier = _slowOnce;
+    if (earlier == null) {
+      _slowOnce = speed;
+      _checkSpeedIn(ref.read(speedCheckAfterProvider).again);
+      return;
+    }
+    _mark('slower in use');
+    await _lowerSpeed(server, profile, math.max(speed, earlier));
+  }
+
+  /// Bytes received so far. Xray says so every second; Hysteria2 is asked.
+  Future<int?> _receivedNow() async {
+    if (state.xrayClient?.transport != 'hysteria') {
+      return _lastReceived?.rx;
+    }
+    try {
+      return (await _tunnel.readTunTraffic())?.rxBytes;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Reads the tunnel's byte counters between the minute checks; apps

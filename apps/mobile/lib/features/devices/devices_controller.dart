@@ -106,7 +106,8 @@ const Duration _testHolds = Duration(hours: 6);
 const Duration _answerBudget = Duration(seconds: 6);
 const Duration _answerGrace = Duration(milliseconds: 1000);
 const int _comparedKinds = 4;
-const int _comparedDownloads = 7;
+const int _comparedDownloads = 6;
+const int _comparedOwn = 3;
 const Duration _downloadBudget = Duration(seconds: 8);
 const int _comparedOfOneGroup = 24;
 
@@ -246,6 +247,13 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   Timer? _trafficWatch;
 
   Timer? _trafficSoon;
+
+  /// When the speed in use is next compared with the one measured, whether
+  /// that is due, and what it was the first time when that was slow. See
+  /// _checkSpeed.
+  Timer? _speedSoon;
+  bool _speedDue = false;
+  double? _slowOnce;
 
   /// The tunnel's byte counters while connected. See _watchStall.
   StreamSubscription<TunnelTraffic>? _stallReadings;
@@ -1086,7 +1094,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     ProtocolOutcome outcome,
   );
   Future<void> _keepTest();
-  Future<bool> _stillAnswers(String deviceId, AvailableServer server);
+  Future<bool> _stillAnswers(
+    String deviceId,
+    String serverCode,
+    AvailableProfile profile,
+  );
+  Future<void> _lowerSpeed(String serverCode, String profileCode, double to);
   bool get _sitesThroughTunnel;
   Map<String, ProtocolDelay> _delaysHere(String serverCode);
   Future<void> _recordSites(
@@ -1258,6 +1271,32 @@ final tunnelMovesBulkDataProvider =
                 bytes: dataProbeBytes,
               ),
     );
+
+/// Megabits a second of a download through the tunnel, null when it was
+/// refused. One cut off by the time limit reads as slow as that makes it.
+final tunnelSpeedProvider =
+    Provider<Future<double?> Function(LocalProxy? through)>(
+      (Ref ref) => (LocalProxy? through) async {
+        final Stopwatch watch = Stopwatch()..start();
+        final bool ok = await _fetches(
+          through,
+          host: 'speed.cloudflare.com',
+          path: '/__down?bytes=$_compareBytes',
+          bytes: _compareBytes,
+        );
+        final int ms = watch.elapsedMilliseconds;
+        return ms == 0 || (!ok && ms < 11000)
+            ? null
+            : _compareBytes * 8 / (ms * 1000);
+      },
+    );
+
+/// How long after a connect, and after a slow reading, the speed in use is
+/// read. See DevicesController._checkSpeed.
+final speedCheckAfterProvider = Provider<({Duration first, Duration again})>(
+  (Ref ref) =>
+      (first: const Duration(minutes: 1), again: const Duration(seconds: 30)),
+);
 
 /// A GET of [host][path] through the tunnel: answered, and at least [bytes]
 /// of body when the answer is a 200.

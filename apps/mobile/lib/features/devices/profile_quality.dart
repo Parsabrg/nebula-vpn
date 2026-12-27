@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../core/servers/server_repository.dart';
 import '../../core/storage/protocol_history_store.dart';
 import 'devices_state.dart';
@@ -52,14 +54,28 @@ double qualityScore(
   return score;
 }
 
-/// [profiles] best first. Stable: equal scores keep the order they came in,
+/// The speed [delay] measured, to choose by: within a tenth of [top], the
+/// quickest anywhere, speeds count as equal and the quicker answer leads. Two
+/// downloads of one line differ by that much.
+double settledSpeed(ProtocolDelay? delay, double top) {
+  final double megabits = delay?.megabits ?? 0;
+  if (megabits <= 0 || megabits < top * 0.9) {
+    return megabits;
+  }
+  return top *
+      (1 + 0.01 * (1 - (delay!.milliseconds ?? 5000).clamp(0, 5000) / 5000));
+}
+
+/// [profiles] best first. Speeds are judged against [top], the quickest of
+/// all servers where several are compared, else of these. Stable: equal scores keep the order they came in,
 /// which is the existing delay-and-transport order.
 List<AvailableProfile> rankByQuality(
   List<AvailableProfile> profiles,
   Map<String, ProtocolHistory> histories,
   Map<String, ProtocolDelay> delays,
-  DateTime now,
-) {
+  DateTime now, {
+  double? top,
+}) {
   // After a speed test, measured speed outweighs the XHTTP bonus and a long
   // history: they kept Automatic on XHTTP when Hysteria2 had just tested
   // several times faster. Up to 150 for the fastest; a protocol the test
@@ -70,13 +86,18 @@ List<AvailableProfile> rankByQuality(
     (double top, AvailableProfile p) =>
         (delays[p.code]?.megabits ?? 0) > top ? delays[p.code]!.megabits! : top,
   );
+  double settled(AvailableProfile p) =>
+      failingNow(histories[p.code], delays[p.code], now)
+      ? 0
+      : settledSpeed(delays[p.code], top ?? fastest);
+  final double leading = profiles.map(settled).fold(0, math.max);
   double speedBonus(AvailableProfile p) {
     if (failingNow(histories[p.code], delays[p.code], now)) {
       return 0;
     }
     final double? megabits = delays[p.code]?.megabits;
     // The quickest measured one leads, whatever was used most before.
-    if (megabits == fastest) {
+    if (leading > 0 && settled(p) == leading) {
       return 1000;
     }
     return 150 * (megabits == null ? 0.5 : megabits / fastest);

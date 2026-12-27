@@ -520,8 +520,9 @@ mixin _SpeedTests on _DevicesCore {
     }
 
     // Whether blocked sites open through each server. The device's own links
-    // share a group and not a server: they are asked when one connects.
+    // share a group and not a server: each is asked for itself.
     final Map<String, Future<bool>> opens = <String, Future<bool>>{};
+    final Map<_Compared, Future<bool>> ownOpens = <_Compared, Future<bool>>{};
     Future<void> download(Iterable<_Compared> those) async {
       final Iterator<_Compared> next = those.iterator;
       Future<void> worker() async {
@@ -533,10 +534,13 @@ mixin _SpeedTests on _DevicesCore {
               settings,
               c.dial,
             );
-            if (_sitesThroughTunnel && !isOwnLinkCode(c.server)) {
-              opens[c.server] ??= _xrayTunnel
-                  .measureDownload(config, url: _siteUrl)
-                  .then((double? v) => (v ?? 0) > 0, onError: (_) => false);
+            Future<bool> site() => _xrayTunnel
+                .measureDownload(config, url: _siteUrl)
+                .then((double? v) => (v ?? 0) > 0, onError: (_) => false);
+            if (_sitesThroughTunnel) {
+              isOwnLinkCode(c.server)
+                  ? ownOpens[c] ??= site()
+                  : opens[c.server] ??= site();
             }
             final double? megabits = await Future.any(<Future<double?>>[
               _xrayTunnel.measureDownload(config, url: _compareUrl),
@@ -564,13 +568,13 @@ mixin _SpeedTests on _DevicesCore {
         for (final _Compared c in answered)
           if (kinds.add(_kindOf(c))) c,
       ].take(_comparedKinds).toList();
-      // A link of the device's own is there to be used: one always takes part.
-      final _Compared? own = answered
+      // The device's own links are there to be used: a few always take part,
+      // on top of the others.
+      final List<_Compared> own = answered
           .where((_Compared c) => isOwnLinkCode(c.server))
-          .firstOrNull;
-      if (own != null && !firsts.contains(own)) {
-        firsts.add(own);
-      }
+          .take(_comparedOwn)
+          .toList();
+      firsts.addAll(own.where((_Compared c) => !firsts.contains(c)).toList());
       await download(firsts);
       if (over) {
         return;
@@ -596,7 +600,7 @@ mixin _SpeedTests on _DevicesCore {
         <_Compared>[
           ...elsewhere,
           ...rest.where((_Compared c) => !elsewhere.contains(c)),
-        ].take(_comparedDownloads - firsts.length),
+        ].take(math.max(0, _comparedDownloads + own.length - firsts.length)),
       );
     }
 
@@ -609,15 +613,20 @@ mixin _SpeedTests on _DevicesCore {
       return false;
     }
     final Future<void> patience = Future<void>.delayed(_siteGrace);
+    Future<bool> inTime(Future<bool> asked) =>
+        Future.any(<Future<bool>>[asked, patience.then((_) => false)]);
     final Map<String, bool> opened = <String, bool>{
       for (final MapEntry<String, Future<bool>> e in opens.entries)
-        e.key: await Future.any(<Future<bool>>[
-          e.value,
-          patience.then((_) => false),
-        ]),
+        e.key: await inTime(e.value),
+    };
+    final Map<_Compared, bool> ownOpened = <_Compared, bool>{
+      for (final MapEntry<_Compared, Future<bool>> e in ownOpens.entries)
+        e.key: await inTime(e.value),
     };
     // Only where another server opens them: else it says nothing of this one.
-    if (opened.containsValue(true)) {
+    if (opened.containsValue(true) || ownOpened.containsValue(true)) {
+      // Without its speed it is chosen after all that were measured.
+      speeds.removeWhere((_Compared c, _) => ownOpened[c] == false);
       for (final MapEntry<String, bool> e in opened.entries) {
         if (!e.value) {
           await _recordSites(e.key, <String>[
@@ -659,32 +668,26 @@ mixin _SpeedTests on _DevicesCore {
     return true;
   }
 
-  /// Whether what was measured quickest on [server] still carries a small
-  /// request. True where there is nothing to ask, as for WireGuard.
+  /// Whether [profile], measured quickest, still carries a small request. True where there is nothing to ask, as for WireGuard.
   @override
-  Future<bool> _stillAnswers(String deviceId, AvailableServer server) async {
-    final Map<String, ProtocolDelay> measured = _delaysHere(server.code);
-    double speed(AvailableProfile p) => measured[p.code]?.megabits ?? 0;
-    final AvailableProfile? best = server.profiles
-        .where((AvailableProfile p) => speed(p) > 0)
-        .fold<AvailableProfile?>(
-          null,
-          (AvailableProfile? most, AvailableProfile p) =>
-              most == null || speed(p) > speed(most) ? p : most,
-        );
-    if (best == null || best.protocolCode == 'wireguard') {
+  Future<bool> _stillAnswers(
+    String deviceId,
+    String serverCode,
+    AvailableProfile profile,
+  ) async {
+    if (profile.protocolCode == 'wireguard') {
       return true;
     }
-    final XrayClientResult? key = isOwnLinkCode(server.code)
+    final XrayClientResult? key = isOwnLinkCode(serverCode)
         ? await _testCredential(
             deviceId: deviceId,
-            serverCode: server.code,
-            profileCode: best.code,
+            serverCode: serverCode,
+            profileCode: profile.code,
           )
         : await _recalled(
             ref.read(xrayCredentialStoreProvider),
-            serverCode: server.code,
-            profileCode: best.code,
+            serverCode: serverCode,
+            profileCode: profile.code,
           );
     if (key == null) {
       return true;
