@@ -158,11 +158,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
-- **Fastest picks the quickest protocol, by measured speed.** It went by the ping and by what was used
-  most, neither of which says how much a network lets through. On Wi-Fi it now asks every protocol of
-  every server, and the links added by hand, which ones answer, downloads half a megabyte through the
-  best six and takes the quickest. It remembers that for the network for six hours, also over a
-  restart. On mobile data it downloads nothing and goes by what it knows.
+- **Fastest picks the fastest protocol, not the nearest server.** On Wi-Fi it asks every protocol on
+  every server, then times a real half-megabyte download through the best of them, your own added links
+  included. The result is kept for six hours on that network; on mobile data nothing is downloaded.
+  Near-equal speeds go to the quicker answer, a server that blocked sites do not open through goes last,
+  and what stopped answering or turned out slow in use is not picked again.
 - **Uploads over XHTTP stay fast.** Some networks slow a connection's uploads to a crawl once it is
   about 20 seconds old. The app now moves to a new connection before then, also in the middle of an
   upload.
