@@ -1455,7 +1455,8 @@ String? kernelTooOldForDecoy(String osVersion) {
 /// The settings that change how a protocol is dialled, as one value: when it
 /// changes, earlier test results and recent failures say nothing about the
 /// dial a connect would make now. An automatic decoy site is the app's own
-/// choice, made by the test itself, so it is left out.
+/// choice, made by the test itself, so it is left out. So is the host noted at
+/// each CDN connection, which changes the dial only with an address chosen.
 Object dialSettingsKey(AdvancedSettings s) => (
   s.muxEnabled,
   s.muxConcurrency,
@@ -1465,7 +1466,7 @@ Object dialSettingsKey(AdvancedSettings s) => (
   s.decoySni.auto,
   s.decoySni.auto ? null : s.decoySni.site,
   s.cleanIp,
-  s.cleanIpHost,
+  s.cleanIp == null ? null : s.cleanIpHost,
   s.warp.throughWarp,
 );
 

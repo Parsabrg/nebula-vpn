@@ -135,6 +135,10 @@ mixin _HealthChecks on _DevicesCore {
         ? 0
         : (after - before) * 8 / (ms * 1000);
     final double speed = math.max(probe, arrived);
+    _mark(
+      'speed in use ${speed.toStringAsFixed(1)} '
+      'of ${measured.toStringAsFixed(1)}',
+    );
     if (speed * 2 >= measured) {
       return;
     }
@@ -144,7 +148,6 @@ mixin _HealthChecks on _DevicesCore {
       _checkSpeedIn(ref.read(speedCheckAfterProvider).again);
       return;
     }
-    _mark('slower in use');
     await _lowerSpeed(server, profile, math.max(speed, earlier));
   }
 

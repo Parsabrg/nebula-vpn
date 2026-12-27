@@ -7258,6 +7258,36 @@ void _fastestTests() {
         expect(t.xray.measuredConfigs.where(hysteria), isEmpty);
       });
 
+      test('a near tie behind one that opens no blocked sites', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[
+            server('shut', 'Shut'),
+            server('near', 'Near'),
+            server('far', 'Far'),
+          ],
+        );
+        bool on(String config, String s) => config.contains('$s.test');
+        t.xray.delayFor = (String config) => on(config, 'far') ? 60 : 200;
+        t.xray.downloadFor = (String config) => on(config, 'shut')
+            ? 40
+            : on(config, 'far')
+            ? 9.3
+            : 9.6;
+        t.xray.opensSitesFor = (String config) => !on(config, 'shut');
+        String? picked() =>
+            t.container.read(devicesControllerProvider).selectedServerCode;
+        await t.notifier.connect(_deviceId);
+        expect(picked(), 'far');
+
+        await t.notifier.disconnect(_deviceId);
+        t.xray.measuredConfigs.clear();
+        await t.notifier.connect(_deviceId);
+        expect(picked(), 'far');
+        expect(t.xray.measuredConfigs, hasLength(1));
+        expect(t.xray.measuredConfigs.single, contains('far.test'));
+      });
+
       group('slow in use', () {
         // Hysteria2 measured 40, the others 15.
         Future<String?> nextPick(

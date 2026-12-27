@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../core/free/free_mode.dart' show isOwnLinkCode;
 import '../../core/servers/server_latency.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/storage/protocol_history_store.dart';
@@ -65,21 +66,9 @@ List<AvailableServer> rankServers({
         top,
       ),
   };
-  // In a country that blocks sites, a server in it answers quickest and
-  // opens none of them. Told by what opened through it, not by its country:
-  // elsewhere the nearest server is the right one, and a relay leaves the
-  // internet somewhere else than it is entered. One protocol saying so may
-  // be a throttled way to a good server: that holds for an hour only.
   final Set<String> closed = <String>{
     for (final AvailableServer server in candidates)
-      if (failedLately(history(server.code), blockedSitesEveryWayRecord, now) ||
-          failedLately(
-            history(server.code),
-            blockedSitesRecord,
-            now,
-            within: const Duration(hours: 1),
-          ))
-        server.code,
+      if (_closed(server, history, delays, now)) server.code,
   };
   final List<int> order = List<int>.generate(candidates.length, (int i) => i)
     ..sort((int a, int b) {
@@ -93,6 +82,35 @@ List<AvailableServer> rankServers({
       return by != 0 ? by : a.compareTo(b);
     });
   return <AvailableServer>[for (final int i in order) candidates[i]];
+}
+
+/// Whether blocked sites do not open through a server.
+///
+/// In a country that blocks sites, a server in it answers quickest and
+/// opens none of them. Told by what opened through it, not by its country:
+/// elsewhere the nearest server is the right one, and a relay leaves the
+/// internet somewhere else than it is entered. One protocol saying so may
+/// be a throttled way to a good server: that holds for an hour only, or as
+/// long as the speeds do that were measured along with it. The device's own
+/// links share a group, where one says little of the others.
+bool _closed(
+  AvailableServer server,
+  Map<String, ProtocolHistory> Function(String server) history,
+  Map<String, ProtocolDelay> Function(String server) delays,
+  DateTime now,
+) {
+  final Map<String, ProtocolHistory> here = history(server.code);
+  final bool measured =
+      !isOwnLinkCode(server.code) &&
+      delays(server.code).values
+          .any((ProtocolDelay d) => (d.megabits ?? 0) > 0);
+  return failedLately(here, blockedSitesEveryWayRecord, now) ||
+      failedLately(
+        here,
+        blockedSitesRecord,
+        now,
+        within: Duration(hours: measured ? 6 : 1),
+      );
 }
 
 double _serverScore(
@@ -138,22 +156,29 @@ double _serverScore(
   return best + path;
 }
 
-/// The speed measured quickest on any of [servers], 0 when none was.
+/// The speed measured quickest on any of [servers] that blocked sites open
+/// through, or on any at all when none of those was measured; 0 for none.
 double topSpeed(
   List<AvailableServer> servers,
   Map<String, ProtocolHistory> Function(String server) history,
   Map<String, ProtocolDelay> Function(String server) delays,
   DateTime now,
-) => <double>[
-  for (final AvailableServer s in servers)
-    for (final AvailableProfile p in _measured(
-      s,
-      history(s.code),
-      delays(s.code),
-      now,
-    ))
-      delays(s.code)[p.code]!.megabits!,
-].fold(0, math.max);
+) {
+  double of(Iterable<AvailableServer> some) => <double>[
+    for (final AvailableServer s in some)
+      for (final AvailableProfile p in _measured(
+        s,
+        history(s.code),
+        delays(s.code),
+        now,
+      ))
+        delays(s.code)[p.code]!.megabits!,
+  ].fold(0, math.max);
+  final double open = of(
+    servers.where((AvailableServer s) => !_closed(s, history, delays, now)),
+  );
+  return open > 0 ? open : of(servers);
+}
 
 /// What Fastest picks on [server] by the speeds measured, or null when none
 /// was measured or the measured ones fail now.

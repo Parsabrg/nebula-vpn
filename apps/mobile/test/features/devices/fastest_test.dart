@@ -98,6 +98,35 @@ void main() {
     );
   });
 
+  test('one that goes last does not decide what is a near tie', () {
+    final DateTime now = DateTime.utc(2026, 12, 7, 12);
+    List<String> rank(Duration ago) => _rank(
+      <AvailableServer>[_server('shut'), _server('slower'), _server('quicker')],
+      history: <String, Map<String, ProtocolHistory>>{
+        'shut': <String, ProtocolHistory>{
+          blockedSitesRecord: ProtocolHistory(
+            failures: 1,
+            lastFailureAt: now.subtract(ago),
+          ),
+        },
+      },
+      delays: <String, Map<String, ProtocolDelay>>{
+        'shut': <String, ProtocolDelay>{
+          _xhttp.code: const ProtocolDelay.measured(200, megabits: 20),
+        },
+        'slower': <String, ProtocolDelay>{
+          _xhttp.code: const ProtocolDelay.measured(400, megabits: 5.6),
+        },
+        'quicker': <String, ProtocolDelay>{
+          _xhttp.code: const ProtocolDelay.measured(300, megabits: 5.3),
+        },
+      },
+    );
+    expect(rank(Duration.zero), <String>['quicker', 'slower', 'shut']);
+    // For as long as the speeds measured with it hold.
+    expect(rank(const Duration(hours: 5)).last, 'shut');
+  });
+
   test('found out whichever way it is reached, it stays last for a week', () {
     List<String> rank(int days) => _rank(
       <AvailableServer>[_server('near'), _server('far')],
