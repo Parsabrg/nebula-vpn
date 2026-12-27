@@ -7072,6 +7072,34 @@ void _fastestTests() {
         }
       });
 
+      test('not one that blocked sites do not open through', () async {
+        final t = await start('wifi');
+        t.xray
+          ..downloadFor = ((String config) =>
+              config.contains('near.test') ? 30 : 5)
+          ..opensSitesFor = (String config) => !config.contains('near.test');
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).connectedServerCode,
+          'far',
+        );
+      });
+
+      test('without testing WARP, which Xray cannot dial', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[
+            server('near', 'Near'),
+            server(kWarpServerCode, 'WARP'),
+          ],
+        );
+        await t.notifier.connect(_deviceId);
+
+        // One key asked for, one answer waited for: the server's.
+        expect(t.xray.measuredConfigs, hasLength(1));
+      });
+
       test('without waiting for a download that stalls', () async {
         final t = await start('wifi');
         t.xray.holdDownloadFor = (String config) =>

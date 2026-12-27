@@ -305,7 +305,7 @@ class ConnectStateBlock extends StatelessWidget {
         state.selectedServer?.code == kWarpServerCode &&
         (state.actionErrorMessage == text.errorNoProtocolWorked ||
             state.actionErrorMessage == text.errorTunnelStopped);
-    final String? error = view == ConnectView.protected
+    final String? error = view == ConnectView.protected || state.choosing
         ? null
         : warpFailed && state.actionErrorMessage == text.errorNoProtocolWorked
         ? '${text.errorWarpNoWay}\n${state.automaticReport ?? ''}'.trim()

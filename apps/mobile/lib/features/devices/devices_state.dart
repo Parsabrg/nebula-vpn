@@ -114,6 +114,7 @@ class DevicesState {
     this.pinging = false,
     this.localProxy,
     this.isSubmitting = false,
+    this.choosing = false,
     this.internetBlocked = false,
     this.actionErrorMessage,
     this.automaticReport,
@@ -261,6 +262,10 @@ class DevicesState {
 
   final bool isSubmitting;
 
+  /// Fastest or Automatic is trying one after another. One that failed is no
+  /// news yet: the next may work, so no error is shown and it is not Off.
+  final bool choosing;
+
   /// The desktop kill switch is blocking the internet: the tunnel ended by
   /// itself and nobody has connected again or unblocked since.
   final bool internetBlocked;
@@ -355,6 +360,7 @@ class DevicesState {
     bool? pinging,
     LocalProxy? Function()? localProxy,
     bool? isSubmitting,
+    bool? choosing,
     bool? internetBlocked,
     String? Function()? actionErrorMessage,
     String? automaticReport,
@@ -407,6 +413,7 @@ class DevicesState {
       pinging: pinging ?? this.pinging,
       localProxy: localProxy != null ? localProxy() : this.localProxy,
       isSubmitting: isSubmitting ?? this.isSubmitting,
+      choosing: choosing ?? this.choosing,
       internetBlocked: internetBlocked ?? this.internetBlocked,
       actionErrorMessage: actionErrorMessage != null
           ? actionErrorMessage()

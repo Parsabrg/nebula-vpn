@@ -170,6 +170,12 @@ const String _compareUrl =
 /// the first request shows it in the download that follows here.
 const String _answerUrl = 'https://speed.cloudflare.com/__down?bytes=1000';
 
+/// A small file of a site that is blocked in many places, asked for through
+/// each server compared: one inside such a place is near and quick, and does
+/// not open it. Waited for this long once the downloads are done.
+const String _siteUrl = 'https://www.youtube.com/robots.txt';
+const Duration _siteGrace = Duration(milliseconds: 1500);
+
 /// 10 MB, more than ten seconds of most lines in Iran: the speed test
 /// reads what arrives in ten seconds.
 const String _speedProbeUrl =
@@ -1077,6 +1083,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     ProtocolOutcome outcome,
   );
   Future<void> _keepTest();
+  bool get _sitesThroughTunnel;
+  Future<void> _recordSites(
+    String serverCode,
+    List<String> records,
+    ProtocolOutcome outcome,
+  );
   Future<bool> _compareProtocols(
     String deviceId,
     List<AvailableServer> servers,

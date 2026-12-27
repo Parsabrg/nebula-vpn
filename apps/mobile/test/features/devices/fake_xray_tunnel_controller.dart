@@ -137,6 +137,9 @@ class FakeXrayTunnelController implements XrayTunnelController {
       final int? ms = await measureDelay(config, url: url);
       return ms == null || ms < 0 ? -1 : 8 / ms;
     }
+    if (url.contains('youtube.com')) {
+      return opensSitesFor(config) ? 1 : -1;
+    }
     downloadConfigs.add(config);
     await holdDownloadFor?.call(config);
     return downloadFor(config);
@@ -144,6 +147,9 @@ class FakeXrayTunnelController implements XrayTunnelController {
 
   /// Holds every delay test open until completed.
   Completer<void>? measureGate;
+
+  /// Whether a site blocked in many places opens through it.
+  bool Function(String config) opensSitesFor = (String _) => true;
 
   /// Holds the download of one config open for as long as this takes.
   Future<void>? Function(String config)? holdDownloadFor;

@@ -393,6 +393,11 @@ mixin _SpeedTests on _DevicesCore {
           <(String, String), String>{};
       final Set<String> asked = <String>{};
       for (final AvailableServer server in servers) {
+        // Not one Xray can dial for a test. It stays the choice when nothing
+        // measured gets through.
+        if (server.code == kWarpServerCode) {
+          continue;
+        }
         final bool own = isOwnLinkCode(server.code);
         final Set<String> inbounds = <String>{};
         final Iterable<AvailableProfile> profiles = server.profiles
@@ -514,6 +519,9 @@ mixin _SpeedTests on _DevicesCore {
       return null;
     }
 
+    // Whether blocked sites open through each server. The device's own links
+    // share a group and not a server: they are asked when one connects.
+    final Map<String, Future<bool>> opens = <String, Future<bool>>{};
     Future<void> download(Iterable<_Compared> those) async {
       final Iterator<_Compared> next = those.iterator;
       Future<void> worker() async {
@@ -525,6 +533,11 @@ mixin _SpeedTests on _DevicesCore {
               settings,
               c.dial,
             );
+            if (_sitesThroughTunnel && !isOwnLinkCode(c.server)) {
+              opens[c.server] ??= _xrayTunnel
+                  .measureDownload(config, url: _siteUrl)
+                  .then((double? v) => (v ?? 0) > 0, onError: (_) => false);
+            }
             final double? megabits = await Future.any(<Future<double?>>[
               _xrayTunnel.measureDownload(config, url: _compareUrl),
               beaten(),
@@ -587,6 +600,24 @@ mixin _SpeedTests on _DevicesCore {
     over = true;
     if (!ref.mounted || !speeds.values.any((double v) => v > 0)) {
       return false;
+    }
+    final Future<void> patience = Future<void>.delayed(_siteGrace);
+    final Map<String, bool> opened = <String, bool>{
+      for (final MapEntry<String, Future<bool>> e in opens.entries)
+        e.key: await Future.any(<Future<bool>>[
+          e.value,
+          patience.then((_) => false),
+        ]),
+    };
+    // Only where another server opens them: else it says nothing of this one.
+    if (opened.containsValue(true)) {
+      for (final MapEntry<String, bool> e in opened.entries) {
+        if (!e.value) {
+          await _recordSites(e.key, <String>[
+            blockedSitesRecord,
+          ], ProtocolOutcome.failure);
+        }
+      }
     }
     final Map<String, Map<String, ({int? milliseconds, double? megabits})>>
     found = <String, Map<String, ({int? milliseconds, double? megabits})>>{};

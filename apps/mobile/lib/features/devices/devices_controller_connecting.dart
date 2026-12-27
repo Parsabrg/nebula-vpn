@@ -76,6 +76,9 @@ mixin _Connecting on _DevicesCore {
       if (!ref.mounted || _cancelled(attempt)) {
         return;
       }
+      if (profileCode == automaticProfileCode) {
+        state = state.copyWith(choosing: true);
+      }
       if (rank && profileCode == automaticProfileCode) {
         await _connectFastest(attempt: attempt, deviceId: deviceId);
       } else if (profileCode == automaticProfileCode) {
@@ -96,8 +99,8 @@ mixin _Connecting on _DevicesCore {
       if (_liveAttempt == attempt) {
         _liveAttempt = 0;
         // However it ended, it is not connecting any more.
-        if (ref.mounted && state.isSubmitting) {
-          state = state.copyWith(isSubmitting: false);
+        if (ref.mounted && (state.isSubmitting || state.choosing)) {
+          state = state.copyWith(isSubmitting: false, choosing: false);
         }
       }
       run.complete();
@@ -443,10 +446,12 @@ mixin _Connecting on _DevicesCore {
 
   /// Whether other sites go through the VPN at all: with "sanctioned services
   /// only" they do not, and say nothing about the server.
+  @override
   bool get _sitesThroughTunnel =>
       ref.read(advancedSettingsControllerProvider).routingMode !=
       RoutingMode.sanctionedOnly;
 
+  @override
   Future<void> _recordSites(
     String serverCode,
     List<String> records,
@@ -961,7 +966,9 @@ mixin _Connecting on _DevicesCore {
     }
     _liveAttempt = 0;
     _xrayTunnel.abandonStart();
-    state = state.withoutConnection(isSubmitting: false);
+    state = state
+        .withoutConnection(isSubmitting: false)
+        .copyWith(choosing: false);
   }
 
   @override
