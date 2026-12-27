@@ -132,6 +132,11 @@ class FakeXrayTunnelController implements XrayTunnelController {
 
   @override
   Future<double?> measureDownload(String config, {required String url}) async {
+    if (url.endsWith('bytes=1000')) {
+      // Fastest asking which ones answer: 1 KB in [delayFor] milliseconds.
+      final int? ms = await measureDelay(config, url: url);
+      return ms == null || ms < 0 ? -1 : 8 / ms;
+    }
     downloadConfigs.add(config);
     return downloadFor(config);
   }

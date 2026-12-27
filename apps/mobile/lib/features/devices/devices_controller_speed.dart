@@ -365,12 +365,7 @@ mixin _SpeedTests on _DevicesCore {
       XrayClientResult client,
     ) async {
       final CdnDial dial = (await _cdnDialsFor(client)).first;
-      final int? ms = (await _measureXray(
-        client,
-        settings,
-        dial,
-        _PreConnectTest(_delayProbeUrl),
-      )).milliseconds;
+      final int? ms = await _answerTime(client, settings, dial);
       if (enough.isCompleted) {
         return;
       }
@@ -590,6 +585,24 @@ mixin _SpeedTests on _DevicesCore {
       }
     }
     return true;
+  }
+
+  /// Milliseconds until 1 KB arrived through [client], null when it did not.
+  Future<int?> _answerTime(
+    XrayClientResult client,
+    AdvancedSettings settings,
+    CdnDial dial,
+  ) async {
+    try {
+      final double? megabits = await _xrayTunnel.measureDownload(
+        await _probeConfig(client, settings, dial),
+        url: _answerUrl,
+      );
+      // 8,000 bits in 8 / megabits milliseconds.
+      return megabits == null || megabits <= 0 ? null : (8 / megabits).ceil();
+    } catch (_) {
+      return null;
+    }
   }
 
   /// [server]'s protocols, those this device holds a key for first: they are

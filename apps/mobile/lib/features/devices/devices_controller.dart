@@ -162,6 +162,11 @@ const String _protocolTestUrl =
 /// slowed route from a quick one, little enough for several at once.
 const String _compareUrl = 'https://speed.cloudflare.com/__down?bytes=500000';
 
+/// What it asks first, 1 KB, to see which ones answer. Not the delay test,
+/// which asks twice with two seconds between: a route that goes quiet after
+/// the first request shows it in the download that follows here.
+const String _answerUrl = 'https://speed.cloudflare.com/__down?bytes=1000';
+
 /// 10 MB, more than ten seconds of most lines in Iran: the speed test
 /// reads what arrives in ten seconds.
 const String _speedProbeUrl =
