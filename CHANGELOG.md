@@ -163,6 +163,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   included. The result is kept for six hours on that network; on mobile data nothing is downloaded.
   Near-equal speeds go to the quicker answer, a server that blocked sites do not open through goes last,
   and what stopped answering or turned out slow in use is not picked again.
+- **Connecting is quicker.** The check that data really moves waited for the test site to hang up, a second
+  or two after everything had arrived.
 - **Uploads over XHTTP stay fast.** Some networks slow a connection's uploads to a crawl once it is
   about 20 seconds old. The app now moves to a new connection before then, also in the middle of an
   upload.

@@ -108,6 +108,11 @@ const Duration _answerGrace = Duration(milliseconds: 1000);
 const int _comparedKinds = 4;
 const int _comparedDownloads = 6;
 const int _comparedOwn = 3;
+
+/// What is downloaded to read the speed in use: more than for the comparison,
+/// as after an idle minute the first half a megabyte is mostly setting up,
+/// and read a good line as slow.
+const int _inUseBytes = 2000000;
 const Duration _downloadBudget = Duration(seconds: 8);
 const int _comparedOfOneGroup = 24;
 
@@ -1281,13 +1286,13 @@ final tunnelSpeedProvider =
         final bool ok = await _fetches(
           through,
           host: 'speed.cloudflare.com',
-          path: '/__down?bytes=$_compareBytes',
-          bytes: _compareBytes,
+          path: '/__down?bytes=$_inUseBytes',
+          bytes: _inUseBytes,
         );
         final int ms = watch.elapsedMilliseconds;
         return ms == 0 || (!ok && ms < 11000)
             ? null
-            : _compareBytes * 8 / (ms * 1000);
+            : _inUseBytes * 8 / (ms * 1000);
       },
     );
 

@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -316,9 +317,12 @@ Future<({int status, String body})?> httpsThroughSocks(
 
 void _pump(RawSocket socket, RawSocketEvent event, _Bytes into) {
   if (event == RawSocketEvent.read) {
-    final Uint8List? data = socket.read();
-    if (data != null) {
+    Uint8List? data = socket.read();
+    while (data != null) {
       into.add(data);
+      // A TLS socket hands out a few KB at a time and a read event comes once
+      // a turn: one read for each held a download to a third of the line.
+      data = socket is RawSecureSocket ? socket.read() : null;
     }
   } else if (event == RawSocketEvent.readClosed ||
       event == RawSocketEvent.closed) {
@@ -563,6 +567,23 @@ Future<bool> resolvesThroughSocks(
   random: random,
 )).isNotEmpty;
 
+/// The bytes of head and body together of the HTTP answer [received] begins,
+/// [unknown] when its head does not say, null while that is not all there.
+@visibleForTesting
+int? answerLength(List<int> received, int unknown) {
+  final String head = latin1.decode(received.take(32768).toList());
+  final int end = head.indexOf('\r\n\r\n');
+  if (end < 0) {
+    return null;
+  }
+  final String? body = RegExp(
+    r'^content-length:\s*(\d+)',
+    caseSensitive: false,
+    multiLine: true,
+  ).firstMatch(head.substring(0, end))?[1];
+  return body == null ? unknown : end + 4 + int.parse(body);
+}
+
 /// Bytes read off a socket, handed out exactly as many as asked for.
 class _Bytes {
   _Bytes();
@@ -589,10 +610,13 @@ class _Bytes {
     _waiting = null;
   }
 
-  /// Everything until the socket closes, up to [limit] bytes.
+  /// The rest of an HTTP answer, up to [limit] bytes: as long as it says it
+  /// is, else until the socket closes. Some sites close it a second late.
   Future<List<int>> rest({required int limit}) async {
-    while (!_done && _buffer.length < limit) {
+    int? length = answerLength(_buffer, limit);
+    while (!_done && _buffer.length < min(length ?? limit, limit)) {
       await (_waiting = Completer<void>()).future;
+      length ??= answerLength(_buffer, limit);
     }
     final List<int> taken = _buffer.take(limit).toList();
     _buffer.clear();
