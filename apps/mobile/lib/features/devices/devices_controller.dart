@@ -106,7 +106,7 @@ const Duration _testHolds = Duration(hours: 6);
 const Duration _answerBudget = Duration(seconds: 6);
 const Duration _answerGrace = Duration(milliseconds: 1000);
 const int _comparedKinds = 4;
-const int _comparedDownloads = 6;
+const int _comparedDownloads = 7;
 const Duration _downloadBudget = Duration(seconds: 8);
 const int _comparedOfOneGroup = 24;
 
@@ -175,6 +175,9 @@ const String _answerUrl = 'https://speed.cloudflare.com/__down?bytes=1000';
 /// not open it. Waited for this long once the downloads are done.
 const String _siteUrl = 'https://www.youtube.com/robots.txt';
 const Duration _siteGrace = Duration(milliseconds: 1500);
+
+/// How long the quickest one remembered has to answer before a connect.
+const Duration _stillAnswersWithin = Duration(milliseconds: 1500);
 
 /// 10 MB, more than ten seconds of most lines in Iran: the speed test
 /// reads what arrives in ten seconds.
@@ -1083,7 +1086,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     ProtocolOutcome outcome,
   );
   Future<void> _keepTest();
+  Future<bool> _stillAnswers(String deviceId, AvailableServer server);
   bool get _sitesThroughTunnel;
+  Map<String, ProtocolDelay> _delaysHere(String serverCode);
   Future<void> _recordSites(
     String serverCode,
     List<String> records,

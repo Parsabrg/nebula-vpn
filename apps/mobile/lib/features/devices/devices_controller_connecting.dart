@@ -615,6 +615,7 @@ mixin _Connecting on _DevicesCore {
 
   /// What is known about [serverCode] on this network: the test in hand,
   /// else the one kept. Never one taken on another network.
+  @override
   Map<String, ProtocolDelay> _delaysHere(String serverCode) {
     if (_testHoldsFor(serverCode)) {
       return state.delaysFor(serverCode);
@@ -780,8 +781,8 @@ mixin _Connecting on _DevicesCore {
             .where((ProtocolDelay d) => (d.megabits ?? 0) > 0)
             .length >
         1;
-    final ({String network, DateTime at})? compared = _comparedAt;
-    if (!speedsKnown) {
+    Future<void> measure() async {
+      final ({String network, DateTime at})? compared = _comparedAt;
       state = state.copyWith(
         isSubmitting: true,
         actionErrorMessage: () => null,
@@ -804,9 +805,13 @@ mixin _Connecting on _DevicesCore {
               .read(serverLatencyProvider)
               .freshFor(network, now, fastestRankingTtl)) {
         await probe.measure(candidates);
-        if (!ref.mounted || _cancelled(attempt)) {
-          return;
-        }
+      }
+    }
+
+    if (!speedsKnown) {
+      await measure();
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
       }
     }
     ProtocolHistoryStore? histories;
@@ -815,7 +820,7 @@ mixin _Connecting on _DevicesCore {
     } catch (_) {
       // No history is the same as none.
     }
-    final List<AvailableServer> ranked = rankServers(
+    List<AvailableServer> rank() => rankServers(
       servers: state.servers,
       latency: ref.read(serverLatencyProvider).results,
       history: (String code) =>
@@ -824,6 +829,29 @@ mixin _Connecting on _DevicesCore {
       delays: _delaysHere,
       now: now.toUtc(),
     );
+    List<AvailableServer> ranked = rank();
+    // What was quickest here may be blocked by now, and then likely on every
+    // server: finding out by connecting would take one long wait for each.
+    if (speedsKnown &&
+        ranked.isNotEmpty &&
+        !await _stillAnswers(deviceId, ranked.first)) {
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
+      _mark('quickest is silent');
+      for (final AvailableServer server in candidates) {
+        await _dropTest(server.code);
+      }
+      _comparedAt = null;
+      await measure();
+      if (!ref.mounted || _cancelled(attempt)) {
+        return;
+      }
+      ranked = rank();
+    }
+    if (!ref.mounted || _cancelled(attempt)) {
+      return;
+    }
     final AppText text = ref.read(appTextProvider);
     // A server that moved data but failed the whole check (its exit is
     // inside Iran): used only once every ranked server has failed it, so a

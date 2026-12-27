@@ -6949,6 +6949,29 @@ void _fastestTests() {
         expect(state.activeProfileCode, 'hysteria2');
       });
 
+      test('again, when the quickest one is blocked since', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[mixed('near'), mixed('far')],
+        );
+        bool hysteria(String config) => config.contains('ams-3.example.test');
+        t.xray.downloadFor = (String config) => hysteria(config) ? 40 : 15;
+        await t.notifier.connect(_deviceId);
+        String? picked() =>
+            t.container.read(devicesControllerProvider).activeProfileCode;
+        expect(picked(), 'hysteria2');
+        await t.notifier.disconnect(_deviceId);
+
+        // Asked, it stays silent: nothing connects through it any more.
+        t.xray.holdFor = (String config) =>
+            hysteria(config) ? Completer<void>().future : null;
+        final int before = t.xray.connectCalls;
+        await t.notifier.connect(_deviceId);
+
+        expect(picked(), 'vless-xhttp-tls');
+        expect(t.xray.connectCalls, before + 1);
+      });
+
       test('the quickest protocol on every server', () async {
         const List<String> codes = <String>['vless-a', 'vless-b', 'vless-c'];
         final t = await start(
@@ -7145,7 +7168,7 @@ void _fastestTests() {
           'free-mine',
         );
         // A long list costs no more than a short one.
-        expect(t.xray.downloadConfigs.length, lessThanOrEqualTo(6));
+        expect(t.xray.downloadConfigs.length, lessThanOrEqualTo(7));
       });
 
       test('never on mobile data', () async {

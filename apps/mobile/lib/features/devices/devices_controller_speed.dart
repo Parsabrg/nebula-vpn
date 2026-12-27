@@ -564,6 +564,13 @@ mixin _SpeedTests on _DevicesCore {
         for (final _Compared c in answered)
           if (kinds.add(_kindOf(c))) c,
       ].take(_comparedKinds).toList();
+      // A link of the device's own is there to be used: one always takes part.
+      final _Compared? own = answered
+          .where((_Compared c) => isOwnLinkCode(c.server))
+          .firstOrNull;
+      if (own != null && !firsts.contains(own)) {
+        firsts.add(own);
+      }
       await download(firsts);
       if (over) {
         return;
@@ -650,6 +657,49 @@ mixin _SpeedTests on _DevicesCore {
       }
     }
     return true;
+  }
+
+  /// Whether what was measured quickest on [server] still carries a small
+  /// request. True where there is nothing to ask, as for WireGuard.
+  @override
+  Future<bool> _stillAnswers(String deviceId, AvailableServer server) async {
+    final Map<String, ProtocolDelay> measured = _delaysHere(server.code);
+    double speed(AvailableProfile p) => measured[p.code]?.megabits ?? 0;
+    final AvailableProfile? best = server.profiles
+        .where((AvailableProfile p) => speed(p) > 0)
+        .fold<AvailableProfile?>(
+          null,
+          (AvailableProfile? most, AvailableProfile p) =>
+              most == null || speed(p) > speed(most) ? p : most,
+        );
+    if (best == null || best.protocolCode == 'wireguard') {
+      return true;
+    }
+    final XrayClientResult? key = isOwnLinkCode(server.code)
+        ? await _testCredential(
+            deviceId: deviceId,
+            serverCode: server.code,
+            profileCode: best.code,
+          )
+        : await _recalled(
+            ref.read(xrayCredentialStoreProvider),
+            serverCode: server.code,
+            profileCode: best.code,
+          );
+    if (key == null) {
+      return true;
+    }
+    return Future.any(<Future<bool>>[
+      () async {
+        return await _answerTime(
+              key,
+              ref.read(advancedSettingsControllerProvider),
+              (await _cdnDialsFor(key)).first,
+            ) !=
+            null;
+      }(),
+      Future<bool>.delayed(_stillAnswersWithin, () => false),
+    ]);
   }
 
   /// Milliseconds until 1 KB arrived through [client], null when it did not.
