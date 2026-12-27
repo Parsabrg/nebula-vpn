@@ -7035,6 +7035,43 @@ void _fastestTests() {
         );
       });
 
+      test('Shadowsocks, where a download through it works', () async {
+        final AvailableServer near = AvailableServer(
+          code: 'near',
+          displayName: 'Near',
+          publicHost: 'near.example.test',
+          profiles: <AvailableProfile>[
+            ...server('near', 'Near').profiles,
+            const AvailableProfile(
+              code: 'shadowsocks-2022',
+              displayName: 'Shadowsocks',
+              protocolId: 'p-3',
+              protocolCode: 'shadowsocks',
+              adBlock: false,
+            ),
+          ],
+        );
+        for (final double through in <double>[30, 0]) {
+          final t = await start('wifi', servers: <AvailableServer>[near]);
+          await t.container
+              .read(xrayCredentialStoreProvider)
+              .write(
+                serverCode: 'near',
+                profileCode: 'shadowsocks-2022',
+                credential: _xrayClientResult(address: 'ss.test'),
+              );
+          // Cut after a few KB: it answers and downloads nothing.
+          t.xray.downloadFor = (String config) =>
+              config.contains('ss.test') ? through : 12;
+          await t.notifier.connect(_deviceId);
+
+          final String? picked = t.container
+              .read(devicesControllerProvider)
+              .activeProfileCode;
+          expect(picked == 'shadowsocks-2022', through > 0);
+        }
+      });
+
       test('links added by hand as well', () async {
         final t = await start(
           'wifi',

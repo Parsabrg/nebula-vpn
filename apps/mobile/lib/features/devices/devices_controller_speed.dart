@@ -402,7 +402,7 @@ mixin _SpeedTests on _DevicesCore {
         final Iterable<AvailableProfile> profiles = server.profiles
             .where(
               (AvailableProfile p) =>
-                  !p.manualOnly &&
+                  (!p.manualOnly || p.needsDownloadTest) &&
                   !isDnsTunnelProfile(p.code) &&
                   // Ours is only pinged; a link's is dialled like the rest.
                   (own || p.protocolCode != 'wireguard') &&

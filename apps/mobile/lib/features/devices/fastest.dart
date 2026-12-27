@@ -18,7 +18,15 @@ const int fastestRoundsWithFallback = 2;
 /// Automatic would try. The device's own links take part like any server.
 bool fastestCandidate(AvailableServer server) =>
     !server.maintenance &&
-    server.profiles.any((AvailableProfile p) => !p.manualOnly);
+    server.profiles.any(
+      (AvailableProfile p) => !p.manualOnly || p.needsDownloadTest,
+    );
+
+/// Whether Automatic may pick [profile], given what [delay] measured on this
+/// network.
+bool automaticMayPick(AvailableProfile profile, ProtocolDelay? delay) =>
+    !profile.manualOnly ||
+    (profile.needsDownloadTest && (delay?.megabits ?? 0) > 0);
 
 /// The candidate servers, best first.
 ///
@@ -36,7 +44,14 @@ List<AvailableServer> rankServers({
   required DateTime now,
 }) {
   final List<AvailableServer> candidates = servers
-      .where(fastestCandidate)
+      .where(
+        (AvailableServer s) =>
+            fastestCandidate(s) &&
+            s.profiles.any(
+              (AvailableProfile p) =>
+                  automaticMayPick(p, delays(s.code)[p.code]),
+            ),
+      )
       .toList();
   final double top = candidates.fold<double>(
     0,
@@ -106,7 +121,7 @@ double _serverScore(
   }
   double best = double.negativeInfinity;
   for (final AvailableProfile profile in server.profiles) {
-    if (profile.manualOnly) {
+    if (!automaticMayPick(profile, delays[profile.code])) {
       continue;
     }
     final double q = qualityScore(
@@ -131,7 +146,8 @@ double _speed(
 ) => server.profiles
     .where(
       (AvailableProfile p) =>
-          !p.manualOnly && !failingNow(history[p.code], delays[p.code], now),
+          automaticMayPick(p, delays[p.code]) &&
+          !failingNow(history[p.code], delays[p.code], now),
     )
     .fold<double>(
       0,

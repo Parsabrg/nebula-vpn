@@ -103,7 +103,7 @@ const Duration _testHolds = Duration(hours: 6);
 /// the first; how many kinds of protocol and downloads, and how long those get; and how many links of
 /// one group of the device's own are asked.
 const Duration _answerBudget = Duration(seconds: 6);
-const Duration _answerGrace = Duration(milliseconds: 2000);
+const Duration _answerGrace = Duration(milliseconds: 1000);
 const int _comparedKinds = 4;
 const int _comparedDownloads = 6;
 const Duration _downloadBudget = Duration(seconds: 8);

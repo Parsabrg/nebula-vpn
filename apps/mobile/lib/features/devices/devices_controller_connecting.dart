@@ -192,14 +192,15 @@ mixin _Connecting on _DevicesCore {
     if (server == null || server.profiles.isEmpty) {
       return null;
     }
-    // Hand-picked only (see AvailableProfile.manualOnly), unless a server
-    // offers nothing else.
-    final List<AvailableProfile> candidates =
-        server.profiles.any((AvailableProfile p) => !p.manualOnly)
+    // Without the hand-picked ones (see AvailableProfile.manualOnly), unless
+    // a server offers nothing else.
+    final Map<String, ProtocolDelay> measured = _delaysHere(serverCode);
+    final List<AvailableProfile> pickable = server.profiles
+        .where((AvailableProfile p) => automaticMayPick(p, measured[p.code]))
+        .toList(growable: false);
+    final List<AvailableProfile> candidates = pickable.isEmpty
         ? server.profiles
-              .where((AvailableProfile p) => !p.manualOnly)
-              .toList(growable: false)
-        : server.profiles;
+        : pickable;
     String? lastWorked;
     try {
       final ConnectionRecord? record = await _records.read();
@@ -831,7 +832,9 @@ mixin _Connecting on _DevicesCore {
       final Set<String> inbounds = <String>{};
       tries.left[server.code] = <String>[
         for (final AvailableProfile p in server.profiles)
-          if (!p.manualOnly && inbounds.add(_inboundOf(p.code))) p.displayName,
+          if (automaticMayPick(p, _delaysHere(server.code)[p.code]) &&
+              inbounds.add(_inboundOf(p.code)))
+            p.displayName,
       ];
     }
     // Round by round, so every server is reached before any gets a second
