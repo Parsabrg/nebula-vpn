@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -160,7 +161,9 @@ const String _protocolTestUrl =
 
 /// What Fastest fetches through each protocol it compares: enough to tell a
 /// slowed route from a quick one, little enough for several at once.
-const String _compareUrl = 'https://speed.cloudflare.com/__down?bytes=500000';
+const int _compareBytes = 500000;
+const String _compareUrl =
+    'https://speed.cloudflare.com/__down?bytes=$_compareBytes';
 
 /// What it asks first, 1 KB, to see which ones answer. Not the delay test,
 /// which asks twice with two seconds between: a route that goes quiet after

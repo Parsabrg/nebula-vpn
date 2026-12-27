@@ -138,11 +138,15 @@ class FakeXrayTunnelController implements XrayTunnelController {
       return ms == null || ms < 0 ? -1 : 8 / ms;
     }
     downloadConfigs.add(config);
+    await holdDownloadFor?.call(config);
     return downloadFor(config);
   }
 
   /// Holds every delay test open until completed.
   Completer<void>? measureGate;
+
+  /// Holds the download of one config open for as long as this takes.
+  Future<void>? Function(String config)? holdDownloadFor;
 
   /// Holds the delay test of one config open for as long as this takes.
   Future<void>? Function(String config)? holdFor;

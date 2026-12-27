@@ -386,7 +386,8 @@ mixin _SpeedTests on _DevicesCore {
     }
 
     Future<void> askAll() async {
-      final List<Future<void> Function()> held = <Future<void> Function()>[];
+      final List<({int turn, Future<void> Function() run})> held =
+          <({int turn, Future<void> Function() run})>[];
       final List<(String, String)> keyless = <(String, String)>[];
       final Map<(String, String), String> protocolOf =
           <(String, String), String>{};
@@ -405,6 +406,7 @@ mixin _SpeedTests on _DevicesCore {
             )
             // A subscription can hold hundreds.
             .take(_comparedOfOneGroup);
+        int turn = 0;
         for (final AvailableProfile p in profiles) {
           final XrayClientResult? key = own
               ? await _testCredential(
@@ -418,8 +420,12 @@ mixin _SpeedTests on _DevicesCore {
                   profileCode: p.code,
                 );
           if (key != null) {
-            asked.add(p.protocolCode);
-            held.add(() => ask(server.code, p.code, p.protocolCode, key));
+            // One of each protocol first, then the servers in turn: whatever
+            // comes last is what there may be no time for.
+            held.add((
+              turn: asked.add(p.protocolCode) ? 0 : ++turn,
+              run: () => ask(server.code, p.code, p.protocolCode, key),
+            ));
           } else if (!own) {
             keyless.add((server.code, p.code));
             protocolOf[(server.code, p.code)] = p.protocolCode;
@@ -439,10 +445,12 @@ mixin _SpeedTests on _DevicesCore {
         for (final (String, String) k in keyless)
           if (!ordered.contains(k)) k,
       ]);
-      final Iterator<Future<void> Function()> next = held.iterator;
+      mergeSort(held, compare: (a, b) => a.turn.compareTo(b.turn));
+      final Iterator<({int turn, Future<void> Function() run})> next =
+          held.iterator;
       Future<void> worker() async {
         while (!enough.isCompleted && next.moveNext()) {
-          await next.current();
+          await next.current.run();
         }
       }
 
@@ -488,16 +496,39 @@ mixin _SpeedTests on _DevicesCore {
     answered.sort((a, b) => a.milliseconds.compareTo(b.milliseconds));
     final Map<_Compared, double> speeds = <_Compared, double>{};
     bool over = false;
+    // Until a download started now is slower than the best one so far or,
+    // with none to compare with, had half the time there is. One that stalls
+    // would otherwise hold up the connect to the end.
+    Future<double?> beaten() async {
+      final Stopwatch watch = Stopwatch()..start();
+      while (!over) {
+        final double best = speeds.values.fold(0, math.max);
+        final double patience = best > 0
+            ? _compareBytes * 8 / (best * 1000) * 1.5 + 500
+            : _downloadBudget.inMilliseconds / 2;
+        if (watch.elapsedMilliseconds > patience) {
+          return null;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      return null;
+    }
+
     Future<void> download(Iterable<_Compared> those) async {
       final Iterator<_Compared> next = those.iterator;
       Future<void> worker() async {
         while (!over && next.moveNext()) {
           final _Compared c = next.current;
           try {
-            final double? megabits = await _xrayTunnel.measureDownload(
-              await _probeConfig(c.client, settings, c.dial),
-              url: _compareUrl,
+            final String config = await _probeConfig(
+              c.client,
+              settings,
+              c.dial,
             );
+            final double? megabits = await Future.any(<Future<double?>>[
+              _xrayTunnel.measureDownload(config, url: _compareUrl),
+              beaten(),
+            ]);
             if (megabits != null && !over) {
               speeds[c] = megabits;
             }
@@ -521,12 +552,15 @@ mixin _SpeedTests on _DevicesCore {
           if (kinds.add(_kindOf(c))) c,
       ].take(_comparedKinds).toList();
       await download(firsts);
-      if (over || speeds.isEmpty) {
+      if (over) {
         return;
       }
-      final _Compared best = speeds.keys.reduce(
-        (_Compared a, _Compared b) => speeds[a]! >= speeds[b]! ? a : b,
-      );
+      // With none measured, the other servers are still worth a try.
+      final _Compared best = speeds.isEmpty
+          ? firsts.first
+          : speeds.keys.reduce(
+              (_Compared a, _Compared b) => speeds[a]! >= speeds[b]! ? a : b,
+            );
       final Set<String> places = <String>{best.server};
       final List<_Compared> rest = answered
           .where((_Compared c) => !firsts.contains(c))

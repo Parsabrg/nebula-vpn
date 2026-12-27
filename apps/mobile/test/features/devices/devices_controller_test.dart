@@ -7072,6 +7072,20 @@ void _fastestTests() {
         }
       });
 
+      test('without waiting for a download that stalls', () async {
+        final t = await start('wifi');
+        t.xray.holdDownloadFor = (String config) =>
+            config.contains('near.test') ? Completer<void>().future : null;
+        final Stopwatch watch = Stopwatch()..start();
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).connectedServerCode,
+          'far',
+        );
+        expect(watch.elapsed, lessThan(const Duration(seconds: 7)));
+      });
+
       test('links added by hand as well', () async {
         final t = await start(
           'wifi',
