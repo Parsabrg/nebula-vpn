@@ -79,6 +79,17 @@ XrayClientResult _xrayClientResult({
   );
 }
 
+const List<String> _kinds = <String>[
+  'xhttp',
+  'ws',
+  'grpc',
+  'tcp',
+  'httpupgrade',
+  'raw',
+  'kcp',
+  'hysteria2',
+];
+
 XrayClientResult _hysteriaClientResult() {
   return const XrayClientResult(
     clientId: 'client-2',
@@ -6826,6 +6837,546 @@ void _fastestTests() {
         expect(harness.xrayTunnel.connectCalls - before, 1);
       },
     );
+
+    group('compares by speed', () {
+      AvailableServer mixed(String code) => AvailableServer(
+        code: code,
+        displayName: code,
+        publicHost: '$code.example.test',
+        profiles: <AvailableProfile>[
+          ...server(code, code).profiles,
+          const AvailableProfile(
+            code: 'hysteria2',
+            displayName: 'Hysteria2',
+            protocolId: 'p-2',
+            protocolCode: 'hysteria2',
+            adBlock: false,
+          ),
+        ],
+      );
+
+      Future<
+        ({
+          DevicesController notifier,
+          FakeXrayTunnelController xray,
+          ProviderContainer container,
+          _ScannedDnsPlatform platform,
+        })
+      >
+      start(
+        String network, {
+        List<AvailableServer>? servers,
+        Future<double?> Function()? inUse,
+      }) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final SharedPreferences preferences =
+            await SharedPreferences.getInstance();
+        final _ScannedDnsPlatform platform = _ScannedDnsPlatform()
+          ..network = network;
+        final harness = _harness(
+          tunnelCarries: (_, {bool slow = false}) async => true,
+          extra: <Override>[
+            if (inUse != null) ...<Override>[
+              tunnelSpeedProvider.overrideWithValue((_) => inUse()),
+              speedCheckAfterProvider.overrideWithValue((
+                first: const Duration(milliseconds: 20),
+                again: const Duration(milliseconds: 20),
+              )),
+            ],
+            dnsTunnelResolversProvider.overrideWithValue(
+              DnsTunnelResolvers(
+                preferences,
+                platform: platform,
+                bundled: () async => '1.0.0.1\n',
+                pollEvery: Duration.zero,
+              ),
+            ),
+          ],
+        );
+        addTearDown(harness.container.dispose);
+        harness.repository.servers =
+            servers ??
+            <AvailableServer>[server('near', 'Near'), server('far', 'Far')];
+        harness.repository.requestXrayClientResultFor = (String profile) =>
+            profile == 'hysteria2'
+            ? _hysteriaClientResult()
+            : _xrayClientResult(
+                address:
+                    '${harness.repository.lastXrayRequestedServerCode}.test',
+              );
+        // The near one answers a ping first and is slowed down.
+        harness.xrayTunnel.downloadFor = (String config) =>
+            config.contains('far.test') ? 20 : 0.6;
+        final DevicesController notifier = harness.container.read(
+          devicesControllerProvider.notifier,
+        );
+        await notifier.load();
+        notifier.chooseFastest();
+        await seed(harness.container, <String, int>{'near': 10, 'far': 200});
+        return (
+          notifier: notifier,
+          xray: harness.xrayTunnel,
+          container: harness.container,
+          platform: platform,
+        );
+      }
+
+      test('on Wi-Fi, once, and remembers it', () async {
+        final t = await start('wifi');
+        await t.notifier.connect(_deviceId);
+
+        DevicesState state = t.container.read(devicesControllerProvider);
+        expect(state.tunnelEstablished, isTrue);
+        expect(state.selectedServerCode, 'far');
+        expect(t.xray.downloadConfigs, hasLength(2));
+
+        await t.notifier.disconnect(_deviceId);
+        await t.notifier.connect(_deviceId);
+        state = t.container.read(devicesControllerProvider);
+        expect(state.selectedServerCode, 'far');
+        expect(t.xray.downloadConfigs, hasLength(2));
+      });
+
+      test('the protocol, not only the server', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[mixed('near'), mixed('far')],
+        );
+        // XHTTP is what this device always used; Hysteria2 is the quick one,
+        // and answers last.
+        for (int i = 0; i < 30; i++) {
+          await t.container
+              .read(protocolHistoryStoreProvider)
+              .record('far', 'vless-xhttp-tls', ProtocolOutcome.success);
+        }
+        t.xray.delayFor = (String config) =>
+            config.contains('ams-3.example.test') ? 400 : 90;
+        t.xray.downloadFor = (String config) =>
+            config.contains('ams-3.example.test') ? 40 : 15;
+        await t.notifier.connect(_deviceId);
+
+        final DevicesState state = t.container.read(devicesControllerProvider);
+        expect(state.tunnelEstablished, isTrue);
+        expect(state.activeProfileCode, 'hysteria2');
+      });
+
+      test('again, when the quickest one is blocked since', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[mixed('near'), mixed('far')],
+        );
+        bool hysteria(String config) => config.contains('ams-3.example.test');
+        t.xray.downloadFor = (String config) => hysteria(config) ? 40 : 15;
+        await t.notifier.connect(_deviceId);
+        String? picked() =>
+            t.container.read(devicesControllerProvider).activeProfileCode;
+        expect(picked(), 'hysteria2');
+        await t.notifier.disconnect(_deviceId);
+
+        // Asked, it stays silent: nothing connects through it any more.
+        t.xray.holdFor = (String config) =>
+            hysteria(config) ? Completer<void>().future : null;
+        final int before = t.xray.connectCalls;
+        await t.notifier.connect(_deviceId);
+
+        expect(picked(), 'vless-xhttp-tls');
+        expect(t.xray.connectCalls, before + 1);
+      });
+
+      test('the quickest protocol on every server', () async {
+        const List<String> codes = <String>['vless-a', 'vless-b', 'vless-c'];
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[
+            for (final String s in <String>['near', 'far'])
+              AvailableServer(
+                code: s,
+                displayName: s,
+                publicHost: '$s.example.test',
+                profiles: <AvailableProfile>[
+                  for (final String p in codes)
+                    AvailableProfile(
+                      code: p,
+                      displayName: p,
+                      protocolId: p,
+                      protocolCode: 'vless',
+                      adBlock: false,
+                    ),
+                ],
+              ),
+          ],
+        );
+        // The far one answers last on everything, and is the quick one.
+        t.xray.delayFor = (String config) =>
+            config.contains('far.test') ? 300 : 40;
+        t.xray.downloadFor = (String config) =>
+            config.contains('far.test') ? 30 : 9;
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).selectedServerCode,
+          'far',
+        );
+      });
+
+      test('one of each protocol before a second kind of one', () async {
+        final AvailableServer near = AvailableServer(
+          code: 'near',
+          displayName: 'Near',
+          publicHost: 'near.example.test',
+          profiles: <AvailableProfile>[
+            for (final String p in _kinds)
+              AvailableProfile(
+                code: p,
+                displayName: p,
+                protocolId: p,
+                protocolCode: p == 'hysteria2' ? 'hysteria2' : 'vless',
+                adBlock: false,
+              ),
+          ],
+        );
+        final t = await start('wifi', servers: <AvailableServer>[near]);
+        // More kinds of VLESS than are measured, all held and all answering
+        // before Hysteria2, the quick one.
+        for (final String p in _kinds.where((String p) => p != 'hysteria2')) {
+          await t.container
+              .read(xrayCredentialStoreProvider)
+              .write(
+                serverCode: 'near',
+                profileCode: p,
+                credential: XrayClientResult(
+                  clientId: p,
+                  uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
+                  serverAddress: 'near.test',
+                  port: 443,
+                  sni: 'near.test',
+                  transport: p,
+                  transportSecurity: 'tls',
+                  adBlock: false,
+                  path: '/path',
+                ),
+              );
+        }
+        t.xray.delayFor = (String config) =>
+            config.contains('ams-3.example.test') ? 900 : 30;
+        t.xray.downloadFor = (String config) =>
+            config.contains('ams-3.example.test') ? 40 : 15;
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).activeProfileCode,
+          'hysteria2',
+        );
+      });
+
+      test('Shadowsocks, where a download through it works', () async {
+        final AvailableServer near = AvailableServer(
+          code: 'near',
+          displayName: 'Near',
+          publicHost: 'near.example.test',
+          profiles: <AvailableProfile>[
+            ...server('near', 'Near').profiles,
+            const AvailableProfile(
+              code: 'shadowsocks-2022',
+              displayName: 'Shadowsocks',
+              protocolId: 'p-3',
+              protocolCode: 'shadowsocks',
+              adBlock: false,
+            ),
+          ],
+        );
+        for (final double through in <double>[30, 0]) {
+          final t = await start('wifi', servers: <AvailableServer>[near]);
+          await t.container
+              .read(xrayCredentialStoreProvider)
+              .write(
+                serverCode: 'near',
+                profileCode: 'shadowsocks-2022',
+                credential: _xrayClientResult(address: 'ss.test'),
+              );
+          // Cut after a few KB: it answers and downloads nothing.
+          t.xray.downloadFor = (String config) =>
+              config.contains('ss.test') ? through : 12;
+          await t.notifier.connect(_deviceId);
+
+          final String? picked = t.container
+              .read(devicesControllerProvider)
+              .activeProfileCode;
+          expect(picked == 'shadowsocks-2022', through > 0);
+        }
+      });
+
+      test('not one that blocked sites do not open through', () async {
+        final t = await start('wifi');
+        t.xray
+          ..downloadFor = ((String config) =>
+              config.contains('near.test') ? 30 : 5)
+          ..opensSitesFor = (String config) => !config.contains('near.test');
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).connectedServerCode,
+          'far',
+        );
+      });
+
+      test('without testing WARP, which Xray cannot dial', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[
+            server('near', 'Near'),
+            server(kWarpServerCode, 'WARP'),
+          ],
+        );
+        await t.notifier.connect(_deviceId);
+
+        // One key asked for, one answer waited for: the server's.
+        expect(t.xray.measuredConfigs, hasLength(1));
+      });
+
+      test('without waiting for a download that stalls', () async {
+        final t = await start('wifi');
+        t.xray.holdDownloadFor = (String config) =>
+            config.contains('near.test') ? Completer<void>().future : null;
+        final Stopwatch watch = Stopwatch()..start();
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).connectedServerCode,
+          'far',
+        );
+        expect(watch.elapsed, lessThan(const Duration(seconds: 7)));
+      });
+
+      test('links added by hand as well', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[
+            server('near', 'Near'),
+            AvailableServer(
+              code: 'free-mine',
+              displayName: 'Mine',
+              publicHost: '',
+              profiles: <AvailableProfile>[
+                for (int i = 0; i < 60; i++)
+                  AvailableProfile(
+                    code: 'link-$i',
+                    displayName: 'Link $i',
+                    protocolId: 'link-$i',
+                    protocolCode: 'vless',
+                    adBlock: false,
+                  ),
+              ],
+            ),
+          ],
+        );
+        t.xray.downloadFor = (String config) =>
+            config.contains('free-mine.test') ? 25 : 5;
+        await t.notifier.connect(_deviceId);
+
+        expect(
+          t.container.read(devicesControllerProvider).selectedServerCode,
+          'free-mine',
+        );
+        // A long list costs no more than a short one: three of them, on top
+        // of the six downloads there are without.
+        expect(t.xray.downloadConfigs.length, lessThanOrEqualTo(9));
+        expect(
+          t.xray.downloadConfigs.where((String c) => c.contains('free-mine')),
+          hasLength(greaterThanOrEqualTo(3)),
+        );
+      });
+
+      AvailableServer mine() => const AvailableServer(
+        code: 'free-mine',
+        displayName: 'Mine',
+        publicHost: '',
+        profiles: <AvailableProfile>[
+          AvailableProfile(
+            code: 'link-0',
+            displayName: 'Link',
+            protocolId: 'link-0',
+            protocolCode: 'vless',
+            adBlock: false,
+          ),
+        ],
+      );
+
+      for (final bool hangs in <bool>[false, true]) {
+        test('a link blocked sites do not open through goes last '
+            '(${hangs ? 'no answer' : 'refused'})', () async {
+          final t = await start(
+            'wifi',
+            servers: <AvailableServer>[server('near', 'Near'), mine()],
+          );
+          bool own(String config) => config.contains('free-mine.test');
+          t.xray.downloadFor = (String config) => own(config) ? 25 : 5;
+          t.xray.opensSitesFor = (String config) => !own(config);
+          if (hangs) {
+            t.xray.holdSiteFor = (String config) =>
+                own(config) ? Completer<void>().future : null;
+          }
+          await t.notifier.connect(_deviceId);
+
+          expect(
+            t.container.read(devicesControllerProvider).selectedServerCode,
+            'near',
+          );
+          expect(t.xray.connectCalls, 1);
+        });
+      }
+
+      test('a near tie goes to the quicker answer, asked first too', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[mixed('near'), mixed('far')],
+        );
+        bool hysteria(String config) => config.contains('ams-3.example.test');
+        bool far(String config) => config.contains('far.test');
+        t.xray.delayFor = (String config) => hysteria(config)
+            ? 400
+            : far(config)
+            ? 60
+            : 200;
+        t.xray.downloadFor = (String config) => hysteria(config)
+            ? 10
+            : far(config)
+            ? 9.3
+            : 9.6;
+        await t.notifier.connect(_deviceId);
+        (String?, String?) picked() {
+          final DevicesState s = t.container.read(devicesControllerProvider);
+          return (s.selectedServerCode, s.activeProfileCode);
+        }
+
+        expect(picked(), ('far', 'vless-xhttp-tls'));
+        await t.notifier.disconnect(_deviceId);
+        t.xray.measuredConfigs.clear();
+        await t.notifier.connect(_deviceId);
+
+        expect(picked(), ('far', 'vless-xhttp-tls'));
+        expect(t.xray.measuredConfigs.where(hysteria), isEmpty);
+      });
+
+      test('a near tie behind one that opens no blocked sites', () async {
+        final t = await start(
+          'wifi',
+          servers: <AvailableServer>[
+            server('shut', 'Shut'),
+            server('near', 'Near'),
+            server('far', 'Far'),
+          ],
+        );
+        bool on(String config, String s) => config.contains('$s.test');
+        t.xray.delayFor = (String config) => on(config, 'far') ? 60 : 200;
+        t.xray.downloadFor = (String config) => on(config, 'shut')
+            ? 40
+            : on(config, 'far')
+            ? 9.3
+            : 9.6;
+        t.xray.opensSitesFor = (String config) => !on(config, 'shut');
+        String? picked() =>
+            t.container.read(devicesControllerProvider).selectedServerCode;
+        await t.notifier.connect(_deviceId);
+        expect(picked(), 'far');
+
+        await t.notifier.disconnect(_deviceId);
+        t.xray.measuredConfigs.clear();
+        await t.notifier.connect(_deviceId);
+        expect(picked(), 'far');
+        expect(t.xray.measuredConfigs, hasLength(1));
+        expect(t.xray.measuredConfigs.single, contains('far.test'));
+      });
+
+      group('slow in use', () {
+        // Hysteria2 measured 40, the others 15.
+        Future<String?> nextPick(
+          List<double?> readings, {
+          void Function(_ScannedDnsPlatform platform)? meanwhile,
+          int received = 0,
+        }) async {
+          int asked = 0;
+          late final ({
+            DevicesController notifier,
+            FakeXrayTunnelController xray,
+            ProviderContainer container,
+            _ScannedDnsPlatform platform,
+          })
+          t;
+          t = await start(
+            'wifi',
+            servers: <AvailableServer>[mixed('near'), server('far', 'Far')],
+            inUse: () async {
+              final double? reading =
+                  readings[asked < readings.length
+                      ? asked
+                      : readings.length - 1];
+              asked++;
+              if (received > 0) {
+                await Future<void>.delayed(const Duration(milliseconds: 50));
+                (t.container.read(
+                  tunnelControllerProvider,
+                ) as FakeTunnelController).tunTraffic = TunnelTraffic(
+                  rxBytes: received * asked,
+                  txBytes: 0,
+                );
+              }
+              meanwhile?.call(t.platform);
+              return reading;
+            },
+          );
+          t.xray.downloadFor = (String config) =>
+              config.contains('ams-3.example.test') ? 40 : 15;
+          await t.notifier.connect(_deviceId);
+          expect(
+            t.container.read(devicesControllerProvider).activeProfileCode,
+            'hysteria2',
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          expect(asked, greaterThan(0));
+          // The one in use is left alone.
+          expect(t.xray.connectCalls, 1);
+          t.platform.network = 'wifi';
+          await t.notifier.disconnect(_deviceId);
+          await t.notifier.connect(_deviceId);
+          return t.container.read(devicesControllerProvider).activeProfileCode;
+        }
+
+        test('twice, the next connect picks another', () async {
+          expect(await nextPick(<double?>[1, 2]), 'vless-xhttp-tls');
+        });
+
+        test('once, or not told, changes nothing', () async {
+          expect(await nextPick(<double?>[1, 38]), 'hysteria2');
+          expect(await nextPick(<double?>[null]), 'hysteria2');
+          expect(await nextPick(<double?>[25]), 'hysteria2');
+        });
+
+        test('while the apps download much, changes nothing', () async {
+          expect(await nextPick(<double?>[1], received: 5000000), 'hysteria2');
+        });
+
+        test('on another network, changes nothing', () async {
+          expect(
+            await nextPick(<double?>[
+              1,
+            ], meanwhile: (p) => p.network = 'mobile-00101'),
+            'hysteria2',
+          );
+        });
+      });
+
+      test('never on mobile data', () async {
+        final t = await start('mobile-00101');
+        await t.notifier.connect(_deviceId);
+
+        expect(t.xray.downloadConfigs, isEmpty);
+        expect(
+          t.container.read(devicesControllerProvider).selectedServerCode,
+          'near',
+        );
+      });
+    });
 
     test('out of time, it leaves the other servers alone', () async {
       final harness = _harness(

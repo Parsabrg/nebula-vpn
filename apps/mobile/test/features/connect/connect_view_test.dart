@@ -80,6 +80,19 @@ void main() {
       expect(connectViewOf(_loaded(submitting: true)), ConnectView.connecting);
     });
 
+    test('between two tries of Fastest it is still connecting', () {
+      expect(
+        connectViewOf(_loaded().copyWith(choosing: true)),
+        ConnectView.connecting,
+      );
+      expect(
+        connectViewOf(
+          _loaded(connected: true, tunnel: true).copyWith(choosing: true),
+        ),
+        ConnectView.protected,
+      );
+    });
+
     test('provisioned with a live tunnel is protected', () {
       expect(
         connectViewOf(_loaded(connected: true, tunnel: true)),

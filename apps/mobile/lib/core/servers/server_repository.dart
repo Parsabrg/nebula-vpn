@@ -58,16 +58,18 @@ class AvailableProfile {
   final bool requiresUdp;
 
   /// The direct, self-encrypted profiles (Shadowsocks-2022, VLESS
-  /// Encryption, VMess). Automatic leaves them out: they pass a quick check,
-  /// but a browser's traffic over them was cut about 2.5 KB into each
-  /// connection on a home line in Iran,
-  /// so a page hung while the app said Protected. Still there to pick by
-  /// hand.
-  bool get manualOnly =>
+  /// Encryption, VMess). They pass a quick check, but some networks cut each
+  /// of their connections after a few KB, so a page hangs while the app says
+  /// Protected. Automatic picks one only after a download through it on this
+  /// network.
+  bool get needsDownloadTest =>
       protocolCode == 'shadowsocks' ||
       protocolCode == 'vmess' ||
-      protocolCode == kOwnDnsTunnel ||
       code.startsWith('vless-enc');
+
+  /// Not Automatic's to pick unasked: a DNS tunnel, and what
+  /// [needsDownloadTest] until it passed one.
+  bool get manualOnly => protocolCode == kOwnDnsTunnel || needsDownloadTest;
 }
 
 class AvailableServer {

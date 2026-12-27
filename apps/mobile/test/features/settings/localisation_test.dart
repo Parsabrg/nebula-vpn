@@ -90,7 +90,7 @@ void main() {
     WidgetTester tester,
   ) async {
     // Somebody who has landed in a language they cannot read has to be able
-    // to recognise the way out. A list saying "Persian" and "انگلیسی" would
+    // to recognise the way out. A list naming each in the current one would
     // be unreadable to exactly that person.
     await _pump(tester, await _container(), locale: const Locale('fa'));
 
@@ -213,7 +213,7 @@ void main() {
   });
 
   test('counts are written in the digits of the language', () {
-    // Persian had "۱ پروتکل" for one and "12 پروتکل" for twelve: the singular
+    // Persian had its own digit for one and a Latin "12" for twelve: the singular
     // is fixed text, and the count was inserted as a plain integer.
     final AppText persian = lookupAppText(const Locale('fa'));
     expect(persian.protocolCount(12), '۱۲ پروتکل');

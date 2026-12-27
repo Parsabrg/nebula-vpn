@@ -47,7 +47,7 @@ enum ConnectView {
 ConnectView connectViewOf(DevicesState state) {
   // The kill switch is blocking, so the server list cannot load either:
   // "Unreachable" would hide why, and the way out of it.
-  if (state.internetBlocked && !state.isSubmitting) {
+  if (state.internetBlocked && !state.isSubmitting && !state.choosing) {
     return ConnectView.off;
   }
   switch (state.loadStatus) {
@@ -62,7 +62,7 @@ ConnectView connectViewOf(DevicesState state) {
   if (state.servers.isEmpty) {
     return ConnectView.noServers;
   }
-  if (state.isSubmitting) {
+  if (state.isSubmitting || (state.choosing && !state.tunnelEstablished)) {
     return ConnectView.connecting;
   }
   if (!state.isConnected) {

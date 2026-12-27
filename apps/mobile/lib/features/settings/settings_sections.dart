@@ -457,7 +457,7 @@ String splitTunnelMeta(AppText text, Set<String> excluded) => excluded.isEmpty
     // Pluralised by the localisation: the rule differs between languages.
     : text.splitTunnelingCount(excluded.length);
 
-/// Choosing the language. Each is named in its own words -- English, فارسی
+/// Choosing the language. Each is named in its own words and script
 /// -- so somebody in a language they cannot read can still find the way out.
 class LanguageRow extends ConsumerWidget {
   const LanguageRow({super.key});

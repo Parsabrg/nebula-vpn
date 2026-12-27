@@ -48,7 +48,7 @@ List<String> _rank(
 ).map((AvailableServer s) => s.code).toList();
 
 void main() {
-  test('leaves out maintenance, own links and manual-only servers', () {
+  test('leaves out maintenance and manual-only servers', () {
     expect(
       _rank(<AvailableServer>[
         _server('de'),
@@ -56,7 +56,7 @@ void main() {
         _server('free-abc'),
         _server('ss-only', profiles: const <AvailableProfile>[_ss]),
       ]),
-      <String>['de'],
+      <String>['de', 'free-abc'],
     );
   });
 
@@ -96,6 +96,35 @@ void main() {
       ).first,
       'near',
     );
+  });
+
+  test('one that goes last does not decide what is a near tie', () {
+    final DateTime now = DateTime.utc(2026, 12, 7, 12);
+    List<String> rank(Duration ago) => _rank(
+      <AvailableServer>[_server('shut'), _server('slower'), _server('quicker')],
+      history: <String, Map<String, ProtocolHistory>>{
+        'shut': <String, ProtocolHistory>{
+          blockedSitesRecord: ProtocolHistory(
+            failures: 1,
+            lastFailureAt: now.subtract(ago),
+          ),
+        },
+      },
+      delays: <String, Map<String, ProtocolDelay>>{
+        'shut': <String, ProtocolDelay>{
+          _xhttp.code: const ProtocolDelay.measured(200, megabits: 20),
+        },
+        'slower': <String, ProtocolDelay>{
+          _xhttp.code: const ProtocolDelay.measured(400, megabits: 5.6),
+        },
+        'quicker': <String, ProtocolDelay>{
+          _xhttp.code: const ProtocolDelay.measured(300, megabits: 5.3),
+        },
+      },
+    );
+    expect(rank(Duration.zero), <String>['quicker', 'slower', 'shut']);
+    // For as long as the speeds measured with it hold.
+    expect(rank(const Duration(hours: 5)).last, 'shut');
   });
 
   test('found out whichever way it is reached, it stays last for a week', () {
@@ -175,6 +204,47 @@ void main() {
         },
       ),
       <String>['fine', 'dead'],
+    );
+  });
+
+  test('measured speed decides, over the ping and over habit', () {
+    final DateTime now = DateTime.utc(2026, 12, 7, 12);
+    List<String> rank({DateTime? quickFailedAt}) => _rank(
+      <AvailableServer>[_server('near'), _server('habit'), _server('quick')],
+      latency: const <String, ServerLatency>{
+        'near': ServerLatency.reachable(10),
+        'habit': ServerLatency.reachable(100),
+        'quick': ServerLatency.reachable(400),
+      },
+      history: <String, Map<String, ProtocolHistory>>{
+        'habit': <String, ProtocolHistory>{
+          'vless-xhttp': ProtocolHistory(
+            successes: 50,
+            lastSuccessAt: now.subtract(const Duration(hours: 1)),
+          ),
+        },
+        'quick': <String, ProtocolHistory>{
+          'vless-xhttp': ProtocolHistory(
+            failures: 1,
+            lastFailureAt: quickFailedAt,
+          ),
+        },
+      },
+      delays: const <String, Map<String, ProtocolDelay>>{
+        'habit': <String, ProtocolDelay>{
+          'vless-xhttp': ProtocolDelay.measured(100, megabits: 10),
+        },
+        'quick': <String, ProtocolDelay>{
+          'vless-xhttp': ProtocolDelay.measured(400, megabits: 14),
+        },
+      },
+    );
+
+    expect(rank(), <String>['quick', 'habit', 'near']);
+    // Failing now: the speed it had is no guide.
+    expect(
+      rank(quickFailedAt: now.subtract(const Duration(minutes: 5))).first,
+      'habit',
     );
   });
 

@@ -30,7 +30,7 @@ enum AppLanguage {
   final String code;
 
   /// What speakers of the language call it. Never translated -- a list that
-  /// said "Persian" in English and "انگلیسی" in Persian would be unreadable
+  /// named every language in the current one would be unreadable
   /// to exactly the person trying to escape the wrong choice.
   final String endonym;
 

@@ -3,6 +3,21 @@ part of 'devices_controller.dart';
 /// What answered a test, and how it was dialled, for the download after it.
 typedef _Answered = ({XrayClientResult client, CdnDial dial});
 
+/// One protocol of one server that answered while Fastest compares.
+typedef _Compared = ({
+  String server,
+  String profile,
+  String protocol,
+  XrayClientResult client,
+  CdnDial dial,
+  int milliseconds,
+});
+
+/// What a network tells apart: the same on every server.
+String _kindOf(_Compared c) =>
+    '${c.client.protocol}/${c.client.transport}/'
+    '${c.client.transportSecurity}/${c.client.flow}';
+
 /// The protocol test: latency for every protocol, then download speed.
 mixin _SpeedTests on _DevicesCore {
   /// The server refused this account a credential (allowance used up,
@@ -297,6 +312,414 @@ mixin _SpeedTests on _DevicesCore {
     state = state.copyWith(pinging: false);
     if (direct) {
       await _keepTest();
+    }
+  }
+
+  /// Finds the protocol that is quickest on this network, on whichever of
+  /// [servers] and among the device's own links: first which ones answer, then
+  /// a small download through the best few. Keeps what it found for this
+  /// network; false when nothing was measured.
+  ///
+  /// A key this device does not hold yet is asked for in turn, the server
+  /// answering one request of a device at a time.
+  @override
+  Future<bool> _compareProtocols(
+    String deviceId,
+    List<AvailableServer> servers,
+  ) async {
+    final String network = _network;
+    final DateTime at = DateTime.now();
+    _comparedAt = (network: network, at: at);
+    final AdvancedSettings settings = ref.read(
+      advancedSettingsControllerProvider,
+    );
+    final XrayCredentialStore keys = ref.read(xrayCredentialStoreProvider);
+    final List<_Compared> answered = <_Compared>[];
+    final Set<(String, String)> silent = <(String, String)>{};
+
+    // Which ones answer.
+    final Completer<void> enough = Completer<void>();
+    void done() {
+      if (!enough.isCompleted) {
+        enough.complete();
+      }
+    }
+
+    final Timer budget = Timer(_answerBudget, done);
+    Timer? grace;
+    // The protocols not heard from yet: neither an answer nor a refusal.
+    final Set<String> unheard = <String>{};
+    // Not before every protocol was heard from: one whose key is still to be
+    // fetched would otherwise lose for being asked last.
+    void heard(String protocol) {
+      unheard.remove(protocol);
+      if (unheard.isEmpty && answered.isNotEmpty) {
+        grace ??= Timer(_answerGrace, done);
+      }
+    }
+
+    Future<void> ask(
+      String server,
+      String profile,
+      String protocol,
+      XrayClientResult client,
+    ) async {
+      final CdnDial dial = (await _cdnDialsFor(client)).first;
+      final int? ms = await _answerTime(client, settings, dial);
+      if (enough.isCompleted) {
+        return;
+      }
+      if (ms == null) {
+        silent.add((server, profile));
+        heard(protocol);
+        return;
+      }
+      answered.add((
+        server: server,
+        profile: profile,
+        protocol: protocol,
+        client: client,
+        dial: dial,
+        milliseconds: ms,
+      ));
+      heard(protocol);
+    }
+
+    Future<void> askAll() async {
+      final List<({int turn, Future<void> Function() run})> held =
+          <({int turn, Future<void> Function() run})>[];
+      final List<(String, String)> keyless = <(String, String)>[];
+      final Map<(String, String), String> protocolOf =
+          <(String, String), String>{};
+      final Set<String> asked = <String>{};
+      for (final AvailableServer server in servers) {
+        // Not one Xray can dial for a test. It stays the choice when nothing
+        // measured gets through.
+        if (server.code == kWarpServerCode) {
+          continue;
+        }
+        final bool own = isOwnLinkCode(server.code);
+        final Set<String> inbounds = <String>{};
+        final Iterable<AvailableProfile> profiles = server.profiles
+            .where(
+              (AvailableProfile p) =>
+                  (!p.manualOnly || p.needsDownloadTest) &&
+                  !isDnsTunnelProfile(p.code) &&
+                  // Ours is only pinged; a link's is dialled like the rest.
+                  (own || p.protocolCode != 'wireguard') &&
+                  (own || inbounds.add(_inboundOf(p.code))),
+            )
+            // A subscription can hold hundreds.
+            .take(_comparedOfOneGroup);
+        int turn = 0;
+        for (final AvailableProfile p in profiles) {
+          final XrayClientResult? key = own
+              ? await _testCredential(
+                  deviceId: deviceId,
+                  serverCode: server.code,
+                  profileCode: p.code,
+                )
+              : await _recalled(
+                  keys,
+                  serverCode: server.code,
+                  profileCode: p.code,
+                );
+          if (key != null) {
+            // One of each protocol first, then the servers in turn: whatever
+            // comes last is what there may be no time for.
+            held.add((
+              turn: asked.add(p.protocolCode) ? 0 : ++turn,
+              run: () => ask(server.code, p.code, p.protocolCode, key),
+            ));
+          } else if (!own) {
+            keyless.add((server.code, p.code));
+            protocolOf[(server.code, p.code)] = p.protocolCode;
+          }
+        }
+      }
+      unheard
+        ..addAll(asked)
+        ..addAll(protocolOf.values);
+      // First the protocols no key is held for, one of each: a new device may
+      // have time for few.
+      final List<(String, String)> ordered = <(String, String)>[
+        for (final (String, String) k in keyless)
+          if (asked.add(protocolOf[k]!)) k,
+      ];
+      ordered.addAll(<(String, String)>[
+        for (final (String, String) k in keyless)
+          if (!ordered.contains(k)) k,
+      ]);
+      mergeSort(held, compare: (a, b) => a.turn.compareTo(b.turn));
+      final Iterator<({int turn, Future<void> Function() run})> next =
+          held.iterator;
+      Future<void> worker() async {
+        while (!enough.isCompleted && next.moveNext()) {
+          await next.current.run();
+        }
+      }
+
+      Future<void> fetchKeys() async {
+        final List<Future<void>> asking = <Future<void>>[];
+        for (final (String server, String profile) in ordered) {
+          if (enough.isCompleted || !ref.mounted) {
+            break;
+          }
+          final XrayClientResult? key = await _testCredential(
+            deviceId: deviceId,
+            serverCode: server,
+            profileCode: profile,
+          );
+          final String protocol = protocolOf[(server, profile)]!;
+          if (key != null) {
+            asking.add(ask(server, profile, protocol, key));
+          } else {
+            heard(protocol);
+          }
+        }
+        await Future.wait(asking);
+      }
+
+      await Future.wait(<Future<void>>[
+        for (int i = 0; i < settings.testConcurrency; i++) worker(),
+        fetchKeys(),
+      ]);
+    }
+
+    unawaited(askAll().then((_) => done(), onError: (Object _) => done()));
+    await enough.future;
+    budget.cancel();
+    grace?.cancel();
+    if (!ref.mounted || answered.isEmpty) {
+      return false;
+    }
+
+    // How fast: the quickest answer of a few kinds of protocol, as a network
+    // slows some kinds and not others; then the winner's kind on the other
+    // servers. Two at a time: all at once they would share the line and look
+    // alike.
+    answered.sort((a, b) => a.milliseconds.compareTo(b.milliseconds));
+    final Map<_Compared, double> speeds = <_Compared, double>{};
+    bool over = false;
+    // Until a download started now is slower than the best one so far or,
+    // with none to compare with, had half the time there is. One that stalls
+    // would otherwise hold up the connect to the end.
+    Future<double?> beaten() async {
+      final Stopwatch watch = Stopwatch()..start();
+      while (!over) {
+        final double best = speeds.values.fold(0, math.max);
+        final double patience = best > 0
+            ? _compareBytes * 8 / (best * 1000) * 1.5 + 500
+            : _downloadBudget.inMilliseconds / 2;
+        if (watch.elapsedMilliseconds > patience) {
+          return null;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      return null;
+    }
+
+    // Whether blocked sites open through each server. The device's own links
+    // share a group and not a server: each is asked for itself.
+    final Map<String, Future<bool>> opens = <String, Future<bool>>{};
+    final Map<_Compared, Future<bool>> ownOpens = <_Compared, Future<bool>>{};
+    Future<void> download(Iterable<_Compared> those) async {
+      final Iterator<_Compared> next = those.iterator;
+      Future<void> worker() async {
+        while (!over && next.moveNext()) {
+          final _Compared c = next.current;
+          try {
+            final String config = await _probeConfig(
+              c.client,
+              settings,
+              c.dial,
+            );
+            Future<bool> site() => _xrayTunnel
+                .measureDownload(config, url: _siteUrl)
+                .then((double? v) => (v ?? 0) > 0, onError: (_) => false);
+            if (_sitesThroughTunnel) {
+              isOwnLinkCode(c.server)
+                  ? ownOpens[c] ??= site()
+                  : opens[c.server] ??= site();
+            }
+            final double? megabits = await Future.any(<Future<double?>>[
+              _xrayTunnel.measureDownload(config, url: _compareUrl),
+              beaten(),
+            ]);
+            if (megabits != null && !over) {
+              speeds[c] = megabits;
+            }
+          } catch (_) {
+            // Not measured, then.
+          }
+        }
+      }
+
+      await Future.wait(<Future<void>>[worker(), worker()]);
+    }
+
+    Future<void> downloadAll() async {
+      // One of each protocol before a second kind of the same one.
+      final Set<String> protocols = <String>{};
+      final Set<String> kinds = <String>{};
+      final List<_Compared> firsts = <_Compared>[
+        for (final _Compared c in answered)
+          if (protocols.add(c.protocol) && kinds.add(_kindOf(c))) c,
+        for (final _Compared c in answered)
+          if (kinds.add(_kindOf(c))) c,
+      ].take(_comparedKinds).toList();
+      // The device's own links are there to be used: a few always take part,
+      // on top of the others.
+      final List<_Compared> own = answered
+          .where((_Compared c) => isOwnLinkCode(c.server))
+          .take(_comparedOwn)
+          .toList();
+      firsts.addAll(own.where((_Compared c) => !firsts.contains(c)).toList());
+      await download(firsts);
+      if (over) {
+        return;
+      }
+      // With none measured, the other servers are still worth a try.
+      final _Compared best = speeds.isEmpty
+          ? firsts.first
+          : speeds.keys.reduce(
+              (_Compared a, _Compared b) => speeds[a]! >= speeds[b]! ? a : b,
+            );
+      final Set<String> places = <String>{best.server};
+      final List<_Compared> rest = answered
+          .where((_Compared c) => !firsts.contains(c))
+          .toList();
+      final List<_Compared> elsewhere = <_Compared>[
+        for (final _Compared c in rest)
+          if (_kindOf(c) == _kindOf(best) && places.add(c.server)) c,
+        // A server that answered with other kinds only.
+        for (final _Compared c in rest)
+          if (places.add(c.server)) c,
+      ];
+      await download(
+        <_Compared>[
+          ...elsewhere,
+          ...rest.where((_Compared c) => !elsewhere.contains(c)),
+        ].take(math.max(0, _comparedDownloads + own.length - firsts.length)),
+      );
+    }
+
+    await Future.any(<Future<void>>[
+      downloadAll(),
+      Future<void>.delayed(_downloadBudget),
+    ]);
+    over = true;
+    if (!ref.mounted || !speeds.values.any((double v) => v > 0)) {
+      return false;
+    }
+    final Future<void> patience = Future<void>.delayed(_siteGrace);
+    Future<bool> inTime(Future<bool> asked) =>
+        Future.any(<Future<bool>>[asked, patience.then((_) => false)]);
+    final Map<String, bool> opened = <String, bool>{
+      for (final MapEntry<String, Future<bool>> e in opens.entries)
+        e.key: await inTime(e.value),
+    };
+    final Map<_Compared, bool> ownOpened = <_Compared, bool>{
+      for (final MapEntry<_Compared, Future<bool>> e in ownOpens.entries)
+        e.key: await inTime(e.value),
+    };
+    // Only where another server opens them: else it says nothing of this one.
+    if (opened.containsValue(true) || ownOpened.containsValue(true)) {
+      // Without its speed it is chosen after all that were measured.
+      speeds.removeWhere((_Compared c, _) => ownOpened[c] == false);
+      for (final MapEntry<String, bool> e in opened.entries) {
+        if (!e.value) {
+          await _recordSites(e.key, <String>[
+            blockedSitesRecord,
+          ], ProtocolOutcome.failure);
+        }
+      }
+    }
+    final Map<String, Map<String, ({int? milliseconds, double? megabits})>>
+    found = <String, Map<String, ({int? milliseconds, double? megabits})>>{};
+    for (final _Compared c in answered) {
+      (found[c.server] ??=
+          <String, ({int? milliseconds, double? megabits})>{})[c.profile] = (
+        milliseconds: c.milliseconds,
+        megabits: speeds[c],
+      );
+    }
+    for (final (String server, String profile) in silent) {
+      found[server]?[profile] = (milliseconds: null, megabits: null);
+    }
+    for (final MapEntry<
+          String,
+          Map<String, ({int? milliseconds, double? megabits})>
+        >
+        e
+        in found.entries) {
+      if (state.protocolDelaysServer == e.key) {
+        _testTaken = null; // What is on the screen gives way to this.
+      }
+      try {
+        await ref.read(protocolHistoryStoreProvider).saveTest(
+          _onNetwork(e.key, network),
+          (at: at.toUtc(), results: e.value),
+        );
+      } catch (_) {
+        return false; // Nowhere to keep it.
+      }
+    }
+    return true;
+  }
+
+  /// Whether [profile], measured quickest, still carries a small request. True where there is nothing to ask, as for WireGuard.
+  @override
+  Future<bool> _stillAnswers(
+    String deviceId,
+    String serverCode,
+    AvailableProfile profile,
+  ) async {
+    if (profile.protocolCode == 'wireguard') {
+      return true;
+    }
+    final XrayClientResult? key = isOwnLinkCode(serverCode)
+        ? await _testCredential(
+            deviceId: deviceId,
+            serverCode: serverCode,
+            profileCode: profile.code,
+          )
+        : await _recalled(
+            ref.read(xrayCredentialStoreProvider),
+            serverCode: serverCode,
+            profileCode: profile.code,
+          );
+    if (key == null) {
+      return true;
+    }
+    return Future.any(<Future<bool>>[
+      () async {
+        return await _answerTime(
+              key,
+              ref.read(advancedSettingsControllerProvider),
+              (await _cdnDialsFor(key)).first,
+            ) !=
+            null;
+      }(),
+      Future<bool>.delayed(_stillAnswersWithin, () => false),
+    ]);
+  }
+
+  /// Milliseconds until 1 KB arrived through [client], null when it did not.
+  Future<int?> _answerTime(
+    XrayClientResult client,
+    AdvancedSettings settings,
+    CdnDial dial,
+  ) async {
+    try {
+      final double? megabits = await _xrayTunnel.measureDownload(
+        await _probeConfig(client, settings, dial),
+        url: _answerUrl,
+      );
+      // 8,000 bits in 8 / megabits milliseconds.
+      return megabits == null || megabits <= 0 ? null : (8 / megabits).ceil();
+    } catch (_) {
+      return null;
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -99,6 +100,22 @@ const Duration _firstAnswerGrace = Duration(milliseconds: 700);
 /// the protocol it put first not getting through ends it.
 const Duration _testHolds = Duration(hours: 6);
 
+/// Fastest's comparison: how long an answer is waited for, and for more after
+/// the first; how many kinds of protocol and downloads, and how long those get; and how many links of
+/// one group of the device's own are asked.
+const Duration _answerBudget = Duration(seconds: 6);
+const Duration _answerGrace = Duration(milliseconds: 1000);
+const int _comparedKinds = 4;
+const int _comparedDownloads = 6;
+const int _comparedOwn = 3;
+
+/// What is downloaded to read the speed in use: more than for the comparison,
+/// as after an idle minute the first half a megabyte is mostly setting up,
+/// and read a good line as slow.
+const int _inUseBytes = 2000000;
+const Duration _downloadBudget = Duration(seconds: 8);
+const int _comparedOfOneGroup = 24;
+
 /// The test Automatic runs before it connects: ended once enough is known.
 /// Ended, it asks for no more keys, starts no more tests and records nothing.
 class _PreConnectTest {
@@ -147,6 +164,26 @@ const String _delayProbeUrl = 'https://www.gstatic.com/generate_204';
 /// the time to the first answer.
 const String _protocolTestUrl =
     'https://speed.cloudflare.com/__down?bytes=$dataProbeBytes';
+
+/// What Fastest fetches through each protocol it compares: enough to tell a
+/// slowed route from a quick one, little enough for several at once.
+const int _compareBytes = 500000;
+const String _compareUrl =
+    'https://speed.cloudflare.com/__down?bytes=$_compareBytes';
+
+/// What it asks first, 1 KB, to see which ones answer. Not the delay test,
+/// which asks twice with two seconds between: a route that goes quiet after
+/// the first request shows it in the download that follows here.
+const String _answerUrl = 'https://speed.cloudflare.com/__down?bytes=1000';
+
+/// A small file of a site that is blocked in many places, asked for through
+/// each server compared: one inside such a place is near and quick, and does
+/// not open it. Waited for this long once the downloads are done.
+const String _siteUrl = 'https://www.youtube.com/robots.txt';
+const Duration _siteGrace = Duration(milliseconds: 1500);
+
+/// How long the quickest one remembered has to answer before a connect.
+const Duration _stillAnswersWithin = Duration(milliseconds: 1500);
 
 /// 10 MB, more than ten seconds of most lines in Iran: the speed test
 /// reads what arrives in ten seconds.
@@ -215,6 +252,13 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   Timer? _trafficWatch;
 
   Timer? _trafficSoon;
+
+  /// When the speed in use is next compared with the one measured, whether
+  /// that is due, and what it was the first time when that was slow. See
+  /// _checkSpeed.
+  Timer? _speedSoon;
+  bool _speedDue = false;
+  double? _slowOnce;
 
   /// The tunnel's byte counters while connected. See _watchStall.
   StreamSubscription<TunnelTraffic>? _stallReadings;
@@ -287,6 +331,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
 
   /// Where and when the results in [DevicesState.protocolDelays] were taken.
   ({String network, DateTime at})? _testTaken;
+
+  /// When Fastest last compared speeds, and where.
+  ({String network, DateTime at})? _comparedAt;
 
   /// Makes the last protocol test this much older.
   @visibleForTesting
@@ -1052,6 +1099,23 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     ProtocolOutcome outcome,
   );
   Future<void> _keepTest();
+  Future<bool> _stillAnswers(
+    String deviceId,
+    String serverCode,
+    AvailableProfile profile,
+  );
+  Future<void> _lowerSpeed(String serverCode, String profileCode, double to);
+  bool get _sitesThroughTunnel;
+  Map<String, ProtocolDelay> _delaysHere(String serverCode);
+  Future<void> _recordSites(
+    String serverCode,
+    List<String> records,
+    ProtocolOutcome outcome,
+  );
+  Future<bool> _compareProtocols(
+    String deviceId,
+    List<AvailableServer> servers,
+  );
   Future<String?> _findDecoySite(
     XrayClientResult credential,
     AdvancedSettings settings, {
@@ -1212,6 +1276,32 @@ final tunnelMovesBulkDataProvider =
                 bytes: dataProbeBytes,
               ),
     );
+
+/// Megabits a second of a download through the tunnel, null when it was
+/// refused. One cut off by the time limit reads as slow as that makes it.
+final tunnelSpeedProvider =
+    Provider<Future<double?> Function(LocalProxy? through)>(
+      (Ref ref) => (LocalProxy? through) async {
+        final Stopwatch watch = Stopwatch()..start();
+        final bool ok = await _fetches(
+          through,
+          host: 'speed.cloudflare.com',
+          path: '/__down?bytes=$_inUseBytes',
+          bytes: _inUseBytes,
+        );
+        final int ms = watch.elapsedMilliseconds;
+        return ms == 0 || (!ok && ms < 11000)
+            ? null
+            : _inUseBytes * 8 / (ms * 1000);
+      },
+    );
+
+/// How long after a connect, and after a slow reading, the speed in use is
+/// read. See DevicesController._checkSpeed.
+final speedCheckAfterProvider = Provider<({Duration first, Duration again})>(
+  (Ref ref) =>
+      (first: const Duration(minutes: 1), again: const Duration(seconds: 30)),
+);
 
 /// A GET of [host][path] through the tunnel: answered, and at least [bytes]
 /// of body when the answer is a 200.

@@ -132,12 +132,31 @@ class FakeXrayTunnelController implements XrayTunnelController {
 
   @override
   Future<double?> measureDownload(String config, {required String url}) async {
+    if (url.endsWith('bytes=1000')) {
+      // Fastest asking which ones answer: 1 KB in [delayFor] milliseconds.
+      final int? ms = await measureDelay(config, url: url);
+      return ms == null || ms < 0 ? -1 : 8 / ms;
+    }
+    if (url.contains('youtube.com')) {
+      await holdSiteFor?.call(config);
+      return opensSitesFor(config) ? 1 : -1;
+    }
     downloadConfigs.add(config);
+    await holdDownloadFor?.call(config);
     return downloadFor(config);
   }
 
   /// Holds every delay test open until completed.
   Completer<void>? measureGate;
+
+  /// Whether a site blocked in many places opens through it.
+  bool Function(String config) opensSitesFor = (String _) => true;
+
+  /// Holds that site's answer through one config for as long as this takes.
+  Future<void>? Function(String config)? holdSiteFor;
+
+  /// Holds the download of one config open for as long as this takes.
+  Future<void>? Function(String config)? holdDownloadFor;
 
   /// Holds the delay test of one config open for as long as this takes.
   Future<void>? Function(String config)? holdFor;
