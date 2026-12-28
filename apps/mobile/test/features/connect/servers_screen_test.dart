@@ -90,6 +90,7 @@ Future<void> _pump(
   FakeServerRepository? repository,
   String? deviceId,
   List<Override> extra = const <Override>[],
+  Widget screen = const ServersScreen(),
 }) async {
   repository ??= FakeServerRepository();
   repository.servers = servers;
@@ -135,7 +136,7 @@ Future<void> _pump(
             () => _SeededLatency(ServerLatencyState(results: latency)),
           ),
       ],
-      child: localisedApp(const ServersScreen()),
+      child: localisedApp(screen),
     ),
   );
   await tester.pumpAndSettle();
@@ -257,41 +258,39 @@ void main() {
     expect(_devices(tester).autoServer, isTrue);
   });
 
-  testWidgets('the protocols are folded under Advanced', (
+  testWidgets('the protocols have a page of their own', (
     WidgetTester tester,
   ) async {
-    await _pump(tester, <AvailableServer>[
-      _frankfurt,
-      _helsinki,
-    ], selected: 'de-fra-1');
+    await _pump(
+      tester,
+      <AvailableServer>[_frankfurt, _helsinki],
+      selected: 'de-fra-1',
+      screen: const ServersScreen.protocols(),
+    );
 
-    expect(find.byType(Radio<String>), findsNothing);
-    await tester.tap(find.text('Advanced'));
-    await tester.pumpAndSettle();
-    expect(find.text('PROTOCOL · GERMANY'), findsOneWidget);
+    expect(find.text('GERMANY'), findsOneWidget);
     // Automatic first, then the server's three.
     expect(find.byType(Radio<String>), findsNWidgets(4));
   });
 
-  testWidgets(
-    'a protocol tapped under Advanced is kept without another button',
-    (WidgetTester tester) async {
-      // The bug this prevents: the pick lived only on this screen until a
-      // "Use Germany" button, so going back and tapping Connect lost it.
-      await _pump(tester, <AvailableServer>[
-        _frankfurt,
-        _helsinki,
-      ], selected: 'de-fra-1');
-      await tester.tap(find.text('Advanced'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('vless-xhttp'));
-      await tester.pumpAndSettle();
+  testWidgets('a protocol tapped is kept without another button', (
+    WidgetTester tester,
+  ) async {
+    // The bug this prevents: the pick lived only on this screen until a
+    // "Use Germany" button, so going back and tapping Connect lost it.
+    await _pump(
+      tester,
+      <AvailableServer>[_frankfurt, _helsinki],
+      selected: 'de-fra-1',
+      screen: const ServersScreen.protocols(),
+    );
+    await tester.tap(find.text('vless-xhttp'));
+    await tester.pumpAndSettle();
 
-      expect(_devices(tester).selectedServerCode, 'de-fra-1');
-      expect(_devices(tester).selectedProfileCode, 'vless-xhttp');
-      expect(find.text('Use Germany'), findsNothing);
-    },
-  );
+    expect(_devices(tester).selectedServerCode, 'de-fra-1');
+    expect(_devices(tester).selectedProfileCode, 'vless-xhttp');
+    expect(find.text('Use Germany'), findsNothing);
+  });
 
   testWidgets('switching servers clears a protocol the new one lacks', (
     WidgetTester tester,
@@ -303,9 +302,9 @@ void main() {
       _frankfurt,
       _helsinki,
     ], selected: 'de-fra-1');
-    await tester.tap(find.text('Advanced'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('vless-xhttp'));
+    ProviderScope.containerOf(tester.element(find.byType(ServersScreen)))
+        .read(devicesControllerProvider.notifier)
+        .choose('de-fra-1', 'vless-xhttp');
     await tester.pumpAndSettle();
     expect(_devices(tester).selectedProfileCode, 'vless-xhttp');
 
@@ -315,24 +314,6 @@ void main() {
     expect(_devices(tester).selectedServerCode, 'fi-hel-1');
     // The app chooses until the person does.
     expect(_devices(tester).selectedProfileCode, automaticProfileCode);
-  });
-
-  testWidgets('a server with one protocol offers no protocol choice', (
-    WidgetTester tester,
-  ) async {
-    // WARP has one protocol: "Automatic" beside it was the same thing twice.
-    final AvailableServer single = AvailableServer(
-      code: 'se-sto-1',
-      displayName: 'Stockholm',
-      publicHost: 'sto.example.org',
-      profiles: <AvailableProfile>[_profile('wireguard', 'wireguard')],
-    );
-    await _pump(tester, <AvailableServer>[
-      _frankfurt,
-      single,
-    ], selected: 'se-sto-1');
-
-    expect(find.text('Advanced'), findsNothing);
   });
 
   testWidgets('a tap on a location uses it', (WidgetTester tester) async {
@@ -404,7 +385,6 @@ void main() {
     await _pump(tester, <AvailableServer>[_frankfurt]);
 
     expect(find.textContaining('ms'), findsNothing);
-    // The protocols' own test stays folded under Advanced.
     expect(find.text('Test'), findsOneWidget);
   });
 

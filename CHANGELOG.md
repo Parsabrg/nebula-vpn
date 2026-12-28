@@ -204,6 +204,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **Settings is one page.** Every switch is on it, in groups, instead of behind tiles and submenus. The search
   shows the settings themselves, so one can be changed from the results, and finds them by the names other
   apps use. Resetting the connection tweaks no longer clears the DNS servers or the log level.
+- **The protocol is chosen on the Connect screen,** in its own row under the server, instead of under "Advanced"
+  at the end of the server list. With Fastest the row is not there: it picks the protocol itself.
 - **Plainer words in Settings,** in every language: each line says what the setting does, and off, on and
   automatic are written the same way everywhere.
 - **Backup and restore.** Settings, added connections and subscriptions go into one file that only opens

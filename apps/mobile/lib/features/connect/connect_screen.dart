@@ -32,6 +32,7 @@ import '../../core/xray/xray_config.dart';
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../devices/devices_state.dart';
+import '../devices/fastest.dart';
 import '../free/free_mode_screen.dart';
 import 'connect_view.dart';
 import 'connection_details_screen.dart';
@@ -725,12 +726,13 @@ class ConnectServerRow extends ConsumerWidget {
     final NebulaPalette p = context.palette;
     final bool live =
         view == ConnectView.protected || view == ConnectView.connecting;
-    final String? profile = live && state.activeProfileCode != null
-        ? state.activeProfileCode
-        : state.selectedProfileCode;
-    final String protocol = profile == null
-        ? text.choose
-        : profile == automaticProfileCode
+    // What was chosen; the one in use is on the line under the ring.
+    final String? profile = state.selectedProfileCode;
+    // One protocol (WARP), or Fastest, which picks its own: nothing to choose.
+    final bool protocols =
+        (state.selectedServer?.profiles.length ?? 0) > 1 &&
+        !(state.autoServer && state.servers.any(fastestCandidate));
+    final String protocol = profile == null || profile == automaticProfileCode
         ? text.protocolAutomatic
         : state.profileLabel(profile);
     final bool tappable = view != ConnectView.connecting;
@@ -792,9 +794,6 @@ class ConnectServerRow extends ConsumerWidget {
               : <String>[
                   ?warpNote,
                   if (viaName != null) text.placeVia(viaName),
-                  // New layout: the protocol in use is on the line under
-                  // the ring, so here only a chosen one, not Automatic.
-                  if (!live && profile != automaticProfileCode) protocol,
                   if (live && state.stall == null)
                     ...traitLabels(text, state.traits),
                 ].join(' · '),
@@ -818,6 +817,21 @@ class ConnectServerRow extends ConsumerWidget {
                 )
               : null,
         ),
+        if (protocols)
+          NebulaRow(
+            title: text.rowProtocol,
+            trailing: tappable
+                ? NebulaRowTrailing.valueChevron(context, protocol)
+                : NebulaRowTrailing.value(context, protocol, mono: false),
+            onTap: tappable
+                ? () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext context) =>
+                          const ServersScreen.protocols(),
+                    ),
+                  )
+                : null,
+          ),
       ],
     );
   }

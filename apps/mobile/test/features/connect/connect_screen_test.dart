@@ -263,15 +263,6 @@ void main() {
       expect(find.text('Protected'), findsNothing);
     });
 
-    testWidgets('offers the protocol, so a blocked one can be swapped', (
-      WidgetTester tester,
-    ) async {
-      await _pump(tester, ConnectView.notProtected, _state(connected: true));
-      // The protocol under the server, and the row opens both.
-      expect(find.textContaining('Choose'), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
-    });
-
     testWidgets('offers the server, as "try another server" says', (
       WidgetTester tester,
     ) async {
@@ -504,6 +495,57 @@ void _trafficTests() {
     expect(find.text('Protected'), findsNothing);
     expect(find.text('On'), findsOneWidget);
     expect(find.textContaining('sanctioned services only'), findsOneWidget);
+  });
+
+  testWidgets('the protocol has its own row where there is one to choose', (
+    WidgetTester tester,
+  ) async {
+    AvailableProfile profile(String code) => AvailableProfile(
+      code: code,
+      displayName: code,
+      protocolId: code,
+      protocolCode: code,
+      adBlock: false,
+      requiredPort: null,
+      requiresUdp: false,
+    );
+    // Not protected too: a blocked protocol can be swapped from there.
+    for (final (ConnectView view, List<String> codes, bool fastest, bool shown)
+        in <(ConnectView, List<String>, bool, bool)>[
+          (
+            ConnectView.notProtected,
+            <String>['vless-xhttp', 'hysteria2'],
+            false,
+            true,
+          ),
+          (ConnectView.off, <String>['vless-xhttp', 'hysteria2'], false, true),
+          // Fastest picks its own.
+          (ConnectView.off, <String>['vless-xhttp', 'hysteria2'], true, false),
+          // One protocol: "Automatic" beside it is the same thing twice.
+          (ConnectView.off, <String>['vless-xhttp'], false, false),
+        ]) {
+      await _pump(
+        tester,
+        view,
+        DevicesState(
+          loadStatus: DevicesLoadStatus.loaded,
+          servers: <AvailableServer>[
+            AvailableServer(
+              code: 'de-fra-1',
+              displayName: 'Frankfurt',
+              publicHost: 'fra.example.org',
+              profiles: codes.map(profile).toList(),
+            ),
+          ],
+          selectedServerCode: 'de-fra-1',
+          selectedProfileCode: 'vless-xhttp',
+          autoServer: fastest,
+        ),
+      );
+      final Matcher once = shown ? findsOneWidget : findsNothing;
+      expect(find.text('Protocol'), once, reason: '$codes $fastest');
+      expect(find.text('vless-xhttp'), once, reason: '$codes $fastest');
+    }
   });
 
   testWidgets('a working connection lists the settings that change it', (
