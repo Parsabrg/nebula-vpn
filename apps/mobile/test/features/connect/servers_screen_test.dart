@@ -316,6 +316,30 @@ void main() {
     expect(_devices(tester).selectedProfileCode, automaticProfileCode);
   });
 
+  testWidgets('a place names a protocol only after a speed test', (
+    WidgetTester tester,
+  ) async {
+    // It named the quickest to answer, WireGuard, and connected with another.
+    await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
+    final DevicesController devices = ProviderScope.containerOf(
+      tester.element(find.byType(ServersScreen)),
+    ).read(devicesControllerProvider.notifier);
+    for (final (double? megabits, String shown) in <(double?, String)>[
+      (null, '80 ms'),
+      (30, 'wireguard · 80 ms · 30 Mbit/s'),
+    ]) {
+      // ignore: invalid_use_of_protected_member
+      devices.state = devices.state.copyWith(
+        protocolDelaysServer: () => 'de-fra-1',
+        protocolDelays: <String, ProtocolDelay>{
+          'wireguard': ProtocolDelay.measured(80, megabits: megabits),
+        },
+      );
+      await tester.pump();
+      expect(find.text(shown), findsOneWidget);
+    }
+  });
+
   testWidgets('a tap on a location uses it', (WidgetTester tester) async {
     await _pump(tester, <AvailableServer>[_frankfurt, _helsinki]);
     await tester.tap(find.text('Finland'));

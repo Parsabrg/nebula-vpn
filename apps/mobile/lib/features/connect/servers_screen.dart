@@ -296,8 +296,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
       );
     }
 
-    // The new layout keeps each place's last protocol test on its row:
-    // the fastest protocol that answered, and how fast.
+    // Each place's last protocol test, on its row.
     String? lastResult(AvailableServer candidate) {
       MapEntry<String, ProtocolDelay>? best;
       for (final MapEntry<String, ProtocolDelay> e
@@ -315,9 +314,16 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
           best = e;
         }
       }
-      return best == null
-          ? null
-          : '${state.profileLabel(best.key)} · ${delayLabel(text, best.value)}';
+      if (best == null) {
+        return null;
+      }
+      // The name only after a speed test, whose quickest Automatic uses too.
+      // The quickest answer alone is not what it goes by, and the row named
+      // WireGuard while it connected with Hysteria2.
+      final String? result = delayLabel(text, best.value);
+      return (best.value.megabits ?? 0) > 0
+          ? '${state.profileLabel(best.key)} · $result'
+          : result;
     }
 
     // "Germany right now · 42 ms": the quickest place at the last test.
