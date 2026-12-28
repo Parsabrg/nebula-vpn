@@ -95,6 +95,34 @@ bool _wholeInternet(List<String> ranges) =>
     ranges.contains('0.0.0.0/0') ||
     (ranges.contains('0.0.0.0/1') && ranges.contains('128.0.0.0/1'));
 
+/// A Nebula server's own WireGuard on the client pasted links use, which can
+/// get it through a network that blocks it.
+XrayClientResult serverWireGuard({
+  required String privateKeyBase64,
+  required WireGuardPeerResult peer,
+}) {
+  final Uri endpoint = Uri.parse('wg://${peer.publicEndpoint}');
+  return XrayClientResult(
+    clientId: peer.peerId,
+    uuid: '',
+    serverAddress: endpoint.host,
+    port: endpoint.port,
+    sni: '',
+    transport: kOwnWireGuard,
+    transportSecurity: 'none',
+    adBlock: false,
+    protocol: kOwnWireGuard,
+    password: privateKeyBase64,
+    clientDns: _list(peer.clientDns),
+    wireGuard: jsonEncode(<String, Object>{
+      'address': <String>['${peer.assignedAddress}/32'],
+      'publicKey': peer.serverPublicKey,
+      'preSharedKey': ?peer.presharedKey,
+      'mtu': 1280,
+    }),
+  );
+}
+
 /// Reads `wireguard://key@host:port?publickey=...&address=...`, as v2rayN and
 /// v2rayNG share one (`wg://` for short), or null.
 ImportedProfile? parseWireGuardLink(String text) {
