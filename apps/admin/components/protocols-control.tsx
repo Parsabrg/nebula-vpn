@@ -374,7 +374,7 @@ export function DnsUpstreamsControl({
   if (initial.dns_upstreams === null) {
     return (
       <p className="muted">
-        This server answers its tunnels&apos; DNS with the control plane&apos;s
+        This server answers its tunnels&apos; DNS with the main server&apos;s
         own resolver; its upstreams are not changed here.
       </p>
     );
