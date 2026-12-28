@@ -313,7 +313,7 @@
   "sniffAlwaysExplain": "Liest den Hostnamen jeder Verbindung, ob er gebraucht wird oder nicht.",
   "sniffNeverExplain": "Liest nie Hostnamen. Profile mit Werbeblocker blockieren dann nichts mehr, weil ihren Regeln kein Name zum Abgleich bleibt.",
   "extraHelp": "Zusatzhilfe in schwierigen Netzen",
-  "extraHelpMeta": "Für Netze, die das VPN ausbremsen. Hält Uploads über XHTTP schnell. Aus: unveränderte Verbindungen.",
+  "extraHelpMeta": "Für Netze, die das VPN ausbremsen. Hält Uploads über XHTTP schnell und hilft eigenen WireGuard-Links beim Verbinden. Aus: unveränderte Verbindungen.",
   "sectionGettingThrough": "Filter umgehen",
   "splitTlsHandshake": "TLS-Handshake aufteilen",
   "fragmentMeta": "{packets} · {length} Bytes",

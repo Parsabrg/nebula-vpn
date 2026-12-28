@@ -169,6 +169,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   nothing.** Before, WebSocket, gRPC and XHTTP over TLS only went through the CDN, so they failed where
   the CDN is blocked. The app remembers which way worked, per server and per network. Someone who chose
   a clean address of the CDN still starts with it.
+- **Android: connecting works when the screen is switched off right after the tap.** The app was not told
+  that the VPN had started while the screen was off, so it gave up on a connection that worked.
 - **Android: reconnecting right after disconnecting no longer crashes the VPN.** It could happen when a
   setting such as Block ads was changed while connected, and the next connection then failed too.
 - **Fastest picks the fastest protocol, not the nearest server.** On Wi-Fi it asks every protocol on
@@ -180,7 +182,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   or two after everything had arrived.
 - **Extra help on difficult networks,** a new switch in Settings, Advanced, off by default. Some networks
   slow a connection's uploads to a crawl once it is about 20 seconds old. With the switch on, XHTTP
-  moves to a new connection before then, also in the middle of an upload.
+  moves to a new connection before then, also in the middle of an upload. WireGuard links you added
+  yourself start with two short random packets, which gets them through where WireGuard is blocked.
 - **Change your own connections.** Tap a link under Your links to edit it, copy it, duplicate it or remove it. Every setting the app reads can be changed, in fields or as text.
 - **Add a connection by hand.** Choose a protocol and fill in the details, for when you have the settings but no link.
 - **"Next" on the keyboard goes to the next field.** With the keyboard open it could jump to the button at the bottom instead.

@@ -313,7 +313,7 @@
   "sniffAlwaysExplain": "Leest de hostnaam van elke verbinding, of die nodig is of niet.",
   "sniffNeverExplain": "Leest nooit hostnamen. Profielen met advertentieblokkering blokkeren dan niets meer, omdat hun regels geen naam meer hebben om mee te vergelijken.",
   "extraHelp": "Extra hulp op lastige netwerken",
-  "extraHelpMeta": "Voor netwerken die de VPN vertragen. Houdt uploads via XHTTP snel. Uit: gewone verbindingen.",
+  "extraHelpMeta": "Voor netwerken die de VPN vertragen. Houdt uploads via XHTTP snel en helpt je eigen WireGuard-links verbinden. Uit: gewone verbindingen.",
   "sectionGettingThrough": "Filters omzeilen",
   "splitTlsHandshake": "TLS-handshake opsplitsen",
   "fragmentMeta": "{packets} · {length} bytes",

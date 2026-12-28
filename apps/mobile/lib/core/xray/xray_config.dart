@@ -54,7 +54,7 @@ Map<String, dynamic> _serverOutbound(
 ) => result.dnsTunnel != null
     ? _dnsTunnelOutbound
     : result.protocol == kOwnWireGuard
-    ? _wireGuardOutbound(result)
+    ? _wireGuardOutbound(result, settings)
     : _withDecoySni(
         _withFragment(
           _withMux(
@@ -77,7 +77,10 @@ Map<String, dynamic> get _dnsTunnelOutbound => <String, dynamic>{
 
 /// A pasted WireGuard connection, on Xray's own client. None of the settings
 /// about how a TCP or TLS connection is dialled apply to it.
-Map<String, dynamic> _wireGuardOutbound(XrayClientResult result) {
+Map<String, dynamic> _wireGuardOutbound(
+  XrayClientResult result,
+  AdvancedSettings settings,
+) {
   final Map<String, dynamic> own =
       jsonDecode(result.wireGuard!) as Map<String, dynamic>;
   final List<dynamic> addresses = own['address'] as List<dynamic>;
@@ -108,6 +111,27 @@ Map<String, dynamic> _wireGuardOutbound(XrayClientResult result) {
         <String, dynamic>{'address': host, 'port': result.port},
       ],
     },
+    // Some networks drop WireGuard by its first packet. Two short random
+    // packets ahead of it get it through; the server ignores them. Sent again
+    // only after 30 s of silence, longer than `keepAlive`: by then a network
+    // may have forgotten the connection and judge its next packet as a first.
+    if (settings.extraHelp)
+      'streamSettings': <String, dynamic>{
+        'finalmask': <String, dynamic>{
+          'udp': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'type': 'noise',
+              'settings': <String, dynamic>{
+                'reset': 30,
+                'noise': <Map<String, dynamic>>[
+                  <String, dynamic>{'rand': '20-40'},
+                  <String, dynamic>{'rand': '20-40'},
+                ],
+              },
+            },
+          ],
+        },
+      },
   };
 }
 
