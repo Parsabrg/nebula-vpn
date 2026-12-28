@@ -838,7 +838,11 @@ mixin _SpeedTests on _DevicesCore {
     // Only while it still points where the server now lists the protocol: a
     // credential issued on another route (the direct address, before the
     // route moved onto Cloudflare) would test a path the app no longer uses.
-    if (saved != null && (listedPort == null || saved.port == listedPort)) {
+    // A joined server is listed at its own address, not its CDN route's.
+    if (saved != null &&
+        (listedPort == null ||
+            saved.port == listedPort ||
+            saved.direct?.port == listedPort)) {
       return saved;
     }
     return _freshTestCredential(

@@ -4,11 +4,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
+from nebula_api import server_cdn
 from nebula_api.app_state import service_from
 from nebula_api.auth.http import apply_auth_response_headers
 from nebula_api.auth.user_authorization import require_user_session
 from nebula_api.auth.user_service import AuthenticatedUser
-from nebula_api.cdn import CDN_PORT, cdn_route_for
+from nebula_api.cdn import CDN_PORT
 from nebula_api.relays import relay_list, relays_up, with_relays
 from nebula_api.servers.schemas import (
     AvailableProfileItem,
@@ -57,8 +58,8 @@ async def list_available_servers(
     # Only for the servers the CDN reaches, as when a credential is issued
     # (provisioning/client_credentials.py): the app fetches a credential again
     # when its port is not the listed one.
-    behind_cdn = request.app.state.settings.behind_cdn
-    route = cdn_route_for(request)
+    # A server with a CDN name of its own is listed at its own address.
+    routes = await server_cdn.routes(request)
     apply_auth_response_headers(response)
     return AvailableServerListResponse(
         items=[
@@ -78,7 +79,7 @@ async def list_available_servers(
                         ad_block=profile.ad_block,
                         required_port=(
                             CDN_PORT
-                            if route and behind_cdn(entry.code) and route.tunnel(profile.transport)
+                            if (route := routes(entry.code)[0]) and route.tunnel(profile.transport)
                             else profile.required_port
                         ),
                         requires_udp=profile.requires_udp,

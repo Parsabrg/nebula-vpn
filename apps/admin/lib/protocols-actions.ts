@@ -15,11 +15,17 @@ export interface ProtocolsChoice {
   bbr?: "on" | "off";
 }
 
+/** What the API answers when it cannot make a change. */
 const REASONS: Record<string, string> = {
   server_unreachable:
     "The server did not answer. Check it is up under Server health, then try again.",
   agent_too_old:
     "This server's agent is older than this panel. Update the server (sudo ./install.sh --update), then try again.",
+  no_dns_provider:
+    "Save a Cloudflare token first, under Server health, DNS records.",
+  grpc_port_moved:
+    "The CDN needs gRPC on port 8447. Move it back in the table above, then try again.",
+  cloudflare_unreachable: "Cloudflare did not answer. Try again in a minute.",
 };
 
 /** Sent to the server, whose installer makes the change in a few minutes. */
@@ -36,6 +42,14 @@ export async function setServerDnsUpstreams(
   upstreams: string[],
 ): Promise<ActionResult<{ job: string }>> {
   return send(serverId, "dns-upstreams", { upstreams });
+}
+
+/** A joined server's own name at Cloudflare, made and served, or withdrawn. */
+export async function setServerCdn(
+  serverId: string,
+  on: boolean,
+): Promise<ActionResult<{ job: string }>> {
+  return send(serverId, "cdn", { on });
 }
 
 async function send(

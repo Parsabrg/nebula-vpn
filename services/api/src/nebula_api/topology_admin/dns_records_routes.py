@@ -109,7 +109,7 @@ async def apply_dns_records(request: Request, response: Response) -> ApplyRespon
     await audit(sessions, applied, known, admin_id=principal.admin_id)
     # The CDN names' rules and zone settings, which the public DNS cannot
     # show: made every time, each reported whether it changed or not.
-    cdn = await apply_cdn(secret, settings)
+    cdn = await apply_cdn(secret, settings, known)
     await audit_cdn(sessions, cdn, known, admin_id=principal.admin_id)
     after = await check(needed(settings, known, tunnels))
     apply_auth_response_headers(response)

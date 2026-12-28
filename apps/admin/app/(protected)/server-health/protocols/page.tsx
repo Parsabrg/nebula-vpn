@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/empty-state";
 import {
   DnsUpstreamsControl,
   ProtocolsControl,
+  ServerCdnControl,
 } from "@/components/protocols-control";
 import { ApiError } from "@/lib/api/http-error";
 import { getServerProtocols, type ServerProtocols } from "@/lib/protocols";
@@ -52,6 +53,12 @@ export default async function ProtocolsPage({
         <section className="status-card" aria-labelledby="protocols-list-title">
           <h2 id="protocols-list-title">Protocols and ports</h2>
           <ProtocolsControl serverId={server} initial={state} />
+        </section>
+      ) : null}
+      {state && server ? (
+        <section className="status-card" aria-labelledby="server-cdn-title">
+          <h2 id="server-cdn-title">Cloudflare route</h2>
+          <ServerCdnControl serverId={server} initial={state} />
         </section>
       ) : null}
       {state && server ? (

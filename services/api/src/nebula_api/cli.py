@@ -1175,7 +1175,7 @@ async def run_dns_records(*, apply: bool = False) -> int:
             made = {(a.record.name, a.record.type) for a in applied if a.change is not None}
             statuses = await check_dns_records(records)
         if apply and secret is not None:
-            cdn = await dns_provider.apply_cdn(secret, settings)
+            cdn = await dns_provider.apply_cdn(secret, settings, known)
             await dns_provider.audit_cdn(sessions, cdn, known, admin_id=None)
             for setting in cdn:
                 print(f"{setting.name} {setting.what}: {setting.detail}")
