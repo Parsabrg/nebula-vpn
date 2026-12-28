@@ -125,6 +125,35 @@ export async function reissueActivation(
   );
 }
 
+/** Adds an account. [code] is set only when it was not emailed; shown once. */
+export async function addUser(user: {
+  email: string;
+  username: string | null;
+  withAccess: boolean;
+  sendEmail: boolean;
+}): Promise<
+  ActionResult<{ id: string; code: string | null; expiresAt: string }>
+> {
+  return toActionResult(
+    apiFetch<{ id: string; code: string | null; expires_at: string }>(
+      "/v1/admin/users/",
+      {
+        method: "POST",
+        body: {
+          email: user.email,
+          username: user.username,
+          with_access: user.withAccess,
+          send_email: user.sendEmail,
+        },
+      },
+    ).then((body) => ({
+      id: body.id,
+      code: body.code,
+      expiresAt: body.expires_at,
+    })),
+  );
+}
+
 /** A new activation code to pass on by hand; earlier ones stop working. */
 export async function showActivationCode(
   userId: string,

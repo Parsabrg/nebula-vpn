@@ -80,6 +80,22 @@ class AccountRequestSummary:
     taken: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class AddedUser:
+    user_id: UUID
+    # Only when nothing was emailed; never stored.
+    code: str | None
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class _Activation:
+    user_id: UUID
+    token: str
+    expires_at: datetime
+    delivery_id: UUID | None
+
+
 class AccountRequestService:
     """Own PostgreSQL account-request transitions and their append-only audit events."""
 
@@ -142,15 +158,7 @@ class AccountRequestService:
             normalized_username = normalize_username(username) if username is not None else None
             # One nobody decided in time cannot be approved any more, and while
             # it stayed pending, a new request for the address was dropped.
-            await session.execute(
-                update(AccountRequest)
-                .where(
-                    AccountRequest.email_normalized == normalized_email,
-                    AccountRequest.state == RequestState.PENDING,
-                    AccountRequest.expires_at <= now,
-                )
-                .values(state=RequestState.EXPIRED)
-            )
+            await _expire_undecided(session, normalized_email, now)
             account_request_id = uuid4()
             session.add(
                 AccountRequest(
@@ -332,67 +340,166 @@ class AccountRequestService:
             ):
                 raise AccountRequestRejected("Request was not accepted")
 
-            # Checked here rather than left to the unique constraints: their
-            # IntegrityError was a 500, and the admin saw "session ended".
-            taken = [User.email_normalized == account_request.email_normalized]
-            if account_request.username_normalized is not None:
-                taken.append(User.username_normalized == account_request.username_normalized)
-            existing = await session.scalar(select(User).where(or_(*taken)).limit(1))
-            if existing is not None:
-                which = (
-                    "email"
-                    if existing.email_normalized == account_request.email_normalized
-                    else "username"
-                )
+            taken = await _taken(session, account_request)
+            if taken is not None:
                 raise AccountRequestConflict(
-                    f"An account with this {which} already exists. Reject this request."
+                    f"An account with this {taken} already exists. Reject this request."
                 )
+            activation = await self._accept(
+                session,
+                account_request,
+                admin_id=admin_id,
+                request_id=request_id,
+                now=now,
+                with_access=with_access,
+                send=True,
+                reason="approved",
+            )
+            summary = _summary(account_request)
+            await session.commit()
+        await self._send_activation(account_request, activation)
+        return summary
 
-            user_id = uuid4()
-            session.add(
-                User(
-                    id=user_id,
-                    email=account_request.email,
-                    email_normalized=account_request.email_normalized,
-                    username=account_request.username,
-                    username_normalized=account_request.username_normalized,
-                    state=AccountState.PENDING_ACTIVATION,
-                    device_limit=(
-                        await deployment_settings.read(session, self._settings)
-                    ).default_device_limit,
-                )
-            )
-            # Flush the new user row before pointing account_requests.user_id at
-            # it: there is no ORM relationship() between the two tables, so the
-            # unit of work does not otherwise guarantee the insert is ordered
-            # before this update, and the foreign key rejects the reverse order.
-            await session.flush()
-            account_request.state = RequestState.APPROVED
-            account_request.decided_at = now
-            account_request.reviewed_by_admin_id = admin_id
-            account_request.user_id = user_id
-            if with_access:
-                await give_everything(
-                    session, user_id=user_id, admin_id=admin_id, request_id=request_id, now=now
-                )
+    async def add_user(
+        self,
+        *,
+        email: str,
+        username: str | None,
+        admin_id: UUID,
+        network_prefix: str,
+        request_id: UUID,
+        with_access: bool,
+        send: bool,
+    ) -> AddedUser:
+        """An account nobody asked for: a request made and approved at once.
 
-            raw_token = issue_opaque_token(self._settings.token_key_version)
-            digest = digest_opaque_token(
-                raw_token, self._keys.token_peppers, namespace=_ACTIVATION_NAMESPACE
+        It goes through a request because an activation always belongs to
+        one. With [send] false nothing is emailed and the code comes back,
+        for the administrator to pass on.
+        """
+
+        now = self._now()
+        email = email.strip()
+        username = username.strip() if username else None
+        account_request = AccountRequest(
+            id=uuid4(),
+            email=email,
+            email_normalized=normalize_email(email),
+            username=username,
+            username_normalized=normalize_username(username) if username else None,
+            state=RequestState.PENDING,
+            expires_at=now + timedelta(days=self._settings.account_request_ttl_days),
+        )
+        async with self._session_factory() as session:
+            await self._require_rate_limit(
+                session,
+                buckets=(
+                    RateBucket("account-review-admin", str(admin_id)),
+                    RateBucket("account-review-network", network_prefix),
+                ),
+                limit=self._settings.account_request_review_rate_limit,
+                request_id=request_id,
             )
-            activation_expires_at = now + timedelta(hours=self._settings.activation_token_ttl_hours)
-            session.add(
-                UserActivation(
-                    id=uuid4(),
-                    account_request_id=account_request.id,
-                    user_id=user_id,
-                    token_digest=digest.value,
-                    key_version=digest.key_version,
-                    state=TokenState.ACTIVE,
-                    expires_at=activation_expires_at,
+            taken = await _taken(session, account_request)
+            if taken is not None:
+                raise AccountRequestConflict(f"An account with this {taken} already exists.")
+            await _expire_undecided(session, account_request.email_normalized, now)
+            session.add(account_request)
+            try:
+                await session.flush()
+                session.add(
+                    AccountRequestEvent(
+                        id=uuid4(),
+                        request_id=account_request.id,
+                        from_state=None,
+                        to_state=RequestState.PENDING,
+                    )
                 )
+                activation = await self._accept(
+                    session,
+                    account_request,
+                    admin_id=admin_id,
+                    request_id=request_id,
+                    now=now,
+                    with_access=with_access,
+                    send=send,
+                    reason="added" if send else "added_code_shown",
+                )
+                await session.commit()
+            except IntegrityError as error:
+                # The account was looked for above, so what is in the way is a
+                # request still waiting, or someone adding the same one now.
+                raise AccountRequestConflict(
+                    "This email is already waiting under Requests, or was just added. "
+                    "Look there and under Users."
+                ) from error
+        await self._send_activation(account_request, activation)
+        return AddedUser(
+            user_id=activation.user_id,
+            code=None if send else activation.token,
+            expires_at=activation.expires_at,
+        )
+
+    async def _accept(
+        self,
+        session: AsyncSession,
+        account_request: AccountRequest,
+        *,
+        admin_id: UUID,
+        request_id: UUID,
+        now: datetime,
+        with_access: bool,
+        send: bool,
+        reason: str,
+    ) -> _Activation:
+        """The account of a pending request, and its activation."""
+
+        user_id = uuid4()
+        session.add(
+            User(
+                id=user_id,
+                email=account_request.email,
+                email_normalized=account_request.email_normalized,
+                username=account_request.username,
+                username_normalized=account_request.username_normalized,
+                state=AccountState.PENDING_ACTIVATION,
+                device_limit=(
+                    await deployment_settings.read(session, self._settings)
+                ).default_device_limit,
             )
-            delivery_id = uuid4()
+        )
+        # Flush the new user row before pointing account_requests.user_id at
+        # it: there is no ORM relationship() between the two tables, so the
+        # unit of work does not otherwise guarantee the insert is ordered
+        # before this update, and the foreign key rejects the reverse order.
+        await session.flush()
+        account_request.state = RequestState.APPROVED
+        account_request.decided_at = now
+        account_request.reviewed_by_admin_id = admin_id
+        account_request.user_id = user_id
+        if with_access:
+            await give_everything(
+                session, user_id=user_id, admin_id=admin_id, request_id=request_id, now=now
+            )
+
+        raw_token = issue_opaque_token(self._settings.token_key_version)
+        digest = digest_opaque_token(
+            raw_token, self._keys.token_peppers, namespace=_ACTIVATION_NAMESPACE
+        )
+        activation_expires_at = now + timedelta(hours=self._settings.activation_token_ttl_hours)
+        session.add(
+            UserActivation(
+                id=uuid4(),
+                account_request_id=account_request.id,
+                user_id=user_id,
+                token_digest=digest.value,
+                key_version=digest.key_version,
+                state=TokenState.ACTIVE,
+                expires_at=activation_expires_at,
+            )
+        )
+        delivery_id = uuid4() if send else None
+        if delivery_id is not None:
             session.add(
                 EmailDelivery(
                     id=delivery_id,
@@ -406,45 +513,49 @@ class AccountRequestService:
                     available_at=now,
                 )
             )
-            session.add(
-                AccountRequestEvent(
-                    id=uuid4(),
-                    request_id=account_request.id,
-                    from_state=RequestState.PENDING,
-                    to_state=RequestState.APPROVED,
-                    actor_admin_id=admin_id,
-                    reason_code="approved",
-                )
-            )
-            add_audit_event(
-                session,
-                actor_kind="admin",
-                actor_id=admin_id,
-                target_kind="account_request",
-                target_id=account_request.id,
-                event_code="account_request_changed",
-                outcome="succeeded",
-                request_id=request_id,
+        session.add(
+            AccountRequestEvent(
+                id=uuid4(),
+                request_id=account_request.id,
+                from_state=RequestState.PENDING,
+                to_state=RequestState.APPROVED,
+                actor_admin_id=admin_id,
                 reason_code="approved",
             )
-            summary = _summary(account_request)
-            await session.commit()
+        )
+        add_audit_event(
+            session,
+            actor_kind="admin",
+            actor_id=admin_id,
+            target_kind="account_request",
+            target_id=account_request.id,
+            event_code="account_request_changed",
+            outcome="succeeded",
+            request_id=request_id,
+            reason_code=reason,
+        )
+        return _Activation(user_id, raw_token, activation_expires_at, delivery_id)
+
+    async def _send_activation(
+        self, account_request: AccountRequest, activation: _Activation
+    ) -> None:
+        if activation.delivery_id is None:
+            return
         await self._stage_delivery(
-            delivery_id=delivery_id,
+            delivery_id=activation.delivery_id,
             payload={
                 "template_code": "user_activation",
-                "token": raw_token,
-                "expires_at": email_time(activation_expires_at),
+                "token": activation.token,
+                "expires_at": email_time(activation.expires_at),
                 # Both sign-in identifiers, so the activation email can tell
                 # the recipient which account this is and what to sign in as.
                 # A username is optional on a request, so this can be empty --
                 # the template drops the line rather than printing a blank.
-                "username": summary.username or "",
-                "email": summary.email,
+                "username": account_request.username or "",
+                "email": account_request.email,
             },
             ttl_seconds=self._settings.activation_token_ttl_hours * 3_600,
         )
-        return summary
 
     async def reissue_activation(self, *, email: str, admin_id: UUID | None = None) -> datetime:
         """Send a fresh activation link to an account that never activated.
@@ -836,6 +947,35 @@ class AccountRequestService:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("account-request clock must be timezone aware")
         return value.astimezone(UTC)
+
+
+async def _expire_undecided(session: AsyncSession, email_normalized: str, now: datetime) -> None:
+    await session.execute(
+        update(AccountRequest)
+        .where(
+            AccountRequest.email_normalized == email_normalized,
+            AccountRequest.state == RequestState.PENDING,
+            AccountRequest.expires_at <= now,
+        )
+        .values(state=RequestState.EXPIRED)
+    )
+
+
+async def _taken(session: AsyncSession, account_request: AccountRequest) -> str | None:
+    """Which of the request's email and username an account already has.
+
+    Checked rather than left to the unique constraints: their IntegrityError
+    was a 500, and the admin saw "session ended".
+    """
+
+    clash = [User.email_normalized == account_request.email_normalized]
+    if account_request.username_normalized is not None:
+        clash.append(User.username_normalized == account_request.username_normalized)
+    existing = await session.scalar(select(User).where(or_(*clash)).limit(1))
+    if existing is None:
+        return None
+    same_email = existing.email_normalized == account_request.email_normalized
+    return "email" if same_email else "username"
 
 
 def _summary(row: AccountRequest) -> AccountRequestSummary:

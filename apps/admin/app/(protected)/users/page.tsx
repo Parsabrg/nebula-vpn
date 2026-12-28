@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { accountName, isErased } from "@/lib/account-name";
 import Link from "next/link";
 import { listUsers } from "@/lib/users";
+import { AddUser } from "@/components/add-user";
 import { DataTable } from "@/components/data-table";
 import { FilterBar, type FilterField } from "@/components/filter-bar";
 import { PaginationControls } from "@/components/pagination-controls";
@@ -172,9 +173,15 @@ export default async function UsersPage({
 
   return (
     <>
-      <section className="page-heading" aria-labelledby="users-title">
-        <h1 id="users-title">Users</h1>
-        <p>Who has access, who is using it, and what they have left.</p>
+      <section
+        className="page-heading page-heading--actions"
+        aria-labelledby="users-title"
+      >
+        <div>
+          <h1 id="users-title">Users</h1>
+          <p>Who has access, who is using it, and what they have left.</p>
+        </div>
+        <AddUser />
       </section>
       {filters}
       {table}

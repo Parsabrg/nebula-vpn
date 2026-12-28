@@ -6,7 +6,12 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
-from nebula_api.accounts.service import AccountRequestService, ActivationNotReissued
+from nebula_api.accounts.service import (
+    AccountRequestConflict,
+    AccountRequestRateLimited,
+    AccountRequestService,
+    ActivationNotReissued,
+)
 from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers, client_network_prefix
@@ -22,6 +27,8 @@ from nebula_api.usage.service import (
 from nebula_api.user_management.schemas import (
     ActivationCodeResponse,
     ActivationReissuedResponse,
+    AddedUserResponse,
+    AddUserRequest,
     ChangeIdentityRequest,
     DeviceListItem,
     GrantTrafficQuotaRequest,
@@ -473,6 +480,46 @@ async def reactivate_user(user_id: UUID, request: Request, response: Response) -
         _raise_user_management_error(error)
     apply_auth_response_headers(response)
     return _to_user_item(summary)
+
+
+@router.post("/", response_model=AddedUserResponse, status_code=status.HTTP_201_CREATED)
+async def add_user(
+    payload: AddUserRequest, request: Request, response: Response
+) -> AddedUserResponse:
+    """An account for someone who did not ask for one in the app."""
+
+    # Step-up as for showing a code: the answer may hold one.
+    principal = await authorize_admin_mutation(
+        request, allowed_roles=_MUTATION_ROLES, require_step_up=True
+    )
+    accounts = service_from(
+        request,
+        "account_request_service",
+        AccountRequestService,
+        "User management is temporarily unavailable",
+    )
+    try:
+        added = await accounts.add_user(
+            email=payload.email,
+            username=payload.username,
+            admin_id=principal.admin_id,
+            network_prefix=client_network_prefix(request),
+            request_id=uuid4(),
+            with_access=payload.with_access,
+            send=payload.send_email,
+        )
+    except AccountRequestRateLimited as error:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=_GENERIC_DETAIL,
+            headers={"Retry-After": str(error.retry_after_seconds)},
+        ) from None
+    except AccountRequestConflict as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
+    except AuthStateUnavailable as error:
+        _raise_user_management_error(error)
+    apply_auth_response_headers(response)
+    return AddedUserResponse(id=added.user_id, code=added.code, expires_at=added.expires_at)
 
 
 @router.post("/{user_id}/reissue-activation", response_model=ActivationReissuedResponse)

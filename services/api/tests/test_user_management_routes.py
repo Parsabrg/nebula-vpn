@@ -5,8 +5,9 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
-from nebula_api.accounts.service import ActivationNotReissued
+from nebula_api.accounts.service import AccountRequestConflict, ActivationNotReissued, AddedUser
 from nebula_api.auth.admin_service import AdminAuthService, AdminPrincipal
 from nebula_api.auth.http import install_auth_http_safeguards
 from nebula_api.models.types import AccountState, AdminRole, LifecycleState
@@ -191,6 +192,12 @@ class FakeAccountRequestService:
     async def show_activation(self, *, email: str, admin_id: UUID) -> tuple[str, datetime]:
         return "the-code", await self.reissue_activation(email=email, admin_id=admin_id)
 
+    async def add_user(self, *, email: str, send: bool, **_rest: object) -> AddedUser:
+        if self.error is not None:
+            raise self.error
+        self.calls.append((email, None))
+        return AddedUser(USER_ID, None if send else "the-code", NOW)
+
 
 class FakeUsageService:
     def __init__(self, usage: AccountUsage | None = None) -> None:
@@ -294,6 +301,47 @@ def test_a_listed_user_says_when_it_was_used_and_how_much(
     assert row["activity"] == activity
     assert (row["last_used_at"] is None) == (minutes_ago is None)
     assert row["traffic"]["used_bytes"] == 4 * 1024**3
+
+
+@pytest.mark.parametrize(
+    ("role", "step_up", "body", "status"),
+    [
+        (AdminRole.OPERATOR, True, {"email": "new@example.com"}, 201),
+        (AdminRole.OPERATOR, False, {"email": "new@example.com"}, 403),
+        (AdminRole.AUDITOR, True, {"email": "new@example.com"}, 403),
+        (AdminRole.OPERATOR, True, {"email": "not an email"}, 422),
+        (AdminRole.OPERATOR, True, {"email": "new@example.com", "username": "a b"}, 422),
+    ],
+)
+def test_adding_a_user(
+    role: AdminRole, step_up: bool, body: dict[str, object], status: int
+) -> None:
+    accounts = FakeAccountRequestService()
+    with make_client(
+        admin_service=FakeAdminAuthService(role=role, step_up=step_up),
+        account_request_service=accounts,
+    ) as client:
+
+        def post(payload: dict[str, object]) -> Response:
+            # The answer to the one before changed the cookies.
+            client.cookies.clear()
+            headers = _authenticated_headers(client)
+            return client.post("/v1/admin/users/", headers=headers, json=payload)
+
+        response = post(body)
+        by_code = post({**body, "send_email": False})
+        accounts.error = AccountRequestConflict("An account with this email already exists.")
+        again = post(body)
+
+    assert response.status_code == by_code.status_code == status
+    if status == 201:
+        assert response.json()["code"] is None
+        assert by_code.json()["code"] == "the-code"
+        assert by_code.headers["cache-control"] == "no-store"
+        assert again.status_code == 409
+        assert "already exists" in again.json()["detail"]
+    else:
+        assert accounts.calls == []
 
 
 def test_users_are_listed_without_traffic_accounting() -> None:
