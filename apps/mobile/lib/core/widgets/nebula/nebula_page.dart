@@ -209,6 +209,8 @@ class NebulaHeaderAction extends StatelessWidget {
       ),
     };
     return Tooltip(
+      // The button below says the same.
+      excludeFromSemantics: true,
       message: label,
       child: NebulaPressable(
         onTap: onTap,

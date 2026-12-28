@@ -499,6 +499,8 @@ class _NebulaFieldState extends State<NebulaField> {
                 Expanded(child: input),
                 if (widget.password)
                   Tooltip(
+                    // The button below says the same.
+                    excludeFromSemantics: true,
                     message: _obscured
                         ? (widget.showLabel ?? '')
                         : (widget.hideLabel ?? ''),
