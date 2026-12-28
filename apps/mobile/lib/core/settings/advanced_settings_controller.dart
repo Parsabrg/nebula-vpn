@@ -194,7 +194,16 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
       (String e) => TrafficRule.parse(e)?.target == target,
     );
     if (listed < 0) {
-      entries.add(entry);
+      // Ready-made rules stay last, so one of the person's own can overrule them.
+      final int readyMade = entries.indexWhere(
+        (String e) => TrafficRule.parse(e)?.isReadyMade ?? false,
+      );
+      entries.insert(
+        readyMade < 0 || TrafficRule.readyMade.contains(target)
+            ? entries.length
+            : readyMade,
+        entry,
+      );
     } else {
       entries[listed] = entry;
     }

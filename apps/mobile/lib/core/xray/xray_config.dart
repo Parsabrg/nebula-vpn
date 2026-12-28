@@ -459,7 +459,12 @@ String renderXrayClientConfigJson(
                 'port': ports
               else if (rule.isAddress)
                 'ip': <String>[rule.target]
-              else
+              else if (rule.target == TrafficRule.torrents)
+                'protocol': <String>['bittorrent']
+              else if (rule.target == TrafficRule.quic) ...<String, dynamic>{
+                'network': 'udp',
+                'port': '443',
+              } else
                 'domain': <String>['domain:${rule.target}'],
               // A pasted DNS tunnel carries no UDP: left to the rule below.
               if (rule.action == RuleAction.vpn && result.dnsTunnel != null)

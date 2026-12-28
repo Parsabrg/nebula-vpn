@@ -789,13 +789,22 @@ class TrafficRule {
 
   final RuleAction action;
 
-  /// A website, an address or range, or `port:25` / `port:6881-6889`.
+  /// A website, an address or range, `port:25` / `port:6881-6889`, or one of
+  /// [readyMade].
   final String target;
 
   String get entry => '${action.prefix}$target';
 
   /// The ports, as Xray's `port` rule takes them; null for the other kinds.
   String? get ports => target.startsWith('port:') ? target.substring(5) : null;
+
+  /// The rules offered as switches, always after the person's own: torrents,
+  /// told by what they send, and QUIC, UDP to port 443.
+  static const String torrents = 'bittorrent';
+  static const String quic = 'quic';
+  static const List<String> readyMade = <String>[torrents, quic];
+
+  bool get isReadyMade => readyMade.contains(target);
 
   bool get isAddress => ports == null && isBypassAddress(target);
 
@@ -815,8 +824,12 @@ class TrafficRule {
 }
 
 /// What a rule names, as it is stored: a port or a range of them (`25`,
-/// `6881-6889`), or whatever [normalizeBypassEntry] takes.
+/// `6881-6889`), a [TrafficRule.readyMade] one, or whatever
+/// [normalizeBypassEntry] takes.
 String? normalizeRuleTarget(String input) {
+  if (TrafficRule.readyMade.contains(input)) {
+    return input;
+  }
   final RegExpMatch? ports = RegExp(r'^(?:port:)?(\d{1,5})(?:-(\d{1,5}))?$')
       .firstMatch(input.trim().toLowerCase().replaceAll(' ', ''));
   if (ports == null) {
