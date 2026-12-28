@@ -31,7 +31,7 @@ A pull request named "Release X" changes exactly two things:
 
 Before it, refresh the Iran routing data in its own pull request:
 `python apps/mobile/tool/trim_geodata.py --update-iran` takes `geoip:ir` and
-`geosite:category-ir` from the latest Chocolate4U/Iran-v2ray-rules release
+`geosite:ir` from the latest Chocolate4U/Iran-v2ray-rules release
 (checked against its SHA-256) into `apps/mobile/tool/iran_rules`. That project
 keeps a week of releases, so the data lives in the repository and is only as
 fresh as the last refresh.
