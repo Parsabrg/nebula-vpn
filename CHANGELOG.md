@@ -209,6 +209,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Block torrents and block QUIC,** two switches under Your own rules. Blocking QUIC makes sites use an
+  ordinary connection, which helps when videos stall. Your own rules come first.
 - **Settings is one page.** Every switch is on it, in groups, instead of behind tiles and submenus. The search
   shows the settings themselves, so one can be changed from the results, and finds them by the names other
   apps use. Resetting the connection tweaks no longer clears the DNS servers or the log level.
