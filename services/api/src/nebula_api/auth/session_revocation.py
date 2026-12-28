@@ -11,8 +11,8 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from nebula_api.models.identity import RefreshToken, UserSession
-from nebula_api.models.types import LifecycleState, TokenState
+from nebula_api.models.identity import Device, RefreshToken, UserSession
+from nebula_api.models.types import DevicePlatform, LifecycleState, TokenState
 from nebula_api.provisioning.revocation import revoke_device_credentials
 
 
@@ -93,8 +93,8 @@ async def revoke_all_user_sessions(
     device that ever signed in -- one whose session had already run out can
     still hold a working key. `keep_device_id` stays signed in and connected.
 
-    A subscription link's device never signs in, so it is not touched: its
-    link is a secret of its own, replaced or revoked by itself.
+    A subscription link's device never signs in, so it is not touched: a new
+    password ends it (end_access_for_new_password).
     """
 
     rows = (
@@ -125,3 +125,36 @@ async def revoke_all_user_sessions(
     # One order everywhere, so two of these at once cannot deadlock.
     for device_id in sorted({row.device_id for row in ended}):
         await revoke_device_credentials(session, device_id, now)
+
+
+async def end_subscription_link(session: AsyncSession, user_id: UUID, *, now: datetime) -> None:
+    """End the account's link for other apps, and the keys it handed out. The
+    caller holds the user's row, so a link being made at once is not missed."""
+
+    links = await session.scalars(
+        select(Device).where(
+            Device.user_id == user_id,
+            Device.platform == DevicePlatform.IOS,
+            Device.state == LifecycleState.ACTIVE,
+        )
+    )
+    for device in links.all():
+        device.state = LifecycleState.REVOKED
+        device.revoked_at = now
+        device.updated_at = now
+        await revoke_device_credentials(session, device.id, now)
+    await session.flush()
+
+
+async def end_access_for_new_password(
+    session: AsyncSession,
+    user_id: UUID,
+    *,
+    now: datetime,
+    keep_device_id: UUID | None = None,
+) -> None:
+    """Everything someone with the old password could have set up: every other
+    session, and the link for other apps."""
+
+    await revoke_all_user_sessions(session, user_id, now=now, keep_device_id=keep_device_id)
+    await end_subscription_link(session, user_id, now=now)

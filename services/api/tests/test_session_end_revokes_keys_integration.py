@@ -16,9 +16,13 @@ from test_access_expiry_integration import _KEYS
 from test_provisioning_concurrency import AlwaysAllowingRedis, _fake_agent_builder, _key_material
 
 from nebula_api.auth.redis_state import RedisAuthState
-from nebula_api.auth.session_revocation import revoke_all_user_sessions, revoke_session
+from nebula_api.auth.session_revocation import (
+    end_access_for_new_password,
+    revoke_all_user_sessions,
+    revoke_session,
+)
 from nebula_api.db.engine import create_database_engine, create_session_factory
-from nebula_api.models.identity import UserSession
+from nebula_api.models.identity import Device, UserSession
 from nebula_api.models.types import LifecycleState
 from nebula_api.provisioning.service import ProvisioningService
 from nebula_api.settings import Settings
@@ -130,7 +134,8 @@ def test_ending_a_session_takes_the_devices_keys_and_no_others() -> None:
         for name in names:
             await execute(
                 "INSERT INTO devices (id, user_id, name, platform, client_version) "
-                "VALUES (:id, :user_id, 'signout-test-device', 'android', '1.0.0')",
+                "VALUES (:id, :user_id, 'signout-test-device', :platform, '1.0.0')",
+                platform="ios" if name == "link" else "android",
                 id=devices[name],
                 user_id=user_id,
             )
@@ -149,19 +154,35 @@ def test_ending_a_session_takes_the_devices_keys_and_no_others() -> None:
         await end(latest)
         assert await live() == {"current", "stale", "link"}
 
-        # A password change: this device stays connected.
+        async def link_state() -> str:
+            async with session_factory() as session:
+                device = await session.get(Device, devices["link"])
+                assert device is not None
+                return device.state.value
+
+        # Signing everyone out alone (an account being disabled) leaves the link.
         async with session_factory() as session:
             await revoke_all_user_sessions(
                 session, user_id, now=datetime.now(UTC), keep_device_id=devices["current"]
             )
             await session.commit()
         assert await live() == {"current", "link"}
+        assert await link_state() == "active"
+
+        # A password change: this device stays connected, the link ends too.
+        async with session_factory() as session:
+            await end_access_for_new_password(
+                session, user_id, now=datetime.now(UTC), keep_device_id=devices["current"]
+            )
+            await session.commit()
+        assert await live() == {"current"}
+        assert await link_state() == "revoked"
 
         # A reset by e-mail: nobody stays.
         async with session_factory() as session:
-            await revoke_all_user_sessions(session, user_id, now=datetime.now(UTC))
+            await end_access_for_new_password(session, user_id, now=datetime.now(UTC))
             await session.commit()
-        assert await live() == {"link"}
+        assert await live() == set()
 
     async def run() -> None:
         try:

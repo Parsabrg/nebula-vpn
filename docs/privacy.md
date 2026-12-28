@@ -125,7 +125,7 @@ Linux. It stays on the device; delete it whenever you like.
 - Get new WARP keys in Settings, Cloudflare WARP; or never use WARP, and
   nothing is sent to Cloudflare's WARP service.
 - Change your password under Account. You stay signed in on this device;
-  every other device is signed out.
+  every other device is signed out, and your link for other apps ends.
 - Delete your account under Account, with your password. This happens at
   once and cannot be undone:
   - **Deleted:** your email address, username and password; your devices'
