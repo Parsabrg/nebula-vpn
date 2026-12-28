@@ -24,7 +24,7 @@ export function SubscriptionLinkControl({
       <fieldset className="field">
         <legend className="field__label">Address in new links</legend>
         {options.map((option) => (
-          <label key={option.value} className="relay-port">
+          <label key={option.value} className="check-row">
             <input
               type="radio"
               name="subscription-link"
