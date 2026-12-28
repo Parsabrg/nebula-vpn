@@ -6,12 +6,52 @@ import 'package:nebula_mobile/core/theme/nebula_theme.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_controls.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_data.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_nav.dart';
+import 'package:nebula_mobile/core/widgets/nebula/nebula_page.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_rows.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_surface.dart';
 
 /// Every shared widget, drawn in every look and mode: one set of widgets
 /// whose look is only token values, so none may fail in any of them.
 void main() {
+  testWidgets('a screen reader can press the buttons it names', (
+    WidgetTester tester,
+  ) async {
+    final SemanticsHandle handle = tester.ensureSemantics();
+    final List<String> pressed = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NebulaTheme.resolve(
+          Brightness.dark,
+          const AppearanceChoice(look: NebulaLook.glass),
+        ),
+        home: Scaffold(
+          body: Column(
+            children: <Widget>[
+              NebulaTabHeader(
+                title: const Text('Account'),
+                action: NebulaHeaderAction(
+                  icon: Icons.settings,
+                  label: 'Settings',
+                  onTap: () => pressed.add('Settings'),
+                ),
+              ),
+              NebulaButton(
+                label: 'Sign out',
+                onPressed: () => pressed.add('Sign out'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    // Exact labels: Settings was read together with the page's title.
+    for (final String label in <String>['Settings', 'Sign out']) {
+      tester.semantics.tap(find.semantics.byLabel(label));
+    }
+    expect(pressed, <String>['Settings', 'Sign out']);
+    handle.dispose();
+  });
+
   testWidgets('a Minimal section label capitalises as its language does', (
     WidgetTester tester,
   ) async {

@@ -454,6 +454,7 @@ class _Tile extends StatelessWidget {
       button: true,
       label: <String>[title, value, ?note].join(', '),
       excludeSemantics: true,
+      onTap: onTap,
       child: NebulaPanel(
         radius: p.radiusLg,
         child: InkWell(

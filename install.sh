@@ -2127,6 +2127,11 @@ if [ "$NEBULA_EMAIL_MODE" != skip ] && [ -t 0 ]; then
   fi
 fi
 
+# Such a server holds no keys, so nobody can connect to it: after a restore
+# everything above said ok about one.
+idle=$(compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select code from vpn_servers where state = '"'disabled'"' order by code"' 2>/dev/null | tr -d '\r' | paste -sd ' ' || true)
+[ -z "$idle" ] || warn "out of service, so nobody can connect there: $idle. Change it in the admin panel (Servers)."
+
 cat <<EOF
 
 ${green}${bold}Nebula is installed.${reset}

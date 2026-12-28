@@ -185,12 +185,12 @@ def test_a_batch_stops_at_the_first_failure_unless_the_line_may_fail(
     monkeypatch.setattr(cli_module, "disable_server_capability", disable)
     line = "disable-server-capability --server-code nl --protocol-profile-code "
     may_fail = [line + "one\n", "\n", "-" + line + "no-twin\n", line + "two\n"]
-    monkeypatch.setattr(cli_module.sys, "stdin", may_fail)
+    monkeypatch.setattr("sys.stdin", may_fail)
     assert cli_module.main(["batch"]) == 0
     assert asked == ["one", "no-twin", "two"]
     assert capsys.readouterr().err == ""
 
-    monkeypatch.setattr(cli_module.sys, "stdin", [line + "nothing\n", line + "three\n"])
+    monkeypatch.setattr("sys.stdin", [line + "nothing\n", line + "three\n"])
     with pytest.raises(SystemExit) as failed:
         cli_module.main(["batch"])
     assert failed.value.code

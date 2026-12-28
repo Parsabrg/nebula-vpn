@@ -637,6 +637,7 @@ class _RingStats extends StatelessWidget {
           '${text.rowUploaded} ${bytes(traffic?.txBytes)}'
           '${rest.isEmpty ? '' : ', $rest'}',
       excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
