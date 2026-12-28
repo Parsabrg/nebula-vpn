@@ -33,12 +33,12 @@ import hashlib
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import batched, groupby
 from operator import itemgetter
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, tuple_, update
+from sqlalchemy import ColumnElement, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,6 +49,13 @@ from nebula_api.models.provisioning import (
     DeviceProtocolCredential,
     WireGuardPeer,
     XrayClient,
+)
+from nebula_api.models.topology import VPNServer
+from nebula_api.models.types import (
+    RUNNING_SERVER_STATES,
+    AccountState,
+    LifecycleState,
+    ProvisioningState,
 )
 from nebula_api.models.usage import CredentialUsage
 from nebula_api.provisioning.xray_credentials import (
@@ -225,6 +232,24 @@ class DeviceActivity:
     tunnel_checked_at: datetime | None = None
 
 
+# Usage counters are read every 15 s; two missed reads is still "now".
+FRESH = timedelta(minutes=2)
+
+# One statement may have 32,767 parameters.
+_PARAMETERS = 10_000
+
+
+@dataclass(frozen=True, slots=True)
+class UserUsage:
+    """One account's line in the list of users."""
+
+    traffic: AccountUsage
+    last_used_at: datetime | None = None
+    # A server this account has been on was not read lately, so not seeing
+    # it online there means nothing.
+    unread: bool = False
+
+
 class UsageService(UsageLedger):
     def __init__(self, session_factory: SessionFactory, key_material: AuthKeyMaterial) -> None:
         super().__init__(session_factory)
@@ -271,6 +296,87 @@ class UsageService(UsageLedger):
             baseline_bytes=user.traffic_baseline_bytes,
             exhausted_at=user.quota_exhausted_at,
         )
+
+    async def usage_for_users(self, user_ids: list[UUID], now: datetime) -> dict[UUID, UserUsage]:
+        """[usage_for_user] and the last use, for a page of accounts at once:
+        the same number of queries however many accounts are on it."""
+
+        if not user_ids:
+            return {}
+        async with self._session_factory() as session:
+            users = (await session.scalars(select(User).where(User.id.in_(user_ids)))).all()
+            owner_of = await _device_owners(session, Device.user_id.in_(user_ids))
+            user_of = await self._users_by_digest(session, owner_of)
+            unread = set(
+                (
+                    await session.scalars(
+                        select(CredentialUsage.agent_host)
+                        .join(VPNServer, VPNServer.agent_host == CredentialUsage.agent_host)
+                        .where(VPNServer.state.in_(RUNNING_SERVER_STATES))
+                        .group_by(CredentialUsage.agent_host)
+                        .having(func.max(CredentialUsage.last_collected_at) < now - FRESH)
+                    )
+                ).all()
+            )
+            rows: defaultdict[UUID, list[CredentialUsage]] = defaultdict(list)
+            for batch in batched(user_of, _PARAMETERS):
+                for row in await session.scalars(
+                    select(CredentialUsage).where(CredentialUsage.identity.in_(batch))
+                ):
+                    rows[user_of[row.identity]].append(row)
+        return {
+            user.id: UserUsage(
+                traffic=AccountUsage(
+                    rx_bytes=sum(row.rx_bytes for row in rows[user.id]),
+                    tx_bytes=sum(row.tx_bytes for row in rows[user.id]),
+                    quota_bytes=user.traffic_quota_bytes,
+                    baseline_bytes=user.traffic_baseline_bytes,
+                    exhausted_at=user.quota_exhausted_at,
+                ),
+                last_used_at=max(
+                    (row.last_active_at for row in rows[user.id] if row.last_active_at),
+                    default=None,
+                ),
+                unread=any(row.agent_host in unread for row in rows[user.id]),
+            )
+            for user in users
+        }
+
+    async def online_users(self, now: datetime) -> set[UUID]:
+        """The accounts whose traffic moved within the last couple of reads."""
+
+        async with self._session_factory() as session:
+            moving = set(
+                (
+                    await session.scalars(
+                        select(CredentialUsage.identity).where(
+                            CredentialUsage.last_active_at >= now - FRESH
+                        )
+                    )
+                ).all()
+            )
+            if not moving:
+                return set()
+            # ponytail: decrypts every live credential to name the few moving
+            # ones; store the digest beside the credential if it gets slow.
+            owner_of = await _device_owners(
+                session,
+                Device.state == LifecycleState.ACTIVE,
+                User.state == AccountState.ACTIVE,
+            )
+            user_of = await self._users_by_digest(session, owner_of, live_only=True)
+        return {user_of[identity] for identity in moving if identity in user_of}
+
+    async def _users_by_digest(
+        self, session: AsyncSession, owner_of: dict[UUID, UUID], *, live_only: bool = False
+    ) -> dict[str, UUID]:
+        return {
+            digest: owner_of[device_id]
+            for batch in batched(owner_of, _PARAMETERS)
+            for device_id, digest in await _digests_for_devices(
+                session, list(batch), self._key_material, live_only=live_only
+            )
+        }
 
     async def activity_for_devices(self, device_ids: list[UUID]) -> dict[UUID, DeviceActivity]:
         """When each device's tunnel traffic last moved, and when it was last read.
@@ -411,8 +517,21 @@ def _older(collected_at: datetime, last_collected_at: datetime | None) -> bool:
     return last_collected_at is not None and collected_at < last_collected_at
 
 
+async def _device_owners(
+    session: AsyncSession, *conditions: ColumnElement[bool]
+) -> dict[UUID, UUID]:
+    rows = await session.execute(
+        select(Device.id, Device.user_id).join(User, User.id == Device.user_id).where(*conditions)
+    )
+    return {device_id: user_id for device_id, user_id in rows}
+
+
 async def _digests_for_devices(
-    session: AsyncSession, device_ids: list[UUID], key_material: AuthKeyMaterial
+    session: AsyncSession,
+    device_ids: list[UUID],
+    key_material: AuthKeyMaterial,
+    *,
+    live_only: bool = False,
 ) -> list[tuple[UUID, str]]:
     """The counter digests the agent will report for these devices.
 
@@ -434,18 +553,20 @@ async def _digests_for_devices(
 
     digests: list[tuple[UUID, str]] = []
 
-    peers = (
-        await session.scalars(select(WireGuardPeer).where(WireGuardPeer.device_id.in_(device_ids)))
-    ).all()
+    peers_query = select(WireGuardPeer).where(WireGuardPeer.device_id.in_(device_ids))
+    clients_query = (
+        select(XrayClient.device_id, DeviceProtocolCredential)
+        .join(DeviceProtocolCredential, DeviceProtocolCredential.id == XrayClient.credential_id)
+        .where(XrayClient.device_id.in_(device_ids))
+    )
+    if live_only:
+        peers_query = peers_query.where(WireGuardPeer.state != ProvisioningState.REVOKED)
+        clients_query = clients_query.where(XrayClient.state != ProvisioningState.REVOKED)
+
+    peers = (await session.scalars(peers_query)).all()
     digests.extend((peer.device_id, usage_digest(str(peer.public_key))) for peer in peers)
 
-    rows = (
-        await session.execute(
-            select(XrayClient.device_id, DeviceProtocolCredential)
-            .join(DeviceProtocolCredential, DeviceProtocolCredential.id == XrayClient.credential_id)
-            .where(XrayClient.device_id.in_(device_ids))
-        )
-    ).all()
+    rows = (await session.execute(clients_query)).all()
     for client_device_id, credential in rows:
         if credential.key_material_lost_at is not None:
             # Already investigated and recorded: the key that encrypted this

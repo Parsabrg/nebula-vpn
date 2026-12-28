@@ -20,8 +20,16 @@ export interface UserListItem {
   createdAt: string;
 }
 
+/** An account in the list, with what tells one from another at a glance. */
+export interface UserListRow extends UserListItem {
+  /** "unknown" when a server it uses was not read lately. */
+  activity: DeviceActivity;
+  lastUsedAt: string | null;
+  traffic: TrafficAllowance | null;
+}
+
 export interface UserListPage {
-  items: UserListItem[];
+  items: UserListRow[];
   total: number;
   limit: number;
   offset: number;
@@ -80,9 +88,9 @@ export interface UserDetail {
 }
 
 export interface UserListQuery {
-  state?: string;
-  emailPrefix?: string;
-  usernamePrefix?: string;
+  state?: string | undefined;
+  search?: string | undefined;
+  view?: string | undefined;
   limit?: number;
   offset?: number;
 }
@@ -100,8 +108,14 @@ interface UserListItemBody {
   created_at: string;
 }
 
+interface UserListRowBody extends UserListItemBody {
+  activity?: DeviceActivity;
+  last_used_at?: string | null;
+  traffic?: TrafficAllowanceBody | null;
+}
+
 interface UserListResponseBody {
-  items: UserListItemBody[];
+  items: UserListRowBody[];
   total: number;
   limit: number;
   offset: number;
@@ -205,14 +219,19 @@ export async function listUsers(
   const body = await apiFetch<UserListResponseBody>("/v1/admin/users/", {
     searchParams: {
       state: query.state,
-      email_prefix: query.emailPrefix,
-      username_prefix: query.usernamePrefix,
+      search: query.search,
+      view: query.view,
       limit: query.limit,
       offset: query.offset,
     },
   });
   return {
-    items: body.items.map(toUserItem),
+    items: body.items.map((item) => ({
+      ...toUserItem(item),
+      activity: item.activity ?? "unknown",
+      lastUsedAt: item.last_used_at ?? null,
+      traffic: item.traffic ? toTrafficAllowance(item.traffic) : null,
+    })),
     total: body.total,
     limit: body.limit,
     offset: body.offset,

@@ -16,6 +16,7 @@ revokes all credential types through the same per-device call.
 
 import asyncio
 import os
+from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid4
 
@@ -143,6 +144,41 @@ def test_an_allowance_counts_and_cuts_off_every_device_of_one_account() -> None:
             a_usage = await usage.usage_for_user(account_a)
             assert a_usage.lifetime_bytes == 35 * MEGABYTE
             assert (await usage.usage_for_user(account_b)).lifetime_bytes == 90 * MEGABYTE
+
+            # The list's figures, for a page at once: the same totals, and the
+            # last use on any of an account's devices.
+            now = datetime.now(UTC)
+            async with engine.begin() as connection:
+                for device_id, moved, read in (
+                    (a_phone, now - timedelta(seconds=20), now),
+                    (a_laptop, now - timedelta(days=3), now),
+                    (b_phone, now - timedelta(hours=1), now - timedelta(minutes=30)),
+                ):
+                    await connection.execute(
+                        text(
+                            "UPDATE credential_usage SET last_active_at = :moved, "
+                            "last_collected_at = :read, agent_host = :host "
+                            "WHERE identity = :identity"
+                        ),
+                        {
+                            "moved": moved,
+                            "read": read,
+                            "host": f"{server_code}.internal",
+                            "identity": usage_digest(peers[device_id][0]),
+                        },
+                    )
+            page = await usage.usage_for_users([account_a, account_b], now)
+            assert page[account_a].traffic.lifetime_bytes == 35 * MEGABYTE
+            assert page[account_b].traffic.lifetime_bytes == 90 * MEGABYTE
+            assert page[account_a].last_used_at == now - timedelta(seconds=20)
+            assert page[account_b].last_used_at == now - timedelta(hours=1)
+            assert not page[account_b].unread
+            online = await usage.online_users(now)
+            assert account_a in online and account_b not in online
+            # Ten minutes on, with nothing read since: nobody can be told offline.
+            later = now + timedelta(minutes=10)
+            assert (await usage.usage_for_users([account_b], later))[account_b].unread
+            assert not await usage.online_users(later) & {account_a, account_b}
 
             # A: 30 MB from zero, and 35 MB used -- across two devices, neither
             # of which is over on its own. B: 30 MB granted after its 90 MB, so

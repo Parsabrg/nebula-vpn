@@ -3116,7 +3116,8 @@ fieldset.field legend {
     content: attr(data-label);
   }
 
-  .data-table td[data-phone="title"] {
+  /* Twice, to win over the wide first column a full table gives it. */
+  .data-table td[data-phone][data-phone="title"] {
     flex: 1 1 11rem;
     min-width: 0;
     order: -2;
@@ -3179,7 +3180,8 @@ fieldset.field legend {
     content: attr(data-label);
   }
 
-  .data-table td[data-phone="title"] {
+  /* Twice, to win over the wide first column a full table gives it. */
+  .data-table td[data-phone][data-phone="title"] {
     flex: 1 1 11rem;
     min-width: 0;
     order: -2;
@@ -3222,7 +3224,7 @@ fieldset.field legend {
     backdrop-filter: none;
   }
 
-  .filter-bar:not([data-open]) > :not(.filter-bar__toggle) {
+  .filter-bar:not([data-open]) > :not(.filter-bar__toggle, [data-main]) {
     display: none;
   }
 }
@@ -3541,5 +3543,121 @@ html {
   :root[data-look][data-theme] {
     --border: var(--border-strong);
     --card-border: 1px solid var(--border-strong);
+  }
+}
+
+/* The Users list: who, last use, traffic, end date. */
+.user-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.user-cell small,
+.user-cell__note {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.online {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.online::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  content: "";
+}
+
+.traffic-cell {
+  width: max-content;
+  min-width: 8rem;
+}
+
+.traffic-cell__bar {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.traffic-cell__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.traffic-cell__bar[data-level="high"] > span {
+  background: var(--warning);
+}
+
+.traffic-cell__bar[data-level="spent"] > span {
+  background: var(--danger);
+}
+
+.ends--soon {
+  color: var(--warning-text);
+}
+
+.ends--past {
+  color: var(--danger-text);
+}
+
+/* A phone's row has no column names to say what a date is. */
+@container wide-table (max-width: 56rem) {
+  .used-at::before {
+    content: "Used ";
+  }
+
+  .ends--on::before {
+    content: "Until ";
+  }
+}
+
+/* Beside a picked user the list is narrow: the name gives way, not the card. */
+.list-detail__list .data-table td:first-child[data-label="User"] {
+  min-width: 7rem;
+}
+
+.quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 16px 0;
+  gap: 8px;
+}
+
+.quick-filters a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.quick-filters a[aria-current] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* On a phone the search box stays; the other filters fold as elsewhere. */
+@media (max-width: 599px) and (scripting: enabled) {
+  .filter-bar[data-main] {
+    gap: 10px;
+  }
+
+  .filter-bar[data-main] > .field[data-main] {
+    order: -1;
   }
 }

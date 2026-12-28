@@ -1,8 +1,9 @@
 /** What the Users page reads from its address. */
 export interface UsersSearchParams {
+  search?: string | undefined;
+  /** A quick filter: "online", "ending", "spent" or "ended". */
+  view?: string | undefined;
   state?: string | undefined;
-  email_prefix?: string | undefined;
-  username_prefix?: string | undefined;
   offset?: string | undefined;
   user?: string | undefined;
   tab?: string | undefined;
