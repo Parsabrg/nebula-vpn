@@ -179,6 +179,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Plainer words:** "Release peer" is now "Remove this device's key", and Android's settings call the
+  notification "VPN connection". The leak test no longer lists the resolver's address, which told nobody
+  anything; the DNS line above it gives the answer, and the copied report still has the address.
 - **Calls, games and DNS work over pasted Trojan links again** when the server runs a recent Xray.
 - **WireGuard's delay test works on servers that use a preshared key,** as every Nebula server does.
 - **A server behind a CDN is dialled at its own address first, and through the CDN when that carries

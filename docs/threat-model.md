@@ -4,7 +4,7 @@
 
 This model covers the Phase 1 control plane, administrator dashboard, background
 worker, PostgreSQL, Redis, email links, VPN agent, native WireGuard, Xray-core,
-Android and Windows clients, CI, deployment, and backups.
+Android, Windows and Linux clients, CI, deployment, and backups.
 
 Primary objectives:
 
@@ -47,7 +47,7 @@ Primary objectives:
 | Threat                 | Example                             | Required controls                                                           | Residual risk / verification                                       |
 | ---------------------- | ----------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Spoofing               | Stolen user refresh token           | Rotation, keyed token hashes, reuse detection, per-device sessions          | Device malware can use active credentials until revoked            |
-| Spoofing               | Stolen admin password               | TOTP MFA, short sessions, lockout, step-up MFA                              | Phishing-resistant WebAuthn is a later improvement                 |
+| Spoofing               | Stolen admin password               | TOTP MFA or a passkey, short sessions, lockout, step-up MFA                 | TOTP can be phished; a passkey cannot                              |
 | Tampering              | Duplicate approval race             | Row lock, unique constraints, one transaction, idempotency key              | Must be stress-tested against PostgreSQL                           |
 | Tampering              | Forged agent command                | mTLS, narrow schemas, operation IDs, authorization allowlist                | Certificate lifecycle and clock skew need runbooks                 |
 | Repudiation            | Admin denies revocation             | Append-oriented audit events with actor, target, outcome, request ID        | DB admins remain a high-trust role; export integrity is later work |
@@ -175,7 +175,7 @@ and email operational events, subject to legal and operator review.
 ## Residual risks accepted for Phase 1
 
 - A single VPS is a single failure and capacity domain.
-- TOTP is vulnerable to sophisticated phishing; WebAuthn is recommended later.
+- TOTP is vulnerable to sophisticated phishing; administrators can add a passkey, which is not.
 - Email account compromise can expose unused activation/reset links.
 - A compromised endpoint can access its own active tunnel and key material.
 - Windows and Android kill-switch/leak guarantees require platform tests; they must

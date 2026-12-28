@@ -1,7 +1,7 @@
 # Nebula client (Android, Windows and Linux)
 
 A Flutter 3.44 / Dart 3.12 app. It has the full account lifecycle and real
-tunnels on Android and Windows. This README describes what exists today.
+tunnels on Android, Windows and Linux. This README describes what exists today.
 
 ## What exists
 
@@ -14,7 +14,7 @@ tunnels on Android and Windows. This README describes what exists today.
 | Hysteria2 (Salamander) | the reference Hysteria2 client, started by the patched plugin (`third_party_src/`) | a bundled `hysteria.exe` |
 | Secure storage | Android Keystore through `flutter_secure_storage` | DPAPI through the vendored `third_party/flutter_secure_storage_windows` |
 | Split tunnelling | per-app (VpnService disallow list) | no |
-| Kill switch | not possible in-app; Settings opens Android's always-on VPN screen | no |
+| Kill switch | not possible in-app; Settings opens Android's always-on VPN screen | yes, by firewall rules while the VPN is on |
 | Self-update check | GitHub releases (`UPDATE_REPOSITORY`) | same |
 
 Minimum versions: Android 8.0 (API 26) and Windows 10.

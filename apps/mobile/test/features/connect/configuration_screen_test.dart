@@ -62,14 +62,14 @@ void main() {
     // to connect to its consequence later.
     await _pump(tester);
 
-    await tester.tap(find.text('Release peer'));
+    await tester.tap(find.text("Remove this device's key"));
     await tester.pumpAndSettle();
 
-    expect(find.text('Release peer?'), findsOneWidget);
+    expect(find.text("Remove this device's key?"), findsOneWidget);
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('Release peer?'), findsNothing);
+    expect(find.text("Remove this device's key?"), findsNothing);
   });
 
   group('truncateUuid', () {

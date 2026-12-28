@@ -361,7 +361,7 @@ index 14830fd..f3d77bf 100644
  
      public static AppConfigs.V2RAY_CONNECTION_MODES getConnectionMode() {
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
-index 98a666e..406197f 100644
+index 98a666e..16c24aa 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 @@ -13,6 +13,7 @@ import android.content.Context;
@@ -567,7 +567,7 @@ index 98a666e..406197f 100644
              totalDownload = 0;
              totalUpload = 0;
              Log.e(V2rayCoreManager.class.getSimpleName(), "setUpListener => new initialize from "
-@@ -180,7 +268,14 @@ public final class V2rayCoreManager {
+@@ -180,9 +268,16 @@ public final class V2rayCoreManager {
          }
      }
  
@@ -583,6 +583,8 @@ index 98a666e..406197f 100644
                  v2rayConfig.ENABLE_TRAFFIC_STATICS);
 +        announcedState = null;
          V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTING;
+         if (!isLibV2rayCoreInitialized) {
+             Log.e(V2rayCoreManager.class.getSimpleName(),
 @@ -192,19 +287,188 @@ public final class V2rayCoreManager {
          if (isV2rayCoreRunning()) {
              stopCore();
@@ -1284,7 +1286,17 @@ index 98a666e..406197f 100644
              }
              sendDisconnectedBroadCast();
          } catch (Exception e) {
-@@ -307,6 +1047,68 @@ public final class V2rayCoreManager {
+@@ -288,7 +1028,8 @@ public final class V2rayCoreManager {
+                 NotificationManager notificationManager = (NotificationManager) v2rayServicesListener.getService()
+                         .getSystemService(Context.NOTIFICATION_SERVICE);
+ 
+-                String channelName = appName + " Background Service";
++                // Android's settings show this as the name of the notification.
++                String channelName = "VPN connection";
+                 NotificationChannel channel = new NotificationChannel(channelId, channelName,
+                         NotificationManager.IMPORTANCE_DEFAULT);
+                 channel.setDescription(channelName);
+@@ -307,6 +1048,68 @@ public final class V2rayCoreManager {
          return "";
      }
  
@@ -1353,7 +1365,7 @@ index 98a666e..406197f 100644
      private void showNotification(final V2rayConfig v2rayConfig) {
          Service context = v2rayServicesListener.getService();
          if (context == null) {
-@@ -321,20 +1123,50 @@ public final class V2rayCoreManager {
+@@ -321,20 +1124,50 @@ public final class V2rayCoreManager {
              }
          }
  
@@ -1411,7 +1423,7 @@ index 98a666e..406197f 100644
  
          String notificationChannelID = createNotificationChannelID(v2rayConfig.APPLICATION_NAME);
  
-@@ -357,7 +1189,7 @@ public final class V2rayCoreManager {
+@@ -357,7 +1190,7 @@ public final class V2rayCoreManager {
                      notificationChannelID)
                      .setSmallIcon(v2rayConfig.APPLICATION_ICON)
                      .setContentTitle(v2rayConfig.REMARK)
@@ -1420,7 +1432,7 @@ index 98a666e..406197f 100644
                      .setPriority(NotificationCompat.PRIORITY_MIN)
                      .setShowWhen(false)
                      .setOnlyAlertOnce(true)
-@@ -366,6 +1198,10 @@ public final class V2rayCoreManager {
+@@ -366,6 +1199,10 @@ public final class V2rayCoreManager {
                      .setOngoing(true);
  
              context.startForeground(NOTIFICATION_ID, notificationBuilder.build());
@@ -1431,7 +1443,7 @@ index 98a666e..406197f 100644
          } catch (Exception e) {
              Log.w("V2rayCoreManager", "Failed to show notification, continuing without notification", e);
              // VPN/Proxy continues to work even if notification fails
-@@ -373,6 +1209,14 @@ public final class V2rayCoreManager {
+@@ -373,6 +1210,14 @@ public final class V2rayCoreManager {
      }
  
      public boolean isV2rayCoreRunning() {
@@ -1446,7 +1458,7 @@ index 98a666e..406197f 100644
          if (coreController != null) {
              return coreController.getIsRunning();
          }
-@@ -389,23 +1233,329 @@ public final class V2rayCoreManager {
+@@ -389,23 +1234,329 @@ public final class V2rayCoreManager {
          }
      }
  
