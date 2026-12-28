@@ -24,6 +24,7 @@ Map<String, dynamic> _render(
       transportSecurity: 'tls',
       adBlock: false,
       path: '/x',
+      clientDns: const <String>['10.0.0.1'],
     ),
     localProxy: const LocalProxy(port: 10902, username: 'u', password: 'p'),
     apiHosts: const <String>['api.example.org'],
@@ -133,6 +134,13 @@ void main() {
       isTrue,
     );
     expect(before.any((Map<String, dynamic> r) => r['port'] == '53'), isTrue);
+  });
+
+  test('a site that leaves directly gets no IPv6 address', () {
+    Object? strategy(List<String> rules) =>
+        (_render(rules)['dns'] as Map<String, dynamic>)['queryStrategy'];
+    expect(strategy(<String>['example.com']), 'UseIPv4');
+    expect(strategy(<String>['block:example.com']), isNull);
   });
 
   test('a "use the VPN" rule comes before sanctions-only sends it out', () {

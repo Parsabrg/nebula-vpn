@@ -768,7 +768,10 @@ void main() {
           _list(config, 'outbounds').map((Map<String, dynamic> o) => o['tag']),
           containsAll(<String>['proxy', 'direct']),
         );
-        final List<Map<String, dynamic>> routing = rules(config);
+        // After the hand-off of the device's own name lookups.
+        expect(rules(config)[0]['outboundTag'], 'dns-out');
+        expect(rules(config)[1]['outboundTag'], 'dns-tls-refused');
+        final List<Map<String, dynamic>> routing = rules(config).sublist(2);
         expect(routing[0]['outboundTag'], 'proxy');
         expect(routing[0]['domain'], contains('domain:nvidia.com'));
         expect(routing[1], containsPair('port', '53'));

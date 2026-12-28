@@ -194,6 +194,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   with its password, for a new phone or computer. The account is not in it. Settings > More > Backup.
 - **Your own rules.** "Websites that skip the VPN" now also takes ports, and each entry can skip the VPN,
   use it or be blocked, in your order. Not for WireGuard, which has no rules.
+- **Websites that skip the VPN open on networks without IPv6.** They were given an IPv6 address that such
+  a network cannot reach.
 - **With "Sanctioned services only", the app's own connection check goes through the VPN.** It went out
   directly, so a dead connection could look protected.
 - **Share a connection you added as a QR code,** and add connections from a file: links, a WireGuard

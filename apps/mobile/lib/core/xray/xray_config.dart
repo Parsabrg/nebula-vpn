@@ -1256,7 +1256,9 @@ Map<String, dynamic> _resolverModuleFor(
   // Through Psiphon the exit is Psiphon's, not Cloudflare's.
   if (result.transport == kWarpTransport &&
       !leavesThroughPsiphon(result, settings)) {
-    return _warpDnsModule;
+    return routesAnythingDirect(result, settings)
+        ? _ipv4AnswersOnly(const <String>['1.1.1.1'])
+        : _warpDnsModule;
   }
   if (blocksAds(result, settings)) {
     return _ipv4AnswersOnly(const <String>[adBlockResolver]);
@@ -1267,7 +1269,11 @@ Map<String, dynamic> _resolverModuleFor(
       .where((String server) => !_isIpv6Literal(server))
       .toList(growable: false);
   // Somebody else's server: nothing says it answers without IPv6 addresses.
-  if (deployment.isNotEmpty && result.protocol == kOwnWireGuard) {
+  // Nor may it answer with them when a site leaves directly: this device's
+  // own network often has no IPv6, and the site then did not open.
+  if (deployment.isNotEmpty &&
+      (result.protocol == kOwnWireGuard ||
+          routesAnythingDirect(result, settings))) {
     return _ipv4AnswersOnly(deployment);
   }
   return deployment.isNotEmpty
