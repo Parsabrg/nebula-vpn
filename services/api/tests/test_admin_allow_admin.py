@@ -75,6 +75,9 @@ class FakeSession:
     async def scalar(self, _query: object) -> object:
         if self.world.missing:
             return None
+        # The first server has no CDN name of its own to look at.
+        if "cdn_ready" in str(getattr(_query, "whereclause", "")):
+            return None
         return SimpleNamespace(id=FIRST, code="first", agent_host="172.30.101.1", agent_port=9443)
 
 

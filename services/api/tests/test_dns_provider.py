@@ -61,7 +61,7 @@ class FakeCloudflare:
         return httpx.Response(200, json={"success": True, "result": {"id": "new"}})
 
 
-async def _cdn_set(_key: str, _settings: Settings) -> list[dns_provider.CdnApplied]:
+async def _cdn_set(_key: str, _settings: Settings, _known: object) -> list[dns_provider.CdnApplied]:
     return [dns_provider.CdnApplied("cdn.example.org", "origin rules", None, "already in place")]
 
 

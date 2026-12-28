@@ -64,6 +64,8 @@ LETSENCRYPT_ACCOUNTS = Path("/etc/letsencrypt/accounts")
 TLS_PQ = ("auto", "on", "off")
 # NEBULA_BBR: TCP congestion control.
 BBR = ("on", "off")
+# NEBULA_CDN_NAME: a joined server's own name at a CDN.
+NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
 
 class Refused(ValueError):
@@ -139,14 +141,9 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
     """The request as the installer gets it, or Refused."""
 
     fields = {"job", "protocols", "wg_port", "hop"}
-    if not isinstance(raw, dict) or set(raw) not in (
-        fields,
-        fields | {"tls_pq"},
-        fields | {"bbr"},
-        fields | {"tls_pq", "bbr"},
-        {"job", "dns"},
-        {"job", "admin_allow"},
-        {"job", "admin_email"},
+    if not isinstance(raw, dict) or not (
+        fields <= set(raw) <= fields | {"tls_pq", "bbr", "cdn_name"}
+        or set(raw) in ({"job", "dns"}, {"job", "admin_allow"}, {"job", "admin_email"})
     ):
         raise Refused("the request has the wrong fields")
     job = raw["job"]
@@ -167,6 +164,11 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
     bbr = raw.get("bbr")
     if bbr is not None and bbr not in BBR:
         raise Refused("the BBR setting is not on or off")
+    cdn_name = raw.get("cdn_name")
+    if cdn_name is not None and not (
+        isinstance(cdn_name, str) and len(cdn_name) <= 253 and NAME.fullmatch(cdn_name)
+    ):
+        raise Refused("the CDN name is not a domain name")
     protocols, hop = raw["protocols"], raw["hop"]
     if not isinstance(protocols, dict) or not set(protocols) <= set(PROTOCOLS):
         raise Refused("an unknown protocol")
@@ -211,6 +213,8 @@ def check(raw: object, reserved: set[int]) -> dict[str, object]:
         checked["tls_pq"] = tls_pq
     if bbr is not None:
         checked["bbr"] = bbr
+    if cdn_name is not None:
+        checked["cdn_name"] = cdn_name
     return checked
 
 
@@ -235,6 +239,8 @@ def environment(request: dict[str, object], codes_file: Path) -> dict[str, str]:
         env["NEBULA_TLS_PQ"] = str(request["tls_pq"])
     if "bbr" in request:
         env["NEBULA_BBR"] = str(request["bbr"])
+    if "cdn_name" in request:
+        env["NEBULA_CDN_NAME"] = str(request["cdn_name"])
     return env
 
 

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ServerProtocols, TlsPq } from "@/lib/protocols";
 import {
+  setServerCdn,
   setServerDnsUpstreams,
   setServerProtocols,
 } from "@/lib/protocols-actions";
@@ -263,6 +264,92 @@ export function ProtocolsControl({
             Apply on the server
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+const CDN_PROBLEMS: Record<string, string> = {
+  no_dns_provider:
+    "To turn it on, save a Cloudflare token under Server health, DNS records.",
+  agent_too_old:
+    "To turn it on, update this server first: sudo ./install.sh --update.",
+  grpc_port_moved: "To turn it on, move gRPC back to port 8447 above.",
+};
+
+/** A joined server's own name at Cloudflare: its backup route. */
+export function ServerCdnControl({
+  serverId,
+  initial,
+}: {
+  serverId: string;
+  initial: ServerProtocols;
+}) {
+  const router = useRouter();
+  const cdn = initial.cdn;
+  if (cdn === null) {
+    return (
+      <p className="muted">
+        This server&apos;s CDN names are on the{" "}
+        <a href="/server-health/cdn">CDN page</a>.
+      </p>
+    );
+  }
+  const on = cdn.host !== null;
+  const busy =
+    initial.job !== null && ["pending", "running"].includes(initial.job.state);
+  return (
+    <div className="auth-form">
+      <p>
+        A second way to this server, through Cloudflare, for networks that block
+        its address. It carries XHTTP, WebSocket and gRPC. Which way apps try
+        first is on the <a href="/server-health/cdn">CDN page</a>.
+      </p>
+      <p role="status">
+        {!on
+          ? "Off. Apps use this server's own address only."
+          : cdn.ready
+            ? `On: ${cdn.host}. The server answers there, and apps have it.`
+            : `${cdn.host} does not answer yet, so apps do not have it. This can take a few minutes; refresh to see.`}
+      </p>
+      {!on && cdn.problem ? (
+        <p>{CDN_PROBLEMS[cdn.problem] ?? cdn.problem}</p>
+      ) : null}
+      <div className="button-row">
+        {(!on || !cdn.ready) && !cdn.problem && !busy ? (
+          <MutationButton
+            triggerLabel={on ? "Set up again" : "Turn on"}
+            triggerClassName="button button--primary"
+            confirmTitle={`Cloudflare route for ${initial.server_code}`}
+            confirmLabel="Set up"
+            confirmBody={
+              <p>
+                This makes a name at Cloudflare and adds it to the server&apos;s
+                certificate. The server runs its installer and restarts its VPN
+                services, so tunnels on it drop for a moment.
+              </p>
+            }
+            action={() => setServerCdn(serverId, true)}
+            onSuccess={() => router.refresh()}
+          />
+        ) : null}
+        {on ? (
+          <MutationButton
+            triggerLabel="Turn off"
+            triggerClassName="button"
+            confirmTitle={`Turn off the Cloudflare route for ${initial.server_code}`}
+            confirmLabel="Turn off"
+            confirmBody={
+              <p>
+                Apps stop getting this route. Keep the name&apos;s record at
+                Cloudflare: the server&apos;s certificate still covers it and
+                could not be renewed without it.
+              </p>
+            }
+            action={() => setServerCdn(serverId, false)}
+            onSuccess={() => router.refresh()}
+          />
+        ) : null}
       </div>
     </div>
   );

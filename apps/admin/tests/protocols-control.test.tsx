@@ -4,13 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DnsUpstreamsControl,
   ProtocolsControl,
+  ServerCdnControl,
 } from "@/components/protocols-control";
 import type { ServerProtocols } from "@/lib/protocols";
 
 const setServerProtocols = vi.hoisted(() => vi.fn());
+const setServerCdn = vi.hoisted(() => vi.fn());
 const setServerDnsUpstreams = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/protocols-actions", () => ({
   setServerProtocols,
+  setServerCdn,
   setServerDnsUpstreams,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -36,8 +39,36 @@ const STATE: ServerProtocols = {
   tls_pq_active: false,
   bbr: "on",
   bbr_active: true,
+  cdn: { host: null, ready: false, problem: null },
   dns_upstreams: ["https://1.1.1.1/dns-query"],
 };
+
+describe("ServerCdnControl", () => {
+  const show = (cdn: ServerProtocols["cdn"]) =>
+    render(<ServerCdnControl serverId="s1" initial={{ ...STATE, cdn }} />);
+
+  it("turns the route on", async () => {
+    setServerCdn.mockResolvedValueOnce({ ok: true, data: { job: "j" } });
+    const user = userEvent.setup();
+    show({ host: null, ready: false, problem: null });
+    await user.click(screen.getByRole("button", { name: "Turn on" }));
+    await user.click(screen.getByRole("button", { name: "Set up" }));
+    expect(setServerCdn).toHaveBeenCalledWith("s1", true);
+  });
+
+  it("says whether apps have it, and why it cannot be turned on", () => {
+    const { unmount } = show({
+      host: "cdn-nl.example.org",
+      ready: false,
+      problem: null,
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/apps do not have it/);
+    unmount();
+    show({ host: null, ready: false, problem: "no_dns_provider" });
+    expect(screen.getByText(/save a Cloudflare token/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
 
 describe("ProtocolsControl", () => {
   beforeEach(() => setServerProtocols.mockReset());

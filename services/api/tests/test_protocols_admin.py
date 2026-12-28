@@ -103,6 +103,9 @@ class FakeSession:
     async def commit(self) -> None:
         return None
 
+    async def scalar(self, _: object) -> None:
+        return None
+
 
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch) -> World:
@@ -111,7 +114,14 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     async def server(_sessions: object, server_id: UUID) -> object:
         if server_id != NL:
             raise HTTPException(status_code=404, detail="Server not found")
-        return SimpleNamespace(id=NL, code="nl", agent_host=seen.host, agent_port=9443)
+        return SimpleNamespace(
+            id=NL,
+            code="nl",
+            agent_host=seen.host,
+            agent_port=9443,
+            cdn_host=None,
+            cdn_ready=False,
+        )
 
     async def relay_list(_request: object) -> tuple[Relay, ...]:
         return seen.relays
@@ -398,6 +408,12 @@ def test_the_usage_poll_acts_on_a_finished_change(
     async def seed_ss(_sessions: object) -> None:
         seeded.append("ss")
 
+    checked: list[str] = []
+
+    async def check(_sessions: object, code: str) -> None:
+        checked.append(code)
+
+    monkeypatch.setattr(changes.server_cdn, "check", check)
     monkeypatch.setattr(changes, "seed_ss2022_protocol", seed_ss)
     monkeypatch.setattr(changes, "seed_ss2022_adblock_protocol", seed_ss)
     world.job = AgentProtocolJob(job=JOB, state="done", enabled=["shadowsocks-2022"])
@@ -406,6 +422,8 @@ def test_the_usage_poll_acts_on_a_finished_change(
     assert seeded == ["ss", "ss"]
     assert world.enabled == ["shadowsocks-2022", "shadowsocks-2022-adblock"]
     assert world.acked == [JOB]
+    # Its CDN name is looked at in the same round.
+    assert checked == ["nl"]
     # A server that does not answer: tried again at the next poll.
     world.away = True
     asyncio.run(poll._finish_protocol_change(cast(object, None), agent, "nl"))  # type: ignore[arg-type]

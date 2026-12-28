@@ -11,6 +11,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **A server behind a CDN is reached both ways.** The app gets the server's own address together with
   the CDN's, and the link for other apps lists both, the second marked "(CDN)". Older apps go on
   using the CDN.
+- **Every added server can have the CDN as its backup too.** With a Cloudflare token saved, a server
+  that joins gets a name of its own there; one that is already added gets it from its Protocols page
+  ("Cloudflare route"). Apps get the route once the server has answered through it. Its own address
+  stays the main one, also for apps that do not know the new route.
 - **The administrator chooses which route apps try first:** the server's own address (the default) or
   the CDN. On the panel's CDN page, or `NEBULA_ROUTE_ORDER=cdn` for the installer. The other one is
   the backup.

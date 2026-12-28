@@ -20,10 +20,12 @@ from collections.abc import Awaitable, Callable
 from typing import Literal, cast
 from uuid import UUID, uuid4
 
+import httpx
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
+from nebula_api import server_cdn
 from nebula_api.agent_client.client import (
     AgentClient,
     AgentClientBuilder,
@@ -36,7 +38,10 @@ from nebula_api.agent_client.client import (
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.audit import add_audit_event
 from nebula_api.auth.http import apply_auth_response_headers
+from nebula_api.cloudflare_token import request_token
 from nebula_api.db.engine import SessionFactory
+from nebula_api.dns_provider import ProviderError
+from nebula_api.dns_records import public_ip
 from nebula_api.models.topology import VPNServer
 from nebula_api.models.types import AdminRole
 from nebula_api.protocol_changes import PROFILES, finish
@@ -82,6 +87,23 @@ class ProtocolsView(BaseModel):
     # TCP congestion control (NEBULA_BBR), likewise.
     bbr: Literal["on", "off"] | None
     bbr_active: bool
+    # A joined server's own CDN name (server_cdn.py): None on the first
+    # server, whose names are on the CDN page.
+    cdn: "CdnItem | None"
+
+
+class CdnItem(BaseModel):
+    host: str | None
+    # Whether the server answers through it; apps get it only then.
+    ready: bool
+    # Why it cannot be turned on here, or None.
+    problem: str | None
+
+
+class CdnChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    on: bool
 
 
 class ProtocolsChoice(BaseModel):
@@ -127,6 +149,8 @@ async def fixed_ports(request: Request, server: VPNServer) -> dict[str, str]:
 
     fixed: dict[str, str] = {}
     if server.agent_host == LOCAL_AGENT_HOST:
+        fixed["grpc"] = "the CDN route uses it"
+    if server.cdn_host:
         fixed["grpc"] = "the CDN route uses it"
     relayed = {
         code
@@ -180,7 +204,52 @@ async def get_protocols(server_id: UUID, request: Request, response: Response) -
         tls_pq_active=state.tls_pq_active,
         bbr=state.bbr,
         bbr_active=state.bbr_active,
+        cdn=CdnItem(
+            host=server.cdn_host,
+            ready=server.cdn_ready,
+            problem=server_cdn.unfit(state)
+            or (None if await request_token(request) else "no_dns_provider"),
+        )
+        if public_ip(server.agent_host)
+        else None,
     )
+
+
+@router.post("/{server_id}/cdn", response_model=Started, status_code=status.HTTP_202_ACCEPTED)
+async def set_cdn(
+    server_id: UUID, choice: CdnChoice, request: Request, response: Response
+) -> Started:
+    """Step-up. On: the server's own name at Cloudflare, then the server told
+    to serve it (server_cdn.py). Off: apps stop getting it, at once."""
+
+    principal = await authorize_admin_mutation(request, allowed_roles=_ROLES, require_step_up=True)
+    sessions, agents = _state(request)
+    server = await _server(sessions, server_id)
+    if not choice.on:
+        await server_cdn.turn_off(sessions, server_id)
+        await _audit(sessions, principal.admin_id, server.id, "cdn_name_off")
+        apply_auth_response_headers(response)
+        return Started(job="")
+    secret = await request_token(request)
+    if secret is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="no_dns_provider")
+    state = await _read(sessions, agents, server)
+    if reason := server_cdn.unfit(state):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=reason)
+    if state.job is not None and state.job.state in ("pending", "running"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="a change is still being made"
+        )
+    try:
+        name = await server_cdn.prepare(sessions, request.app.state.settings, secret, server_id)
+    except (ProviderError, httpx.HTTPError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(error) or "cloudflare_unreachable"
+        ) from error
+    job = await _ask(agents, server, lambda agent: server_cdn.turn_on(agent, state, name))
+    await _audit(sessions, principal.admin_id, server.id, "cdn_name_on")
+    apply_auth_response_headers(response)
+    return Started(job=job)
 
 
 @router.post("/{server_id}/protocols", response_model=Started, status_code=status.HTTP_202_ACCEPTED)

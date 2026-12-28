@@ -17,7 +17,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
-from nebula_api import dns_provider, dns_records, dns_tunnels
+from nebula_api import dns_provider, dns_records, dns_tunnels, server_cdn
 from nebula_api.agent_client.client import AgentClientBuilder
 from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import authorize_admin_mutation
@@ -121,12 +121,33 @@ async def enroll_node(
     await _give_dns_tunnel(
         request, settings, enrolled.server_id, address, rebuilt=not enrolled.created
     )
+    await _give_cdn_name(request, settings, enrolled.server_id)
     return EnrollNodeResponse(
         server_id=enrolled.server_id,
         label=enrolled.label,
         certificate=enrolled.certificate_pem,
         ca_certificate=enrolled.ca_certificate_pem,
     )
+
+
+async def _give_cdn_name(request: Request, settings: Settings, server_id: UUID) -> None:
+    """A joined server's own name at Cloudflare (server_cdn.py), where the
+    deployment uses Cloudflare's CDN. Goes on after the answer: the server
+    needs that first."""
+
+    sessions = cast(SessionFactory | None, getattr(request.app.state, "dns_tunnel_sessions", None))
+    agents = cast(AgentClientBuilder | None, getattr(request.app.state, "dns_tunnel_agents", None))
+    if sessions is None or agents is None or not settings.cloudflare_names():
+        return
+    try:
+        secret = await current_token(settings, sessions)
+    except Exception:
+        _LOGGER.exception("the new server's CDN route was not set up")
+        return
+    if secret is not None:
+        task = asyncio.create_task(server_cdn.give(sessions, settings, secret, agents, server_id))
+        _PUSHES.add(task)
+        task.add_done_callback(_PUSHES.discard)
 
 
 async def _give_dns_tunnel(

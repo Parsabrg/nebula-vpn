@@ -11,6 +11,7 @@ is open. Both repeat safely.
 
 import logging
 
+from nebula_api import server_cdn
 from nebula_api.agent_client.client import AgentClient, AgentProtocols
 from nebula_api.db.engine import SessionFactory
 from nebula_api.topology_seed import (
@@ -86,4 +87,6 @@ async def finish(
     if job is not None and job.state in ("done", "failed") and job.job:
         await act_on(sessions, server_code, state)
         await agent.ack_protocols(job.job)
+    if job is None or job.state in ("done", "failed"):
+        await server_cdn.check(sessions, server_code)
     return state

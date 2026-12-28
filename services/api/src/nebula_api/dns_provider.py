@@ -215,13 +215,17 @@ class CdnApplied:
     ok: bool = True
 
 
-def cdn_rules(name: str, origin_port: int, grpc_port: int) -> dict[str, list[dict[str, Any]]]:
-    """The rules one CDN name needs, by phase, in the order they must run:
-    a later Origin Rule wins, so gRPC's comes after the general one. gRPC is
+def cdn_rules(
+    name: str, origin_port: int, grpc_port: int, *, hosts: Iterable[str] = ()
+) -> dict[str, list[dict[str, Any]]]:
+    """The rules one CDN name needs, by phase, in the order they must run. Given
+    [hosts], one set for all of those, described as [name]: a zone holds only
+    so many rules. A later Origin Rule wins, so gRPC's comes after the general one. gRPC is
     told apart by its content type, so the rule holds whatever the service
     is called."""
 
-    host = f'http.host eq "{name}"'
+    listed = " ".join(f'"{h}"' for h in sorted(hosts))
+    host = f"http.host in {{{listed}}}" if listed else f'http.host eq "{name}"'
     grpc = 'any(http.request.headers["content-type"][*] contains "application/grpc")'
     # The certificate's own check: a zone that sends everything to HTTPS
     # would otherwise bring it to a port whose certificate does not cover
@@ -320,10 +324,15 @@ async def _entrypoint(client: httpx.AsyncClient, zone: str, phase: str) -> list[
 
 
 async def _cdn_name(
-    client: httpx.AsyncClient, zone: str, name: str, origin_port: int, grpc_port: int
+    client: httpx.AsyncClient,
+    zone: str,
+    name: str,
+    origin_port: int,
+    grpc_port: int,
+    hosts: Iterable[str] = (),
 ) -> list[CdnApplied]:
     results: list[CdnApplied] = []
-    for phase, wanted in cdn_rules(name, origin_port, grpc_port).items():
+    for phase, wanted in cdn_rules(name, origin_port, grpc_port, hosts=hosts).items():
         what = "origin rules" if phase == _ORIGIN else "configuration rule"
         rules, changes = merge_rules(await _entrypoint(client, zone, phase), wanted)
         if changes:
@@ -353,8 +362,11 @@ async def _zone_settings(client: httpx.AsyncClient, zone: str, name: str) -> lis
     return results
 
 
-async def apply_cdn(secret: str, settings: Settings) -> list[CdnApplied]:
-    """Every CDN name's rules and its zone's settings at Cloudflare. A name
+async def apply_cdn(
+    secret: str, settings: Settings, known: Iterable[ServerAddress] = ()
+) -> list[CdnApplied]:
+    """Every CDN name's rules and its zone's settings at Cloudflare, the
+    joined servers' own names (server_cdn.py) in one shared set of rules. A name
     in no zone the token sees (another CDN's) is skipped and said so; a
     failure is reported and the rest still go ahead."""
 
@@ -397,6 +409,26 @@ async def apply_cdn(secret: str, settings: Settings) -> list[CdnApplied]:
             except (ProviderError, httpx.HTTPError) as error:
                 results.append(
                     CdnApplied(name, "cdn", None, str(error) or type(error).__name__, ok=False)
+                )
+        shared: dict[str, list[str]] = {}
+        for name in sorted({s.cdn_host for s in known if s.cdn_host}):
+            try:
+                if (zone := await _zone(client, name, zones)) is None:
+                    raise ProviderError(f"{name} is not in this Cloudflare account")
+                shared.setdefault(zone, []).append(name)
+            except (ProviderError, httpx.HTTPError) as error:
+                results.append(
+                    CdnApplied(name, "cdn", None, str(error) or type(error).__name__, ok=False)
+                )
+        for zone, hosts in shared.items():
+            try:
+                # The ports every joined server answers the CDN on.
+                results.extend(await _cdn_name(client, zone, "joined servers", 8445, 8447, hosts))
+                if zone not in done_zones:
+                    results.extend(await _zone_settings(client, zone, hosts[0]))
+            except (ProviderError, httpx.HTTPError) as error:
+                results.append(
+                    CdnApplied(hosts[0], "cdn", None, str(error) or type(error).__name__, ok=False)
                 )
     return results
 

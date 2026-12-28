@@ -403,7 +403,10 @@ case "${1:-}" in -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}
 # Two runs at once recreate the same containers and collide, leaving them
 # stopped. The lock is released when this process exits.
 exec 9>/run/nebula-install.lock
-flock -n 9 || die "another ./install.sh is already running; wait for it to finish"
+# A change from the admin panel (NEBULA_CODES_FILE) waits for its turn: a new
+# server is given its CDN name while its first install still runs.
+if [ -n "${NEBULA_CODES_FILE:-}" ]; then wait=(-w 1200); else wait=(-n); fi
+flock "${wait[@]}" 9 || die "another ./install.sh is already running; wait for it to finish"
 command -v apt-get >/dev/null || die "this installer supports Ubuntu and Debian"
 case "$(uname -m)" in
   x86_64) ARCH=amd64 ;; aarch64|arm64) ARCH=arm64 ;;
@@ -666,7 +669,8 @@ CERT=/etc/letsencrypt/live/$CERTNAME
 # token the control plane makes all of it -- the record, the rules, the
 # zone's settings -- so a first server gets cdn.<domain> unless
 # NEBULA_CDN_NAME names another or says "off". Without a token it is off
-# unless named (and then made at Cloudflare by hand).
+# unless named (and then made at Cloudflare by hand). A joined server is given
+# its own by the control plane (server_cdn.py), and keeps it on a rerun.
 CDN=""
 if [ -z "$JOIN_URL" ]; then
   if [ -z "${NEBULA_CDN_NAME:-}" ] && { [ -n "${NEBULA_CLOUDFLARE_DNS_TOKEN:-}" ] || [ -s $SECRETS/cloudflare_dns_token ]; }; then
@@ -679,13 +683,13 @@ if [ -z "$JOIN_URL" ]; then
       NEBULA_CDN_NAME=cdn-${NEBULA_DOMAIN%%.*}.${NEBULA_DOMAIN#*.}
     fi
   fi
-  if [ -n "${NEBULA_CDN_NAME:-}" ]; then
-    NEBULA_CDN_NAME=${NEBULA_CDN_NAME,,}
-    [ "$NEBULA_CDN_NAME" = off ] || [[ $NEBULA_CDN_NAME =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] \
-      || die "NEBULA_CDN_NAME '$NEBULA_CDN_NAME' is not a domain name (or off)"
-    remember NEBULA_CDN_NAME "$NEBULA_CDN_NAME"
-    [ "$NEBULA_CDN_NAME" = off ] || CDN=$NEBULA_CDN_NAME
-  fi
+fi
+if [ -n "${NEBULA_CDN_NAME:-}" ]; then
+  NEBULA_CDN_NAME=${NEBULA_CDN_NAME,,}
+  [ "$NEBULA_CDN_NAME" = off ] || [[ $NEBULA_CDN_NAME =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] \
+    || die "NEBULA_CDN_NAME '$NEBULA_CDN_NAME' is not a domain name (or off)"
+  remember NEBULA_CDN_NAME "$NEBULA_CDN_NAME"
+  [ "$NEBULA_CDN_NAME" = off ] || CDN=$NEBULA_CDN_NAME
 fi
 # New installs also serve the panel, API and XHTTP on TCP 443 (nginx picks the
 # site by name) and Hysteria2 on UDP 443. An existing server keeps the ports

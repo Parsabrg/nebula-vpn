@@ -147,6 +147,32 @@ DirectRoute? directRouteFrom(Object? value) => switch (value) {
   _ => null,
 };
 
+/// A joined server's answer names its own address, with its CDN route beside
+/// it (`cdn`) so that apps older than the field keep the address. Turned here
+/// into the shape every other CDN route has: the CDN with `direct` beside it.
+Map<String, dynamic> withCdnRoute(Map<String, dynamic> data) =>
+    switch (data['cdn']) {
+      {
+        'server_address': final String address,
+        'port': final int port,
+        'sni': final String sni,
+      } =>
+        <String, dynamic>{
+          ...data,
+          'server_address': address,
+          'port': port,
+          'sni': sni,
+          'ech_config_list': (data['cdn'] as Map)['ech_config_list'],
+          'direct': <String, dynamic>{
+            'server_address': data['server_address'],
+            'port': data['port'],
+            'sni': data['sni'],
+            'first': (data['cdn'] as Map)['first'] != true,
+          },
+        },
+      _ => data,
+    };
+
 /// The full Xray client configuration payload -- mirrors [WireGuardPeerResult]'s
 /// shape: this response is the entirety of what the caller needs to both
 /// render a client config and display connection details, across every
@@ -592,7 +618,9 @@ class DioServerRepository implements ServerRepository {
           'protocol_profile_code': credentialProfileCode(protocolProfileCode),
         },
       );
-      final Map<String, dynamic> data = response.data as Map<String, dynamic>;
+      final Map<String, dynamic> data = withCdnRoute(
+        response.data as Map<String, dynamic>,
+      );
       return XrayClientResult(
         clientId: data['client_id'] as String,
         uuid: data['uuid'] as String,
