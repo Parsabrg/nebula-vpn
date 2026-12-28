@@ -90,6 +90,9 @@ from nebula_agent.settings import Settings, parse_dns_redirect
 
 _LOGGER = logging.getLogger(__name__)
 
+# How long a client just added is safe from a prune that does not list it.
+NEW_CLIENT_GRACE_SECONDS = 300.0
+
 _HEALTH_TIMEOUT_SECONDS = 5.0
 _SYSTEMCTL_BINARY = "/usr/bin/systemctl"
 _XRAY_UNIT = "nebula-xray"
@@ -162,6 +165,9 @@ class NativeXrayDriver:
         # Keyed by client email: removed live, and not yet known to be gone.
         self._lingering: dict[str, _Lingering] = {}
         self._linger_task: asyncio.Task[None] | None = None
+        # When each client was last added here, for NEW_CLIENT_GRACE_SECONDS.
+        # In memory only: after a restart a prune goes by the caller's set alone.
+        self._added_at: dict[UUID, float] = {}
 
     def _serves(self, protocol_profile_code: str) -> bool:
         if (
@@ -781,6 +787,7 @@ class NativeXrayDriver:
                 error_code="apply_failed",
                 **common,
             )
+        self._added_at[request.client_uuid] = time.monotonic()
         return ProvisionXrayClientResponse(
             state="active", applied_generation=request.desired_generation, **common
         )
@@ -827,6 +834,12 @@ class NativeXrayDriver:
 
         current = self._config_store.read_last_known_good()
         keep = {expected.client_uuid for expected in request.expected}
+        # The caller read its rows a moment before this request arrived. Someone
+        # added in between is missing from them, and was cut off until the next
+        # reconcile. One that is truly unknown goes with the next prune.
+        oldest = time.monotonic() - NEW_CLIENT_GRACE_SECONDS
+        self._added_at = {c: at for c, at in self._added_at.items() if at > oldest}
+        keep |= self._added_at.keys()
         survivors = tuple(c for c in current.clients if c.client_uuid in keep)
         removed = len(current.clients) - len(survivors)
 
