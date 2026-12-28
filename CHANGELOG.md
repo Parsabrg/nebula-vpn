@@ -190,6 +190,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Backup and restore.** Settings, added connections and subscriptions go into one file that only opens
+  with its password, for a new phone or computer. The account is not in it. Settings > More > Backup.
 - **Share a connection you added as a QR code,** and add connections from a file: links, a WireGuard
   file or an Xray configuration. Both are on "Your links".
 - **The decoy handshake is more reliable,** with fixes for Windows, for the first connection to a site and

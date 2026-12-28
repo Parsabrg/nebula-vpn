@@ -59,6 +59,16 @@ class NativeTunnelChannel {
     });
   }
 
+  /// Android only: asks where to keep a file called [name] and writes
+  /// [bytes] there; false when the person went back.
+  Future<bool> saveDocument(String name, Uint8List bytes) async {
+    return await _channel.invokeMethod<bool>('saveDocument', <String, Object>{
+          'name': name,
+          'bytes': bytes,
+        }) ??
+        false;
+  }
+
   /// Android only: taps on the Quick Settings tile and on the tunnel
   /// notification's Disconnect button.
   ///
