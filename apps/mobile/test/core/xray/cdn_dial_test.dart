@@ -11,6 +11,7 @@ XrayClientResult _client({
   String transport = 'websocket',
   String host = 'cdn.example.org',
   String? ech = 'cloudflare-ech.com+https://dns.example/dns-query',
+  DirectRoute? direct,
 }) => XrayClientResult(
   clientId: 'c',
   uuid: '6f1c2a7e-3b9d-4c55-9a0e-2d1f00e2e2e2',
@@ -22,6 +23,7 @@ XrayClientResult _client({
   adBlock: false,
   path: '/ws',
   echConfigList: ech,
+  direct: direct,
 );
 
 Map<String, dynamic> _render(XrayClientResult r, CdnDial dial) =>
@@ -53,6 +55,81 @@ void main() {
       CdnDial.plain,
       CdnDial.ipv6,
     ]);
+  });
+
+  test('the direct route comes first, and only where there is one', () {
+    expect(cdnDialOrder(hasIpv6: false, hasDirect: true).first, CdnDial.direct);
+    expect(
+      cdnDialOrder(
+        lastWorked: CdnDial.asGiven,
+        hasIpv6: false,
+        hasDirect: true,
+      ).take(2),
+      <CdnDial>[CdnDial.asGiven, CdnDial.direct],
+    );
+    // Another CDN: none of the shapes made for Cloudflare's edge.
+    expect(
+      cdnDialOrder(hasIpv6: true, hasDirect: true, cloudflare: false),
+      <CdnDial>[CdnDial.direct, CdnDial.asGiven],
+    );
+    expect(
+      cdnDialOrder(lastWorked: CdnDial.direct, hasIpv6: false),
+      isNot(contains(CdnDial.direct)),
+    );
+  });
+
+  test('with the CDN first, the direct route is the next one tried', () {
+    List<CdnDial> order([CdnDial? last]) => cdnDialOrder(
+      lastWorked: last,
+      hasIpv6: true,
+      hasDirect: true,
+      directFirst: false,
+    );
+    expect(order(), <CdnDial>[
+      CdnDial.asGiven,
+      CdnDial.direct,
+      CdnDial.plain,
+      CdnDial.ff,
+      CdnDial.ipv6,
+    ]);
+    expect(order(CdnDial.direct).take(2), <CdnDial>[
+      CdnDial.direct,
+      CdnDial.asGiven,
+    ]);
+    expect(order(CdnDial.asGiven), order());
+  });
+
+  test('a credential kept from before the choice existed is direct first', () {
+    final Map<String, Object> kept = <String, Object>{
+      'server_address': 'de.example.org',
+      'port': 8445,
+      'sni': 'de.example.org',
+    };
+    expect(directRouteFrom(kept)?.first, isTrue);
+    expect(
+      directRouteFrom(<String, Object>{...kept, 'first': false})?.first,
+      isFalse,
+    );
+  });
+
+  test('direct: the server itself, its own name and port, no ECH', () {
+    final Map<String, dynamic> c = _render(
+      _client(
+        transport: 'xhttp',
+        direct: (
+          address: 'de.example.org',
+          port: 8445,
+          sni: 'tls.example.org',
+          first: true,
+        ),
+      ),
+      CdnDial.direct,
+    );
+    expect(jsonEncode(c), isNot(contains('cdn.example.org')));
+    expect(jsonEncode(c), contains('de.example.org'));
+    expect(jsonEncode(c), contains('8445'));
+    expect(_tls(c)['serverName'], 'tls.example.org');
+    expect(_tls(c).containsKey('echConfigList'), isFalse);
   });
 
   test('as given keeps ECH and the route as it is', () {
@@ -108,7 +185,7 @@ void main() {
     expect(_tls(c)['alpn'], <String>['h2']);
   });
 
-  test('a web-host front (no ECH key) is never redialled', () {
+  test('another CDN (no ECH key) is never redialled', () {
     final XrayClientResult front = _client(
       transport: 'xhttp',
       host: 'front.example.app',

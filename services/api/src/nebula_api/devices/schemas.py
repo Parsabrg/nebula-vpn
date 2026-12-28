@@ -56,6 +56,16 @@ class RevokeXrayClientRequest(AuthModel):
     protocol_profile_code: str = Field(min_length=1, max_length=64, pattern=_PROFILE_CODE_PATTERN)
 
 
+class DirectRoute(AuthModel):
+    """The server's own address for a tunnel handed out through a CDN."""
+
+    server_address: str
+    port: int
+    sni: str
+    # Tried before the CDN, or after it: the administrator's choice.
+    first: bool = True
+
+
 class XrayClientResponse(AuthModel):
     client_id: UUID
     uuid: UUID
@@ -83,6 +93,10 @@ class XrayClientResponse(AuthModel):
     ad_block: bool = False
     # Set for a tunnel through Cloudflare: Xray's echConfigList. See cdn.py.
     ech_config_list: str | None = None
+    # Set beside a CDN route: the same tunnel at the server itself. The app
+    # tries one and keeps the other as the backup; an app that does not
+    # know the field uses the CDN route above, as before.
+    direct: DirectRoute | None = None
     # The deployment's own resolver, when it runs one. A list,
     # as the app reads it (and as the WireGuard response's string is not).
     client_dns: list[str] = Field(default_factory=list)

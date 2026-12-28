@@ -91,8 +91,8 @@ class RouteFallbackInterceptor extends Interceptor {
   /// How long a fallback address is kept in preference to the first one.
   /// Addresses come back: a throttled one is swapped for a new one, a
   /// block is lifted. Without this a phone that once fell back stayed on
-  /// the fallback for good -- a web-host front with a monthly allowance, or
-  /// a CDN slower than the server itself.
+  /// the fallback for good -- a CDN with a traffic allowance, or one
+  /// slower than the server itself.
   static const Duration rememberFallbackFor = Duration(hours: 1);
 
   String get current {
@@ -129,10 +129,10 @@ class RouteFallbackInterceptor extends Interceptor {
   ///
   /// For a tunnel that came up and carried nothing: its address was handed
   /// out by the API on the route in use, so asking again over the next route
-  /// is how the tunnel follows it (a CDN, then a web-host front).
+  /// is how the tunnel follows it (one CDN, then another).
   // ponytail: never moves back on its own; a phone that reached the last
   // route stays there until it fails. Add a periodic retry of the first route
-  // if the front's quota becomes the limit.
+  // if a CDN's quota becomes the limit.
   bool moveOn() {
     final List<String> all = known;
     final int at = all.indexOf(current);
@@ -311,7 +311,7 @@ class RouteFallbackInterceptor extends Interceptor {
               (err.response?.statusCode ?? 500) < 500));
 
   /// A refusal written by something in front of the API rather than by it:
-  /// the API answers every error as JSON with a `detail`. A disabled Vercel
+  /// the API answers every error as JSON with a `detail`. A disabled
   /// front answered "402 Payment required" in plain text, which the app read
   /// as the account's data limit and stopped there, while the
   /// API itself answered on every other route. A 4xx from a front never

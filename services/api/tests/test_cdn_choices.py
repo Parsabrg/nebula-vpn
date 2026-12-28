@@ -14,7 +14,10 @@ from nebula_api import cdn_choices
 from nebula_api.cdn import cdn_route_for
 from nebula_api.cdn_choices import CdnChoices, ech, hosts, origin, validate
 from nebula_api.dns_records import ServerAddress
+from nebula_api.provisioning.client_credentials import to_xray_response
+from nebula_api.provisioning.service import RequestXrayClientResult
 from nebula_api.settings import Settings
+from nebula_api.subscription import _routes
 
 
 def _settings(**values: object) -> Settings:
@@ -47,7 +50,7 @@ def test_a_name_goes_in_one_list_and_servers_must_exist() -> None:
     )
     assert values["cdn_servers"] == "de,nl"
     with pytest.raises(ValueError, match="one list only"):
-        validate(CdnChoices(cdn_hosts=["a.example.org"], front_hosts=["a.example.org"]), known)
+        validate(CdnChoices(cdn_hosts=["a.example.org"], other_cdn_hosts=["a.example.org"]), known)
     with pytest.raises(ValueError, match="no server with the code thr"):
         validate(CdnChoices(cdn_servers=["thr"]), known)
 
@@ -89,11 +92,53 @@ def test_only_cloudflare_names_get_cloudflares_ech() -> None:
     assert route is not None and route.host == "other.example.net" and route.ech is None
 
 
-def test_a_web_host_alone_carries_xhttp_only() -> None:
-    route = cdn_route_for(_request(_settings(front_hosts="front.example.org"), "api.example.org"))
-    assert route is not None and route.host == "front.example.org"
-    assert route.tunnel("xhttp") == ("front.example.org", None)
-    assert route.tunnel("websocket") is None
+def _credential(**values: Any) -> RequestXrayClientResult:
+    fields: dict[str, Any] = {
+        "client_id": uuid4(),
+        "uuid": uuid4(),
+        "server_address": "de.example.org",
+        "port": 8445,
+        "sni": "de.example.org",
+        "transport": "xhttp",
+        "transport_security": "tls",
+        "path": "/xhttp",
+        "service_name": None,
+        "obfs_password": None,
+        "ad_block": False,
+    }
+    return RequestXrayClientResult(**(fields | values))
+
+
+def test_a_cdn_route_brings_the_servers_own_address_along() -> None:
+    settings = _settings(cdn_host="cf.example.org", cdn_ech="cloudflare-ech.com+udp://1.1.1.1")
+    route = cdn_route_for(_request(settings, "api.example.org"))
+    sent = to_xray_response(_credential(), route)
+    # What an app that does not know the field goes on using.
+    assert (sent.server_address, sent.port, sent.sni) == ("cf.example.org", 443, "cf.example.org")
+    assert sent.ech_config_list
+    assert sent.direct is not None
+    assert sent.direct.model_dump() == {
+        "server_address": "de.example.org",
+        "port": 8445,
+        "sni": "de.example.org",
+        "first": True,
+    }
+    # Nothing to add where the tunnel is direct already.
+    assert to_xray_response(_credential(), None).direct is None
+    assert to_xray_response(_credential(transport_security="reality"), route).direct is None
+
+
+def test_the_administrator_says_which_route_comes_first() -> None:
+    for order, first in (("direct", True), ("cdn", False)):
+        settings = _settings(cdn_host="cf.example.org", route_order=order)
+        sent = to_xray_response(_credential(), cdn_route_for(_request(settings, "api.example.org")))
+        # The CDN's address stays in the main fields either way: older apps
+        # know only those.
+        assert sent.server_address == "cf.example.org"
+        assert sent.direct is not None and sent.direct.first is first
+        assert [name for _, name in _routes(sent, "DE")] == (
+            ["DE", "DE (CDN)"] if first else ["DE (CDN)", "DE"]
+        )
 
 
 def test_a_database_not_up_yet_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -113,7 +158,7 @@ def test_a_database_not_up_yet_is_retried(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_saved_values_replace_the_environments(monkeypatch: pytest.MonkeyPatch) -> None:
-    settings = _settings(cdn_host="env.example.org", front_hosts="front.example.org")
+    settings = _settings(cdn_host="env.example.org", route_order="cdn")
 
     async def saved(_factory: object) -> dict[str, str]:
         return {"cdn_host": "", "other_cdn_hosts": "x.example.net"}
@@ -122,7 +167,7 @@ def test_saved_values_replace_the_environments(monkeypatch: pytest.MonkeyPatch) 
     effective = asyncio.run(cdn_choices.with_saved(settings, cast(Any, None)))
     assert effective.cdn_host == ""  # saved empty: none, whatever compose.env says
     assert effective.other_cdn_hosts == "x.example.net"
-    assert effective.front_hosts == "front.example.org"  # never saved: compose.env's
+    assert effective.route_order == "cdn"  # never saved: compose.env's
     assert effective.cdn_names() == ["x.example.net"]
 
 
@@ -144,9 +189,9 @@ def test_every_choice_can_be_saved_and_read_back() -> None:
     values = {
         "cdn_hosts": "cf.example.org,cf2.example.org",
         "other_cdn_hosts": "other.example.net",
-        "front_hosts": "",
         "cdn_ech": "cloudflare-ech.com+udp://1.1.1.1",
         "cdn_servers": "de,nl",
+        "route_order": "direct",
     }
 
     async def scenario() -> None:
@@ -162,8 +207,8 @@ def test_every_choice_can_be_saved_and_read_back() -> None:
         try:
             await cdn_choices.save(factory, values, admin_id)
             # Again, one value changed: the rest are left as they are.
-            await cdn_choices.save(factory, {**values, "front_hosts": "f.example.org"}, admin_id)
-            values["front_hosts"] = "f.example.org"
+            await cdn_choices.save(factory, {**values, "route_order": "cdn"}, admin_id)
+            values["route_order"] = "cdn"
             assert await cdn_choices.saved(factory) == {
                 cdn_choices.FIELDS[key]: value for key, value in values.items()
             }
@@ -236,20 +281,27 @@ def test_saving_applies_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
     c, app = _route_client(monkeypatch, stored)
     put = c.post(
         "/v1/admin/cdn",
-        json={"cdn_hosts": [], "other_cdn_hosts": ["Other.Example.net"], "cdn_servers": ["de"]},
+        json={
+            "cdn_hosts": [],
+            "other_cdn_hosts": ["Other.Example.net"],
+            "cdn_servers": ["de"],
+            "route_order": "cdn",
+        },
         headers=ROUTE_HEADERS,
     )
     assert put.status_code == 204
     assert stored["other_cdn_hosts"] == "other.example.net"
     # The routes handed to apps use the new names without a restart.
     assert app.state.settings.cdn_names() == ["other.example.net"]
+    assert app.state.settings.route_order == "cdn"
     assert c.get("/v1/admin/cdn").json()["sources"]["other_cdn_hosts"] == "saved"
 
 
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        ({"front_hosts": ["no spaces"]}, "not a domain name"),
+        ({"other_cdn_hosts": ["no spaces"]}, "not a domain name"),
+        ({"route_order": "fastest"}, "route_order"),
         ({"cdn_servers": ["thr"]}, "no server with the code thr"),
         ({"cdn_ech": "not ech"}, "ECH"),
     ],
@@ -260,5 +312,5 @@ def test_bad_input_is_refused(
     stored: dict[str, str] = {}
     c, _app = _route_client(monkeypatch, stored)
     refused = c.post("/v1/admin/cdn", json=body, headers=ROUTE_HEADERS)
-    assert refused.status_code == 422 and message in refused.json()["detail"]
+    assert refused.status_code == 422 and message in str(refused.json()["detail"])
     assert stored == {}

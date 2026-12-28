@@ -132,6 +132,21 @@ class WireGuardPeerResult {
   final String? presharedKey;
 }
 
+/// Where a server answers by itself, beside the route through a CDN.
+/// [first]: tried before the CDN, or after it, as the administrator chose.
+typedef DirectRoute = ({String address, int port, String sni, bool first});
+
+/// The direct route as the API sends it and the credential store keeps it.
+DirectRoute? directRouteFrom(Object? value) => switch (value) {
+  {
+    'server_address': final String address,
+    'port': final int port,
+    'sni': final String sni,
+  } =>
+    (address: address, port: port, sni: sni, first: value['first'] != false),
+  _ => null,
+};
+
 /// The full Xray client configuration payload -- mirrors [WireGuardPeerResult]'s
 /// shape: this response is the entirety of what the caller needs to both
 /// render a client config and display connection details, across every
@@ -168,6 +183,7 @@ class XrayClientResult {
     this.httpDisguise = false,
     this.wireGuard,
     this.dnsTunnel,
+    this.direct,
   });
 
   /// `vless` (most Nebula profiles), `shadowsocks` or `vmess` (the direct
@@ -278,6 +294,50 @@ class XrayClientResult {
   /// Xray's `echConfigList` (Encrypted Client Hello), when the server says
   /// the tunnel goes through Cloudflare. See [echConfigListFor].
   final String? echConfigList;
+
+  /// The same tunnel at the server's own address, when [serverAddress] is a
+  /// CDN's. See [CdnDial.direct].
+  final DirectRoute? direct;
+
+  /// This tunnel dialled at the server itself, or itself when there is no
+  /// other way to it.
+  XrayClientResult get directly {
+    final DirectRoute? own = direct;
+    if (own == null) {
+      return this;
+    }
+    return XrayClientResult(
+      clientId: clientId,
+      uuid: uuid,
+      serverAddress: own.address,
+      port: own.port,
+      sni: own.sni,
+      transport: transport,
+      transportSecurity: transportSecurity,
+      adBlock: adBlock,
+      path: path,
+      serviceName: serviceName,
+      obfsPassword: obfsPassword,
+      obfsType: obfsType,
+      obfsPacketSize: obfsPacketSize,
+      finalMask: finalMask,
+      portHop: portHop,
+      relayed: relayed,
+      clientDns: clientDns,
+      caCertificate: caCertificate,
+      protocol: protocol,
+      password: password,
+      method: method,
+      encryption: encryption,
+      flow: flow,
+      realityPublicKey: realityPublicKey,
+      realityShortId: realityShortId,
+      fingerprint: fingerprint,
+      httpDisguise: httpDisguise,
+      wireGuard: wireGuard,
+      dnsTunnel: dnsTunnel,
+    );
+  }
 }
 
 /// The resolver list a server sent, keeping IP addresses only: these go into
@@ -560,6 +620,7 @@ class DioServerRepository implements ServerRepository {
         echConfigList: data['ech_config_list'] as String?,
         clientDns: clientDnsFrom(data['client_dns']),
         caCertificate: data['ca_certificate'] as String?,
+        direct: directRouteFrom(data['direct']),
       );
     } on DioException catch (error) {
       throw translateDioException(error);

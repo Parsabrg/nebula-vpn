@@ -11,9 +11,9 @@ vi.mock("@/components/step-up-modal", () => ({ StepUpModal: () => null }));
 const initial = {
   cdn_hosts: ["cdn.example.org"],
   other_cdn_hosts: [],
-  front_hosts: [],
   cdn_ech: "cloudflare-ech.com+udp://1.1.1.1",
   cdn_servers: [],
+  route_order: "direct" as const,
 };
 
 describe("CdnControl", () => {
@@ -25,7 +25,7 @@ describe("CdnControl", () => {
     ).toEqual(["a.example.org", "b.example.net", "c.example.com"]);
   });
 
-  it("saves a web host added beside the Cloudflare name", async () => {
+  it("saves another CDN beside the Cloudflare name, and the order", async () => {
     saveCdnSettings.mockResolvedValueOnce({ ok: true, data: null });
     const user = userEvent.setup();
     render(
@@ -38,16 +38,19 @@ describe("CdnControl", () => {
 
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     await user.type(
-      screen.getByLabelText("Web hosts (Vercel, Netlify)"),
-      "front.example.app",
+      screen.getByLabelText("Other CDN names"),
+      "other.example.app",
     );
+    expect(screen.getByLabelText("The server's own address")).toBeChecked();
+    await user.click(screen.getByLabelText("The CDN"));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText(/Apps get 2 routes/)).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: "Save" }).at(-1)!);
 
     expect(saveCdnSettings).toHaveBeenCalledWith({
       ...initial,
-      front_hosts: ["front.example.app"],
+      other_cdn_hosts: ["other.example.app"],
+      route_order: "cdn",
     });
   });
 

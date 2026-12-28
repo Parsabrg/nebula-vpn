@@ -76,6 +76,13 @@ Map<String, dynamic> _encode(XrayClientResult c) => <String, dynamic>{
   if (c.httpDisguise) 'httpDisguise': true,
   'wireguard': ?c.wireGuard,
   'dns_tunnel': ?c.dnsTunnel,
+  if (c.direct case final DirectRoute own)
+    'direct': <String, dynamic>{
+      'server_address': own.address,
+      'port': own.port,
+      'sni': own.sni,
+      'first': own.first,
+    },
 };
 
 XrayClientResult _decode(Map<String, dynamic> json) => XrayClientResult(
@@ -109,6 +116,7 @@ XrayClientResult _decode(Map<String, dynamic> json) => XrayClientResult(
   httpDisguise: json['httpDisguise'] == true,
   wireGuard: json['wireguard'] as String?,
   dnsTunnel: json['dns_tunnel'] as String?,
+  direct: directRouteFrom(json['direct']),
 );
 
 class FlutterSecureXrayCredentialStore implements XrayCredentialStore {

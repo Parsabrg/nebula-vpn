@@ -77,20 +77,18 @@ def test_duplicates_are_dropped() -> None:
     ) == ["https://a.example.test"]
 
 
-def test_cdn_and_web_host_names_are_routes_too() -> None:
+def test_cdn_names_are_routes_too() -> None:
     assert configured_routes(
         Settings(
             env="test",
             api_routes="https://api.example.test,https://cf.example.test",
             cdn_host="cf.example.test",
             other_cdn_hosts="other.example.test",
-            front_hosts="front.example.test",
         )
     ) == [
         "https://api.example.test",
         "https://cf.example.test",
         "https://other.example.test",
-        "https://front.example.test",
     ]
 
 

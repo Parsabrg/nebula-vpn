@@ -8,6 +8,15 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **A server behind a CDN is reached both ways.** The app gets the server's own address together with
+  the CDN's, and the link for other apps lists both, the second marked "(CDN)". Older apps go on
+  using the CDN.
+- **The administrator chooses which route apps try first:** the server's own address (the default) or
+  the CDN. On the panel's CDN page, or `NEBULA_ROUTE_ORDER=cdn` for the installer. The other one is
+  the backup.
+- **Web hosts are no longer a route.** `NEBULA_FRONT_HOSTS` and its field on the CDN page are gone; a
+  web host carried one protocol only and had a traffic allowance. Names saved there are deleted by the
+  update; a CDN's names stay.
 - **A server set to "Out of service" keeps no keys.** Before, every key on it went on working, also
   of a phone that was signed out later. Whoever is connected there is cut off; when the server is
   back, the app gets a new key by itself.
@@ -156,6 +165,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **A server behind a CDN is dialled at its own address first, and through the CDN when that carries
+  nothing.** Before, WebSocket, gRPC and XHTTP over TLS only went through the CDN, so they failed where
+  the CDN is blocked. The app remembers which way worked, per server and per network. Someone who chose
+  a clean address of the CDN still starts with it.
 - **Android: connecting works when the screen is switched off right after the tap.** The app was not told
   that the VPN had started while the screen was off, so it gave up on a connection that worked.
 - **Android: reconnecting right after disconnecting no longer crashes the VPN.** It could happen when a

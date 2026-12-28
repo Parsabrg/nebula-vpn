@@ -12,7 +12,7 @@ from fastapi import HTTPException, Request, status
 from nebula_api.app_state import service_from
 from nebula_api.auth.http import client_network_prefix
 from nebula_api.cdn import CDN_PORT, CdnRoute, cdn_route_for
-from nebula_api.devices.schemas import XrayClientResponse
+from nebula_api.devices.schemas import DirectRoute, XrayClientResponse
 from nebula_api.dns_profiles import deployment_dns_for, resolvers_for
 from nebula_api.provisioning.service import (
     ProvisioningService,
@@ -27,16 +27,17 @@ def to_xray_response(
 ) -> XrayClientResponse:
     # A client that reached the API through the CDN hostname gets tunnel
     # endpoints through it as well; see nebula_api/cdn.py.
+    # The server's own address goes with them, for the app to try as well.
     # A profile with its own encryption and no TLS (Shadowsocks-2022, VLESS
     # Encryption, VMess) is dialled at the server itself: the CDN carries TLS.
     # REALITY is direct too: it borrows another site's TLS, which no CDN
     # can carry.
-    direct = (
+    direct_only = (
         result.protocol != "vless"
         or result.encryption is not None
         or result.transport_security == "reality"
     )
-    through = route.tunnel(result.transport) if route and not direct else None
+    through = route.tunnel(result.transport) if route and not direct_only else None
     host, ech = through if through else (None, None)
     return XrayClientResponse(
         client_id=result.client_id,
@@ -60,6 +61,16 @@ def to_xray_response(
         encryption=result.encryption,
         ad_block=result.ad_block,
         ech_config_list=ech,
+        direct=(
+            DirectRoute(
+                server_address=result.server_address,
+                port=result.port,
+                sni=result.sni,
+                first=route.direct_first,
+            )
+            if host and route
+            else None
+        ),
         # Hysteria2 too: its server lets this address through and the host
         # redirects it to the same resolver (install.sh). Without it the
         # phone's lookups left the server in plain text, forged inside Iran.
