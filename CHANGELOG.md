@@ -203,6 +203,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   nothing.** Before, WebSocket, gRPC and XHTTP over TLS only went through the CDN, so they failed where
   the CDN is blocked. The app remembers which way worked, per server and per network. Someone who chose
   a clean address of the CDN still starts with it.
+- **Linux: changing network no longer interrupts XHTTP and gRPC** for half a minute, as on Android.
 - **Android: moving between Wi-Fi and mobile data no longer interrupts XHTTP and gRPC.** They keep
   everything on one connection, which stayed on the old network: for up to half a minute nothing got
   through. The app now opens a new one as soon as the network changes, with the VPN on throughout.
