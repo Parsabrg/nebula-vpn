@@ -66,6 +66,15 @@ class DirectRoute(AuthModel):
     first: bool = True
 
 
+class BackupRoute(DirectRoute):
+    """The same tunnel through a joined server's own CDN name, beside its
+    address: the reverse of DirectRoute, for servers whose released apps know
+    only the address."""
+
+    ech_config_list: str | None = None
+    first: bool = False
+
+
 class XrayClientResponse(AuthModel):
     client_id: UUID
     uuid: UUID
@@ -97,6 +106,9 @@ class XrayClientResponse(AuthModel):
     # tries one and keeps the other as the backup; an app that does not
     # know the field uses the CDN route above, as before.
     direct: DirectRoute | None = None
+    # Set on a joined server with a CDN name of its own: that route, beside
+    # the address above. An app that does not know it keeps the address.
+    cdn: BackupRoute | None = None
     # The deployment's own resolver, when it runs one. A list,
     # as the app reads it (and as the WireGuard response's string is not).
     client_dns: list[str] = Field(default_factory=list)

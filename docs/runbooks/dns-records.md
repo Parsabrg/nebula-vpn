@@ -66,6 +66,14 @@ With a token, a first install also makes the CDN route itself:
 Cloudflare's free certificate covers no deeper), on the certificate and in nginx, listed in the API's CDN
 names and the routes apps learn (`NEBULA_CDN_NAME` names another, or `off`).
 
+An added server gets a name of its own, `cdn-<its code>.example.org`, when it
+joins, or from **Servers → Protocols → Cloudflare route** if it is there
+already. The control plane makes the proxied record to that server's address
+and one set of rules that all added servers share, then asks the server to put
+the name on its certificate and in nginx. Apps get the route only after the
+server has answered through it. Turning it off there takes it from the apps;
+leave the record, or the server's certificate cannot be renewed.
+
 A DMARC record (`v=DMARC1; p=none`) is added when mail is sent and the mail
 domain has none; an existing policy is never replaced.
 

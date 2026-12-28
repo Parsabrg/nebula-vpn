@@ -25,6 +25,7 @@ abstract final class RoutePaths {
   static const String homeSplitTunnel = '/home/settings/split-tunnel';
   static const String homeBypassDomains = '/home/settings/bypass-domains';
   static const String homeCleanIp = '/home/settings/clean-ip';
+  static const String homeBackup = '/home/settings/backup';
   static const String homeDnsTunnelResolvers =
       '/home/settings/dns-tunnel-resolvers';
 

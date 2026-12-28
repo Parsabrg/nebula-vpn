@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:nebula_mobile/core/free/subscriptions.dart';
 import 'package:nebula_mobile/core/servers/editable_link.dart';
 import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/theme/nebula_theme.dart';
+import 'package:nebula_mobile/core/widgets/qr_code_view.dart';
 import 'package:nebula_mobile/core/wireguard/tunnel_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_controller.dart';
 import 'package:nebula_mobile/features/free/free_mode_screen.dart';
@@ -26,6 +29,7 @@ final String _vmess =
 Future<InMemoryFreeLinkStore> _open(
   WidgetTester tester, [
   List<String> stored = const <String>[_link],
+  List<int>? file,
 ]) async {
   tester.view.physicalSize = const Size(400, 1600);
   tester.view.devicePixelRatio = 1;
@@ -42,6 +46,10 @@ Future<InMemoryFreeLinkStore> _open(
       freeLinkStoreProvider.overrideWithValue(links),
       subscriptionStoreProvider.overrideWithValue(InMemorySubscriptionStore()),
       tunnelControllerProvider.overrideWithValue(FakeTunnelController()),
+      pickLinkFileProvider.overrideWithValue(
+        () async =>
+            file == null ? null : XFile.fromData(Uint8List.fromList(file)),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -243,5 +251,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(await links.read(), hasLength(2));
     expect((await links.read()).first, _link);
+  });
+
+  testWidgets('a link is shown as a code, unless it is too long for one', (
+    WidgetTester tester,
+  ) async {
+    await _open(tester, <String>[
+      _link,
+      'trojan://secret@l.example.com:443?type=ws&path=%2F${'a' * 1300}#Long',
+    ]);
+    await tester.tap(find.text('Mine'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show as QR code'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<QrCodeView>(find.byType(QrCodeView)).data, _link);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Long'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show as QR code'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrCodeView), findsNothing);
+    expect(find.textContaining('too long'), findsOneWidget);
+  });
+
+  testWidgets('a file with links, one a line, adds them', (
+    WidgetTester tester,
+  ) async {
+    final InMemoryFreeLinkStore links = await _open(
+      tester,
+      const <String>[],
+      utf8.encode('\u{FEFF}$_link\r\n$_vmess\r\n'),
+    );
+    await tester.tap(find.text('Open a file'));
+    await tester.pumpAndSettle();
+    expect(await links.read(), <String>[_link, _vmess]);
+  });
+
+  testWidgets('a file that is no text, or too big, is refused', (
+    WidgetTester tester,
+  ) async {
+    for (final List<int> bytes in <List<int>>[
+      <int>[0xFF, 0xD8, 0xFF, 0xE0],
+      List<int>.filled(maxLinkFileBytes + 1, 0x20),
+    ]) {
+      final InMemoryFreeLinkStore links = await _open(
+        tester,
+        const <String>[],
+        bytes,
+      );
+      await tester.tap(find.text('Open a file'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(await links.read(), isEmpty);
+    }
   });
 }

@@ -92,7 +92,8 @@ jobs:
           sudo ln -s "../../archive/panel.$d/privkey1.pem" "$l/privkey.pem"
           sudo ln -s "../../archive/panel.$d/fullchain1.pem" "$l/fullchain.pem"
       - name: New install
-        run: sudo -E ./install.sh </dev/null
+        # A hardened server's umask: what is installed must still be readable.
+        run: sudo -E bash -c 'umask 077; ./install.sh </dev/null'
       - name: Snapshot
         run: |
           sudo sh -c 'sha256sum /etc/nebula/*.env /etc/nebula/secrets/* /etc/wireguard/wg0.conf \

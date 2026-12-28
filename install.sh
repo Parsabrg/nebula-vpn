@@ -71,6 +71,9 @@
 # Only the VPN half is installed there; users, the panel and backups stay on
 # the first server, which this one enrols with.
 set -euo pipefail
+# Not the caller's: with 077 (hardened servers) the agent's own user could not
+# read the code installed for it. Secrets are written under 077 below.
+umask 022
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ETC=/etc/nebula
@@ -403,7 +406,10 @@ case "${1:-}" in -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}
 # Two runs at once recreate the same containers and collide, leaving them
 # stopped. The lock is released when this process exits.
 exec 9>/run/nebula-install.lock
-flock -n 9 || die "another ./install.sh is already running; wait for it to finish"
+# A change from the admin panel (NEBULA_CODES_FILE) waits for its turn: a new
+# server is given its CDN name while its first install still runs.
+if [ -n "${NEBULA_CODES_FILE:-}" ]; then wait=(-w 1200); else wait=(-n); fi
+flock "${wait[@]}" 9 || die "another ./install.sh is already running; wait for it to finish"
 # Older ones ship a polkit that cannot read the rule letting Nebula's agent
 # restart the VPN services: the install would stop halfway.
 command -v apt-get >/dev/null && ( . /etc/os-release
@@ -671,7 +677,8 @@ CERT=/etc/letsencrypt/live/$CERTNAME
 # token the control plane makes all of it -- the record, the rules, the
 # zone's settings -- so a first server gets cdn.<domain> unless
 # NEBULA_CDN_NAME names another or says "off". Without a token it is off
-# unless named (and then made at Cloudflare by hand).
+# unless named (and then made at Cloudflare by hand). A joined server is given
+# its own by the control plane (server_cdn.py), and keeps it on a rerun.
 CDN=""
 if [ -z "$JOIN_URL" ]; then
   if [ -z "${NEBULA_CDN_NAME:-}" ] && { [ -n "${NEBULA_CLOUDFLARE_DNS_TOKEN:-}" ] || [ -s $SECRETS/cloudflare_dns_token ]; }; then
@@ -684,13 +691,13 @@ if [ -z "$JOIN_URL" ]; then
       NEBULA_CDN_NAME=cdn-${NEBULA_DOMAIN%%.*}.${NEBULA_DOMAIN#*.}
     fi
   fi
-  if [ -n "${NEBULA_CDN_NAME:-}" ]; then
-    NEBULA_CDN_NAME=${NEBULA_CDN_NAME,,}
-    [ "$NEBULA_CDN_NAME" = off ] || [[ $NEBULA_CDN_NAME =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] \
-      || die "NEBULA_CDN_NAME '$NEBULA_CDN_NAME' is not a domain name (or off)"
-    remember NEBULA_CDN_NAME "$NEBULA_CDN_NAME"
-    [ "$NEBULA_CDN_NAME" = off ] || CDN=$NEBULA_CDN_NAME
-  fi
+fi
+if [ -n "${NEBULA_CDN_NAME:-}" ]; then
+  NEBULA_CDN_NAME=${NEBULA_CDN_NAME,,}
+  [ "$NEBULA_CDN_NAME" = off ] || [[ $NEBULA_CDN_NAME =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] \
+    || die "NEBULA_CDN_NAME '$NEBULA_CDN_NAME' is not a domain name (or off)"
+  remember NEBULA_CDN_NAME "$NEBULA_CDN_NAME"
+  [ "$NEBULA_CDN_NAME" = off ] || CDN=$NEBULA_CDN_NAME
 fi
 # New installs also serve the panel, API and XHTTP on TCP 443 (nginx picks the
 # site by name) and Hysteria2 on UDP 443. An existing server keeps the ports
@@ -1897,6 +1904,12 @@ if [ -n "$LOGS_OLD" ]; then
        rm -f /var/log/syslog.* /var/log/nginx/{access,error}.log.*
        truncate -c -s 0 /var/log/syslog /var/log/nginx/{access,error}.log"
 fi
+# Restarted by systemd again and again, a broken agent looks started.
+for i in $(seq 1 30); do
+  [ -z "$(ss -Hltn "sport = :9443")" ] || break
+  [ "$i" -lt 30 ] || die "the VPN agent does not start: journalctl -u nebula-vpn-agent"
+  sleep 1
+done
 ok "agent running; server enrolled${JOIN_URL:+ with $JOIN_URL}"
 
 if [ -z "$JOIN_URL" ]; then

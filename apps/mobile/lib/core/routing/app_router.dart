@@ -16,6 +16,7 @@ import '../../features/password_reset/password_reset_confirm_screen.dart';
 import '../../features/password_reset/password_reset_request_screen.dart';
 import '../../features/settings/advanced_settings_screen.dart';
 import '../../features/settings/appearance_screen.dart';
+import '../../features/settings/backup_screen.dart';
 import '../../features/settings/bypass_domains_screen.dart';
 import '../../features/settings/clean_ip_screen.dart';
 import '../../features/settings/connection_log_screen.dart';
@@ -227,6 +228,11 @@ final routerProvider = Provider<GoRouter>((Ref ref) {
         path: RoutePaths.homeCleanIp,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             buildNebulaPage(context, state, const CleanIpScreen()),
+      ),
+      GoRoute(
+        path: RoutePaths.homeBackup,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            buildNebulaPage(context, state, const BackupScreen()),
       ),
       GoRoute(
         path: RoutePaths.homeConnectionLog,

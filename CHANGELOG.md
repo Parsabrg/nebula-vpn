@@ -35,6 +35,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **A server behind a CDN is reached both ways.** The app gets the server's own address together with
   the CDN's, and the link for other apps lists both, the second marked "(CDN)". Older apps go on
   using the CDN.
+- **The installer works on servers with a strict `umask`.** It took over the caller's file permissions,
+  and with `077` the VPN agent could not read its own code. It also said "agent running" for an agent
+  that kept failing; now it waits for it to answer, or stops and says so.
+- **Every added server can have the CDN as its backup too.** With a Cloudflare token saved, a server
+  that joins gets a name of its own there; one that is already added gets it from its Protocols page
+  ("Cloudflare route"). Apps get the route once the server has answered through it. Its own address
+  stays the main one, also for apps that do not know the new route.
 - **The administrator chooses which route apps try first:** the server's own address (the default) or
   the CDN. On the panel's CDN page, or `NEBULA_ROUTE_ORDER=cdn` for the installer. The other one is
   the backup.
@@ -191,6 +198,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Backup and restore.** Settings, added connections and subscriptions go into one file that only opens
+  with its password, for a new phone or computer. The account is not in it. Settings > More > Backup.
+- **Share a connection you added as a QR code,** and add connections from a file: links, a WireGuard
+  file or an Xray configuration. Both are on "Your links".
+- **The decoy handshake is more reliable,** with fixes for Windows, for the first connection to a site and
+  for connections that stay silent after the decoy. The apps' Xray is still v26.11.9.
 - **Screen readers can press every button.** The connect button, the tabs, sign-in and most other
   buttons were read out, but offered no way to press them.
 - **Plainer words:** "Release peer" is now "Remove this device's key", and Android's settings call the
@@ -202,6 +215,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   nothing.** Before, WebSocket, gRPC and XHTTP over TLS only went through the CDN, so they failed where
   the CDN is blocked. The app remembers which way worked, per server and per network. Someone who chose
   a clean address of the CDN still starts with it.
+- **Linux: changing network no longer interrupts XHTTP and gRPC** for half a minute, as on Android.
+- **Android: moving between Wi-Fi and mobile data no longer interrupts XHTTP and gRPC.** They keep
+  everything on one connection, which stayed on the old network: for up to half a minute nothing got
+  through. The app now opens a new one as soon as the network changes, with the VPN on throughout.
 - **Android: connecting works when the screen is switched off right after the tap.** The app was not told
   that the VPN had started while the screen was off, so it gave up on a connection that worked.
 - **Android: reconnecting right after disconnecting no longer crashes the VPN.** It could happen when a

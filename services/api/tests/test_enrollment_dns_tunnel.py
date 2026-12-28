@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from nebula_api import dns_provider, dns_tunnels
+from nebula_api import dns_provider, dns_tunnels, server_cdn
 from nebula_api.dns_tunnels import TunnelEntry
 from nebula_api.enrollment import routes
 from nebula_api.settings import Settings
@@ -125,6 +125,42 @@ def test_the_tunnels_reach_the_new_server_once_its_agent_answers(
     # An agent that never answers is left to the sweep.
     monkeypatch.setattr(dns_tunnels, "push", lambda *_: _false())
     assert not asyncio.run(dns_tunnels.push_when_up(_ANY, _ANY, server_id, tries=3, every=0))
+
+
+def test_a_new_server_is_given_its_cdn_name_where_the_cdn_is_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    given: list[object] = []
+    token: list[str | None] = ["secret"]
+
+    async def give(_s: object, _settings: object, _t: str, _agents: object, wanted: object) -> bool:
+        given.append(wanted)
+        return True
+
+    async def current_token(_settings: Settings, _sessions: object) -> str | None:
+        if token == ["broken"]:
+            raise RuntimeError("database away")
+        return token[0]
+
+    monkeypatch.setattr(server_cdn, "give", give)
+    monkeypatch.setattr(routes, "current_token", current_token)
+    request = _request(object())
+    request.app.state.dns_tunnel_agents = object()
+    server_id = uuid4()
+
+    async def join(settings: Settings) -> None:
+        await routes._give_cdn_name(request, settings, server_id)
+        await asyncio.sleep(0)
+
+    with_cdn = Settings(env="test", cdn_host="cf.example.org")
+    asyncio.run(join(with_cdn))
+    assert given == [server_id]
+    # Not without Cloudflare's CDN or a token, and never a failed enrollment.
+    asyncio.run(join(SETTINGS))
+    for none in (None, "broken"):
+        token[0] = none
+        asyncio.run(join(with_cdn))
+    assert given == [server_id]
 
 
 _ANY: Any = object()

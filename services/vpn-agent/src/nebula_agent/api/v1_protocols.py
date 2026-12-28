@@ -68,6 +68,8 @@ MAX_NETWORKS = 32
 _EMAIL = re.compile(
     r"[A-Za-z0-9_][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
 )
+# A name of at least two labels, lower case. Kept in step likewise.
+_NAME = r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"
 _ALLOW_LINE = re.compile(r"# From NEBULA_ADMIN_ALLOW=(\S+) ")
 # What install.sh wrote for NEBULA_TLS_PQ (post-quantum key exchange in
 # nginx); readable by anyone, unlike the installer's own state file.
@@ -112,6 +114,8 @@ class ProtocolsResponse(BaseModel):
     # uses BBR now (one without it, or a container, cannot).
     bbr: Bbr | None = None
     bbr_active: bool = False
+    # This agent and installer know `cdn_name` below.
+    takes_cdn_name: bool = True
 
 
 class EmailRequest(BaseModel):
@@ -135,6 +139,8 @@ class ProtocolsRequest(BaseModel):
     # None: left as it is.
     tls_pq: TlsPq | None = None
     bbr: Bbr | None = None
+    # A joined server's own name at a CDN, for its certificate and nginx.
+    cdn_name: str | None = Field(default=None, max_length=253, pattern=_NAME)
 
 
 class Accepted(BaseModel):
@@ -409,6 +415,8 @@ def change(
         body["tls_pq"] = payload.tls_pq
     if payload.bbr is not None:
         body["bbr"] = payload.bbr
+    if payload.cdn_name is not None:
+        body["cdn_name"] = payload.cdn_name
     return Accepted(job=_submit(folder, body))
 
 

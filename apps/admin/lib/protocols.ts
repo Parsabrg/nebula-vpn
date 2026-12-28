@@ -29,6 +29,11 @@ export interface ServerProtocols {
   bbr: "on" | "off" | null;
   /** Whether the server's kernel uses BBR now. */
   bbr_active: boolean;
+  /**
+   * A joined server's own name at Cloudflare, its backup route; null on the
+   * first server, whose names are on the CDN page.
+   */
+  cdn: { host: string | null; ready: boolean; problem: string | null } | null;
   /** A joined server's resolver upstreams; null on the first server. */
   dns_upstreams: string[] | null;
 }
