@@ -24,8 +24,9 @@ from nebula_api.auth.opaque_tokens import (
 )
 from nebula_api.auth.redis_state import RateBucket, RedisAuthState
 from nebula_api.auth.session_revocation import (
+    end_access_for_new_password,
+    end_subscription_link,
     revoke_active_device_sessions,
-    revoke_all_user_sessions,
     revoke_session,
 )
 from nebula_api.db.engine import SessionFactory
@@ -686,7 +687,7 @@ class UserAuthService:
                 )
                 .values(state=TokenState.REVOKED, revoked_at=now)
             )
-            await revoke_all_user_sessions(session, user.id, now=now)
+            await end_access_for_new_password(session, user.id, now=now)
             _add_audit(
                 session,
                 actor_kind="user",
@@ -721,7 +722,8 @@ class UserAuthService:
 
         The current password is asked for again: a session left open on a
         borrowed phone must not be enough to lock the owner out. Every other
-        device is signed out and loses its VPN credentials, as after a reset;
+        device is signed out and loses its VPN credentials, and the link for
+        other apps ends, as after a reset;
         this one stays signed in and connected.
         """
 
@@ -740,7 +742,7 @@ class UserAuthService:
                 )
                 .values(state=TokenState.REVOKED, revoked_at=now)
             )
-            await revoke_all_user_sessions(
+            await end_access_for_new_password(
                 session, user.id, now=now, keep_device_id=principal.device_id
             )
             _add_audit(
@@ -1051,19 +1053,7 @@ class UserAuthService:
             user = await session.scalar(select(User).where(User.id == user_id).with_for_update())
             if user is None or user.state != AccountState.ACTIVE:
                 raise AuthenticationRejected
-            earlier = await session.scalars(
-                select(Device).where(
-                    Device.user_id == user_id,
-                    Device.platform == DevicePlatform.IOS,
-                    Device.state == LifecycleState.ACTIVE,
-                )
-            )
-            for device in earlier:
-                device.state = LifecycleState.REVOKED
-                device.revoked_at = now
-                device.updated_at = now
-                await revoke_device_credentials(session, device.id, now)
-            await session.flush()
+            await end_subscription_link(session, user_id, now=now)
             if not await self._make_room(session, user=user, now=now, request_id=request_id):
                 await session.rollback()
                 raise DeviceLimitReached
