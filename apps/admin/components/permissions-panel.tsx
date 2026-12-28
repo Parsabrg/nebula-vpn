@@ -48,6 +48,11 @@ export function PermissionsPanel({
     ? selectedProfileId
     : (grantableProfiles[0]?.id ?? "");
 
+  // With nothing granted, the notice above the tab's cards offers them all.
+  const offerAll = initialPermissions.some(
+    (permission) => permission.state === "enabled",
+  );
+
   return (
     <>
       {permissions.length === 0 ? (
@@ -96,9 +101,7 @@ export function PermissionsPanel({
                           )
                         }
                       />
-                    ) : (
-                      "—"
-                    )}
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -111,35 +114,37 @@ export function PermissionsPanel({
           unmounted at one-left would drop the error of a failure after it. */}
       {grantableProfiles.length > 0 ? (
         <div className="button-row">
-          <MutationButton
-            triggerLabel={`Grant all (${grantableProfiles.length})`}
-            triggerClassName="button button--secondary"
-            confirmTitle="Grant every protocol permission"
-            confirmLabel="Grant all"
-            confirmBody={
-              <p>
-                This user will get access to{" "}
-                {grantableProfiles
-                  .map((profile) => profile.displayName)
-                  .join(", ")}
-                .
-              </p>
-            }
-            action={() =>
-              grantPermissions(
-                userId,
-                grantableProfiles.map((profile) => profile.id),
-              )
-            }
-            onSuccess={(granted) =>
-              setPermissions((current) =>
-                granted.reduce(
-                  (list, permission) => upsertById(list, permission),
-                  current,
-                ),
-              )
-            }
-          />
+          {offerAll ? (
+            <MutationButton
+              triggerLabel={`Grant all (${grantableProfiles.length})`}
+              triggerClassName="button button--secondary"
+              confirmTitle="Grant every protocol permission"
+              confirmLabel="Grant all"
+              confirmBody={
+                <p>
+                  This user will get access to{" "}
+                  {grantableProfiles
+                    .map((profile) => profile.displayName)
+                    .join(", ")}
+                  .
+                </p>
+              }
+              action={() =>
+                grantPermissions(
+                  userId,
+                  grantableProfiles.map((profile) => profile.id),
+                )
+              }
+              onSuccess={(granted) =>
+                setPermissions((current) =>
+                  granted.reduce(
+                    (list, permission) => upsertById(list, permission),
+                    current,
+                  ),
+                )
+              }
+            />
+          ) : null}
           <MutationButton
             triggerLabel="Grant permission"
             triggerClassName="button button--primary"

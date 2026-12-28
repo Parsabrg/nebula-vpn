@@ -20,6 +20,30 @@ interface DataTableProps {
   numeric?: number[];
   /** Many columns: rows stack below a 56rem box instead of 40rem. */
   wide?: boolean;
+  /**
+   * On a phone, two short lines per row instead of one per column: the title
+   * column (the first unless given) with the side column at its right, then
+   * the others without their labels. Hidden ones are for the row's own page,
+   * labelled ones keep their label.
+   */
+  phone?: {
+    title?: number;
+    side: number;
+    hide?: number[];
+    labelled?: number[];
+  };
+}
+
+/** Which place a cell takes in a phone's short row. */
+function phonePlace(
+  phone: NonNullable<DataTableProps["phone"]>,
+  index: number,
+  cell: ReactNode,
+) {
+  if (index === (phone.title ?? 0)) return "title";
+  if (index === phone.side) return "side";
+  if (cell === "—" || phone.hide?.includes(index)) return "hide";
+  return phone.labelled?.includes(index) ? "label" : "rest";
 }
 
 /**
@@ -34,6 +58,7 @@ export function DataTable({
   emptyMessage,
   numeric = [],
   wide = false,
+  phone,
 }: DataTableProps) {
   if (rows.length === 0) {
     return <p role="status">{emptyMessage}</p>;
@@ -51,7 +76,7 @@ export function DataTable({
                 key={header}
                 className={numeric.includes(index) ? "num" : undefined}
               >
-                {header}
+                {header || <span className="visually-hidden">Actions</span>}
               </th>
             ))}
           </tr>
@@ -64,6 +89,7 @@ export function DataTable({
                   key={headers[index]}
                   role="cell"
                   data-label={headers[index]}
+                  data-phone={phone && phonePlace(phone, index, cell)}
                   className={numeric.includes(index) ? "num" : undefined}
                 >
                   {cell}

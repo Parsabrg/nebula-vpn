@@ -40,7 +40,7 @@ export function DeviceRow({
   return (
     <tr>
       <td data-label="Name">{current.name}</td>
-      <td data-label="Platform">{current.platform}</td>
+      <td data-label="Platform">{label(current.platform)}</td>
       <td data-label="Client version">{current.clientVersion}</td>
       <td data-label="State">
         <span className={`badge badge--${current.state}`}>
@@ -59,7 +59,10 @@ export function DeviceRow({
         </span>{" "}
         {/* "12 s ago" has moved on by the time the browser renders it again. */}
         <small suppressHydrationWarning>
-          traffic {ago(current.tunnelActiveAt)} · app {ago(current.appSeenAt)}
+          {current.tunnelActiveAt
+            ? `traffic ${ago(current.tunnelActiveAt)} · `
+            : ""}
+          app seen {ago(current.appSeenAt)}
         </small>
       </td>
       <td data-label="DNS">
@@ -86,9 +89,7 @@ export function DeviceRow({
             action={() => revokeDevice(userId, current.id)}
             onSuccess={setCurrent}
           />
-        ) : (
-          "—"
-        )}
+        ) : null}
       </td>
     </tr>
   );

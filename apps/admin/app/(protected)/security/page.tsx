@@ -74,50 +74,55 @@ export default async function SecurityPage() {
       <section className="page-heading" aria-labelledby="security-title">
         <h1 id="security-title">Security</h1>
         <p>
-          What the control plane can observe for itself, read when this page
-          loaded. Anything it cannot observe says Unknown, never OK. CI scan
-          results are on GitHub and are not repeated here.
+          What Nebula can check by itself, read when this page loaded. Anything
+          it cannot check says Unknown, never OK.
         </p>
       </section>
 
-      <Suspense
-        fallback={
-          <section
-            className="status-card loading-card"
-            aria-labelledby="checks-title"
-            aria-busy="true"
+      <div className="columns">
+        <div>
+          <Suspense
+            fallback={
+              <section
+                className="status-card loading-card"
+                aria-labelledby="checks-title"
+                aria-busy="true"
+              >
+                <h2 id="checks-title">Security checks</h2>
+                <p role="status">Checking…</p>
+              </section>
+            }
           >
-            <h2 id="checks-title">Security checks</h2>
-            <p role="status">Checking…</p>
+            <SecurityChecks />
+          </Suspense>
+        </div>
+        <div>
+          <section className="status-card" aria-labelledby="recovery-title">
+            <h2 id="recovery-title">Your recovery codes</h2>
+            <RecoveryCodesRotate />
           </section>
-        }
-      >
-        <SecurityChecks />
-      </Suspense>
 
-      <section className="status-card" aria-labelledby="recovery-title">
-        <h2 id="recovery-title">Your recovery codes</h2>
-        <RecoveryCodesRotate />
-      </section>
+          <section className="status-card" aria-labelledby="own-password-title">
+            <h2 id="own-password-title">Your password</h2>
+            <ChangeOwnPassword />
+          </section>
 
-      <section className="status-card" aria-labelledby="own-password-title">
-        <h2 id="own-password-title">Your password</h2>
-        <ChangeOwnPassword />
-      </section>
+          <section className="status-card" aria-labelledby="own-mfa-title">
+            <h2 id="own-mfa-title">Your authenticator</h2>
+            <ReplaceOwnAuthenticator />
+          </section>
 
-      <section className="status-card" aria-labelledby="own-mfa-title">
-        <h2 id="own-mfa-title">Your authenticator</h2>
-        <ReplaceOwnAuthenticator />
-      </section>
-
-      <section className="status-card" aria-labelledby="own-passkeys-title">
-        <h2 id="own-passkeys-title">Your passkeys</h2>
-        <p>
-          Sign in with a passkey (fingerprint, face, or a security key) in place
-          of the 6-digit code. Changes that need a fresh code still ask for one.
-        </p>
-        <OwnPasskeys initial={passkeys} />
-      </section>
+          <section className="status-card" aria-labelledby="own-passkeys-title">
+            <h2 id="own-passkeys-title">Your passkeys</h2>
+            <p>
+              Sign in with a passkey (fingerprint, face, or a security key) in
+              place of the 6-digit code. Changes that need a fresh code still
+              ask for one.
+            </p>
+            <OwnPasskeys initial={passkeys} />
+          </section>
+        </div>
+      </div>
     </>
   );
 }

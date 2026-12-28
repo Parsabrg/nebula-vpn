@@ -42,6 +42,17 @@ describe("appearance", () => {
     expect(root.dataset.theme).toBe("light");
   });
 
+  it("tints a phone's status bar with the look's background", () => {
+    const bar = document.head.appendChild(
+      Object.assign(document.createElement("meta"), { name: "theme-color" }),
+    );
+    document.documentElement.style.setProperty("--background", "#0b0b0f");
+    applyAppearance(document.documentElement, DEFAULT_APPEARANCE, true);
+    expect(bar.content).toBe("#0b0b0f");
+    document.documentElement.style.removeProperty("--background");
+    bar.remove();
+  });
+
   it("applies and keeps a choice in this browser", async () => {
     render(<AppearancePanel />);
 

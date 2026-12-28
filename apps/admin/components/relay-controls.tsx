@@ -95,7 +95,7 @@ export function AddRelayForm({
       </div>
       <div className="field">
         <label htmlFor="relay-via" className="field__label">
-          Forwarded by (the relay, e.g. the server in Iran)
+          Forwarded by (the relay, the server users can reach)
         </label>
         <select
           id="relay-via"

@@ -27,9 +27,9 @@ export default async function RelaysPage() {
         <h1 id="relays-title">Relays</h1>
         <p>
           A relay is a server that forwards to another one, for networks that
-          reach the relay but not the other server: for example a server in Iran
-          forwarding to one abroad. The app lists it as a server of its own,
-          such as &ldquo;Main server via relay&rdquo;.
+          reach the relay but not the other server: for example a server in your
+          users&apos; own country forwarding to one abroad. The app lists it as
+          a server of its own, such as &ldquo;Main server via relay&rdquo;.
         </p>
       </section>
 

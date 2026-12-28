@@ -63,10 +63,7 @@ export default async function PermissionsPage({
         </EmptyState>
       ) : (
         <section className="status-card" aria-labelledby="grants-title">
-          <h2 id="grants-title">
-            Permission grants
-            <span className="count-badge">{page.total}</span>
-          </h2>
+          <h2 id="grants-title">Permission grants</h2>
           <DataTable
             caption="Permissions"
             headers={["User", "Protocols", "Not in use"]}

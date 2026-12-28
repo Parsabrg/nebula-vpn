@@ -27,6 +27,25 @@ export function SettingsNav({
   const strip = useCurrentInView<HTMLUListElement>(shown ?? "");
   return (
     <nav className="section-links" aria-label="Settings sections">
+      {/* A phone's version of the list; the CSS shows one of the two. */}
+      <div className="field section-picker">
+        <label htmlFor="settings-section" className="field__label">
+          Section
+        </label>
+        <select
+          id="settings-section"
+          value={shown}
+          onChange={(event) => {
+            window.location.hash = event.target.value;
+          }}
+        >
+          {sections.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
       <ul ref={strip}>
         {sections.map(([id, name]) => (
           <li key={id}>

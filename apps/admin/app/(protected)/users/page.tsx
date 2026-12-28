@@ -66,6 +66,7 @@ export default async function UsersPage({
         <span className="count-badge">{page.total}</span>
       </h2>
       <DataTable
+        wide
         caption="Users"
         headers={
           picked
@@ -74,6 +75,7 @@ export default async function UsersPage({
         }
         emptyMessage="No users match these filters."
         numeric={picked ? [] : [3]}
+        phone={{ side: picked ? 1 : 2, hide: [3, 4] }}
         rows={page.items.map((user) => {
           const email = (
             <Link

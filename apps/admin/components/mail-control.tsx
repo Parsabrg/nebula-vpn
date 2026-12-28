@@ -25,7 +25,7 @@ export function testOutcome(test: MailSettings["last_test"]): string | null {
     default:
       return test.result_code === "send_failed"
         ? `Not sent to ${test.to} yet: the mail server refused it; trying again shortly. Check the settings.`
-        : `Sending to ${test.to}... refresh in a few seconds.`;
+        : `Sending to ${test.to}… Refresh in a few seconds.`;
   }
 }
 
@@ -300,7 +300,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
           })
         }
       >
-        {testing ? "Sending..." : "Send test email"}
+        {testing ? "Sending…" : "Send test email"}
       </button>
       {testNote ? <p role="status">{testNote}</p> : null}
       {outcome ? <p className="setting-note">Last test: {outcome}</p> : null}

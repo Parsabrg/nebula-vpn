@@ -23,9 +23,7 @@ const zero = {
 describe("ReconcileNowControl", () => {
   it("offers a full run without a target", () => {
     render(<ReconcileNowControl />);
-    expect(
-      screen.getByRole("button", { name: "Run reconciliation now" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Check now" })).toBeTruthy();
   });
 
   it("offers to check one credential again", () => {
@@ -41,10 +39,8 @@ describe("ReconcileNowControl", () => {
     const user = userEvent.setup();
     render(<ReconcileNowControl />);
 
-    await user.click(
-      screen.getByRole("button", { name: "Run reconciliation now" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Run" }));
+    await user.click(screen.getByRole("button", { name: "Check now" }));
+    await user.click(screen.getByRole("button", { name: "Check" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "1 checked: 1 in sync.",
@@ -58,7 +54,7 @@ describe("ReconcileNowControl", () => {
         wireguard: { ...zero, checked: 2, inSync: 2 },
         xray: { ...zero, checked: 12, inSync: 11, ambiguous: 1 },
       }),
-    ).toBe("14 checked: 13 in sync, 1 ambiguous.");
+    ).toBe("14 checked: 13 in sync, 1 unclear.");
   });
 
   it("says plainly when there was nothing to check", () => {
