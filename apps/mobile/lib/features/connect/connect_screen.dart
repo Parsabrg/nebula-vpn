@@ -819,6 +819,11 @@ class ConnectServerRow extends ConsumerWidget {
         ),
         if (protocols)
           NebulaRow(
+            // As wide as the flag above it, so the names line up.
+            leading: SizedBox(
+              width: 28,
+              child: Icon(Icons.alt_route, size: 22, color: p.textMuted),
+            ),
             title: text.rowProtocol,
             trailing: tappable
                 ? NebulaRowTrailing.valueChevron(context, protocol)
