@@ -31,6 +31,7 @@ String renderXrayDelayProbeConfigJson(
   AdvancedSettings settings = AdvancedSettings.defaults,
   CdnDial cdnDial = CdnDial.asGiven,
 }) {
+  result = dialledAs(result, cdnDial);
   final Map<String, dynamic> config = <String, dynamic>{
     'log': logModuleFor(settings),
     // Read by the Android plugin: Hysteria2 and tun2socks log verbosely too.
@@ -214,6 +215,7 @@ String renderXrayClientConfigJson(
   CdnDial cdnDial = CdnDial.asGiven,
   WarpIdentity? warpIdentity,
 }) {
+  result = dialledAs(result, cdnDial);
   // WARP inside Xray with the identity Aether registered (warp_xray.dart):
   // passed only where Xray can carry it (usesXrayWarp); without one, Aether
   // does as before.
@@ -544,12 +546,22 @@ Map<String, dynamic> _withCdnRoute(
   return config;
 }
 
-/// How a tunnel through Cloudflare is dialled. The firewalls in front of
+/// What [dial] connects to: the server itself for [CdnDial.direct], else the
+/// address [result] was handed out with.
+XrayClientResult dialledAs(XrayClientResult result, CdnDial dial) =>
+    dial == CdnDial.direct ? result.directly : result;
+
+/// How a server that is also behind a CDN is dialled: at its own address, or
+/// through the CDN in one of several shapes. The firewalls in front of
 /// Iran's two mobile operators each let a different shape through, and which
 /// one a network uses changes (a Hamrah-e-Avval SIM can sit behind the
 /// mobile firewall), so the app tries them in turn and remembers the one
 /// that carried traffic.
 enum CdnDial {
+  /// The server's own address. First on a network not met before: nothing in
+  /// between to fail or to slow it down.
+  direct,
+
   /// As the server hands it out: Encrypted Client Hello. Iran stopped
   /// answering `cloudflare-ech.com`, ECH's public name, on 2026-10-21.
   asGiven,
@@ -572,7 +584,13 @@ enum CdnDial {
 }
 
 /// The dials to try, the one that worked last time first.
-List<CdnDial> cdnDialOrder({CdnDial? lastWorked, required bool hasIpv6}) {
+/// [cloudflare] is false for a CDN whose edge the other shapes do not fit.
+List<CdnDial> cdnDialOrder({
+  CdnDial? lastWorked,
+  required bool hasIpv6,
+  bool hasDirect = false,
+  bool cloudflare = true,
+}) {
   final List<CdnDial> order = <CdnDial>[
     ?lastWorked,
     for (final CdnDial dial in CdnDial.values)
@@ -580,7 +598,13 @@ List<CdnDial> cdnDialOrder({CdnDial? lastWorked, required bool hasIpv6}) {
   ];
   return <CdnDial>[
     for (final CdnDial dial in order)
-      if (dial != CdnDial.ipv6 || hasIpv6) dial,
+      if (switch (dial) {
+        CdnDial.direct => hasDirect,
+        CdnDial.asGiven => true,
+        CdnDial.plain || CdnDial.ff => cloudflare,
+        CdnDial.ipv6 => cloudflare && hasIpv6,
+      })
+        dial,
   ];
 }
 

@@ -1381,24 +1381,40 @@ mixin _Connecting on _DevicesCore {
   }
 
   /// The Cloudflare dial that carried traffic last, if the store can say.
-  CdnDial? _lastCdnDial() {
+  CdnDial? _lastCdnDial(XrayClientResult result) {
     try {
-      return ref.read(lastCdnDialProvider).read(_network);
+      return ref
+          .read(lastCdnDialProvider)
+          .read(_network, server: result.direct?.address);
     } on Object {
       return null;
     }
   }
 
   /// The dials to try for [result], in order: the one that carried traffic
-  /// last first (see [CdnDial]); one only, unless it goes through Cloudflare.
+  /// last first (see [CdnDial]); one only, when there is one way to it.
   @override
-  Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result) async =>
-      isCloudflareRoute(result)
-      ? cdnDialOrder(
-          lastWorked: _lastCdnDial(),
-          hasIpv6: await ref.read(deviceHasIpv6Provider)(),
-        )
-      : const <CdnDial>[CdnDial.asGiven];
+  Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result) async {
+    if (!_hasOtherDials(result)) {
+      return const <CdnDial>[CdnDial.asGiven];
+    }
+    final AdvancedSettings settings = ref.read(
+      advancedSettingsControllerProvider,
+    );
+    // Whoever picked an address of the CDN's asked for the CDN.
+    final bool pinned =
+        settings.cleanIp != null &&
+        settings.cleanIpHost == result.serverAddress;
+    return cdnDialOrder(
+      lastWorked: _lastCdnDial(result) ?? (pinned ? CdnDial.asGiven : null),
+      hasIpv6: await ref.read(deviceHasIpv6Provider)(),
+      hasDirect: result.direct != null,
+      cloudflare: isCloudflareRoute(result),
+    );
+  }
+
+  bool _hasOtherDials(XrayClientResult result) =>
+      result.direct != null || isCloudflareRoute(result);
 
   /// [config] routed through the DNS tunnel: its engine on a free loopback
   /// port, Xray's outbound dialling that port. [own] is a pasted tunnel's
@@ -1604,10 +1620,14 @@ mixin _Connecting on _DevicesCore {
         ),
       );
       // The dials still to try for this credential.
-      final List<CdnDial> dials = cdnDials != null && isCloudflareRoute(result)
+      final List<CdnDial> dials = cdnDials != null && _hasOtherDials(result)
           ? cdnDials
           : await _cdnDialsFor(result);
       final CdnDial dial = dials.first;
+      _directServer = dial == CdnDial.direct ? result.direct?.address : null;
+      if (dials.length > 1) {
+        _mark('route: ${dial.name}');
+      }
       bool tunnelUp = false;
       String? tunnelError;
       final bool proxyMode =
@@ -1640,7 +1660,9 @@ mixin _Connecting on _DevicesCore {
                     .readOrCreate(settings.localProxyPort)
               : await ref.read(localProxyFactoryProvider)();
           _tunnelProxy = proxyMode ? null : localProxy;
-          await ref.read(echServerRefreshProvider)(echConfigListFor(result));
+          await ref.read(echServerRefreshProvider)(
+            echConfigListFor(dialledAs(result, dial)),
+          );
           // WARP inside Xray needs the identity Aether registered; the
           // first connect, before there is one, is Aether's.
           WarpIdentity? warpIdentity =
@@ -1890,8 +1912,8 @@ mixin _Connecting on _DevicesCore {
           );
           return;
         }
-        // The same credential through Cloudflare, dialled the next way: each
-        // of Iran's firewalls lets a different shape through.
+        // The same credential, dialled the next way: at the server itself or
+        // through its CDN, where each firewall lets a different shape through.
         if (dials.length > 1 && !_cancelled(attempt)) {
           await _connectXray(
             attempt: attempt,
@@ -2049,9 +2071,14 @@ mixin _Connecting on _DevicesCore {
           // A hint for next time; the connection does not depend on it.
         }
       }
-      if (tunnelUp && isCloudflareRoute(result)) {
+      // Not a direct route that has stalled on real data by now.
+      if (tunnelUp &&
+          _hasOtherDials(result) &&
+          (dial != CdnDial.direct || _directServer != null)) {
         try {
-          await ref.read(lastCdnDialProvider).write(_network, dial);
+          await ref
+              .read(lastCdnDialProvider)
+              .write(_network, dial, server: result.direct?.address);
         } on Object {
           // A hint for next time; the connection does not depend on it.
         }
@@ -2064,6 +2091,8 @@ mixin _Connecting on _DevicesCore {
         // wrong one.
         tunnelEstablishedAt: () => tunnelUp ? DateTime.now() : null,
         sanctionsOnly: tunnelUp && routesSanctionsOnly(result, settings),
+        // The way it went, which is what the screens show and test.
+        xrayClient: () => dialledAs(result, dial),
         // From the config this tunnel was built with: if WARP could not
         // start, the connection fails rather than going around it.
         // Nothing to say for WARP itself: that connection is WARP.

@@ -27,6 +27,11 @@ than code so the resolver it is fetched through can change without a release. Ar
 itself the evidence that the direct route does not work for this client, so
 the tunnel endpoints it is handed go through Cloudflare too.
 
+The server's own address goes along with them (`XrayClientResponse.direct`).
+Which of the two a network lets through differs from network to network and
+changes over time, so the app tries the direct one first, falls back to the
+CDN, and remembers per network which one carried traffic.
+
 WebSocket, XHTTP and gRPC cross it. Hysteria2 is QUIC over UDP and raw
 TCP+TLS is not HTTP at all, so neither can.
 
@@ -117,7 +122,8 @@ def cdn_route_for(request: Request) -> CdnRoute | None:
     # stalled after its first exchange: Xray logged `api...:8448` for a
     # phone showing "Protected" over nothing, where the same credential
     # through Cloudflare loaded every page. So with a CDN
-    # configured, every tunnel that can cross it does.
+    # configured, every tunnel that can cross it is given that route, and the
+    # direct one beside it for the app to try with real traffic.
     if ordered:
         return CdnRoute(ordered[0], CDN_TRANSPORTS, ech(ordered[0]), front)
     if front:

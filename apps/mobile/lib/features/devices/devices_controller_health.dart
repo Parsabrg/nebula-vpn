@@ -482,7 +482,27 @@ mixin _HealthChecks on _DevicesCore {
       return;
     }
     state = state.copyWith(stall: () => TunnelStall.silent);
+    await _directRouteFailed();
     await _recordDrop();
+  }
+
+  /// The direct route went up and then carried nothing: the next connect to
+  /// this server, on this network, starts with its CDN. The connection itself
+  /// is left alone, as every silent one is.
+  Future<void> _directRouteFailed() async {
+    final String? server = _directServer;
+    if (server == null || !ref.mounted) {
+      return;
+    }
+    _directServer = null;
+    _mark('route: direct stalled, the CDN first next time');
+    try {
+      await ref
+          .read(lastCdnDialProvider)
+          .write(_network, CdnDial.asGiven, server: server);
+    } on Object {
+      // A hint for next time; nothing depends on it.
+    }
   }
 
   void _checkTrafficSoon([int times = 1]) {
@@ -814,10 +834,18 @@ mixin _HealthChecks on _DevicesCore {
         );
         if (!_choosingAutomatically) {
           unawaited(
-            moving.then(
-              (bool moves) =>
-                  _mark('traffic data: ${moves ? 'moved' : 'stalled'}'),
-            ),
+            moving.then((bool moves) async {
+              _mark('traffic data: ${moves ? 'moved' : 'stalled'}');
+              // One site failing is not a stall; no data at all is.
+              if (!moves &&
+                  ref.mounted &&
+                  _directServer != null &&
+                  !await ref.read(tunnelMovesBulkDataProvider)(
+                    viaProxy ? _tunnelProxy : null,
+                  )) {
+                await _directRouteFailed();
+              }
+            }),
           );
           return true;
         }
@@ -855,7 +883,9 @@ mixin _HealthChecks on _DevicesCore {
     AdvancedSettings settings,
     CdnDial cdnDial,
   ) async {
-    await ref.read(echServerRefreshProvider)(echConfigListFor(credential));
+    await ref.read(echServerRefreshProvider)(
+      echConfigListFor(dialledAs(credential, cdnDial)),
+    );
     return credential.transport == 'hysteria'
         ? renderHysteriaDelayProbeConfigJson(
             credential,

@@ -44,10 +44,15 @@ class LastCdnDial {
 
   static const String _key = 'nebula.cdn_dial';
 
-  CdnDial? read(String network) {
-    final String? name =
-        _preferences.getString('$_key.$network') ??
-        _preferences.getString(_key);
+  /// [server] is the server's own address, for one that can also be dialled
+  /// directly: what works is then kept for that server alone, as a network
+  /// that blocks one address lets another through, and a network not met
+  /// before starts with the direct route.
+  CdnDial? read(String network, {String? server}) {
+    final String? name = server == null
+        ? _preferences.getString('$_key.$network') ??
+              _preferences.getString(_key)
+        : _preferences.getString('$_key.$network.$server');
     for (final CdnDial dial in CdnDial.values) {
       if (dial.name == name) {
         return dial;
@@ -56,7 +61,11 @@ class LastCdnDial {
     return null;
   }
 
-  Future<void> write(String network, CdnDial dial) async {
+  Future<void> write(String network, CdnDial dial, {String? server}) async {
+    if (server != null) {
+      await _preferences.setString('$_key.$network.$server', dial.name);
+      return;
+    }
     await _preferences.setString(_key, dial.name);
     await _preferences.setString('$_key.$network', dial.name);
   }

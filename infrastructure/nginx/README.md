@@ -119,9 +119,11 @@ pointing at the *same* IP still answers.
 
 The backup route is a Cloudflare-proxied hostname in front of this same
 `:8445` block. A client that cannot reach the server directly reaches the API
-through it, and -- because arriving that way is itself proof the direct route
-is blocked for that client -- is handed tunnel endpoints through it too. See
-`services/api/src/nebula_api/cdn.py` and the app's `route_fallback.dart`.
+through it. Every client is handed both ways for the tunnels that can cross it:
+the CDN's address and the server's own. The app dials the server first, goes on
+to the CDN when that carries nothing, and remembers per network what worked. See
+`services/api/src/nebula_api/cdn.py` and the app's `route_fallback.dart` and
+`cdn_dial_store.dart`.
 
 WebSocket, XHTTP and gRPC cross it. Hysteria2 is QUIC over UDP and raw
 TCP+TLS is not HTTP, so neither can, and the API hides both from a client on

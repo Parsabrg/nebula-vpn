@@ -20,6 +20,23 @@ void main() {
     expect(dials.read('wifi b'), mobile);
   });
 
+  test('with a direct route, what works is kept per server and starts '
+      'unknown', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'nebula.cdn_dial': 'ff',
+      'nebula.cdn_dial.wifi a': 'ff',
+    });
+    final LastCdnDial dials = LastCdnDial(
+      await SharedPreferences.getInstance(),
+    );
+    expect(dials.read('wifi a', server: 'de.example.org'), isNull);
+    await dials.write('wifi a', CdnDial.asGiven, server: 'de.example.org');
+    expect(dials.read('wifi a', server: 'de.example.org'), CdnDial.asGiven);
+    expect(dials.read('wifi a', server: 'nl.example.org'), isNull);
+    expect(dials.read('mobile-1', server: 'de.example.org'), isNull);
+    expect(dials.read('wifi a'), CdnDial.ff);
+  });
+
   test(
     'a found site is kept by network, and not for one without a name',
     () async {

@@ -1175,6 +1175,10 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     CdnDial cdnDial,
   );
   Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result);
+
+  /// The server's own address while the connection goes straight to it and has
+  /// a CDN to fall back on; null otherwise, and once that route has stalled.
+  String? _directServer;
 }
 
 class DevicesController extends _DevicesCore

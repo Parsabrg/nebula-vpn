@@ -12,7 +12,6 @@ import '../../core/theme/look.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
-import '../../core/xray/xray_config.dart';
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../devices/devices_state.dart';
@@ -37,22 +36,6 @@ class _CleanIpScreenState extends ConsumerState<CleanIpScreen> {
   List<CleanIpResult>? _results;
   int? _done;
   bool _notCloudflare = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final DevicesState devices = ref.read(devicesControllerProvider);
-    final String? host = devices.xrayClient?.serverAddress;
-    if (devices.tunnelEstablished &&
-        host != null &&
-        cdnTransports.contains(devices.xrayClient!.transport)) {
-      Future<void>.microtask(
-        () => ref
-            .read(advancedSettingsControllerProvider.notifier)
-            .rememberCdnHost(host),
-      );
-    }
-  }
 
   Future<void> _scan(String host) async {
     setState(() {

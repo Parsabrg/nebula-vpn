@@ -14,6 +14,8 @@ from nebula_api import cdn_choices
 from nebula_api.cdn import cdn_route_for
 from nebula_api.cdn_choices import CdnChoices, ech, hosts, origin, validate
 from nebula_api.dns_records import ServerAddress
+from nebula_api.provisioning.client_credentials import to_xray_response
+from nebula_api.provisioning.service import RequestXrayClientResult
 from nebula_api.settings import Settings
 
 
@@ -87,6 +89,41 @@ def test_only_cloudflare_names_get_cloudflares_ech() -> None:
     only_other = _settings(other_cdn_hosts="other.example.net")
     route = cdn_route_for(_request(only_other, "api.example.org"))
     assert route is not None and route.host == "other.example.net" and route.ech is None
+
+
+def _credential(**values: Any) -> RequestXrayClientResult:
+    fields: dict[str, Any] = {
+        "client_id": uuid4(),
+        "uuid": uuid4(),
+        "server_address": "de.example.org",
+        "port": 8445,
+        "sni": "de.example.org",
+        "transport": "xhttp",
+        "transport_security": "tls",
+        "path": "/xhttp",
+        "service_name": None,
+        "obfs_password": None,
+        "ad_block": False,
+    }
+    return RequestXrayClientResult(**(fields | values))
+
+
+def test_a_cdn_route_brings_the_servers_own_address_along() -> None:
+    settings = _settings(cdn_host="cf.example.org", cdn_ech="cloudflare-ech.com+udp://1.1.1.1")
+    route = cdn_route_for(_request(settings, "api.example.org"))
+    sent = to_xray_response(_credential(), route)
+    # What an app that does not know the field goes on using.
+    assert (sent.server_address, sent.port, sent.sni) == ("cf.example.org", 443, "cf.example.org")
+    assert sent.ech_config_list
+    assert sent.direct is not None
+    assert sent.direct.model_dump() == {
+        "server_address": "de.example.org",
+        "port": 8445,
+        "sni": "de.example.org",
+    }
+    # Nothing to add where the tunnel is direct already.
+    assert to_xray_response(_credential(), None).direct is None
+    assert to_xray_response(_credential(transport_security="reality"), route).direct is None
 
 
 def test_a_web_host_alone_carries_xhttp_only() -> None:

@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **A server behind a CDN is reached both ways.** The app gets the server's own address together with
+  the CDN's, and the link for other apps lists both, the second marked "(CDN)". Older apps go on
+  using the CDN.
 - **A server set to "Out of service" keeps no keys.** Before, every key on it went on working, also
   of a phone that was signed out later. Whoever is connected there is cut off; when the server is
   back, the app gets a new key by itself.
@@ -156,6 +159,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **A server behind a CDN is dialled at its own address first, and through the CDN when that carries
+  nothing.** Before, WebSocket, gRPC and XHTTP over TLS only went through the CDN, so they failed where
+  the CDN is blocked. The app remembers which way worked, per server and per network. Someone who chose
+  a clean address of the CDN still starts with it.
 - **Android: reconnecting right after disconnecting no longer crashes the VPN.** It could happen when a
   setting such as Block ads was changed while connected, and the next connection then failed too.
 - **Fastest picks the fastest protocol, not the nearest server.** On Wi-Fi it asks every protocol on
