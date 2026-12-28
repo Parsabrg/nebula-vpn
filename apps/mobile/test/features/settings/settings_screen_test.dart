@@ -76,9 +76,13 @@ void main() {
       ),
     );
 
-    // The Appearance tile: the look, then the mode and the accent.
-    expect(find.text('Liquid glass'), findsOneWidget);
-    expect(find.text('System · violet'), findsOneWidget);
+    // The look, the mode and the accent, in one line.
+    await tester.scrollUntilVisible(
+      find.text('Appearance'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Liquid glass · System · '), findsOneWidget);
   });
 
   for (final (TargetPlatform platform, bool notification)
@@ -104,7 +108,10 @@ void main() {
               ('sni', 'SNI spoofing', true),
               ('check for', 'Check for updates', true),
               // Only Android has a notification that shows the speed.
-              ('in notification', 'Speed in notification', notification),
+              ('in the notif', 'Speed in the notification', notification),
+              // Names people know from other apps.
+              ('split tunn', 'Apps that skip the VPN', true),
+              ('fragment', 'Connection tweaks', true),
             ]) {
           await tester.enterText(find.byType(TextField), query);
           await tester.pumpAndSettle();

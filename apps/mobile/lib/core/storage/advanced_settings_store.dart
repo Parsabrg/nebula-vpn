@@ -212,12 +212,10 @@ class AdvancedSettings {
   }
 
   bool get isDefault =>
-      dnsServers.isEmpty &&
       muxEnabled == defaults.muxEnabled &&
       muxConcurrency == defaults.muxConcurrency &&
       testConcurrency == defaults.testConcurrency &&
       sniffing == defaults.sniffing &&
-      logLevel == defaults.logLevel &&
       fragment == defaults.fragment;
 
   @override

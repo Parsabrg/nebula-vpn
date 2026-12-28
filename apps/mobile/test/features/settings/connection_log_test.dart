@@ -51,8 +51,8 @@ void main() {
     // connection needs to start wondering about.
     await _pump(tester);
 
-    expect(find.textContaining('Nothing to report'), findsOneWidget);
-    expect(find.textContaining('normal state'), findsOneWidget);
+    expect(find.textContaining('No errors.'), findsOneWidget);
+    expect(find.textContaining('when something goes wrong'), findsOneWidget);
   });
 
   testWidgets('lines are shown as the core wrote them', (
@@ -82,7 +82,7 @@ void main() {
     await _pump(tester, error: StateError('no core on this platform'));
 
     expect(find.textContaining('could not be read'), findsOneWidget);
-    expect(find.textContaining('Nothing to report'), findsNothing);
+    expect(find.textContaining('No errors.'), findsNothing);
   });
 
   testWidgets('clearing empties the log and leaves the screen usable', (
@@ -98,7 +98,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tunnel.clearLogCalls, 1);
-    expect(find.textContaining('Nothing to report'), findsOneWidget);
+    expect(find.textContaining('No errors.'), findsOneWidget);
   });
 
   testWidgets('there is nothing to clear or copy on an empty log', (

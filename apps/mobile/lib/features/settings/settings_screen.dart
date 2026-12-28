@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,32 +8,34 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/network/dns_tunnel_resolvers.dart';
 import '../../core/routing/route_paths.dart';
-import '../../core/servers/server_place.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/settings/protection_controller.dart';
+import '../../core/split_tunnel/split_tunnel_controller.dart';
 import '../../core/storage/advanced_settings_store.dart';
 import '../../core/storage/protection_preference_store.dart';
 import '../../core/theme/appearance_controller.dart';
 import '../../core/theme/color_tokens.dart';
+import '../../core/theme/look.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../../core/updates/update_check.dart';
 import '../../core/warp/warp_settings.dart';
-import '../../core/widgets/country_flag.dart';
+import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
-import '../../core/widgets/nebula/nebula_surface.dart';
+import '../../core/window/login_item.dart';
 import '../../core/xray/xray_config.dart' show decoySniPlatform;
 import '../../l10n/app_localizations.dart';
+import '../devices/devices_controller.dart';
 import 'appearance_screen.dart';
 import 'legal_document_screen.dart';
 import 'settings_sections.dart';
 
 export 'settings_sections.dart' show androidKillSwitchProvider;
 
-/// The Settings hub (DESIGN_SPEC §4): search at the top, then Appearance,
-/// Connection (Startup, Protection, Routing), Diagnostics, Advanced and
-/// About; each group opens its own screen.
+/// Settings: every setting on one page, in groups, its switch in the row.
+/// Only lists and expert tools open a page of their own. The search shows
+/// the rows themselves, so a setting can be changed from the results.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -39,14 +43,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-/// A setting search can find: its name, where it lives, and how to go there.
-class _Entry {
-  const _Entry(this.title, this.where, this.open);
-
-  final String title;
-  final String where;
-  final VoidCallback open;
-}
+/// A row and the words the search finds it by: its name, what is on the page
+/// it opens, and names people know from other apps.
+typedef _Item = (List<String> words, Widget row);
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final TextEditingController _search = TextEditingController();
@@ -61,143 +60,356 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final AppText text = AppText.of(context);
-    final ThemeMode mode = ref.watch(themeModeProvider);
     final ProtectionPreferences protection = ref.watch(
       protectionControllerProvider,
+    );
+    final ProtectionController protect = ref.read(
+      protectionControllerProvider.notifier,
     );
     final AdvancedSettings advanced = ref.watch(
       advancedSettingsControllerProvider,
     );
+    final AdvancedSettingsController advance = ref.read(
+      advancedSettingsControllerProvider.notifier,
+    );
     final bool android = defaultTargetPlatform == TargetPlatform.android;
-    final ({bool alwaysOn, bool lockdown})? killSwitch = android
-        ? ref.watch(androidKillSwitchProvider).value
-        : null;
+    final bool proxy = advanced.connectionMode == ConnectionMode.localProxy;
+    final AppearanceChoice appearance = ref.watch(appearanceProvider);
 
-    void go(String path) => context.push(path);
-    final List<_Entry> entries = <_Entry>[
-      _Entry(
-        text.sectionAppearance,
-        text.sectionAppearance,
-        () => go(RoutePaths.homeAppearance),
+    _Item toggle(
+      IconData icon,
+      String title,
+      String? subtitle, {
+      required bool value,
+      required ValueChanged<bool> onChanged,
+      List<String> also = const <String>[],
+    }) => (
+      <String>[title, ...also],
+      NebulaSwitchRow(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        value: value,
+        onChanged: onChanged,
       ),
-      _Entry(
-        text.language,
-        text.sectionAppearance,
-        () => chooseLanguage(context, ref),
+    );
+    _Item page(
+      IconData icon,
+      String title,
+      String? subtitle,
+      VoidCallback open, {
+      List<String> also = const <String>[],
+    }) => (
+      <String>[title, ...also],
+      NebulaRow(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        trailing: NebulaRowTrailing.chevron(context),
+        onTap: open,
       ),
-      for (final String title in <String>[
-        text.connectOnLaunch,
-        if (android) text.reconnectAfterRestart else text.startAtLogin,
-        if (android) text.notificationSpeed,
-      ])
-        _Entry(title, text.sectionStartup, () => go(RoutePaths.homeStartup)),
-      for (final String title in <String>[
-        text.killSwitch,
-        text.allowLocalNetwork,
-      ])
-        _Entry(
-          title,
-          text.sectionProtection,
-          () => go(RoutePaths.homeProtection),
-        ),
-      for (final String title in <String>[
-        text.routingEverything,
-        text.routingSanctionsOnly,
-        text.iranDirect,
-        text.blockAds,
-      ])
-        _Entry(title, text.sectionRouting, () => go(RoutePaths.homeRouting)),
-      _Entry(
-        text.splitTunneling,
-        text.sectionRouting,
-        () => go(RoutePaths.homeSplitTunnel),
+    );
+    VoidCallback to(String path) =>
+        () => context.push(path);
+
+    final List<(String, List<_Item>)> groups = <(String, List<_Item>)>[
+      (
+        text.sectionConnection,
+        <_Item>[
+          toggle(
+            Icons.power_settings_new,
+            text.connectOnLaunch,
+            text.connectOnLaunchMeta,
+            value: protection.connectOnLaunch,
+            onChanged: (bool on) => protect.setConnectOnLaunch(enabled: on),
+          ),
+          if (android)
+            toggle(
+              Icons.restart_alt,
+              text.reconnectAfterRestart,
+              text.reconnectAfterRestartMeta,
+              value: protection.reconnectAfterRestart,
+              onChanged: (bool on) =>
+                  protect.setReconnectAfterRestart(enabled: on),
+            )
+          else
+            toggle(
+              Icons.login,
+              text.startAtLogin,
+              text.startAtLoginMeta,
+              value: ref.watch(loginItemEnabledProvider).value ?? false,
+              onChanged: (bool on) async {
+                await ref.read(loginItemProvider).set(enabled: on);
+                if (context.mounted) {
+                  ref.invalidate(loginItemEnabledProvider);
+                }
+              },
+            ),
+          if (android)
+            (
+              <String>[text.killSwitch, 'kill switch', 'always-on'],
+              AndroidKillSwitchRow(onTap: () => openKillSwitch(context)),
+            )
+          else
+            // Windows and Linux: the app's own, through the elevated helper.
+            // Takes effect from the next connection.
+            toggle(
+              Icons.shield_outlined,
+              text.killSwitch,
+              text.killSwitchDesktopMeta,
+              also: const <String>['kill switch'],
+              value: protection.blockWhenVpnDrops,
+              onChanged: (bool on) {
+                unawaited(protect.setBlockWhenVpnDrops(enabled: on));
+                if (!on) {
+                  // Off also means a block it is holding now.
+                  unawaited(
+                    ref
+                        .read(devicesControllerProvider.notifier)
+                        .unblockInternet(),
+                  );
+                }
+              },
+            ),
+          toggle(
+            Icons.support_outlined,
+            text.extraHelp,
+            text.extraHelpMeta,
+            value: advanced.extraHelp,
+            onChanged: (bool on) => advance.setExtraHelp(enabled: on),
+          ),
+        ],
       ),
-      _Entry(
-        text.bypassDomains,
-        text.sectionRouting,
-        () => go(RoutePaths.homeBypassDomains),
+      (
+        text.routingWhatGoesThrough,
+        <_Item>[
+          toggle(
+            Icons.block,
+            text.blockAds,
+            text.blockAdsMeta,
+            value: advanced.blockAds,
+            onChanged: (bool on) => advance.setBlockAds(enabled: on),
+          ),
+          toggle(
+            Icons.home_outlined,
+            text.iranDirect,
+            text.iranDirectMeta,
+            value: advanced.iranDirect,
+            onChanged: (bool on) => advance.setIranDirect(enabled: on),
+          ),
+          toggle(
+            Icons.lan_outlined,
+            text.allowLocalNetwork,
+            text.allowLocalNetworkMeta,
+            also: const <String>['LAN'],
+            value: protection.bypassLocalNetwork,
+            onChanged: (bool on) => protect.setBypassLocalNetwork(enabled: on),
+          ),
+          toggle(
+            Icons.filter_alt_outlined,
+            text.routingSanctionsOnly,
+            text.routingSanctionsOnlyMeta,
+            also: const <String>['routing'],
+            value: advanced.routingMode == RoutingMode.sanctionedOnly,
+            onChanged: (bool on) => advance.setRoutingMode(
+              on ? RoutingMode.sanctionedOnly : RoutingMode.everything,
+            ),
+          ),
+          page(
+            Icons.apps,
+            text.splitTunneling,
+            splitTunnelMeta(text, ref.watch(splitTunnelControllerProvider)),
+            to(RoutePaths.homeSplitTunnel),
+            also: const <String>['split tunneling', 'per-app'],
+          ),
+          page(
+            Icons.alt_route,
+            text.bypassDomains,
+            bypassDomainsMeta(text, advanced.bypassDomains),
+            to(RoutePaths.homeBypassDomains),
+            also: <String>['routing', text.ruleBlock, text.ruleDirect],
+          ),
+        ],
       ),
-      _Entry(
-        text.sectionDiagnostics,
-        text.sectionDiagnostics,
-        () => go(RoutePaths.homeDiagnostics),
+      (
+        text.sectionApp,
+        <_Item>[
+          // Found by its icon by someone who cannot read the language.
+          (<String>[text.language, 'language'], const LanguageRow()),
+          page(
+            Icons.palette_outlined,
+            text.sectionAppearance,
+            <String>[
+              lookName(text, appearance.look),
+              switch (ref.watch(themeModeProvider)) {
+                ThemeMode.light => text.themeLight,
+                ThemeMode.dark => text.themeDark,
+                ThemeMode.system => text.themeSystem,
+              },
+              accentName(text, appearance.accent),
+            ].join(' · '),
+            to(RoutePaths.homeAppearance),
+            also: <String>[text.themeModeLabel, text.accentLabel],
+          ),
+          if (android)
+            toggle(
+              Icons.speed,
+              text.notificationSpeed,
+              text.notificationSpeedMeta,
+              value: protection.notificationSpeed,
+              onChanged: (bool on) => protect.setNotificationSpeed(enabled: on),
+            ),
+          page(
+            Icons.settings_backup_restore,
+            text.backupTitle,
+            text.backupMeta,
+            to(RoutePaths.homeBackup),
+            also: <String>[text.backupRestore],
+          ),
+        ],
       ),
-      _Entry(
-        text.connectionLog,
-        text.sectionDiagnostics,
-        () => go(RoutePaths.homeConnectionLog),
+      (
+        text.sectionHelp,
+        <_Item>[
+          page(
+            Icons.monitor_heart_outlined,
+            text.sectionDiagnostics,
+            text.diagnosticsMeta,
+            to(RoutePaths.homeDiagnostics),
+            also: <String>[text.leakTest, text.speedTest, text.packetLoss],
+          ),
+          page(
+            Icons.receipt_long_outlined,
+            text.connectionLog,
+            text.connectionLogMeta,
+            to(RoutePaths.homeConnectionLog),
+          ),
+        ],
       ),
-      if (warpSupported)
-        _Entry(
-          text.warpTitle,
-          text.sectionAdvanced,
-          () => go(RoutePaths.homeWarp),
-        ),
-      if (decoySniPlatform)
-        _Entry(
-          text.decoySni,
-          text.sectionAdvanced,
-          () => go(RoutePaths.homeDecoySni),
-        ),
-      _Entry(
-        text.tunnelOptions,
+      (
         text.sectionAdvanced,
-        () => go(RoutePaths.homeAdvanced),
+        <_Item>[
+          if (warpSupported)
+            page(
+              Icons.cloud_outlined,
+              text.warpTitle,
+              switch (advanced.warp) {
+                WarpSettings(throughWarp: true) => text.warpThroughOn,
+                WarpSettings(leaveOutsideIran: true) => text.warpOutsideIranOn,
+                _ => text.warpRowMeta,
+              },
+              to(RoutePaths.homeWarp),
+              also: const <String>['MASQUE', 'Psiphon'],
+            ),
+          if (decoySniPlatform)
+            page(
+              Icons.masks_outlined,
+              text.decoySni,
+              advanced.decoySni.enabled ? advanced.decoySni.site : text.off,
+              to(RoutePaths.homeDecoySni),
+            ),
+          (
+            <String>[text.dnsServers, 'DNS'],
+            DnsServersRow(servers: advanced.dnsServers, controller: advance),
+          ),
+          page(
+            Icons.travel_explore,
+            text.cleanIp,
+            advanced.cleanIp ?? text.cleanIpAutomatic,
+            to(RoutePaths.homeCleanIp),
+            also: const <String>['CDN'],
+          ),
+          if (dnsTunnelSupported)
+            (
+              <String>[text.dnsTunnelResolvers, 'DNS'],
+              ListenableBuilder(
+                listenable: ref.watch(dnsTunnelResolversProvider),
+                builder: (BuildContext context, _) {
+                  final DnsTunnelResolvers resolvers = ref.read(
+                    dnsTunnelResolversProvider,
+                  );
+                  final String? network = resolvers.network;
+                  return NebulaRow(
+                    icon: Icons.dns_outlined,
+                    title: text.dnsTunnelResolvers,
+                    subtitle: text.dnsTunnelResolversSetMeta(
+                      resolvers.active ?? text.dnsTunnelResolversBuiltIn,
+                      network == null ? 0 : resolvers.workingOn(network).length,
+                    ),
+                    trailing: NebulaRowTrailing.chevron(context),
+                    onTap: to(RoutePaths.homeDnsTunnelResolvers),
+                  );
+                },
+              ),
+            ),
+          page(
+            Icons.tune,
+            text.tunnelOptions,
+            advanced.isDefault
+                ? text.tunnelOptionsDefault
+                : text.tunnelOptionsCustomised,
+            to(RoutePaths.homeAdvanced),
+            also: <String>[
+              text.multiplexing,
+              text.splitTlsHandshake,
+              text.readHostnames,
+              text.testsAtOnce,
+              'mux',
+              'fragment',
+              'sniffing',
+            ],
+          ),
+          toggle(
+            Icons.cable,
+            text.localProxyMode,
+            text.localProxyModeMeta,
+            also: const <String>['SOCKS5', 'proxy'],
+            value: proxy,
+            onChanged: (bool on) => advance.setConnectionMode(
+              on ? ConnectionMode.localProxy : ConnectionMode.vpn,
+            ),
+          ),
+          if (proxy) (<String>[text.localProxyPort], const LocalProxyPortRow()),
+        ],
       ),
-      _Entry(
-        text.cleanIp,
-        text.sectionAdvanced,
-        () => go(RoutePaths.homeCleanIp),
-      ),
-      if (dnsTunnelSupported)
-        _Entry(
-          text.dnsTunnelResolvers,
-          text.sectionAdvanced,
-          () => go(RoutePaths.homeDnsTunnelResolvers),
-        ),
-      _Entry(
-        text.extraHelp,
-        text.sectionAdvanced,
-        () => go(RoutePaths.homeAdvancedGroup),
-      ),
-      _Entry(
-        text.localProxyMode,
-        text.sectionAdvanced,
-        () => go(RoutePaths.homeAdvancedGroup),
-      ),
-      _Entry(
-        text.backupTitle,
-        text.settingsMore,
-        () => go(RoutePaths.homeBackup),
-      ),
-      _Entry(text.checkForUpdates, text.sectionAbout, _openMore),
-      _Entry(
-        text.openSourceLicenses,
+      (
         text.sectionAbout,
-        () => _openLicenses(context),
-      ),
-      _Entry(
-        text.privacyPolicy,
-        text.sectionAbout,
-        () => _openLegal(context, text.privacyPolicy, true),
-      ),
-      _Entry(
-        text.termsOfUse,
-        text.sectionAbout,
-        () => _openLegal(context, text.termsOfUse, false),
+        <_Item>[
+          toggle(
+            Icons.system_update_outlined,
+            text.checkForUpdates,
+            null,
+            value: ref.watch(updateChecksProvider),
+            onChanged: (bool on) =>
+                ref.read(updateChecksProvider.notifier).setEnabled(enabled: on),
+          ),
+          (<String>[text.version], const VersionRow()),
+          page(
+            Icons.description_outlined,
+            text.legalDocuments,
+            null,
+            () => _openAbout(context),
+            also: <String>[
+              text.privacyPolicy,
+              text.termsOfUse,
+              text.openSourceLicenses,
+            ],
+          ),
+        ],
       ),
     ];
 
     final String q = _query.trim().toLowerCase();
-    final List<_Entry> matches = q.isEmpty
-        ? const <_Entry>[]
-        : entries
-              .where(
-                (_Entry e) =>
-                    e.title.toLowerCase().contains(q) ||
-                    e.where.toLowerCase().contains(q),
-              )
-              .toList();
+    final List<Widget> found = <Widget>[
+      if (q.isNotEmpty)
+        for (final (String group, List<_Item> items) in groups)
+          for (final (List<String> words, Widget row) in items)
+            if (<String>[
+              group,
+              ...words,
+            ].any((String w) => w.toLowerCase().contains(q)))
+              row,
+    ];
 
     return NebulaPage(
       title: text.settingsTitle,
@@ -217,129 +429,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         if (q.isNotEmpty) ...<Widget>[
           NebulaSectionLabel(text.settingsResults),
-          if (matches.isEmpty)
+          if (found.isEmpty)
             NebulaEmptyState(
               icon: Icons.search_off,
               title: text.noSettingsMatch(_query.trim()),
             )
           else
+            NebulaRowGroup(children: found),
+        ] else
+          for (final (String group, List<_Item> items) in groups) ...<Widget>[
+            NebulaSectionLabel(group),
             NebulaRowGroup(
-              children: <Widget>[
-                for (final _Entry e in matches)
-                  NebulaRow(
-                    title: e.title,
-                    subtitle: e.where,
-                    trailing: NebulaRowTrailing.chevron(context),
-                    onTap: e.open,
-                  ),
-              ],
+              children: <Widget>[for (final _Item item in items) item.$2],
             ),
-        ] else ...<Widget>[
-          const SizedBox(height: 12),
-          // The four settings people change most, each with its value.
-          _TileGrid(
-            children: <Widget>[
-              _Tile(
-                icon: Icons.palette_outlined,
-                title: text.sectionAppearance,
-                value: lookName(text, ref.watch(appearanceProvider).look),
-                note:
-                    '${switch (mode) {
-                      ThemeMode.light => text.themeLight,
-                      ThemeMode.dark => text.themeDark,
-                      ThemeMode.system => text.themeSystem,
-                    }} · ${accentName(text, ref.watch(appearanceProvider).accent).toLowerCase()}',
-                onTap: () => go(RoutePaths.homeAppearance),
-              ),
-              _Tile(
-                icon: Icons.alt_route,
-                title: text.sectionRouting,
-                value: advanced.routingMode == RoutingMode.sanctionedOnly
-                    ? text.routingSanctionsOnly
-                    : text.routingEverything,
-                note: advanced.blockAds ? text.traitAdBlock : null,
-                onTap: () => go(RoutePaths.homeRouting),
-              ),
-              _Tile(
-                icon: Icons.shield_outlined,
-                title: text.sectionProtection,
-                value: text.killSwitch,
-                note: android
-                    ? androidKillSwitchMeta(text, killSwitch)
-                    : (protection.blockWhenVpnDrops ? text.on : text.off),
-                warn: android
-                    ? killSwitch?.lockdown != true
-                    : !protection.blockWhenVpnDrops,
-                onTap: () => go(RoutePaths.homeProtection),
-              ),
-              if (warpSupported)
-                _Tile(
-                  icon: Icons.cloud_outlined,
-                  title: text.warpTitle,
-                  // The exit country, with its flag, as chosen on its page.
-                  value: advanced.warp.psiphonRegion == null
-                      ? text.warpAutomatic
-                      : countryName(
-                              advanced.warp.psiphonRegion!,
-                              Localizations.localeOf(context).languageCode,
-                            ) ??
-                            advanced.warp.psiphonRegion!,
-                  flag: advanced.warp.psiphonRegion,
-                  onTap: () => go(RoutePaths.homeWarp),
-                )
-              else
-                _Tile(
-                  icon: Icons.power_settings_new,
-                  title: text.sectionStartup,
-                  value: protection.connectOnLaunch
-                      ? text.connectOnLaunch
-                      : text.off,
-                  onTap: () => go(RoutePaths.homeStartup),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaRow(
-                icon: Icons.monitor_heart_outlined,
-                title: text.sectionDiagnostics,
-                subtitle: text.diagnosticsMeta,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeDiagnostics),
-              ),
-              NebulaRow(
-                icon: Icons.receipt_long_outlined,
-                title: text.connectionLog,
-                subtitle: text.connectionLogMeta,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: () => go(RoutePaths.homeConnectionLog),
-              ),
-              // On the first page: someone who landed in a language they
-              // cannot read looks for the way out here, not under "More".
-              const LanguageRow(),
-              // Startup, the tunnel's advanced options and About: one level
-              // deeper, as on the mock-up.
-              NebulaRow(
-                icon: Icons.tune,
-                title: text.settingsMore,
-                subtitle: text.settingsMoreMeta,
-                trailing: NebulaRowTrailing.chevron(context),
-                onTap: _openMore,
+            // Where the kill switch is not used, said here rather than left
+            // to be found out. Windows only: on Linux it stays on over WARP,
+            // Aether's traffic being marked.
+            if (group == text.sectionConnection &&
+                defaultTargetPlatform == TargetPlatform.windows &&
+                protection.blockWhenVpnDrops) ...<Widget>[
+              const SizedBox(height: 12),
+              NebulaNotice(
+                text: text.killSwitchWarpLimit,
+                kind: NebulaNoticeKind.info,
               ),
             ],
-          ),
-        ],
+          ],
+        const SizedBox(height: 8),
       ],
     );
   }
-
-  void _openMore() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (BuildContext context) =>
-          _MorePage(onAbout: () => _openAbout(context)),
-    ),
-  );
 
   /// Privacy, terms and licenses as one choice, instead of three rows.
   static Future<void> _openAbout(BuildContext context) async {
@@ -396,209 +515,4 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       );
-}
-
-/// Tiles two by two, each pair as tall as its taller tile: sized to the
-/// words, so a long value wraps instead of being cut, and a short one
-/// leaves no gap.
-class _TileGrid extends StatelessWidget {
-  const _TileGrid({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: <Widget>[
-      for (int i = 0; i < children.length; i += 2) ...<Widget>[
-        if (i > 0) const SizedBox(height: 10),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(child: children[i]),
-              const SizedBox(width: 10),
-              Expanded(
-                child: i + 1 < children.length
-                    ? children[i + 1]
-                    : const SizedBox(),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ],
-  );
-}
-
-/// One of the hub's four tiles: what it is, its current value, a note.
-class _Tile extends StatelessWidget {
-  const _Tile({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.onTap,
-    this.note,
-    this.warn = false,
-    this.flag,
-  });
-
-  final IconData icon;
-  final String title;
-  final String value;
-
-  /// A country's flag after [value] (the WARP exit country).
-  final String? flag;
-  final String? note;
-  final bool warn;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final NebulaPalette p = context.palette;
-    return Semantics(
-      button: true,
-      label: <String>[title, value, ?note].join(', '),
-      excludeSemantics: true,
-      onTap: onTap,
-      child: NebulaPanel(
-        radius: p.radiusLg,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(p.radiusLg),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Icon(icon, size: 16, color: p.blue),
-                    const SizedBox(width: 7),
-                    // Two lines rather than cut ("Cloudflare WA…").
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12.5, color: p.textMuted),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
-                    Flexible(
-                      // Two lines before an ellipsis: "Sanctioned services
-                      // only" does not fit one at half the width.
-                      child: Text(
-                        value,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          height: 1.15,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: p.textMax,
-                        ),
-                      ),
-                    ),
-                    if (flag != null) ...<Widget>[
-                      const SizedBox(width: 6),
-                      CountryFlag(iso: flag, width: 20),
-                    ],
-                  ],
-                ),
-                if (note != null)
-                  Text(
-                    note!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: warn ? p.amberText : p.textMuted,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Settings > More: startup, language and the tunnel's advanced options,
-/// then About.
-class _MorePage extends ConsumerWidget {
-  const _MorePage({required this.onAbout});
-
-  final VoidCallback onAbout;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AppText text = AppText.of(context);
-    final AdvancedSettings advanced = ref.watch(
-      advancedSettingsControllerProvider,
-    );
-    final ProtectionPreferences protection = ref.watch(
-      protectionControllerProvider,
-    );
-    return NebulaPage(
-      title: text.settingsMore,
-      children: <Widget>[
-        const SizedBox(height: 12),
-        NebulaRowGroup(
-          children: <Widget>[
-            NebulaRow(
-              icon: Icons.power_settings_new,
-              title: text.sectionStartup,
-              subtitle: protection.connectOnLaunch
-                  ? text.connectOnLaunch
-                  : text.off,
-              trailing: NebulaRowTrailing.chevron(context),
-              onTap: () => context.push(RoutePaths.homeStartup),
-            ),
-            NebulaRow(
-              icon: Icons.tune,
-              title: text.sectionAdvanced,
-              subtitle: advanced.isDefault
-                  ? text.tunnelOptionsDefault
-                  : text.tunnelOptionsCustomised,
-              trailing: NebulaRowTrailing.chevron(context),
-              onTap: () => context.push(RoutePaths.homeAdvancedGroup),
-            ),
-            NebulaRow(
-              icon: Icons.settings_backup_restore,
-              title: text.backupTitle,
-              subtitle: text.backupMeta,
-              trailing: NebulaRowTrailing.chevron(context),
-              onTap: () => context.push(RoutePaths.homeBackup),
-            ),
-          ],
-        ),
-        NebulaSectionLabel(text.sectionAbout),
-        NebulaRowGroup(
-          children: <Widget>[
-            NebulaSwitchRow(
-              icon: Icons.system_update_outlined,
-              title: text.checkForUpdates,
-              value: ref.watch(updateChecksProvider),
-              onChanged: (bool on) => ref
-                  .read(updateChecksProvider.notifier)
-                  .setEnabled(enabled: on),
-            ),
-            NebulaRow(
-              icon: Icons.description_outlined,
-              title: text.legalDocuments,
-              trailing: NebulaRowTrailing.chevron(context),
-              onTap: onAbout,
-            ),
-            const VersionRow(),
-          ],
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
 }

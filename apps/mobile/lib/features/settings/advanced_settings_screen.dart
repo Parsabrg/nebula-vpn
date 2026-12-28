@@ -7,8 +7,6 @@ import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/storage/advanced_settings_store.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
-import '../../core/widgets/nebula/nebula_data.dart';
-import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../core/xray/xray_config.dart' show kernelTooOldForDecoy;
@@ -66,12 +64,6 @@ class AdvancedSettingsScreen extends ConsumerWidget {
         Text(
           text.advancedIntro,
           style: TextStyle(color: palette.textMuted, fontSize: 14, height: 1.4),
-        ),
-        NebulaSectionLabel(text.sectionNameResolution),
-        NebulaRowGroup(
-          children: <Widget>[
-            _DnsRow(servers: settings.dnsServers, controller: controller),
-          ],
         ),
         NebulaSectionLabel(text.sectionConnection),
         NebulaRowGroup(
@@ -267,66 +259,6 @@ class DecoySniScreen extends ConsumerWidget {
         const SizedBox(height: 8),
       ],
     );
-  }
-}
-
-/// The resolver list, edited as text.
-///
-/// A text field rather than a picker of named providers: the reason somebody
-/// opens this is that the shipped resolver is not reachable from where they
-/// are, and a fixed list cannot anticipate what is.
-class _DnsRow extends StatelessWidget {
-  const _DnsRow({required this.servers, required this.controller});
-
-  final List<String> servers;
-  final AdvancedSettingsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppText text = AppText.of(context);
-    return NebulaRow(
-      title: text.dnsServers,
-      subtitle: servers.isEmpty ? text.dnsDefault : servers.join(', '),
-      trailing: NebulaRowTrailing.chevron(context),
-      onTap: () => _edit(context),
-    );
-  }
-
-  Future<void> _edit(BuildContext context) async {
-    final AppText text = AppText.of(context);
-    final TextEditingController field = TextEditingController(
-      text: servers.join(', '),
-    );
-    final String? entered = await showDialog<String>(
-      context: context,
-      builder: (BuildContext context) => NebulaDialog(
-        title: text.dnsServers,
-        body: text.dnsEditHelp,
-        content: NebulaField(
-          label: text.dnsServers,
-          labelVisible: false,
-          controller: field,
-          autofocus: true,
-          mono: true,
-          autocorrect: false,
-          hint: '1.1.1.1, 9.9.9.9',
-        ),
-        actions: <Widget>[
-          NebulaButton.secondary(
-            label: text.cancel,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          NebulaButton(
-            label: text.save,
-            onPressed: () => Navigator.of(context).pop(field.text),
-          ),
-        ],
-      ),
-    );
-    if (entered != null) {
-      await controller.setDnsServers(entered.split(','));
-    }
-    field.dispose();
   }
 }
 

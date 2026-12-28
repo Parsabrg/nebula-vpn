@@ -201,8 +201,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Settings is one page.** Every switch is on it, in groups, instead of behind tiles and submenus. The search
+  shows the settings themselves, so one can be changed from the results, and finds them by the names other
+  apps use. Resetting the connection tweaks no longer clears the DNS servers or the log level.
+- **Plainer words in Settings,** in every language: each line says what the setting does, and off, on and
+  automatic are written the same way everywhere.
 - **Backup and restore.** Settings, added connections and subscriptions go into one file that only opens
-  with its password, for a new phone or computer. The account is not in it. Settings > More > Backup.
+  with its password, for a new phone or computer. The account is not in it. Settings > Backup.
 - **Your own rules.** "Websites that skip the VPN" now also takes ports, and each entry can skip the VPN,
   use it or be blocked, in your order. Not for WireGuard, which has no rules.
 - **Websites that skip the VPN open on networks without IPv6.** They were given an IPv6 address that such

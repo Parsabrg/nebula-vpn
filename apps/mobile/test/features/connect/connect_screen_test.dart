@@ -527,7 +527,7 @@ void _trafficTests() {
               bypassApps: 1,
             ),
             'sanctioned services only · Iranian sites direct · 2 websites skip'
-                ' · 1 app bypasses',
+                ' · 1 app skips the VPN',
           ),
           (ConnectionTraits.none, null),
         ]) {

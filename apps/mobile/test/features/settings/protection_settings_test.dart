@@ -10,7 +10,6 @@ import 'package:nebula_mobile/core/storage/storage_providers.dart';
 import 'package:nebula_mobile/core/widgets/nebula/nebula_rows.dart';
 import 'package:nebula_mobile/core/window/login_item.dart';
 import 'package:nebula_mobile/features/settings/settings_screen.dart';
-import 'package:nebula_mobile/features/settings/settings_sections.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/localised_app.dart';
@@ -48,8 +47,12 @@ Future<ProviderContainer> _container({
 Future<void> _pump(
   WidgetTester tester,
   ProviderContainer container, {
-  Widget screen = const ProtectionSettingsScreen(),
+  Widget screen = const SettingsScreen(),
 }) async {
+  // The whole page at once: its rows are built lazily.
+  tester.view.physicalSize = const Size(800, 4000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
@@ -80,9 +83,9 @@ void main() {
       final InMemoryProtectionStore store = InMemoryProtectionStore();
       final ProviderContainer container = await _container(store: store);
       addTearDown(container.dispose);
-      await _pump(tester, container, screen: const StartupSettingsScreen());
+      await _pump(tester, container);
 
-      await tester.tap(find.text('Connect on launch'));
+      await tester.tap(find.text('Connect when the app opens'));
       await tester.pumpAndSettle();
 
       expect(
@@ -102,9 +105,9 @@ void main() {
       final InMemoryProtectionStore store = InMemoryProtectionStore();
       final ProviderContainer container = await _container(store: store);
       addTearDown(container.dispose);
-      await _pump(tester, container, screen: const StartupSettingsScreen());
+      await _pump(tester, container);
 
-      await tester.tap(find.text('live ↓ ↑ in the shade'));
+      await tester.tap(find.text('Live download and upload'));
       await tester.pumpAndSettle();
 
       expect(store.read().notificationSpeed, isFalse);
@@ -118,16 +121,10 @@ void main() {
       final ProviderContainer container = await _container();
       addTearDown(container.dispose);
       await _pump(tester, container);
-      // Scrolled to rather than assumed on screen: the settings list is
-      // longer than the viewport, and the language row pushed this below it.
-      await tester.scrollUntilVisible(find.text('Kill switch'), 200);
 
       expect(find.text('Kill switch'), findsOneWidget);
       // With no tunnel up there is nothing that can ask Android.
-      expect(
-        find.text('Android setting · shown while connected'),
-        findsOneWidget,
-      );
+      expect(find.text('Connect once to see if it is on'), findsOneWidget);
       // No switch in the row itself. Counting every switch on the screen used
       // to stand in for this, and broke each time a toggle was added: the list
       // is built lazily, so rows scrolled past are not there to count.
@@ -148,16 +145,21 @@ void main() {
       // It used to say "off" without asking, on a phone with both on.
       for (final (({bool alwaysOn, bool lockdown}) state, String shown)
           in <(({bool alwaysOn, bool lockdown}), String)>[
-            ((alwaysOn: true, lockdown: true), 'Android setting · on'),
+            (
+              (alwaysOn: true, lockdown: true),
+              'On: no internet without the VPN',
+            ),
             (
               (alwaysOn: true, lockdown: false),
-              'Android setting · always-on, not blocking',
+              'Not blocking yet: only Always-on is on',
             ),
-            ((alwaysOn: false, lockdown: false), 'Android setting · off'),
+            (
+              (alwaysOn: false, lockdown: false),
+              'Off: if the VPN drops, apps use your normal connection',
+            ),
           ]) {
         final ProviderContainer container = await _container(killSwitch: state);
         await _pump(tester, container);
-        await tester.scrollUntilVisible(find.text('Kill switch'), 200);
         expect(find.text(shown), findsOneWidget, reason: '$state');
         await tester.pumpWidget(const SizedBox());
         container.dispose();
@@ -172,12 +174,14 @@ void main() {
       final ProviderContainer container = await _container();
       addTearDown(container.dispose);
       await _pump(tester, container);
-      await tester.scrollUntilVisible(find.text('Kill switch'), 200);
       await tester.ensureVisible(find.text('Kill switch'));
       await tester.pumpAndSettle();
 
-      expect(find.text('block the internet if the VPN drops'), findsOneWidget);
-      expect(find.text('Android setting · off'), findsNothing);
+      expect(find.text('No internet if the VPN drops'), findsOneWidget);
+      expect(
+        find.text('Off: if the VPN drops, apps use your normal connection'),
+        findsNothing,
+      );
       await tester.tap(find.text('Kill switch'));
       await tester.pumpAndSettle();
       expect(
@@ -195,11 +199,11 @@ void main() {
       final _FakeLoginItem item = _FakeLoginItem();
       final ProviderContainer container = await _container(loginItem: item);
       addTearDown(container.dispose);
-      await _pump(tester, container, screen: const StartupSettingsScreen());
+      await _pump(tester, container);
 
       // Android's restart receiver has no desktop counterpart.
-      expect(find.text('Reconnect after restart'), findsNothing);
-      await tester.tap(find.text('Start when you sign in'));
+      expect(find.text('Reconnect after a restart'), findsNothing);
+      await tester.tap(find.text('Open when the computer starts'));
       await tester.pumpAndSettle();
       expect(item.on, isTrue);
       // Read back from the system, not assumed.
@@ -231,7 +235,6 @@ void main() {
       final ProviderContainer container = await _container();
       addTearDown(container.dispose);
       await _pump(tester, container);
-      await tester.scrollUntilVisible(find.text('Kill switch'), 200);
       // Scrolled wholly into view, not just onto the screen's edge: another
       // row above it left the tap landing off the bottom of the viewport.
       await tester.ensureVisible(find.text('Kill switch'));
@@ -254,26 +257,7 @@ void main() {
   ) async {
     final ProviderContainer container = await _container();
     addTearDown(container.dispose);
-    await _pump(tester, container, screen: const SettingsScreen());
-
-    // About is under "More", one level down.
-    // A phone's height: the More row sits below an 800x600 window.
-    tester.view.physicalSize = const Size(800, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
-
-    // Scrolled to, not assumed on screen: the page is longer than the
-    // viewport, and a lazily built ListView has not created the About
-    // section until it is reached.
-    await tester.scrollUntilVisible(
-      find.text('Version'),
-      200,
-      // The page's list, not the search field's own scrollable.
-      scrollable: find.byType(Scrollable).first,
-    );
+    await _pump(tester, container);
 
     expect(find.text('Version'), findsOneWidget);
     // kClientVersion, which app_info_test pins to pubspec.yaml, so it cannot
