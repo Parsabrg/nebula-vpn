@@ -13,6 +13,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **When another program uses a port Nebula needs, the installer says so,** and the next run repairs it.
 - **Switching VMess or REALITY off closes both of its ports** in the firewall. The second one stayed open,
   with nothing listening.
+- **The audit log says "VPN key changed"** for every protocol's key; it called them all WireGuard.
 - **Updating a server leaves it without new keys for at most 10 seconds,** not 30.
 - **Faster uploads over VLESS (XHTTP+TLS).** nginx takes larger pieces of an upload at a time, which
   counts most on lines with a long delay.
