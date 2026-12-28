@@ -223,9 +223,31 @@ void main() {
     });
 
     test('sniffing still follows the profile', () {
-      // On where there are rules to feed, off where there are none, which is
-      // what the app has always done.
-      expect(_inbound(_config(_client())), isNot(contains('sniffing')));
+      // With rules to feed, the name only picks the route. Without, only an
+      // IPv6 address is swapped for its name, and IPv4 is left alone.
+      final Map<String, dynamic> plain = _section(
+        _inbound(_config(_client())),
+        'sniffing',
+      );
+      expect(plain['routeOnly'], isFalse);
+      expect(plain['ipsExcluded'], <String>['0.0.0.0/0']);
+      final Map<String, dynamic> withRules = _section(
+        _inbound(_config(_client(adBlock: true))),
+        'sniffing',
+      );
+      expect(withRules['routeOnly'], isTrue);
+      expect(withRules, isNot(contains('ipsExcluded')));
+      expect(
+        _inbound(
+          _config(
+            _client(),
+            settings: AdvancedSettings.defaults.copyWith(
+              sniffing: SniffingMode.never,
+            ),
+          ),
+        ),
+        isNot(contains('sniffing')),
+      );
       expect(
         _section(
           _inbound(_config(_client(adBlock: true))),
