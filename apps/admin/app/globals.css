@@ -3661,3 +3661,13 @@ html {
     order: -1;
   }
 }
+
+/* Under the heading and its button, the whole width. */
+.add-user__done {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.add-user__done .field > .button {
+  justify-self: start;
+}

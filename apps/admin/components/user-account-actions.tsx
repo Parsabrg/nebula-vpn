@@ -9,7 +9,7 @@ import {
   reissueActivation,
   showActivationCode,
 } from "@/lib/users-actions";
-import { CopyButton } from "./copy-button";
+import { ActivationCode } from "./activation-code";
 import { LocalTime } from "./local-time";
 import { MutationButton } from "./mutation-button";
 
@@ -82,18 +82,7 @@ export function UserAccountActions({
           }}
         />
       ) : null}
-      {shown ? (
-        <div role="status" className="field">
-          <p>
-            Send this code to {email}. In the app they choose{" "}
-            <strong>I have a code</strong> on the sign-in screen, enter it and
-            set a password. It works once, until{" "}
-            <LocalTime value={shown.expiresAt} />.
-          </p>
-          <code className="activation-code">{shown.code}</code>
-          <CopyButton text={shown.code} label="Copy code" />
-        </div>
-      ) : null}
+      {shown ? <ActivationCode email={email} {...shown} /> : null}
       {linkExpiresAt ? (
         <p role="status">
           Sent. The link works until <LocalTime value={linkExpiresAt} />.

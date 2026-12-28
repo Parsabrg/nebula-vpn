@@ -4,10 +4,11 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, field_validator
 
 from nebula_api.auth.schemas import AuthModel
 from nebula_api.dns_profiles import DnsProfile
+from nebula_api.identity import normalize_email, normalize_username
 
 
 class UserListItem(AuthModel):
@@ -130,6 +131,34 @@ class UserDetailResponse(AuthModel):
 
 
 class ActivationReissuedResponse(AuthModel):
+    expires_at: datetime
+
+
+class AddUserRequest(AuthModel):
+    email: str = Field(max_length=320)
+    username: str | None = Field(default=None, max_length=32)
+    with_access: bool = False
+    # False: nothing is emailed, and the answer holds the code to pass on.
+    send_email: bool = True
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str) -> str:
+        normalize_email(value)
+        return value
+
+    @field_validator("username")
+    @classmethod
+    def _valid_username(cls, value: str | None) -> str | None:
+        if value is not None:
+            normalize_username(value)
+        return value
+
+
+class AddedUserResponse(AuthModel):
+    id: UUID
+    # Shown once, and only when it was not emailed.
+    code: str | None
     expires_at: datetime
 
 
