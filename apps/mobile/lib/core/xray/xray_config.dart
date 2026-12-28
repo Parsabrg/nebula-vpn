@@ -1539,6 +1539,7 @@ Object dialSettingsKey(AdvancedSettings s) => (
   s.cleanIp,
   s.cleanIp == null ? null : s.cleanIpHost,
   s.warp.throughWarp,
+  s.extraHelp,
 );
 
 /// Whether the decoy hello goes ahead of this connection's own: switched on,
