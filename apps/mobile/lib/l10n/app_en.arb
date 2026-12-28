@@ -415,7 +415,7 @@
   "sniffNeverExplain": "Never reads hostnames. Ad-blocking profiles stop blocking anything, because there is no name left for their rules to match.",
   "extraHelp": "Extra help on difficult networks",
   "@extraHelp": {"description": "Advanced settings switch: turns on every change that only helps on a network that blocks or slows the VPN."},
-  "extraHelpMeta": "For networks that slow the VPN down. Keeps uploads over XHTTP fast. Off: plain connections.",
+  "extraHelpMeta": "For networks that slow the VPN down. Keeps uploads over XHTTP fast and helps your own WireGuard links connect. Off: plain connections.",
   "sectionGettingThrough": "Getting through",
   "splitTlsHandshake": "Split the TLS handshake",
   "fragmentMeta": "{packets} · {length} bytes",

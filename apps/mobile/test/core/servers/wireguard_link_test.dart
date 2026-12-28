@@ -144,6 +144,35 @@ void main() {
     expect(own['domains'], <String>['full:vpn.example.org']);
   });
 
+  test('extra help sends two random packets ahead of WireGuard', () {
+    Map<String, dynamic> outbound(AdvancedSettings settings) =>
+        (_render(
+                      linkFromWireGuardConfig(_file())!,
+                      settings: settings,
+                    )['outbounds']
+                    as List<dynamic>)
+                .first
+            as Map<String, dynamic>;
+    final Map<String, dynamic> plain = outbound(AdvancedSettings.defaults);
+    final Map<String, dynamic> helped = outbound(
+      AdvancedSettings.defaults.copyWith(extraHelp: true),
+    );
+    final Map<String, dynamic> mask =
+        (((helped.remove('streamSettings') as Map)['finalmask'] as Map)['udp']
+                    as List)
+                .single
+            as Map<String, dynamic>;
+    expect(mask['type'], 'noise');
+    final Map<String, dynamic> noise = mask['settings'] as Map<String, dynamic>;
+    expect(noise['noise'], hasLength(2));
+    final Map<String, dynamic> peer =
+        ((plain['settings'] as Map)['peers'] as List).single
+            as Map<String, dynamic>;
+    expect(noise['reset'], greaterThan(peer['keepAlive'] as int));
+    // Nothing else about the connection changes.
+    expect(helped, plain);
+  });
+
   test('an address needs no name looked up', () {
     final Map<String, dynamic> config = _render(
       linkFromWireGuardConfig(_file(endpoint: '192.0.2.1:51820'))!,
