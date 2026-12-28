@@ -259,6 +259,10 @@ void main() {
     );
     expect(dialSettingsKey(off), dialSettingsKey(AdvancedSettings.defaults));
     expect(dialSettingsKey(on), isNot(dialSettingsKey(off)));
+    expect(
+      dialSettingsKey(off.copyWith(extraHelp: true)),
+      isNot(dialSettingsKey(off)),
+    );
     final AdvancedSettings found = on.copyWith(
       decoySni: on.decoySni.copyWith(site: 'www.bing.com'),
     );
