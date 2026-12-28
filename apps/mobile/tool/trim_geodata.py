@@ -10,9 +10,11 @@ was carried in every build for nothing.
     python tool/trim_geodata.py --selftest
 
 Iran's entries (geoip:ir, geosite:category-ir) come from
-Chocolate4U/Iran-v2ray-rules (GPL-3.0), not from Xray's own files: its
-category-ir lists Iranian sites by the thousand, inactive ones pruned daily,
-where v2fly's held a few hundred; its geoip:ir adds Iran's CDNs (ArvanCloud,
+Chocolate4U/Iran-v2ray-rules (GPL-3.0), not from Xray's own files: it lists
+Iranian sites by the thousand, where v2fly's held a few hundred. Its own
+category-ir leaves out sites that do not answer from abroad, and with them
+well-known ones that answer only in Iran, so its full list, `ir`, is kept
+under that name; its geoip:ir adds Iran's CDNs (ArvanCloud,
 Derak, IranServer, ParsPack) and messengers. It publishes daily and keeps a
 week of releases, so the cut entries are kept in tool/iran_rules and
 refreshed with --update-iran (checked against the release's own SHA-256).
@@ -39,10 +41,10 @@ KEEP = {
 
 IRAN_RULES = Path(__file__).resolve().parent / "iran_rules"
 IRAN_REPO = "Chocolate4U/Iran-v2ray-rules"
-# Our file: (their file, the codes taken from it).
+# Our file: (their file, the code taken from it, the code it is kept under).
 IRAN_FILES = {
-    "geoip.dat": ("geoip-lite.dat", {"IR"}),
-    "geosite.dat": ("geosite-lite.dat", {"CATEGORY-IR"}),
+    "geoip.dat": ("geoip-lite.dat", "IR", "IR"),
+    "geosite.dat": ("geosite-lite.dat", "IR", "CATEGORY-IR"),
 }
 
 
@@ -55,6 +57,22 @@ def _varint(data: bytes, at: int) -> tuple[int, int]:
         if byte < 0x80:
             return value, at
         shift += 7
+
+
+def _field(payload: bytes) -> bytes:
+    """[payload] as a length-delimited field 1."""
+    length, size = b"", len(payload)
+    while size > 0x7F:
+        length += bytes([size & 0x7F | 0x80])
+        size >>= 7
+    return b"\x0a" + length + bytes([size]) + payload
+
+
+def _recoded(raw: bytes, code: str) -> bytes:
+    """An entry of [_entries] under another code."""
+    _, at = _varint(raw, 1)
+    length, start = _varint(raw, at + 1)
+    return _field(_field(code.encode()) + raw[start + length:])
 
 
 def _entries(data: bytes):
@@ -122,17 +140,17 @@ def update_iran() -> None:
     tag = json.loads(get(f"https://api.github.com/repos/{IRAN_REPO}/releases/latest"))["tag_name"]
     base = f"https://github.com/{IRAN_REPO}/releases/download/{tag}"
     IRAN_RULES.mkdir(exist_ok=True)
-    for name, (theirs, codes) in IRAN_FILES.items():
+    for name, (theirs, code, ours) in IRAN_FILES.items():
         data = get(f"{base}/{theirs}")
         expected = get(f"{base}/{theirs}.sha256sum").split()[0].decode()
         if hashlib.sha256(data).hexdigest() != expected:
             raise SystemExit(f"{theirs} of {tag} does not match its SHA-256")
-        cut = b"".join(raw for code, raw in _entries(data) if code in codes)
-        missing = codes - {code for code, _ in _entries(cut)}
-        if missing:
-            raise SystemExit(f"{theirs} of {tag} has no {', '.join(sorted(missing))}")
+        raw = dict(_entries(data)).get(code)
+        if raw is None:
+            raise SystemExit(f"{theirs} of {tag} has no {code}")
+        cut = _recoded(raw, ours)
         (IRAN_RULES / name).write_bytes(cut)
-        print(f"  {name}: {', '.join(sorted(codes))} from {theirs} ({len(cut)} bytes)")
+        print(f"  {name}: {ours} from {theirs} ({len(cut)} bytes)")
     (IRAN_RULES / "RELEASE").write_text(f"{IRAN_REPO} {tag}\n", encoding="ascii")
 
 
@@ -152,6 +170,10 @@ def _selftest() -> None:
         assert "CATEGORY-IR" in str(missing)
     else:
         raise AssertionError("a missing code must stop the build")
+    long = _field(_field(b"IR") + b"\x12\x01w" * 200)
+    [(code, raw)] = _entries(_recoded(long, "CATEGORY-IR"))
+    assert code == "CATEGORY-IR" and raw.endswith(b"\x12\x01w" * 200)
+    assert len(raw) == len(long) + 9
     print("selftest ok")
 
 

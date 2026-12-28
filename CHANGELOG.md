@@ -211,6 +211,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - **WireGuard on Android refuses IPv6 at once.** The tunnel carries IPv4 only, and an app that used a site's
   IPv6 address waited for its own timeout. Now it can go on to the IPv4 address right away.
+- **Iranian sites skip the VPN knows 16,000 more sites,** among them well-known ones that answer only inside
+  the country and were left out of the list for that reason.
+- **Block torrents and block QUIC,** two switches under Your own rules. Blocking QUIC makes sites use an
+  ordinary connection, which helps when videos stall. Your own rules come first.
 - **Settings is one page.** Every switch is on it, in groups, instead of behind tiles and submenus. The search
   shows the settings themselves, so one can be changed from the results, and finds them by the names other
   apps use. Resetting the connection tweaks no longer clears the DNS servers or the log level.
