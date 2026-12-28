@@ -119,6 +119,13 @@ async def _cut_off(session_factory: SessionFactory, user_id: UUID, account: Acco
         if user.quota_exhausted_at is not None:
             # Won by a concurrent sweep between the read above and this lock.
             return 0
+        if (user.traffic_quota_bytes, user.traffic_baseline_bytes) != (
+            account.quota_bytes,
+            account.baseline_bytes,
+        ):
+            # Renewed or granted anew since it was measured. The next pass
+            # measures it against what it has now.
+            return 0
 
         device_ids = list(
             (await session.scalars(select(Device.id).where(Device.user_id == user_id))).all()

@@ -36,6 +36,7 @@ from nebula_api.user_management.schemas import (
     SetDeviceLimitRequest,
     SetDnsProfileRequest,
     SetExpiryRequest,
+    SetTrafficRenewalRequest,
     TrafficAllowanceItem,
     UserDetailResponse,
     UserListItem,
@@ -46,6 +47,7 @@ from nebula_api.user_management.schemas import (
 from nebula_api.user_management.service import (
     DeviceSummary,
     IdentityNotChanged,
+    RenewalNotSet,
     UserDetail,
     UserManagementRejected,
     UserManagementService,
@@ -123,6 +125,8 @@ def _to_traffic(usage: AccountUsage) -> TrafficAllowanceItem:
         remaining_bytes=usage.remaining_bytes,
         exhausted_at=usage.exhausted_at,
         lifetime_bytes=usage.lifetime_bytes,
+        renewal_day=usage.renewal_day,
+        renews_at=usage.renews_at,
     )
 
 
@@ -276,6 +280,32 @@ async def grant_traffic_quota_route(
             request_id=uuid4(),
             quota_bytes=payload.quota_bytes,
         )
+    except (UserManagementRejected, AuthStateUnavailable) as error:
+        _raise_user_management_error(error)
+    apply_auth_response_headers(response)
+    return _to_traffic(await usage_service.usage_for_user(user_id))
+
+
+@router.post("/{user_id}/traffic-renewal", response_model=TrafficAllowanceItem)
+async def set_traffic_renewal_route(
+    user_id: UUID,
+    payload: SetTrafficRenewalRequest,
+    request: Request,
+    response: Response,
+) -> TrafficAllowanceItem:
+    """Start the allowance again every month on a day, or stop doing so."""
+
+    principal = await authorize_admin_mutation(
+        request, allowed_roles=_MUTATION_ROLES, require_step_up=True
+    )
+    service = _service(request)
+    usage_service = _usage(request)
+    try:
+        await service.set_traffic_renewal(
+            user_id=user_id, admin_id=principal.admin_id, request_id=uuid4(), day=payload.day
+        )
+    except RenewalNotSet as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
     except (UserManagementRejected, AuthStateUnavailable) as error:
         _raise_user_management_error(error)
     apply_auth_response_headers(response)

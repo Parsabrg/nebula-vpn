@@ -369,6 +369,8 @@ def _user(quota: int | None = None, baseline: int = 0) -> SimpleNamespace:
         traffic_quota_bytes=quota,
         traffic_baseline_bytes=baseline,
         quota_exhausted_at=None,
+        traffic_renewal_day=None,
+        traffic_renews_at=None,
     )
 
 

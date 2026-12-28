@@ -3671,3 +3671,7 @@ html {
 .add-user__done .field > .button {
   justify-self: start;
 }
+
+.nowrap {
+  white-space: nowrap;
+}

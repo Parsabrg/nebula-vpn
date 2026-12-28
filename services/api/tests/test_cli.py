@@ -457,6 +457,7 @@ def _patch_collect_usage_dependencies(
     )
     monkeypatch.setattr(cli_module, "load_auth_key_material", lambda _settings: MagicMock())
     monkeypatch.setattr(cli_module, "run_usage_poll", AsyncMock(return_value=summary))
+    monkeypatch.setattr(cli_module, "renew_traffic_quotas", AsyncMock(return_value=0))
     # Enforcement runs on the same totals the poll just wrote; it has its
     # own tests, and leaving it live here would drive a mocked session.
     monkeypatch.setattr(
@@ -495,6 +496,28 @@ def test_run_collect_usage_reports_the_poll_and_disposes_the_engine(
     output = capsys.readouterr().out
     assert "Polled 2 server(s), 0 unreachable" in output
     assert "7 sample(s), 3 credential(s) active" in output
+
+
+def test_allowances_renew_before_any_is_enforced(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _patch_collect_usage_dependencies(monkeypatch, _collect_usage_summary())
+    order: list[str] = []
+
+    async def renew(*_args: object, **_kwargs: object) -> int:
+        order.append("renew")
+        return 2
+
+    async def enforce(*_args: object) -> EnforcementSummary:
+        order.append("enforce")
+        return EnforcementSummary()
+
+    monkeypatch.setattr(cli_module, "renew_traffic_quotas", renew)
+    monkeypatch.setattr(cli_module, "enforce_traffic_quotas", enforce)
+
+    assert asyncio.run(cli_module.run_collect_usage()) == 0
+    assert order == ["renew", "enforce"]
+    assert "Renewed the allowance of 2 account(s)." in capsys.readouterr().out
 
 
 def test_run_collect_usage_exits_non_zero_when_a_server_was_unreachable(

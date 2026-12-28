@@ -572,6 +572,7 @@ def test_a_usage_pass_records_busy_ports_and_gives_relay_ports(
     monkeypatch.setattr(Redis, "from_url", staticmethod(lambda _url: redis))
     monkeypatch.setattr(cli_module, "ServerPorts", Ports)
     monkeypatch.setattr(cli_module, "fill_relay_ports", AsyncMock(return_value=["thr 2053"]))
+    monkeypatch.setattr(cli_module, "renew_traffic_quotas", AsyncMock(return_value=0))
     monkeypatch.setattr(cli_module, "enforce_traffic_quotas", AsyncMock())
     monkeypatch.setattr(cli_module, "enforce_access_expiry", AsyncMock())
     monkeypatch.setattr(cli_module, "credentials_awaiting_removal", AsyncMock(return_value=False))

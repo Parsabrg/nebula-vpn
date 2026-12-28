@@ -17,6 +17,7 @@ from nebula_api.user_management.routes import _to_detail, router
 from nebula_api.user_management.service import (
     DeviceSummary,
     IdentityNotChanged,
+    RenewalNotSet,
     UserDetail,
     UserManagementRejected,
     UserManagementService,
@@ -77,6 +78,7 @@ class FakeUserManagementService:
         self.page = UserPage(items=[], total=0)
         self.detail: UserDetail | None = None
         self.granted: list[tuple[UUID, int | None]] = []
+        self.renewal_days: list[int | None] = []
         self.device_limits: list[tuple[UUID, int]] = []
         self.dns_profiles: list[tuple[UUID, str]] = []
         self.device_dns_profiles: list[tuple[UUID, str | None]] = []
@@ -110,6 +112,11 @@ class FakeUserManagementService:
     async def list_users(self, **_kwargs: object) -> UserPage:
         self._raise_if_needed()
         return self.page
+
+    async def set_traffic_renewal(self, *, day: int | None, **_rest: object) -> None:
+        if self.error is not None:
+            raise self.error
+        self.renewal_days.append(day)
 
     async def grant_traffic_quota(
         self,
@@ -442,6 +449,37 @@ def _quota_url(user_id: UUID = USER_ID) -> str:
 
 def _detail() -> UserDetail:
     return UserDetail(user=user_summary(), devices=[], sessions=[])
+
+
+@pytest.mark.parametrize(
+    ("step_up", "day", "error", "status"),
+    [
+        (True, 31, None, 200),
+        (True, None, None, 200),
+        (True, 0, None, 422),
+        (True, 32, None, 422),
+        (False, 1, None, 403),
+        (True, 1, RenewalNotSet("Give this account a traffic allowance first."), 409),
+    ],
+)
+def test_setting_the_renewal_day(
+    step_up: bool, day: int | None, error: Exception | None, status: int
+) -> None:
+    service = FakeUserManagementService()
+    service.error = error
+    with make_client(
+        user_service=service, admin_service=FakeAdminAuthService(step_up=step_up)
+    ) as client:
+        response = client.post(
+            f"/v1/admin/users/{USER_ID}/traffic-renewal",
+            json={"day": day},
+            headers=_authenticated_headers(client),
+        )
+
+    assert response.status_code == status
+    assert service.renewal_days == ([day] if status == 200 else [])
+    if status == 409:
+        assert "allowance first" in response.json()["detail"]
 
 
 class TestGrantTrafficQuota:

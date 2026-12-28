@@ -20,6 +20,8 @@ interface TrafficAllowanceBody {
   remaining_bytes: number | null;
   exhausted_at: string | null;
   lifetime_bytes: number;
+  renewal_day?: number | null;
+  renews_at?: string | null;
 }
 
 interface UserListItemBody {
@@ -188,6 +190,19 @@ export async function reactivateUser(
         method: "POST",
       },
     ).then(toUserItem),
+  );
+}
+
+/** Start the allowance again every month on [day] (UTC); null stops that. */
+export async function setTrafficRenewal(
+  userId: string,
+  day: number | null,
+): Promise<ActionResult<TrafficAllowance>> {
+  return toActionResult(
+    apiFetch<TrafficAllowanceBody>(
+      `/v1/admin/users/${encodeURIComponent(userId)}/traffic-renewal`,
+      { method: "POST", body: { day } },
+    ).then(toTrafficAllowance),
   );
 }
 

@@ -123,6 +123,8 @@ class AccountUsage:
     quota_bytes: int | None
     baseline_bytes: int = 0
     exhausted_at: datetime | None = None
+    renewal_day: int | None = None
+    renews_at: datetime | None = None
 
     @property
     def lifetime_bytes(self) -> int:
@@ -295,6 +297,8 @@ class UsageService(UsageLedger):
             quota_bytes=user.traffic_quota_bytes,
             baseline_bytes=user.traffic_baseline_bytes,
             exhausted_at=user.quota_exhausted_at,
+            renewal_day=user.traffic_renewal_day,
+            renews_at=user.traffic_renews_at,
         )
 
     async def usage_for_users(self, user_ids: list[UUID], now: datetime) -> dict[UUID, UserUsage]:
@@ -332,6 +336,8 @@ class UsageService(UsageLedger):
                     quota_bytes=user.traffic_quota_bytes,
                     baseline_bytes=user.traffic_baseline_bytes,
                     exhausted_at=user.quota_exhausted_at,
+                    renewal_day=user.traffic_renewal_day,
+                    renews_at=user.traffic_renews_at,
                 ),
                 last_used_at=max(
                     (row.last_active_at for row in rows[user.id] if row.last_active_at),

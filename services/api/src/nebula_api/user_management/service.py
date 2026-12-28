@@ -33,6 +33,7 @@ from nebula_api.models.types import AccountState, LifecycleState
 from nebula_api.provisioning.revocation import revoke_device_credentials
 from nebula_api.settings import Settings
 from nebula_api.usage.quota import QuotaChange, grant_traffic_quota
+from nebula_api.usage.renewal import next_renewal
 from nebula_api.usage.service import UsageService
 
 Clock = Callable[[], datetime]
@@ -46,6 +47,10 @@ ENDING_SOON = timedelta(days=7)
 
 class UserManagementRejected(Exception):
     """Stable denial for invalid, not-found, or out-of-scope requests."""
+
+
+class RenewalNotSet(Exception):
+    """An allowance that cannot renew, and why (safe to show)."""
 
 
 class IdentityNotChanged(Exception):
@@ -311,6 +316,36 @@ class UserManagementService:
             )
             await session.commit()
         return change
+
+    async def set_traffic_renewal(
+        self, *, user_id: UUID, admin_id: UUID, request_id: UUID, day: int | None
+    ) -> None:
+        """Start the allowance again every month on [day]; None stops that.
+
+        Apart from a grant, because a grant starts the count again at once and
+        this must not.
+        """
+
+        async with self._session_factory() as session:
+            user = await session.scalar(select(User).where(User.id == user_id).with_for_update())
+            if user is None:
+                raise UserManagementRejected("Request was not accepted")
+            if day is not None and not user.traffic_quota_bytes:
+                raise RenewalNotSet("Give this account a traffic allowance first.")
+            user.traffic_renewal_day = day
+            user.traffic_renews_at = None if day is None else next_renewal(day, self._now())
+            add_audit_event(
+                session,
+                actor_kind="admin",
+                actor_id=admin_id,
+                target_kind="user",
+                target_id=user_id,
+                event_code="identity_state_changed",
+                outcome="succeeded",
+                request_id=request_id,
+                reason_code="traffic_renewal_cleared" if day is None else "traffic_renewal_set",
+            )
+            await session.commit()
 
     async def set_device_limit(
         self,

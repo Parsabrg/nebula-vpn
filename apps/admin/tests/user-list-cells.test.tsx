@@ -16,6 +16,8 @@ it("says online, last used or not used yet, and never offline", () => {
     remainingBytes: null,
     exhaustedAt: null,
     lifetimeBytes: 0,
+    renewalDay: null,
+    renewsAt: null,
   };
   expect(
     text(
@@ -44,6 +46,8 @@ it("shows what is used of an allowance, and none where there is no limit", () =>
           remainingBytes: null,
           exhaustedAt: exhausted ? NOW.toISOString() : null,
           lifetimeBytes: 0,
+          renewalDay: null,
+          renewsAt: null,
         }}
       />,
     );
