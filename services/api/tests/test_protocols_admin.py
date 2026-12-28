@@ -17,6 +17,7 @@ from test_relays_admin import HEADERS, FakeAuth
 
 import nebula_api.protocol_changes as changes
 import nebula_api.topology_admin.protocols_routes as routes
+from nebula_api import server_cdn
 from nebula_api.agent_client.client import (
     AgentClient,
     AgentProtocolJob,
@@ -413,7 +414,7 @@ def test_the_usage_poll_acts_on_a_finished_change(
     async def check(_sessions: object, code: str) -> None:
         checked.append(code)
 
-    monkeypatch.setattr(changes.server_cdn, "check", check)
+    monkeypatch.setattr(server_cdn, "check", check)
     monkeypatch.setattr(changes, "seed_ss2022_protocol", seed_ss)
     monkeypatch.setattr(changes, "seed_ss2022_adblock_protocol", seed_ss)
     world.job = AgentProtocolJob(job=JOB, state="done", enabled=["shadowsocks-2022"])
