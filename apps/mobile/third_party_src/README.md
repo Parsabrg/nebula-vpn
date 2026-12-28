@@ -53,6 +53,12 @@ builds crash while closing a connection that went through a SOCKS proxy, five
 minutes after the delay test used one. `V2rayCoreManager` catches it on that
 one thread (`OkHttp ConnectionPool`); every other crash is handled as before.
 
+**The routing lists are private to the app, and can be newer than the app.**
+Upstream keeps `geosite.dat` and `geoip.dat` in the external files folder,
+which other apps can write to up to Android 10. They are in the app's own
+folder now, copied whole on every start of an engine, and a `geosite.dat` the
+app has downloaded into `files/lists` is taken instead of the packaged one.
+
 **The speed test uses the same probe.** `getServerDelay` with `download: true`
 returns bits a second over at most ten seconds of a download through the same
 second Xray (or Hysteria2 client), as the desktop apps measure it.

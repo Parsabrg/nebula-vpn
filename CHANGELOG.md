@@ -209,6 +209,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **The list of Iranian sites updates inside the app,** once a week while that setting is on, through the VPN.
+  Settings shows its date and updates it at a tap. A list that is damaged or holds a site that belongs in the
+  VPN is refused, and the one in use stays.
 - **WireGuard on Android refuses IPv6 at once.** The tunnel carries IPv4 only, and an app that used a site's
   IPv6 address waited for its own timeout. Now it can go on to the IPv4 address right away.
 - **Iranian sites skip the VPN knows 16,000 more sites,** among them well-known ones that answer only inside

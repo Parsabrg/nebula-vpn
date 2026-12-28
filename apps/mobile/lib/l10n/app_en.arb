@@ -30,6 +30,40 @@
   "splitTunnelingOff": "None: every app uses the VPN",
   "iranDirect": "Iranian sites skip the VPN",
   "iranDirectMeta": ".ir sites and Iranian addresses",
+  "localSites": "List of Iranian sites",
+  "localSitesMeta": "From {date}. Updated every week",
+  "@localSitesMeta": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "localSitesOffline": "From {date}. Connect to update it",
+  "@localSitesOffline": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "localSitesUpdating": "Updating…",
+  "localSitesNewest": "From {date}, the newest",
+  "@localSitesNewest": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "localSitesFailed": "Not updated. The list from {date} stays",
+  "@localSitesFailed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "blockAds": "Block ads",
   "blockAdsMeta": "Also blocks trackers",
   "bypassDomains": "Your own rules",

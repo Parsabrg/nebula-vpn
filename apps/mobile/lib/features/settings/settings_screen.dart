@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/format/dates.dart';
 import '../../core/network/dns_tunnel_resolvers.dart';
+import '../../core/routing/local_sites_update.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/settings/protection_controller.dart';
@@ -27,6 +29,7 @@ import '../../core/window/login_item.dart';
 import '../../core/xray/xray_config.dart' show decoySniPlatform;
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
+import '../devices/devices_state.dart';
 import 'appearance_screen.dart';
 import 'legal_document_screen.dart';
 import 'settings_sections.dart';
@@ -46,6 +49,40 @@ class SettingsScreen extends ConsumerStatefulWidget {
 /// A row and the words the search finds it by: its name, what is on the page
 /// it opens, and names people know from other apps.
 typedef _Item = (List<String> words, Widget row);
+
+/// The list behind "Iranian sites skip the VPN": how old it is, and a tap to
+/// look for a newer one.
+class _LocalSitesRow extends ConsumerWidget {
+  const _LocalSitesRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppText text = AppText.of(context);
+    final LocalSitesState list = ref.watch(localSitesProvider);
+    final bool connected = ref.watch(
+      devicesControllerProvider.select((DevicesState s) => s.tunnelEstablished),
+    );
+    final String date = formatLongDate(
+      context,
+      DateTime.parse(list.release.substring(0, 8)),
+    );
+    return NebulaRow(
+      icon: Icons.format_list_bulleted,
+      title: text.localSites,
+      subtitle: switch (list.update) {
+        LocalSitesUpdate.running => text.localSitesUpdating,
+        LocalSitesUpdate.failed => text.localSitesFailed(date),
+        LocalSitesUpdate.newest => text.localSitesNewest(date),
+        LocalSitesUpdate.idle =>
+          connected ? text.localSitesMeta(date) : text.localSitesOffline(date),
+      },
+      trailing: connected ? const Icon(Icons.refresh, size: 20) : null,
+      onTap: connected && list.update != LocalSitesUpdate.running
+          ? () => unawaited(ref.read(localSitesProvider.notifier).update())
+          : null,
+    );
+  }
+}
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final TextEditingController _search = TextEditingController();
@@ -197,6 +234,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             value: advanced.iranDirect,
             onChanged: (bool on) => advance.setIranDirect(enabled: on),
           ),
+          if (advanced.iranDirect)
+            (<String>[text.localSites], const _LocalSitesRow()),
           toggle(
             Icons.lan_outlined,
             text.allowLocalNetwork,
