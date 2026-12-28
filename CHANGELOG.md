@@ -8,9 +8,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Someone who registers during the regular key check keeps their access.** Their new key could be taken for
+  an unknown one and removed, until the next check up to 15 minutes later.
 - **Websites open on servers without IPv6 even when an app picks the site's IPv6 address,** as browsers
   with their own secure DNS do. The server connects by the site's name instead, and the app asks for
-  that on servers that are not updated yet. Hysteria2 and WireGuard do not do this yet.
+  that on servers that are not updated yet. Hysteria2, and WireGuard with Extra help on,
+  need an updated app. On WireGuard without it, apps that also know the site's IPv4 address use that one.
 - **The admin panel is evenly spaced and lined up on every page,** on a phone, a tablet and a big
   monitor. DNS records is a proper table, account requests fit a tablet's screen, and a user's
   sessions show the device's name instead of its id.
@@ -208,6 +211,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Iranian sites skip the VPN knows 16,000 more sites,** among them well-known ones that answer only inside
+  the country and were left out of the list for that reason.
+- **Block torrents and block QUIC,** two switches under Your own rules. Blocking QUIC makes sites use an
+  ordinary connection, which helps when videos stall. Your own rules come first.
 - **Settings is one page.** Every switch is on it, in groups, instead of behind tiles and submenus. The search
   shows the settings themselves, so one can be changed from the results, and finds them by the names other
   apps use. Resetting the connection tweaks no longer clears the DNS servers or the log level.

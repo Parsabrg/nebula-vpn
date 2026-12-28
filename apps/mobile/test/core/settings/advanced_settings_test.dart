@@ -673,6 +673,7 @@ void main() {
         'proxy',
         'fragment',
         'ad-block',
+        'by-name',
         'dns-out',
         'dns-tls-refused',
       ]);
@@ -760,10 +761,12 @@ void main() {
     List<Map<String, dynamic>> rules(Map<String, dynamic> config) =>
         (_section(config, 'routing')['rules'] as List<dynamic>)
             .cast<Map<String, dynamic>>()
-            // The app's own connection check: own_rules_test.dart.
+            // The app's own connection check, and the step that names IPv6
+            // connections: own_rules_test.dart.
             .where(
               (Map<String, dynamic> r) =>
-                  '${r['domain']}' != '[full:www.gstatic.com]',
+                  '${r['domain']}' != '[full:www.gstatic.com]' &&
+                  !jsonEncode(r).contains('by-name'),
             )
             .toList();
 

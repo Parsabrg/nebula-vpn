@@ -442,6 +442,7 @@ def _expected(*clients: UUID) -> PruneXrayClientsRequest:
 async def test_prune_removes_clients_absent_from_the_expected_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(xray, "NEW_CLIENT_GRACE_SECONDS", 0.0)
     driver = _driver(tmp_path)
     keep = await _provisioned(driver, monkeypatch)
     drop = await _provisioned(driver, monkeypatch)
@@ -456,6 +457,31 @@ async def test_prune_removes_clients_absent_from_the_expected_set(
     remaining = {c.client_uuid for c in driver._config_store.read_last_known_good().clients}
     assert remaining == {keep.client_uuid}
     assert drop.client_uuid not in remaining
+
+
+@pytest.mark.anyio
+async def test_prune_keeps_a_client_added_after_the_expected_set_was_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Someone who registers while the caller is putting its list together is
+    not on it, and must not lose the credential just handed out."""
+
+    driver = _driver(tmp_path)
+    known = await _provisioned(driver, monkeypatch)
+    new = await _provisioned(driver, monkeypatch)
+
+    stub = _stub({"run": CompletedRun(0, b"", b""), "restart": CompletedRun(0, b"", b"")})
+    monkeypatch.setattr(xray, "run_fixed_argv", stub)
+    response = await driver.prune_clients(_expected(known.client_uuid))
+
+    assert (response.removed, response.kept) == (0, 2)
+    assert stub.calls == []  # type: ignore[attr-defined]
+
+    # Still on no list once it is no longer new: gone.
+    monkeypatch.setattr(xray, "NEW_CLIENT_GRACE_SECONDS", 0.0)
+    assert (await driver.prune_clients(_expected(known.client_uuid))).removed == 1
+    remaining = {c.client_uuid for c in driver._config_store.read_last_known_good().clients}
+    assert new.client_uuid not in remaining
 
 
 @pytest.mark.anyio
@@ -482,6 +508,7 @@ async def test_prune_with_nothing_to_remove_does_not_restart_xray(
 async def test_prune_removes_everything_for_an_empty_expected_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(xray, "NEW_CLIENT_GRACE_SECONDS", 0.0)
     driver = _driver(tmp_path)
     await _provisioned(driver, monkeypatch)
 
@@ -499,6 +526,7 @@ async def test_prune_removes_everything_for_an_empty_expected_set(
 async def test_prune_reports_failure_and_keeps_state_when_the_apply_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(xray, "NEW_CLIENT_GRACE_SECONDS", 0.0)
     driver = _driver(tmp_path)
     keep = await _provisioned(driver, monkeypatch)
     await _provisioned(driver, monkeypatch)

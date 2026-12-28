@@ -279,7 +279,8 @@ void main() {
           (config['routing'] as Map<String, dynamic>)['rules'] as List<dynamic>;
       expect(
         rules.map((dynamic r) => (r as Map<String, dynamic>)['outboundTag']),
-        <String>['dns-out', 'dns-tls-refused', 'ad-block'],
+        // What the server gets over IPv6 is named last, and comes back first.
+        <String>['proxy', 'dns-out', 'dns-tls-refused', 'ad-block', 'by-name'],
       );
     });
 
@@ -664,7 +665,13 @@ void main() {
       );
 
       final Map<String, dynamic> config = jsonDecode(
-        renderXrayClientConfigJson(result, localProxy: _localProxy),
+        renderXrayClientConfigJson(
+          result,
+          localProxy: _localProxy,
+          settings: AdvancedSettings.defaults.copyWith(
+            sniffing: SniffingMode.never,
+          ),
+        ),
       ) as Map<String, dynamic>;
       final Map<String, dynamic> inbound =
           (config['inbounds'] as List<dynamic>).single as Map<String, dynamic>;
@@ -818,9 +825,11 @@ void main() {
 
         final Map<String, dynamic> routing =
             config['routing'] as Map<String, dynamic>;
-        final Map<String, dynamic> rule =
-            (routing['rules'] as List<dynamic>).last as Map<String, dynamic>;
-        expect(rule['outboundTag'], 'ad-block');
+        final Map<String, dynamic> rule = (routing['rules'] as List<dynamic>)
+            .cast<Map<String, dynamic>>()
+            .singleWhere(
+              (Map<String, dynamic> r) => r['outboundTag'] == 'ad-block',
+            );
         expect(rule['domain'], contains('domain:doubleclick.net'));
       },
     );
