@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useCurrentInView } from "./tab-strip";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
@@ -23,9 +24,10 @@ export function SettingsNav({
     () => "",
   );
   const shown = sections.some(([id]) => id === hash) ? hash : sections[0]?.[0];
+  const strip = useCurrentInView<HTMLUListElement>(shown ?? "");
   return (
     <nav className="section-links" aria-label="Settings sections">
-      <ul>
+      <ul ref={strip}>
         {sections.map(([id, name]) => (
           <li key={id}>
             <a href={`#${id}`} aria-current={id === shown ? "true" : undefined}>

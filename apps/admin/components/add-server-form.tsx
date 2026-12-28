@@ -109,16 +109,17 @@ export function AddServerForm() {
         <label htmlFor="label" className="field__label">
           Name for the new server
         </label>
+        <p className="field__hint" id="label-hint">
+          Becomes lowercase letters, digits and dashes.
+        </p>
         <input
           id="label"
           name="label"
           required
           maxLength={64}
-          placeholder="e.g. amsterdam-1"
+          placeholder="e.g. server-2"
+          aria-describedby="label-hint"
         />
-        <p className="section-note">
-          Becomes lowercase letters, digits and dashes.
-        </p>
       </div>
       {error ? <p role="alert">{error}</p> : null}
       {taken ? (

@@ -408,17 +408,19 @@ export function OwnPasskeys({ initial }: { initial: OwnPasskey[] }) {
       {passkeys.length === 0 ? (
         <p>No passkeys yet. You sign in with the code from your app.</p>
       ) : (
-        <ul className="passkey-list">
+        <ul className="row-list">
           {passkeys.map((passkey) => (
             <li key={passkey.id}>
-              <strong>{passkey.name}</strong> · added{" "}
-              <LocalTime value={passkey.createdAt} />
-              {passkey.lastUsedAt ? (
-                <>
-                  {" "}
-                  · last used <LocalTime value={passkey.lastUsedAt} />
-                </>
-              ) : null}{" "}
+              <span>
+                <strong>{passkey.name}</strong> · added{" "}
+                <LocalTime value={passkey.createdAt} />
+                {passkey.lastUsedAt ? (
+                  <>
+                    {" "}
+                    · last used <LocalTime value={passkey.lastUsedAt} />
+                  </>
+                ) : null}
+              </span>
               <button
                 type="button"
                 className="button"

@@ -27,8 +27,8 @@ export function DnsProfileControl({
   const id = deviceId ? `dns-profile-${deviceId}` : "dns-profile";
 
   return (
-    <>
-      {profile ? DNS_PROFILE_LABEL[profile] : "Follows the account"}{" "}
+    <div className="value-row">
+      {profile ? DNS_PROFILE_LABEL[profile] : "Follows the account"}
       <MutationButton
         triggerLabel="Change"
         triggerClassName="button"
@@ -76,6 +76,6 @@ export function DnsProfileControl({
         }}
         onSuccess={(updated) => setProfile(updated.dnsProfile)}
       />
-    </>
+    </div>
   );
 }

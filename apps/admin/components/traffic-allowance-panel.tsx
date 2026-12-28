@@ -74,7 +74,7 @@ export function TrafficAllowancePanel({
 
   return (
     <>
-      <dl className="detail-grid">
+      <dl className="kv-grid">
         <div>
           <dt>Allowance</dt>
           <dd>
@@ -114,73 +114,75 @@ export function TrafficAllowancePanel({
         </p>
       ) : null}
 
-      <MutationButton
-        triggerLabel={isCutOff ? "Grant a new allowance" : "Change allowance"}
-        triggerClassName="button button--primary"
-        confirmTitle="Grant a traffic allowance"
-        confirmLabel="Grant"
-        confirmBody={
-          <>
-            <div className="field">
-              <label htmlFor="traffic-quota-amount" className="field__label">
-                Allowance
-              </label>
-              <input
-                id="traffic-quota-amount"
-                type="number"
-                min="0"
-                step="any"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-              />
-              <select
-                aria-label="Unit"
-                value={unitLabel}
-                onChange={(event) => setUnitLabel(event.target.value)}
-              >
-                {UNITS.map((candidate) => (
-                  <option key={candidate.label} value={candidate.label}>
-                    {candidate.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <p>
-              This replaces the current allowance and the count starts again at
-              zero. {formatBytes(allowance.usedBytes)} used so far will no
-              longer count against it.
-            </p>
-          </>
-        }
-        action={() =>
-          amountIsUsable
-            ? grantTrafficQuota(userId, Math.round(parsedAmount * unit.bytes))
-            : Promise.resolve({
-                ok: false as const,
-                code: "unknown" as const,
-                message: "Enter an amount, such as 100. 0 allows nothing.",
-              })
-        }
-        onSuccess={(updated) => setAllowance(updated)}
-      />
-
-      {isMetered ? (
+      <div className="button-row">
         <MutationButton
-          triggerLabel="Remove the limit"
-          triggerClassName="button"
-          confirmTitle="Make this account unmetered"
-          confirmLabel="Remove limit"
+          triggerLabel={isCutOff ? "Grant a new allowance" : "Change allowance"}
+          triggerClassName="button button--primary"
+          confirmTitle="Grant a traffic allowance"
+          confirmLabel="Grant"
           confirmBody={
-            <p>
-              This account will have no traffic limit at all. Its usage is still
-              measured, and nothing will revoke its credentials for transferring
-              too much.
-            </p>
+            <>
+              <div className="field">
+                <label htmlFor="traffic-quota-amount" className="field__label">
+                  Allowance
+                </label>
+                <input
+                  id="traffic-quota-amount"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                />
+                <select
+                  aria-label="Unit"
+                  value={unitLabel}
+                  onChange={(event) => setUnitLabel(event.target.value)}
+                >
+                  {UNITS.map((candidate) => (
+                    <option key={candidate.label} value={candidate.label}>
+                      {candidate.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p>
+                This replaces the current allowance and the count starts again
+                at zero. {formatBytes(allowance.usedBytes)} used so far will no
+                longer count against it.
+              </p>
+            </>
           }
-          action={() => grantTrafficQuota(userId, null)}
+          action={() =>
+            amountIsUsable
+              ? grantTrafficQuota(userId, Math.round(parsedAmount * unit.bytes))
+              : Promise.resolve({
+                  ok: false as const,
+                  code: "unknown" as const,
+                  message: "Enter an amount, such as 100. 0 allows nothing.",
+                })
+          }
           onSuccess={(updated) => setAllowance(updated)}
         />
-      ) : null}
+
+        {isMetered ? (
+          <MutationButton
+            triggerLabel="Remove the limit"
+            triggerClassName="button"
+            confirmTitle="Make this account unmetered"
+            confirmLabel="Remove limit"
+            confirmBody={
+              <p>
+                This account will have no traffic limit at all. Its usage is
+                still measured, and nothing will revoke its credentials for
+                transferring too much.
+              </p>
+            }
+            action={() => grantTrafficQuota(userId, null)}
+            onSuccess={(updated) => setAllowance(updated)}
+          />
+        ) : null}
+      </div>
     </>
   );
 }

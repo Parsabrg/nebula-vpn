@@ -3,7 +3,7 @@
 export default function ServerHealthError({ reset }: { reset: () => void }) {
   return (
     <div className="notice" role="alert">
-      <p>The Servers page could not be loaded.</p>
+      <p>This page could not be loaded.</p>
       <button
         type="button"
         className="button button--secondary"

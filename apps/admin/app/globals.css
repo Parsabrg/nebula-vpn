@@ -523,12 +523,6 @@ button:focus-visible,
   padding-block: clamp(3rem, 8vw, 6rem);
 }
 
-/* Sections on one page (a user's devices, sessions, permissions...) get
-   room between them instead of running into each other. */
-.page-shell > section + section {
-  margin-top: 2.5rem;
-}
-
 .page-heading {
   max-width: 50rem;
 }
@@ -942,6 +936,10 @@ h2 {
   gap: 1rem;
 }
 
+.pagination p {
+  margin: 0;
+}
+
 .pagination__controls {
   display: flex;
   gap: 0.5rem;
@@ -1002,61 +1000,11 @@ h2 {
   margin-bottom: 0;
 }
 
-.detail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  margin: 1.5rem 0;
-  padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 0.875rem;
-  background: var(--surface);
-  gap: 1.25rem 1.5rem;
-}
-
-.detail-grid dt {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-/* The value, then its Change button on a line of its own: side by side they
-   squeezed together ("5 Change"). */
-.detail-grid dd {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin: 0.35rem 0 0;
-  font-weight: 500;
-  gap: 0.5rem;
-}
-
 .user-status-control {
   display: flex;
   align-items: center;
   margin-top: 1rem;
   gap: 0.75rem;
-}
-
-@media (max-width: 48rem) {
-  /* Every table scrolls sideways inside its own box on a narrow screen,
-     as the design keeps them, instead of widening the page. */
-  .detail-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .pagination {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  /* Hand-built tables on a phone: a card per row, each value under its
-     column name (data-label). Scrolled sideways, Approve and Reject sat off
-     the screen (2026-11-01 sweep). */
-  .nav-list {
-    mask-image: linear-gradient(to right, #000 85%, transparent);
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1081,17 +1029,14 @@ h2 {
   color: var(--muted);
 }
 
-.history {
-  margin-top: 2rem;
-}
-
 .history > summary {
   cursor: pointer;
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 500;
+}
+
+.history > .table-wrap {
+  margin-top: 20px;
 }
 
 .command {
@@ -1131,14 +1076,6 @@ h2 {
 .taken-note {
   display: block;
   color: var(--warning);
-}
-
-/* The summary's Change buttons: small, under the value they change. */
-.detail-grid dd .button {
-  min-height: 1.9rem;
-  padding: 0.25rem 0.7rem;
-  border-radius: 0.55rem;
-  font-size: 0.8rem;
 }
 
 /* A user's state and every account action, in one wrapping row. */
@@ -1435,6 +1372,8 @@ textarea:focus-visible,
 
 .page-shell {
   flex: 1;
+  font-size: 14px;
+  line-height: 21px;
   width: auto;
   min-width: 0;
   max-width: 1080px;
@@ -1515,11 +1454,25 @@ h1 {
   letter-spacing: -0.5px;
 }
 
-.page-heading > p:not(.notice) {
+.page-heading > p:not(.notice),
+.page-heading > div > p {
   max-width: 720px;
   color: var(--muted);
   font-size: 14px;
   line-height: 21px;
+}
+
+h3 {
+  margin: 20px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.93em;
+  overflow-wrap: anywhere;
 }
 
 h2 {
@@ -1597,17 +1550,32 @@ h2 {
   font-size: 13px;
 }
 
-.field input,
-.field select,
-.field textarea {
+:is(.field, .data-table) :is(input, select, textarea) {
   min-height: 40px;
   border: 1px solid var(--border-strong);
   border-radius: var(--button-radius);
+  color: var(--text);
   background: var(--surface-raised);
+  font: inherit;
 }
 
-:root:not([data-look]) .field :is(input, select, textarea),
-:root[data-look="minimal"] .field :is(input, select, textarea) {
+:is(.field, .data-table) :is(input, select) {
+  padding-block: 0;
+}
+
+.data-table input:not([type="checkbox"]) {
+  min-height: 32px;
+  padding-inline: 10px;
+}
+
+:is(.field, .data-table) input:disabled {
+  color: var(--muted);
+}
+
+:root:not([data-look]) :is(.field, .data-table) :is(input, select, textarea),
+:root[data-look="minimal"]
+  :is(.field, .data-table)
+  :is(input, select, textarea) {
   background: var(--surface);
 }
 
@@ -1720,6 +1688,8 @@ h2 {
 }
 
 .dialog {
+  font-size: 14px;
+  line-height: 21px;
   border: 1px solid var(--border);
   border-radius: calc(var(--card-radius) + 2px);
   background: var(--dialog);
@@ -1779,6 +1749,11 @@ h2 {
 
 .nav-icon {
   flex: none;
+  /* One glyph wide from the start: until the font is in, the icon's name is
+     laid out as text and pushed the labels aside. */
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
   font-family: "Material Icons Outlined";
   font-size: 19px;
   font-weight: normal;
@@ -1900,6 +1875,50 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* Room for an ordinary address on one line. */
+.data-table td:is([data-label="Email"], [data-label="Recipient"]),
+.data-table td:first-child:is([data-label="User"], [data-label="Admin"]) {
+  min-width: 14rem;
+}
+
+/* A row's own name, in a table whose cells are fields. It has few columns, so
+   it stays a table on a phone. */
+.data-table th[scope="row"] {
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  background: none;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: normal;
+}
+
+.data-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.table-wrap:has(th[scope="row"]) {
+  container-type: normal;
+}
+
+/* Long codes and records break anywhere rather than widen the table. */
+.data-table td.mono {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+}
+
+.data-table :is(.button-row, .user-actions) {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+
+:is(.data-table, .check-list) .is-ok {
+  color: var(--ok);
+}
+
+:is(.data-table, .check-list) .is-bad {
+  color: var(--danger-text);
+}
+
 .data-table :is(time, .badge) {
   white-space: nowrap;
 }
@@ -1928,7 +1947,6 @@ h2 {
   box-sizing: border-box;
   min-width: 20px;
   height: 20px;
-  margin-left: 8px;
   padding: 0 6px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--accent) 24%, var(--surface));
@@ -1943,6 +1961,7 @@ h2 {
   display: flex;
   align-items: center;
   margin: 0;
+  gap: 8px;
 }
 
 /* A quiet destructive button: an outline, the danger colour in the text. */
@@ -1975,6 +1994,10 @@ h2 {
 
 /* Material icon glyphs inside buttons. */
 .icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
   font-family: "Material Icons Outlined";
   font-size: 18px;
   font-weight: normal;
@@ -2116,6 +2139,24 @@ h2 {
   backdrop-filter: var(--card-blur);
 }
 
+:is(.filter-bar, .everyone) .button {
+  min-height: 40px;
+}
+
+@media (max-width: 599px) {
+  .filter-bar .field {
+    flex: 1 1 100%;
+  }
+
+  .data-table:has(th[scope="row"]) :is(th, td) {
+    padding-inline: 8px;
+  }
+
+  .data-table input:not([type="checkbox"]) {
+    width: 5rem;
+  }
+}
+
 /* A list card's pager: inside the card, at its right. */
 .status-card .pagination {
   margin-top: 14px;
@@ -2142,12 +2183,29 @@ h2 {
   text-decoration: underline;
 }
 
-/* Cards on a page sit 20 apart. */
-.filter-bar + .status-card,
-.status-card + .status-card,
-.status-card + section,
-.status-grid + .status-card {
+/* One rhythm for every page: 20 between blocks, 14 from a card's title to
+   what follows it, and nothing left over at a card's end. */
+:is(.page-shell, .list-detail__detail, .list-detail__list)
+  > *
+  + *:not(.crumb + *) {
   margin-top: 20px;
+}
+
+.status-card > :is(h2, .status-card__head) + *:not(.status-card__desc) {
+  margin-top: 14px;
+}
+
+:is(
+    .page-heading,
+    .page-heading > div,
+    .status-card,
+    .setting-card__body,
+    .auth-form,
+    .empty-state,
+    .notice
+  )
+  > :last-child {
+  margin-bottom: 0;
 }
 
 /* "← Users" above a detail page's title. */
@@ -2200,14 +2258,6 @@ h2 {
   color: var(--text);
 }
 
-.tabs + * {
-  margin-top: 20px;
-}
-
-.tabs .count-badge {
-  margin-left: 0;
-}
-
 /* Label over value, four to a row (a user's details). */
 .kv-grid {
   display: grid;
@@ -2238,7 +2288,6 @@ h2 {
 /* Row actions: side by side, wrapping at the row's right. */
 .data-table__actions .user-actions {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
 }
@@ -2463,6 +2512,10 @@ h2 {
   margin-top: 16px;
 }
 
+.login-card .auth-form .field {
+  margin-bottom: 0;
+}
+
 .login-card .auth-form input {
   width: 100%;
   box-sizing: border-box;
@@ -2545,8 +2598,12 @@ h2 {
   text-align: left;
   overflow-wrap: anywhere;
 }
-.dns-tunnel-status .mono {
+.mono {
   font-family: var(--mono);
+}
+/* A stacked row's label is not part of the code beside it. */
+.mono::before {
+  font-family: Geist, ui-sans-serif, system-ui, sans-serif;
 }
 .dns-tunnel-status .check-list {
   margin: 8px 0;
@@ -2554,11 +2611,24 @@ h2 {
   list-style: none;
   font-size: 13px;
 }
-.dns-tunnel-status .check-list .is-ok {
-  color: var(--ok);
+
+/* A form in a card starts under the title like any other content, as wide as
+   the settings' forms; a table in it takes the card. */
+.status-card .auth-form {
+  max-width: none;
+  margin-top: 0;
 }
-.dns-tunnel-status .check-list .is-bad {
-  color: var(--danger-text);
+
+.status-card .auth-form > :not(.table-wrap) {
+  max-width: 34rem;
+}
+
+/* A value and the button that changes it. */
+.value-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
 
 /* Settings: every setting is one card, with the same intro, one form column
@@ -2641,7 +2711,7 @@ h2 {
 /* A checkbox and its label on one line, the box first. */
 .check-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   margin: 0 0 16px;
   font-size: 14px;
@@ -2649,26 +2719,33 @@ h2 {
 }
 
 .check-row input:is([type="checkbox"], [type="radio"]),
-.field .check-row input:is([type="checkbox"], [type="radio"]) {
+.field .check-row input:is([type="checkbox"], [type="radio"]),
+.data-table input[type="checkbox"] {
   flex: none;
   width: 16px;
   height: 16px;
   min-height: 0;
-  margin: 0;
+  /* Level with the first line when a long label wraps. */
+  margin: 2px 0 0;
   padding: 0;
   accent-color: var(--accent);
 }
 
 fieldset.field {
   min-width: 0;
-  margin: 0;
+  margin: 0 0 16px;
   padding: 0;
   border: 0;
 }
 
+fieldset.field legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
 .field .check-row {
-  min-height: 32px;
   margin: 0;
+  padding-block: 5px;
 }
 
 /* Code samples scroll inside their card instead of widening the page. */
@@ -2689,8 +2766,8 @@ fieldset.field {
 .attention-list > li {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
   justify-content: space-between;
+  align-items: center;
   gap: 8px 16px;
   padding: 12px 14px;
 }
@@ -2783,6 +2860,21 @@ fieldset.field {
   container: table / inline-size;
 }
 
+.table-wrap > table {
+  margin-top: 0;
+}
+
+* + .table-wrap {
+  margin-top: 14px;
+}
+
+.table-wrap + :is(.button, .button-row, .field),
+.kv-grid + *,
+.button-row ~ .setting-note,
+.choice-list + * {
+  margin-top: 14px;
+}
+
 .table-wrap--wide {
   container-name: wide-table;
 }
@@ -2820,7 +2912,7 @@ fieldset.field {
     display: grid;
     grid-template-columns: minmax(6rem, 35%) 1fr;
     justify-items: start;
-    align-items: center;
+    align-items: baseline;
     gap: 8px;
     padding: 3px 0;
     border: 0;
@@ -2852,6 +2944,16 @@ fieldset.field {
 
   .data-table__actions > .button + .button {
     margin-left: 0;
+  }
+
+  .data-table :is(.button-row, .user-actions) {
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .data-table td:empty {
+    display: none;
   }
 
   :is(.data-table, .stack-table) td[data-label=""] {
@@ -2897,7 +2999,7 @@ fieldset.field {
     display: grid;
     grid-template-columns: minmax(6rem, 35%) 1fr;
     justify-items: start;
-    align-items: center;
+    align-items: baseline;
     gap: 8px;
     padding: 3px 0;
     border: 0;
@@ -2931,6 +3033,16 @@ fieldset.field {
     margin-left: 0;
   }
 
+  .data-table :is(.button-row, .user-actions) {
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .data-table td:empty {
+    display: none;
+  }
+
   :is(.data-table, .stack-table) td[data-label=""] {
     grid-template-columns: 1fr;
   }
@@ -2940,7 +3052,8 @@ fieldset.field {
   }
 }
 
-/* A finger, at any width: menu links, buttons and fields at least 44 px. */
+/* A finger, at any width: menu links, buttons, choices and fields at least
+   44 px, and 16 px text in fields: iPhones zoom the page into smaller. */
 @media (pointer: coarse) {
   .admin-nav .nav-list a,
   .button,
@@ -2949,6 +3062,30 @@ fieldset.field {
   .field input,
   .field select {
     min-height: 44px;
+  }
+
+  :is(.field, .data-table) :is(input, select, textarea) {
+    font-size: 16px;
+  }
+
+  .field .check-row {
+    padding-block: 11px;
+  }
+
+  .data-table input[type="checkbox"] {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* Inline padding: a larger target without a taller row. */
+  .data-table td a:not(.button) {
+    padding-block: 12px;
+  }
+
+  .page-shell summary,
+  .page-shell .crumb {
+    min-height: 44px;
+    padding-block: 11px;
   }
 }
 
@@ -3108,4 +3245,23 @@ fieldset.field {
 .activation-code {
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+/* A short list whose entries each have a button: passkeys, sessions. */
+.row-list {
+  display: grid;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  gap: 8px;
+}
+
+.row-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  text-align: left;
+  white-space: normal;
 }

@@ -57,8 +57,8 @@ export function ExpiryControl({
   );
 
   return (
-    <>
-      {expiresAt ? <LocalTime value={expiresAt} /> : "Never"}{" "}
+    <div className="value-row">
+      {expiresAt ? <LocalTime value={expiresAt} /> : "Never"}
       <MutationButton
         triggerLabel={expiresAt ? "Change" : "Set expiry"}
         triggerClassName="button"
@@ -123,6 +123,6 @@ export function ExpiryControl({
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }

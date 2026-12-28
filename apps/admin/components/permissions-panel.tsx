@@ -110,65 +110,65 @@ export function PermissionsPanel({
           that lands shrinks this list mid-action, and a button that
           unmounted at one-left would drop the error of a failure after it. */}
       {grantableProfiles.length > 0 ? (
-        <MutationButton
-          triggerLabel={`Grant all (${grantableProfiles.length})`}
-          triggerClassName="button button--secondary"
-          confirmTitle="Grant every protocol permission"
-          confirmLabel="Grant all"
-          confirmBody={
-            <p>
-              This user will get access to{" "}
-              {grantableProfiles
-                .map((profile) => profile.displayName)
-                .join(", ")}
-              .
-            </p>
-          }
-          action={() =>
-            grantPermissions(
-              userId,
-              grantableProfiles.map((profile) => profile.id),
-            )
-          }
-          onSuccess={(granted) =>
-            setPermissions((current) =>
-              granted.reduce(
-                (list, permission) => upsertById(list, permission),
-                current,
-              ),
-            )
-          }
-        />
-      ) : null}{" "}
-      {grantableProfiles.length > 0 ? (
-        <MutationButton
-          triggerLabel="Grant permission"
-          triggerClassName="button button--primary"
-          confirmTitle="Grant protocol permission"
-          confirmLabel="Grant"
-          confirmBody={
-            <div className="field">
-              <label htmlFor="grant-profile-select" className="field__label">
-                Profile
-              </label>
-              <select
-                id="grant-profile-select"
-                value={effectiveSelection}
-                onChange={(event) => setSelectedProfileId(event.target.value)}
-              >
-                {grantableProfiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.displayName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          }
-          action={() => grantPermission(userId, effectiveSelection)}
-          onSuccess={(granted) =>
-            setPermissions((current) => upsertById(current, granted))
-          }
-        />
+        <div className="button-row">
+          <MutationButton
+            triggerLabel={`Grant all (${grantableProfiles.length})`}
+            triggerClassName="button button--secondary"
+            confirmTitle="Grant every protocol permission"
+            confirmLabel="Grant all"
+            confirmBody={
+              <p>
+                This user will get access to{" "}
+                {grantableProfiles
+                  .map((profile) => profile.displayName)
+                  .join(", ")}
+                .
+              </p>
+            }
+            action={() =>
+              grantPermissions(
+                userId,
+                grantableProfiles.map((profile) => profile.id),
+              )
+            }
+            onSuccess={(granted) =>
+              setPermissions((current) =>
+                granted.reduce(
+                  (list, permission) => upsertById(list, permission),
+                  current,
+                ),
+              )
+            }
+          />
+          <MutationButton
+            triggerLabel="Grant permission"
+            triggerClassName="button button--primary"
+            confirmTitle="Grant protocol permission"
+            confirmLabel="Grant"
+            confirmBody={
+              <div className="field">
+                <label htmlFor="grant-profile-select" className="field__label">
+                  Profile
+                </label>
+                <select
+                  id="grant-profile-select"
+                  value={effectiveSelection}
+                  onChange={(event) => setSelectedProfileId(event.target.value)}
+                >
+                  {grantableProfiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            }
+            action={() => grantPermission(userId, effectiveSelection)}
+            onSuccess={(granted) =>
+              setPermissions((current) => upsertById(current, granted))
+            }
+          />
+        </div>
       ) : null}
     </>
   );
