@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ServerProtocols, TlsPq } from "@/lib/protocols";
@@ -291,7 +292,7 @@ export function ServerCdnControl({
     return (
       <p className="muted">
         This server&apos;s CDN names are on the{" "}
-        <a href="/server-health/cdn">CDN page</a>.
+        <Link href="/server-health/cdn">CDN page</Link>.
       </p>
     );
   }
@@ -303,7 +304,7 @@ export function ServerCdnControl({
       <p>
         A second way to this server, through Cloudflare, for networks that block
         its address. It carries XHTTP, WebSocket and gRPC. Which way apps try
-        first is on the <a href="/server-health/cdn">CDN page</a>.
+        first is on the <Link href="/server-health/cdn">CDN page</Link>.
       </p>
       <p role="status">
         {!on
