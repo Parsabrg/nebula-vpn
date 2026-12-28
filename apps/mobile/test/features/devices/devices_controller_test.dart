@@ -11,6 +11,8 @@ import 'package:nebula_mobile/core/network/api_client.dart';
 import 'package:nebula_mobile/core/network/api_exception.dart';
 import 'package:nebula_mobile/core/network/dns_tunnel_resolvers.dart';
 import 'package:nebula_mobile/core/network/dns_tunnel_sync.dart';
+import 'package:nebula_mobile/core/routing/local_site_list.dart';
+import 'package:nebula_mobile/core/routing/local_sites_update.dart';
 import 'package:nebula_mobile/core/servers/server_latency.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/settings/advanced_settings_controller.dart';
@@ -313,6 +315,8 @@ _Harness _harness({
       // The Xray config is built from these at connect time, and the store
       // behind them reaches SharedPreferences.
       advancedSettingsStoreProvider.overrideWithValue(advancedStore),
+      // The list of local sites remembers its release in SharedPreferences.
+      localSitesProvider.overrideWith(_LocalSites.new),
       // Waiting out a stopped tunnel is real time on a phone and none here.
       tunnelSettleStepProvider.overrideWithValue(Duration.zero),
       wireGuardPeerStoreProvider.overrideWithValue(
@@ -573,6 +577,25 @@ XrayClientResult _ir1Credential(String profile) => switch (profile) {
     path: '/ws',
   ),
 };
+
+/// The built-in list, and how often a connect used it and had it updated.
+class _LocalSites extends LocalSitesController {
+  int used = 0;
+  int asked = 0;
+
+  @override
+  LocalSitesState build() =>
+      (release: builtInLocalSites, update: LocalSitesUpdate.idle);
+
+  @override
+  Future<String> applyTo(String config) async {
+    used++;
+    return config;
+  }
+
+  @override
+  Future<void> updateIfOld() async => asked++;
+}
 
 void main() {
   group('automatic WARP', _automaticWarpTests);
@@ -950,7 +973,14 @@ void main() {
         harness.xrayTunnel.measureGate = gate;
 
         final Future<void> pinging = notifier.pingProtocols(_deviceId);
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+        // All four, or as many as ever start while none may finish.
+        for (
+          int wait = 0;
+          wait < 100 && harness.xrayTunnel.measuredConfigs.length < 4;
+          wait++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
 
         // Every profile is being measured together.
         expect(harness.xrayTunnel.measuredConfigs, hasLength(4));
@@ -3109,6 +3139,24 @@ void main() {
 
       await notifier.disconnect(_deviceId);
       expect(harness.repository.revokePeerCalls, 0);
+    });
+
+    test('a connect uses the list of local sites and has it updated', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      harness.repository.servers = <AvailableServer>[_xrayOnlyServer];
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      await notifier.load();
+      notifier.selectServer('ams-2');
+      notifier.selectProfile('vless-xhttp-tls');
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      await notifier.connect(_deviceId);
+
+      final _LocalSites sites =
+          harness.container.read(localSitesProvider.notifier) as _LocalSites;
+      expect((sites.used, sites.asked), (1, 1));
     });
 
     test('tears down the Xray tunnel and keeps the credential', () async {
