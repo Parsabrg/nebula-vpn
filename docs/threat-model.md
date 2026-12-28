@@ -4,7 +4,7 @@
 
 This model covers the Phase 1 control plane, administrator dashboard, background
 worker, PostgreSQL, Redis, email links, VPN agent, native WireGuard, Xray-core,
-Android and Windows clients, CI, deployment, and backups.
+Android, Windows and Linux clients, CI, deployment, and backups.
 
 Primary objectives:
 
@@ -47,7 +47,7 @@ Primary objectives:
 | Threat                 | Example                             | Required controls                                                           | Residual risk / verification                                       |
 | ---------------------- | ----------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Spoofing               | Stolen user refresh token           | Rotation, keyed token hashes, reuse detection, per-device sessions          | Device malware can use active credentials until revoked            |
-| Spoofing               | Stolen admin password               | TOTP MFA, short sessions, lockout, step-up MFA                              | Phishing-resistant WebAuthn is a later improvement                 |
+| Spoofing               | Stolen admin password               | TOTP MFA or a passkey, short sessions, lockout, step-up MFA                 | TOTP can be phished; a passkey cannot                              |
 | Tampering              | Duplicate approval race             | Row lock, unique constraints, one transaction, idempotency key              | Must be stress-tested against PostgreSQL                           |
 | Tampering              | Forged agent command                | mTLS, narrow schemas, operation IDs, authorization allowlist                | Certificate lifecycle and clock skew need runbooks                 |
 | Repudiation            | Admin denies revocation             | Append-oriented audit events with actor, target, outcome, request ID        | DB admins remain a high-trust role; export integrity is later work |
@@ -58,6 +58,7 @@ Primary objectives:
 | Elevation of privilege | Arbitrary Xray JSON reaches runtime | Capability registry, typed templates, schema and binary validation          | Template defects require tests and rollback                        |
 | Information disclosure | Public Xray subscription URL        | Authenticated profile API, per-device credentials                           | A compromised device can export its active credential              |
 | Information disclosure | Leaked subscription link (`/v1/sub/{secret}`, for iPhone apps) | 256-bit random secret, only its keyed hash stored; one link per account, replaced by a new one and dead with its device or account; no access log on that path | Anyone holding the link gets that device's configs until it is replaced |
+| Spoofing | Password guessing through the page for people without the app (`/v1/auth/subscription`) | The sign-in check itself: the same per-account and per-network limits, dummy hash, audit entries and neutral answer; no session is made. The page shows a 404 without a pairing link, runs only its own script, keeps nothing, and offers no form on a server whose certificate browsers do not trust | A browser extension or a compromised device sees what is typed |
 | Tampering              | Invalid protocol/transport pairing  | Reviewed compatibility registry; reject free-form combinations              | Registry updates require security review                           |
 | Elevation of privilege | Admin CSRF                          | `__Host-` SameSite=Strict cookies and Next's Server Action origin check (exact `allowedOrigins`). The API's double-submit token and origin check are filled in by the panel's own server for Server Actions, so they guard direct API calls, not the browser | Browser extensions and local malware remain outside control        |
 | Theft of service       | Stranger uses a public port without a key: REALITY's fallback to its camouflage site, a masquerade that proxies, a relay, an open resolver or proxy | Every listener must answer a key-less client with nothing usable: REALITY `limitFallbackUpload`/`limitFallbackDownload` at 1 B/s from the first byte, Hysteria2 masquerade `type: string`, key-only SSH, relays without REALITY unless turned on in the panel; the health check alerts on each and on traffic above `alert_traffic_gb_per_day` | A key-less client still gets the camouflage site's first reply, and nothing after it; review every new listener with "what does a stranger without a key get?" |
@@ -174,7 +175,7 @@ and email operational events, subject to legal and operator review.
 ## Residual risks accepted for Phase 1
 
 - A single VPS is a single failure and capacity domain.
-- TOTP is vulnerable to sophisticated phishing; WebAuthn is recommended later.
+- TOTP is vulnerable to sophisticated phishing; administrators can add a passkey, which is not.
 - Email account compromise can expose unused activation/reset links.
 - A compromised endpoint can access its own active tunnel and key material.
 - Windows and Android kill-switch/leak guarantees require platform tests; they must

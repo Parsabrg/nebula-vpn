@@ -1,0 +1,57 @@
+<h1>VPN connected but no internet, or not connecting</h1>
+<p class="lede">What to try in Nebula VPN, in this order. Most of it takes a minute, and most of it is true
+for any VPN on a network that filters.</p>
+
+<h2>The VPN is connected but there is no internet</h2>
+<p>The network lets the connection open and then drops what travels through it. Filters do this to
+protocols they recognise.</p>
+<ol>
+  <li>Open the server's protocol list and test it. A protocol that shows a time carried a real answer;
+  one that shows an error did not.</li>
+  <li>Choose another one that works. If yours used UDP (Hysteria2, WireGuard), try one over TCP, such as
+  VLESS REALITY or XHTTP, and the other way round.</li>
+  <li>Switch between Wi-Fi and mobile data once. They are often filtered differently, and it tells you
+  whether the network or the server is the cause.</li>
+</ol>
+
+<h2>The VPN does not connect at all</h2>
+<ul>
+  <li><strong>Every protocol fails on one server:</strong> its address may be blocked. Try another server,
+  or a <a href="../server/">relay</a> if you run your own.</li>
+  <li><strong>Everything fails on every server:</strong> check that the network itself works with the VPN
+  off. Then check the phone's or computer's date and time: secure connections fail when the clock is wrong.</li>
+  <li><strong>Another VPN is on:</strong> turn it off first. Android runs one VPN at a time.</li>
+  <li><strong>Only DNS gets through:</strong> the <a href="../protocols/">DNS tunnel</a> is the last resort,
+  slow but enough for messages.</li>
+</ul>
+
+<h2>The VPN is slow</h2>
+<ul>
+  <li>Run the speed test in the app on two or three protocols. The quickest to answer is not always the
+  fastest to download.</li>
+  <li>On weak or lossy lines Hysteria2 usually does best. On networks that slow down UDP, a protocol over
+  TCP does.</li>
+  <li>A server closer to you answers sooner.</li>
+</ul>
+
+<h2>The VPN disconnects in the background on Android</h2>
+<p>Many phones stop apps to save battery. In Android's settings, open the battery page of Nebula VPN and
+allow it to run without restrictions. To keep apps off the internet while the VPN is down, open Android's
+VPN settings and turn on "Always-on VPN" and "Block connections without VPN".</p>
+
+<h2>One app or website does not work with the VPN on</h2>
+<ul>
+  <li>Some banks and shops refuse connections from abroad. On Android, split tunneling lets one app go
+  around the VPN.</li>
+  <li>If a page is missing parts, turn "Block ads" off and load it again.</li>
+  <li>For printers and other devices at home, turn on "Allow local network".</li>
+</ul>
+
+<h2>How to check for leaks</h2>
+<p>The leak test in the app shows which country websites see, whether your network forges DNS answers, and
+whether IPv6 goes around the VPN.</p>
+
+<h2>Still not working</h2>
+<p>Run your own server? Its <a href="../server/">check command</a> connects through every protocol and names
+the one that fails. Otherwise <a href="https://github.com/Parsabrg/nebula-vpn/issues">open an issue</a> with the
+protocol, the system and what the app said. Leave out addresses, keys and links.</p>

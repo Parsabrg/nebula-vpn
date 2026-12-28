@@ -976,6 +976,7 @@ mixin _SpeedTests on _DevicesCore {
         renderWireGuardDelayProbeConfigJson(
           privateKeyBase64: keyPair.privateKeyBase64,
           peer: peer,
+          extraHelp: ref.read(advancedSettingsControllerProvider).extraHelp,
         ),
         quick,
       );

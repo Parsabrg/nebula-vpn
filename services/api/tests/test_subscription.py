@@ -3,6 +3,7 @@ import base64
 import json
 import time
 from datetime import UTC, datetime
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
@@ -133,6 +134,11 @@ class _Auth:
     async def new_subscription(self, **_: object) -> str:
         if self.error is not None:
             raise self.error
+        return _SECRET
+
+    async def subscription_for_password(self, *, password: str, **_: object) -> str:
+        if self.error is not None or password != "right":  # noqa: S105
+            raise self.error or AuthenticationRejected
         return _SECRET
 
     async def subscription_owner(self, secret: str) -> tuple[UUID, UUID] | None:
@@ -511,3 +517,23 @@ def test_a_slow_first_build_answers_with_what_is_ready(monkeypatch: pytest.Monke
     assert len(base64.b64decode(second.text).decode().splitlines()) == 4
     assert provisioning.builds == 1
     assert subscription._partial == {}
+
+
+def test_a_link_without_the_app() -> None:
+    def ask(client: TestClient, password: str) -> Any:
+        return client.post(
+            "/v1/auth/subscription", json={"identifier": "owner@example.org", "password": password}
+        )
+
+    with _client(account=_account()) as client:
+        made = ask(client, "right")
+        refused = ask(client, "wrong")
+    assert made.status_code == 200
+    assert made.headers["cache-control"] == "no-store"
+    # A whole address: the page has nothing to add its own to, nor a QR code.
+    assert made.json()["url"].startswith("http")
+    assert made.json()["url"].endswith(f"/v1/sub/{_SECRET}")
+    assert made.json()["qr_svg"].startswith("<svg")
+    assert refused.status_code == 401
+    with _client(_Auth(DeviceLimitReached()), _account()) as client:
+        assert ask(client, "right").json() == {"detail": "device_limit_reached"}

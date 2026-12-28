@@ -27,6 +27,11 @@ export default async function PairDevicePage() {
           link opens the app, or they can paste it into the app&apos;s first
           screen.
         </p>
+        <p className="status-card__desc">
+          {pairing.caSha256
+            ? "It needs the app: browsers on an iPhone, iPad or Mac do not trust this server's own certificate."
+            : "On an iPhone, iPad or Mac, which have no app, it opens a page to ask for an account, activate it and make a link for other apps."}
+        </p>
         {/* The design's pair: the code at the left, the link beside it. */}
         <div className="pair-share">
           {/* eslint-disable-next-line @next/next/no-img-element -- an inline data URL, nothing to optimise */}

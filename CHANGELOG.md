@@ -8,6 +8,16 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **The installer says at once when a system is too old.** It needs Ubuntu 24.04 or Debian 12, or newer;
+  on older ones it stopped halfway. It also installs `polkit` itself, which some small images lack.
+- **When another program uses a port Nebula needs, the installer says so,** and the next run repairs it.
+- **Switching VMess or REALITY off closes both of its ports** in the firewall. The second one stayed open,
+  with nothing listening.
+- **The audit log says "VPN key changed"** for every protocol's key; it called them all WireGuard.
+- **Updating a server leaves it without new keys for at most 10 seconds,** not 30.
+- **An account without the app.** On an iPhone, iPad or Mac the pairing link now opens a page to ask for
+  an account, activate it, set a new password and make the link for other apps. The activation email
+  names it too. Not on a server without a domain name: browsers do not trust its certificate.
 - **Faster uploads over VLESS (XHTTP+TLS).** nginx takes larger pieces of an upload at a time, which
   counts most on lines with a long delay.
 - **A server behind a CDN is reached both ways.** The app gets the server's own address together with
@@ -176,6 +186,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Plainer words:** "Release peer" is now "Remove this device's key", and Android's settings call the
+  notification "VPN connection". The leak test no longer lists the resolver's address, which told nobody
+  anything; the DNS line above it gives the answer, and the copied report still has the address.
 - **Calls, games and DNS work over pasted Trojan links again** when the server runs a recent Xray.
 - **WireGuard's delay test works on servers that use a preshared key,** as every Nebula server does.
 - **A server behind a CDN is dialled at its own address first, and through the CDN when that carries
@@ -193,10 +206,15 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   and what stopped answering or turned out slow in use is not picked again.
 - **Connecting is quicker.** The check that data really moves waited for the test site to hang up, a second
   or two after everything had arrived.
+- **"Block ads" stops more ads on Cloudflare WARP,** where it works from a built-in list of ad networks:
+  24 more of them.
+- **Pages open sooner over Shadowsocks on weak networks (Android).** A lost DNS question left a page
+  waiting about 5 seconds. DNS is now asked over TCP there, as the desktop apps do.
 - **Extra help on difficult networks,** a new switch in Settings, Advanced, off by default. Some networks
   slow a connection's uploads to a crawl once it is about 20 seconds old. With the switch on, XHTTP
-  moves to a new connection before then, also in the middle of an upload. WireGuard links you added
-  yourself start with two short random packets, which gets them through where WireGuard is blocked.
+  moves to a new connection before then, also in the middle of an upload. WireGuard, a server's
+  own and links you added yourself, starts with two short random packets, which gets it through where
+  WireGuard is blocked.
 - **Change your own connections.** Tap a link under Your links to edit it, copy it, duplicate it or remove it. Every setting the app reads can be changed, in fields or as text.
 - **Add a connection by hand.** Choose a protocol and fill in the details, for when you have the settings but no link.
 - **"Next" on the keyboard goes to the next field.** With the keyboard open it could jump to the button at the bottom instead.

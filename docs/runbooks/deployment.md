@@ -469,7 +469,7 @@ itself:
 
 ### Steps
 
-On a fresh Ubuntu server, in a clone of this repository:
+On a fresh server with Ubuntu 24.04 or Debian 12, or newer, in a clone of this repository:
 
 ```bash
 aws s3 cp --endpoint-url <bucket endpoint> s3://<bucket>/nebula-backup-<time>.tar.gz.age .

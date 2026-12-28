@@ -111,29 +111,30 @@ Map<String, dynamic> _wireGuardOutbound(
         <String, dynamic>{'address': host, 'port': result.port},
       ],
     },
-    // Some networks drop WireGuard by its first packet. Two short random
-    // packets ahead of it get it through; the server ignores them. Sent again
-    // only after 30 s of silence, longer than `keepAlive`: by then a network
-    // may have forgotten the connection and judge its next packet as a first.
-    if (settings.extraHelp)
-      'streamSettings': <String, dynamic>{
-        'finalmask': <String, dynamic>{
-          'udp': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'type': 'noise',
-              'settings': <String, dynamic>{
-                'reset': 30,
-                'noise': <Map<String, dynamic>>[
-                  <String, dynamic>{'rand': '20-40'},
-                  <String, dynamic>{'rand': '20-40'},
-                ],
-              },
-            },
+    if (settings.extraHelp) 'streamSettings': _wireGuardOpener,
+  };
+}
+
+/// Some networks drop WireGuard by its first packet. Two short random packets
+/// ahead of it get it through; the server ignores them. Sent again only after
+/// 30 s of silence, longer than `keepAlive`: by then a network may have
+/// forgotten the connection and judge its next packet as a first.
+const Map<String, dynamic> _wireGuardOpener = <String, dynamic>{
+  'finalmask': <String, dynamic>{
+    'udp': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'type': 'noise',
+        'settings': <String, dynamic>{
+          'reset': 30,
+          'noise': <Map<String, dynamic>>[
+            <String, dynamic>{'rand': '20-40'},
+            <String, dynamic>{'rand': '20-40'},
           ],
         },
       },
-  };
-}
+    ],
+  },
+};
 
 /// Hysteria2's probe: the plugin starts the reference client from
 /// `nebulaHysteriaConfig` for the length of the test, and Xray measures
@@ -165,6 +166,7 @@ String renderHysteriaDelayProbeConfigJson(
 String renderWireGuardDelayProbeConfigJson({
   required String privateKeyBase64,
   required WireGuardPeerResult peer,
+  bool extraHelp = false,
 }) {
   return jsonEncode(<String, dynamic>{
     'outbounds': <Map<String, dynamic>>[
@@ -182,6 +184,8 @@ String renderWireGuardDelayProbeConfigJson({
             },
           ],
         },
+        // As a connect would.
+        if (extraHelp) 'streamSettings': _wireGuardOpener,
       },
     ],
   });
@@ -924,6 +928,30 @@ const List<String> _adBlockDomains = <String>[
   'domain:startappservice.com',
   'domain:flurry.com',
   'domain:unityads.unity3d.com',
+  'domain:ads-twitter.com',
+  'domain:media.net',
+  'domain:adform.net',
+  'domain:bidswitch.net',
+  'domain:3lift.com',
+  'domain:indexww.com',
+  'domain:sharethrough.com',
+  'domain:teads.tv',
+  'domain:yieldmo.com',
+  'domain:lijit.com',
+  'domain:mgid.com',
+  'domain:revcontent.com',
+  'domain:serving-sys.com',
+  'domain:propellerads.com',
+  'domain:popads.net',
+  'domain:adcash.com',
+  'domain:exoclick.com',
+  'domain:tapjoy.com',
+  'domain:supersonicads.com',
+  'domain:mintegral.com',
+  'domain:pangleglobal.com',
+  'domain:adfox.ru',
+  'domain:an.yandex.ru',
+  'domain:yandexadexchange.net',
 ];
 
 /// Same resolver (and same provider) as provisioning/service.py's
@@ -1155,7 +1183,8 @@ Map<String, dynamic> dnsModuleFor(
   final bool ownName =
       result.protocol == kOwnWireGuard &&
       InternetAddress.tryParse(result.serverAddress) == null;
-  if (!routesIranDirect(result, settings) && !ownName) {
+  final bool overTcp = _asksDnsOverTcp(result, settings);
+  if (!routesIranDirect(result, settings) && !ownName && !overTcp) {
     return module;
   }
   return <String, dynamic>{
@@ -1170,6 +1199,13 @@ Map<String, dynamic> dnsModuleFor(
           // for one of the tunnel's own resolvers.
           'expectIPs': <String>['0.0.0.0/0', '::/0'],
         },
+      if (overTcp)
+        for (final String ip in _resolverAddresses(result, settings))
+          // As a map, which the platforms do not take for a resolver of the
+          // device's own.
+          <String, dynamic>{'address': 'tcp://$ip'},
+      // Still listed after those: the platforms take the device's resolvers
+      // from here, and Xray asks them when TCP gets no answer.
       ...(module['servers'] as List<dynamic>).cast<Object>(),
       if (routesIranDirect(result, settings))
         for (final String ip in iranFallbackResolvers)
@@ -1247,7 +1283,16 @@ Map<String, dynamic> _ipv4AnswersOnly(List<String> servers) =>
 /// and IPv6 answers are left out ([_ipv4AnswersOnly]).
 bool _answersDeviceDns(XrayClientResult result, AdvancedSettings settings) =>
     routesIranDirect(result, settings) ||
+    _asksDnsOverTcp(result, settings) ||
     _resolverModuleFor(result, settings).containsKey('queryStrategy');
+
+/// Whether Xray asks this connection's resolvers over TCP. Shadowsocks sends
+/// UDP as it is, so a lost DNS question left a page waiting about 5 seconds
+/// for the device to ask again; its TCP side repairs the loss by itself. The
+/// desktop tunnels ask over TCP for every protocol.
+bool _asksDnsOverTcp(XrayClientResult result, AdvancedSettings settings) =>
+    result.protocol == 'shadowsocks' &&
+    _resolverAddresses(result, settings).isNotEmpty;
 
 /// The addresses the device is given as its resolvers, without the Iranian
 /// fallbacks: those only Xray asks.
@@ -1535,6 +1580,7 @@ Object dialSettingsKey(AdvancedSettings s) => (
   s.cleanIp,
   s.cleanIp == null ? null : s.cleanIpHost,
   s.warp.throughWarp,
+  s.extraHelp,
 );
 
 /// Whether the decoy hello goes ahead of this connection's own: switched on,

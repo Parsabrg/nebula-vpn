@@ -76,6 +76,8 @@ PUBLIC_ROUTES = {
     "holds only the deployment's name, identity and CA, which the link already names -- "
     "server addresses and other routes stay behind sign-in",
     ("/v1/auth/login", "POST"): "issues the session, so cannot require one",
+    ("/v1/auth/subscription", "POST"): "email and password are the credential, checked and "
+    "limited as a sign-in is; for somebody with only a browser",
     ("/v1/auth/refresh", "POST"): "the refresh token in the request is the credential",
     ("/v1/auth/logout", "POST"): "clears a session; safe and useful without a valid one",
     (

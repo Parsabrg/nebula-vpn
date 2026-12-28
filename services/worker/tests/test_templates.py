@@ -148,3 +148,15 @@ def test_reset_html_names_the_app_screen() -> None:
     assert "Check your email" in rendered.html
     # The plain text keeps its words.
     assert "Check your email" not in rendered.body
+
+
+def test_user_activation_names_the_page_for_people_without_the_app() -> None:
+    page = "https://vpn.example.org/pair#v=1&d=11111111-1111-4111-8111-111111111111"
+    payload = {"token": "v1.canary", "expires_at": "2026-08-01T00:00:00Z"}
+
+    rendered = render("user_activation", {**payload, "page_url": page})
+    older = render("user_activation", payload)
+
+    assert page in rendered.body
+    assert page.replace("&", "&amp;") in (rendered.html or "")
+    assert "iPhone" not in older.body + (older.html or "")

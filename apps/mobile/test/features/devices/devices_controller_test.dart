@@ -1233,6 +1233,51 @@ void main() {
       expect(harness.repository.requestPeerCalls, 0);
     });
 
+    test('extra help runs the WireGuard of a server on the client that can '
+        'get it through, and starts from the saved key next time', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      await harness.advanced.write(
+        AdvancedSettings.defaults.copyWith(extraHelp: true),
+      );
+      harness.repository
+        ..servers = <AvailableServer>[_wireGuardOnlyServer]
+        ..requestPeerResult = _peerResult();
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      await notifier.load();
+      notifier.selectServer('ams-1');
+      notifier.selectProfile('wg-default');
+
+      await notifier.connect(_deviceId);
+
+      final DevicesState state = harness.container.read(
+        devicesControllerProvider,
+      );
+      expect(state.tunnelEstablished, isTrue);
+      expect(harness.tunnel.connectCalls, 0);
+      expect(harness.repository.requestPeerCalls, 1);
+      expect(harness.repository.requestXrayClientCalls, 0);
+      // Not the system client's name: its handshake would be asked for.
+      expect(state.activeProtocolCode, isNot('wireguard'));
+      final String config = harness.xrayTunnel.lastConnectConfig!;
+      expect(config, contains('"endpoint":"vps1.example.test:51820"'));
+      expect(config, contains('"10.77.0.2/32"'));
+      expect(config, contains('"noise"'));
+
+      await notifier.disconnect(_deviceId);
+      expect(harness.xrayTunnel.disconnectCalls, 1);
+      harness.repository.requestPeerError = const NebulaConnectivityException(
+        'offline',
+      );
+      await notifier.connect(_deviceId);
+      expect(
+        harness.container.read(devicesControllerProvider).tunnelEstablished,
+        isTrue,
+      );
+    });
+
     test(
       'sends a freshly generated public key and stores the peer result',
       () async {

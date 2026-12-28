@@ -94,7 +94,7 @@ docs/             Architecture, threat model, ADRs, runbooks
 
 ## Install a server
 
-On a fresh Ubuntu or Debian VPS (2 GB of memory is enough), as root:
+On a fresh VPS with Ubuntu 24.04 or Debian 12, or newer (2 GB of memory is enough), as root:
 
 ```bash
 git clone <this repository> nebula && cd nebula && sudo ./install.sh
