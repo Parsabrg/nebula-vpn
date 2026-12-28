@@ -77,7 +77,13 @@ export function DnsRecordsView() {
     .join("\n");
 
   return (
-    <section className="panel" aria-live="polite" aria-busy={busy}>
+    <section
+      className="status-card"
+      aria-labelledby="dns-records-list-title"
+      aria-live="polite"
+      aria-busy={busy}
+    >
+      <h2 id="dns-records-list-title">Records</h2>
       {error && (
         <p className="field__error" role="alert">
           {error}
@@ -103,17 +109,17 @@ export function DnsRecordsView() {
         </ul>
       )}
       {items && items.length > 0 && (
-        <div className="table-wrap">
-          <table className="compact-table stack-table">
+        <div className="table-wrap table-wrap--wide">
+          <table className="data-table">
             <thead>
               <tr>
-                <th>State</th>
-                <th>Name</th>
-                <th>Type</th>
-                <th>Points at</th>
-                <th>Proxy</th>
-                <th>For</th>
-                <th>Now</th>
+                <th scope="col">State</th>
+                <th scope="col">Name</th>
+                <th scope="col">Type</th>
+                <th scope="col">Points at</th>
+                <th scope="col">Proxy</th>
+                <th scope="col">For</th>
+                <th scope="col">Now</th>
               </tr>
             </thead>
             <tbody>

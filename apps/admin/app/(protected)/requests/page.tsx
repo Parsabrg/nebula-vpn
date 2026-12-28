@@ -31,7 +31,7 @@ export default async function RequestsPage() {
           {requests.length === 0 ? (
             <p role="status">No pending account requests.</p>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap table-wrap--wide">
               <table
                 className="data-table"
                 aria-label="Pending account requests"

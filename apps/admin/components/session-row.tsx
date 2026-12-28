@@ -10,15 +10,18 @@ import { label } from "@/lib/labels";
 export function SessionRow({
   userId,
   session,
+  deviceName,
 }: {
   userId: string;
+  /** The device's name; a device since erased has only its id left. */
+  deviceName?: string | undefined;
   session: UserSessionListItem;
 }) {
   const [current, setCurrent] = useState(session);
 
   return (
     <tr>
-      <td data-label="Device">{current.deviceId}</td>
+      <td data-label="Device">{deviceName ?? current.deviceId}</td>
       <td data-label="State">
         <span className={`badge badge--${current.state}`}>
           {label(current.state)}

@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **The admin panel is evenly spaced and lined up on every page,** on a phone, a tablet and a big
+  monitor. DNS records is a proper table, account requests fit a tablet's screen, and a user's
+  sessions show the device's name instead of its id.
 - **Installing, updating and changing protocols takes about a minute less.** The installer hands its
   protocol commands over together instead of one by one.
 - **The installer names servers that are out of service.** After restoring such a server it

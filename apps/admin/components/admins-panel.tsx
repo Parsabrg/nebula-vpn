@@ -122,15 +122,17 @@ function AdminRow({
                   <fieldset className="field">
                     <legend className="field__label">Role</legend>
                     {ADMIN_ROLES.map((option) => (
-                      <label key={option.value} className="radio">
+                      <label key={option.value} className="check-row">
                         <input
                           type="radio"
                           name={`role-${admin.id}`}
                           value={option.value}
                           checked={role === option.value}
                           onChange={() => setRole(option.value)}
-                        />{" "}
-                        <strong>{option.label}</strong>: {option.detail}
+                        />
+                        <span>
+                          <strong>{option.label}</strong>: {option.detail}
+                        </span>
                       </label>
                     ))}
                   </fieldset>
@@ -213,12 +215,14 @@ function AdminSessions({ adminId }: { adminId: string }) {
       {sessions.length === 0 ? (
         <p>No live sessions.</p>
       ) : (
-        <ul>
+        <ul className="row-list">
           {sessions.map((session) => (
             <li key={session.sessionId}>
-              Signed in <LocalTime value={session.createdAt} />, last seen{" "}
-              <LocalTime value={session.lastSeenAt} />
-              {session.mfaMethod === "recovery" ? " (recovery code)" : ""}{" "}
+              <span>
+                Signed in <LocalTime value={session.createdAt} />, last seen{" "}
+                <LocalTime value={session.lastSeenAt} />
+                {session.mfaMethod === "recovery" ? " (recovery code)" : ""}
+              </span>
               <MutationButton
                 triggerLabel="End"
                 triggerClassName="button"
@@ -328,7 +332,7 @@ function InviteAdmin({ onInvited }: { onInvited: (admin: AdminItem) => void }) {
         }}
       />
       {handout ? (
-        <div className="card" role="status">
+        <div className="notice" role="status">
           <p>
             One-time password for <strong>{handout.email}</strong>. It is shown
             only now; give it to them privately.

@@ -19,8 +19,8 @@ export function DeviceLimitControl({
   const [draft, setDraft] = useState(String(initialLimit));
 
   return (
-    <>
-      {limit}{" "}
+    <div className="value-row">
+      {limit}
       <MutationButton
         triggerLabel="Change"
         triggerClassName="button"
@@ -51,6 +51,6 @@ export function DeviceLimitControl({
         action={() => setDeviceLimit(userId, Number(draft))}
         onSuccess={(updated) => setLimit(updated.deviceLimit)}
       />
-    </>
+    </div>
   );
 }

@@ -9,6 +9,7 @@ import { UserIdentityControl } from "@/components/user-identity-control";
 import { UserStatusControl } from "@/components/user-status-control";
 import { DeviceRow } from "@/components/device-row";
 import { SessionRow } from "@/components/session-row";
+import { TabStrip } from "@/components/tab-strip";
 import { PermissionsPanel } from "@/components/permissions-panel";
 import { AssignmentsPanel } from "@/components/assignments-panel";
 import { AccessReadiness } from "@/components/access-readiness";
@@ -102,7 +103,7 @@ export async function UserDetail({
         <p>{user.username ? `Username ${user.username}` : "No username set"}</p>
       </section>
 
-      <nav className="tabs" aria-label="User sections">
+      <TabStrip label="User sections" current={tab}>
         {TABS.map(([key, name]) => (
           <Link
             key={key}
@@ -118,7 +119,24 @@ export async function UserDetail({
             ) : null}
           </Link>
         ))}
-      </nav>
+      </TabStrip>
+
+      {tab === "access" || tab === "account" ? (
+        <AccessReadiness
+          userId={user.id}
+          hasProtocol={grantedProfileIds.size > 0}
+          hasServer={assignedServerIds.size > 0}
+          missingProfileIds={profiles
+            .filter((profile) => !grantedProfileIds.has(profile.id))
+            .map((profile) => profile.id)}
+          missingServerIds={servers
+            .filter(
+              (server) =>
+                server.state === "active" && !assignedServerIds.has(server.id),
+            )
+            .map((server) => server.id)}
+        />
+      ) : null}
 
       {tab === "account" ? (
         <>
@@ -264,6 +282,9 @@ export async function UserDetail({
                       key={session.id}
                       userId={user.id}
                       session={session}
+                      deviceName={
+                        devices.find((d) => d.id === session.deviceId)?.name
+                      }
                     />
                   ))}
                 </tbody>
@@ -271,23 +292,6 @@ export async function UserDetail({
             </div>
           )}
         </section>
-      ) : null}
-
-      {tab === "access" || tab === "account" ? (
-        <AccessReadiness
-          userId={user.id}
-          hasProtocol={grantedProfileIds.size > 0}
-          hasServer={assignedServerIds.size > 0}
-          missingProfileIds={profiles
-            .filter((profile) => !grantedProfileIds.has(profile.id))
-            .map((profile) => profile.id)}
-          missingServerIds={servers
-            .filter(
-              (server) =>
-                server.state === "active" && !assignedServerIds.has(server.id),
-            )
-            .map((server) => server.id)}
-        />
       ) : null}
 
       {tab === "access" ? (

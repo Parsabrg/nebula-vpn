@@ -42,7 +42,9 @@ export default async function RelaysPage() {
           <section key={relay.code} className="status-card">
             <h2>
               {relay.displayName}{" "}
-              <span className="badge">
+              <span
+                className={`badge badge--${relay.up ? "active" : "maintenance"}`}
+              >
                 {relay.up ? "Up" : "Under maintenance"}
               </span>
             </h2>
@@ -58,7 +60,7 @@ export default async function RelaysPage() {
                 .map((port) => `${port.profileCode} ${port.port}`)
                 .join(", ")}
             </p>
-            <p className={relay.reality ? "section-note" : undefined}>
+            <p className="section-note">
               {relay.reality
                 ? `Carries REALITY: every stranger who finds its REALITY ports costs ${relay.viaName} traffic.`
                 : "REALITY is not carried: its ports answer strangers, which through a relay costs the relay's traffic. It still works on the exit directly."}

@@ -102,34 +102,36 @@ export function AssignmentsPanel({
       )}
 
       {assignableServers.length > 0 ? (
-        <MutationButton
-          triggerLabel="Assign server"
-          triggerClassName="button button--primary"
-          confirmTitle="Assign VPN server"
-          confirmLabel="Assign"
-          confirmBody={
-            <div className="field">
-              <label htmlFor="assign-server-select" className="field__label">
-                Server
-              </label>
-              <select
-                id="assign-server-select"
-                value={effectiveSelection}
-                onChange={(event) => setSelectedServerId(event.target.value)}
-              >
-                {assignableServers.map((server) => (
-                  <option key={server.id} value={server.id}>
-                    {server.displayName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          }
-          action={() => assignServer(userId, effectiveSelection)}
-          onSuccess={(assigned) =>
-            setAssignments((current) => upsertById(current, assigned))
-          }
-        />
+        <div className="button-row">
+          <MutationButton
+            triggerLabel="Assign server"
+            triggerClassName="button button--primary"
+            confirmTitle="Assign VPN server"
+            confirmLabel="Assign"
+            confirmBody={
+              <div className="field">
+                <label htmlFor="assign-server-select" className="field__label">
+                  Server
+                </label>
+                <select
+                  id="assign-server-select"
+                  value={effectiveSelection}
+                  onChange={(event) => setSelectedServerId(event.target.value)}
+                >
+                  {assignableServers.map((server) => (
+                    <option key={server.id} value={server.id}>
+                      {server.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            }
+            action={() => assignServer(userId, effectiveSelection)}
+            onSuccess={(assigned) =>
+              setAssignments((current) => upsertById(current, assigned))
+            }
+          />
+        </div>
       ) : null}
     </>
   );

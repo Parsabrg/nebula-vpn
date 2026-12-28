@@ -44,22 +44,22 @@ export function AdminAllowControl({ initial }: { initial: AdminAllow }) {
       {sent ? <p role="status">Sent. nginx takes it in a moment.</p> : null}
       <fieldset className="field">
         <legend className="field__label">Who may open the panel</legend>
-        <label>
+        <label className="check-row">
           <input
             type="radio"
             name={`${id}-mode`}
             checked={open}
             onChange={() => setOpen(true)}
-          />{" "}
+          />
           Any address
         </label>
-        <label>
+        <label className="check-row">
           <input
             type="radio"
             name={`${id}-mode`}
             checked={!open}
             onChange={() => setOpen(false)}
-          />{" "}
+          />
           Only these
         </label>
       </fieldset>
