@@ -190,6 +190,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Share a connection you added as a QR code,** and add connections from a file: links, a WireGuard
+  file or an Xray configuration. Both are on "Your links".
 - **Screen readers can press every button.** The connect button, the tabs, sign-in and most other
   buttons were read out, but offered no way to press them.
 - **Plainer words:** "Release peer" is now "Remove this device's key", and Android's settings call the
