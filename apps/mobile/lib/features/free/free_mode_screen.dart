@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/free/free_mode.dart';
 import '../../core/free/subscriptions.dart';
 import '../../core/network/error_copy.dart';
+import '../../core/platform/secure_screen.dart';
 import '../../core/platform/sensitive_clipboard.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/theme/color_tokens.dart';
@@ -326,7 +327,7 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             if (fitsQr(profile.link)) ...<Widget>[
-              QrCodeView(data: profile.link, size: 260),
+              SecureScreen(child: QrCodeView(data: profile.link, size: 260)),
               const SizedBox(height: 12),
               Text(text.linkQrNote, textAlign: TextAlign.center),
             ] else
