@@ -449,10 +449,6 @@ void main() {
       RoutePaths.homeAccount,
       RoutePaths.homeSettings,
       RoutePaths.homeAppearance,
-      RoutePaths.homeProtection,
-      RoutePaths.homeRouting,
-      RoutePaths.homeAdvancedGroup,
-      RoutePaths.homeStartup,
       RoutePaths.homeWarp,
     ];
     const List<String> signedOut = <String>[

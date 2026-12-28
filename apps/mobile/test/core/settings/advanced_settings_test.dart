@@ -850,6 +850,8 @@ void main() {
       await controller.setRoutingMode(RoutingMode.sanctionedOnly);
       final AdvancedSettings chosen = AdvancedSettings.defaults.copyWith(
         routingMode: RoutingMode.sanctionedOnly,
+        // On the settings page, not beside the button.
+        dnsServers: <String>['9.9.9.9'],
         bypassDomains: <String>['bank.example'],
         iranDirect: true,
         blockAds: true,

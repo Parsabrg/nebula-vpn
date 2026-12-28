@@ -242,18 +242,16 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
     return true;
   }
 
-  /// Resets the tuning, which is what [AdvancedSettings.isDefault] counts,
+  /// Resets the connection tweaks, which is what [AdvancedSettings.isDefault] counts,
   /// and nothing else. Named one by one: it used to name what to keep, so a
   /// setting added later (websites to bypass, blocking ads, the CDN address)
   /// was erased by it.
   Future<void> restoreDefaults() => _write(
     state.copyWith(
-      dnsServers: AdvancedSettings.defaults.dnsServers,
       muxEnabled: AdvancedSettings.defaults.muxEnabled,
       muxConcurrency: AdvancedSettings.defaults.muxConcurrency,
       testConcurrency: AdvancedSettings.defaults.testConcurrency,
       sniffing: AdvancedSettings.defaults.sniffing,
-      logLevel: AdvancedSettings.defaults.logLevel,
       fragment: AdvancedSettings.defaults.fragment,
     ),
   );

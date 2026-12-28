@@ -41,6 +41,10 @@ Future<void> _pump(
   ProviderContainer container, {
   required Locale locale,
 }) async {
+  // The whole page at once: its rows are built lazily.
+  tester.view.physicalSize = const Size(800, 4000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,

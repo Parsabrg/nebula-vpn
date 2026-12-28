@@ -52,14 +52,18 @@ const int _searchFrom = 7;
 /// the controller on each tap would mean backing out of this screen silently
 /// changed what the connect screen is pointed at.
 class ServersScreen extends ConsumerStatefulWidget {
-  const ServersScreen({super.key});
+  const ServersScreen({super.key}) : protocols = false;
+
+  /// The chosen server's protocols, and their tests.
+  const ServersScreen.protocols({super.key}) : protocols = true;
+
+  final bool protocols;
 
   @override
   ConsumerState<ServersScreen> createState() => _ServersScreenState();
 }
 
 class _ServersScreenState extends ConsumerState<ServersScreen> {
-  bool? _advancedOpen;
   bool? _dnsTunnelOpen;
   bool _refreshing = false;
   String _query = '';
@@ -130,9 +134,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     Navigator.of(context).maybePop();
   }
 
-  /// A protocol picked under Advanced is kept the same way: chosen at once,
-  /// then back to Connect. Held on this screen until a separate button, it
-  /// was lost when the person went back and tapped Connect.
+  /// A protocol is kept the same way: chosen at once, then back to Connect.
   void _pickProtocol(String serverCode, String profileCode) {
     ref
         .read(devicesControllerProvider.notifier)
@@ -176,14 +178,11 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     final String? profileCode = fastest
         ? automaticProfileCode
         : state.selectedProfileCode;
-    final bool advancedOpen =
-        _advancedOpen ??
-        (profileCode != null && profileCode != automaticProfileCode);
     final AdvancedSettings advanced = ref.watch(
       advancedSettingsControllerProvider,
     );
     final bool decoyOn = advanced.decoySni.enabled;
-    if (decoyOn && advancedOpen && server != null) {
+    if (decoyOn && widget.protocols && server != null) {
       _loadDecoyMarks(server, advanced);
     }
 
@@ -192,8 +191,112 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         state.pinging &&
         state.protocolDelaysServer == server.code;
 
-    // The new layout keeps each place's last protocol test on its row:
-    // the fastest protocol that answered, and how fast.
+    if (widget.protocols) {
+      return NebulaPage(
+        title: text.rowProtocol,
+        children: <Widget>[
+          if (server != null) ...<Widget>[
+            // Every protocol is listed, working from here or not: one blocked
+            // on this network can work on another, or on another server. The
+            // test beside the heading says which answer right now, by sending
+            // a real request through each -- v2ray's "real delay".
+            _SectionWithTest(
+              title: labels[server.code]!.title,
+              busy: pinging,
+              tested: state.delaysFor(server.code).isNotEmpty,
+              canMeasure: canMeasure,
+              // Two tests, as v2rayN: the delay test (almost no data) and,
+              // asked for on its own and after saying so, the speed test
+              // that downloads through each protocol.
+              onTest: () => ref
+                  .read(devicesControllerProvider.notifier)
+                  .pingProtocols(
+                    ref.read(deviceIdStoreProvider).read() ?? '',
+                    server: server,
+                    measureSpeed: false,
+                  ),
+              onTestSpeed: () async {
+                final bool go = await showNebulaConfirm(
+                  context,
+                  title: text.testSpeedQuestion,
+                  body: text.testSpeedBody,
+                  action: text.testSpeed,
+                  cancel: text.cancel,
+                );
+                if (!go || !mounted) {
+                  return;
+                }
+                await ref
+                    .read(devicesControllerProvider.notifier)
+                    .pingProtocols(
+                      ref.read(deviceIdStoreProvider).read() ?? '',
+                      server: server,
+                    );
+              },
+            ),
+            RadioGroup<String>(
+              groupValue: profileCode,
+              onChanged: (String? code) {
+                if (code != null) {
+                  _pickProtocol(server.code, code);
+                }
+              },
+              child: NebulaRowGroup(
+                children: <Widget>[
+                  // First and the default: the app tries the protocols below
+                  // in this order until one works.
+                  _ProtocolRow(
+                    code: automaticProfileCode,
+                    title: text.protocolAutomatic,
+                    selected: profileCode == automaticProfileCode,
+                    onTap: () =>
+                        _pickProtocol(server.code, automaticProfileCode),
+                  ),
+                  for (final AvailableProfile profile in orderedProfiles(
+                    server.profiles,
+                    state.delaysFor(server.code),
+                    pinging: pinging,
+                  ))
+                    if (!isDnsTunnelProfile(profile.code) ||
+                        isOwnDnsTunnel(profile.code))
+                      _ProtocolRow(
+                        code: profile.code,
+                        title: state.profileLabel(profile.code),
+                        subtitle: delayLabel(
+                          text,
+                          state.delaysFor(server.code)[profile.code],
+                        ),
+                        delay: state.delaysFor(server.code)[profile.code],
+                        mark: !decoyOn
+                            ? null
+                            : switch (_decoyMarks[profile.code]) {
+                                true => text.traitDecoySite,
+                                false => text.decoyNotApplied,
+                                null => null,
+                              },
+                        selected: profile.code == profileCode,
+                        onTap: () => _pickProtocol(server.code, profile.code),
+                      ),
+                  // The DNS tunnel's engines as one family, folded: each is
+                  // slow and for when nothing else gets through.
+                  ..._dnsTunnelRows(text, server, profileCode),
+                ],
+              ),
+            ),
+            if (server.code == LocalServerRepository.importedCode && !pinging)
+              _RemoveFailed(
+                failed: <String>{
+                  for (final MapEntry<String, ProtocolDelay> entry
+                      in state.delaysFor(server.code).entries)
+                    if (entry.value.outcome == DelayOutcome.failed) entry.key,
+                },
+              ),
+          ],
+        ],
+      );
+    }
+
+    // Each place's last protocol test, on its row.
     String? lastResult(AvailableServer candidate) {
       MapEntry<String, ProtocolDelay>? best;
       for (final MapEntry<String, ProtocolDelay> e
@@ -211,9 +314,16 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
           best = e;
         }
       }
-      return best == null
-          ? null
-          : '${state.profileLabel(best.key)} · ${delayLabel(text, best.value)}';
+      if (best == null) {
+        return null;
+      }
+      // The name only after a speed test, whose quickest Automatic uses too.
+      // The quickest answer alone is not what it goes by, and the row named
+      // WireGuard while it connected with Hysteria2.
+      final String? result = delayLabel(text, best.value);
+      return (best.value.megabits ?? 0) > 0
+          ? '${state.profileLabel(best.key)} · $result'
+          : result;
     }
 
     // "Germany right now · 42 ms": the quickest place at the last test.
@@ -322,153 +432,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                 for (final AvailableServer s in shownLinks) row(s),
               ],
             ),
-        ],
-        // The protocol is a detail of one location. Fastest picks its own,
-        // so there is nothing to fold out under it.
-        // One protocol (WARP): nothing to choose, and "Automatic" would be
-        // that same protocol under a second name.
-        if (server != null &&
-            !fastest &&
-            server.profiles.length > 1) ...<Widget>[
-          const SizedBox(height: 8),
-          NebulaRowGroup(
-            children: <Widget>[
-              NebulaRow(
-                title: text.serversAdvanced,
-                subtitle: text.protocolForServer(labels[server.code]!.title),
-                toggled: advancedOpen,
-                onTap: () => setState(() => _advancedOpen = !advancedOpen),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        profileCode == null ||
-                                profileCode == automaticProfileCode
-                            ? text.protocolAutomatic
-                            : state.profileLabel(profileCode),
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: palette.textMuted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    ExcludeSemantics(
-                      child: AnimatedRotation(
-                        turns: advancedOpen ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOut,
-                        child: Icon(
-                          Icons.expand_more,
-                          size: 20,
-                          color: palette.textMuted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (advancedOpen) ...<Widget>[
-            // Every protocol is listed, working from here or not: one blocked
-            // on this network can work on another, or on another server. The
-            // test beside the heading says which answer right now, by sending
-            // a real request through each -- v2ray's "real delay".
-            _SectionWithTest(
-              title: text.protocolForServer(labels[server.code]!.title),
-              busy: pinging,
-              tested: state.delaysFor(server.code).isNotEmpty,
-              canMeasure: canMeasure,
-              // Two tests, as v2rayN: the delay test (almost no data) and,
-              // asked for on its own and after saying so, the speed test
-              // that downloads through each protocol.
-              onTest: () => ref
-                  .read(devicesControllerProvider.notifier)
-                  .pingProtocols(
-                    ref.read(deviceIdStoreProvider).read() ?? '',
-                    server: server,
-                    measureSpeed: false,
-                  ),
-              onTestSpeed: () async {
-                final bool go = await showNebulaConfirm(
-                  context,
-                  title: text.testSpeedQuestion,
-                  body: text.testSpeedBody,
-                  action: text.testSpeed,
-                  cancel: text.cancel,
-                );
-                if (!go || !mounted) {
-                  return;
-                }
-                await ref
-                    .read(devicesControllerProvider.notifier)
-                    .pingProtocols(
-                      ref.read(deviceIdStoreProvider).read() ?? '',
-                      server: server,
-                    );
-              },
-            ),
-            RadioGroup<String>(
-              groupValue: profileCode,
-              onChanged: (String? code) {
-                if (code != null) {
-                  _pickProtocol(server.code, code);
-                }
-              },
-              child: NebulaRowGroup(
-                children: <Widget>[
-                  // First and the default: the app tries the protocols below
-                  // in this order until one works.
-                  _ProtocolRow(
-                    code: automaticProfileCode,
-                    title: text.protocolAutomatic,
-                    selected: profileCode == automaticProfileCode,
-                    onTap: () =>
-                        _pickProtocol(server.code, automaticProfileCode),
-                  ),
-                  for (final AvailableProfile profile in orderedProfiles(
-                    server.profiles,
-                    state.delaysFor(server.code),
-                    pinging: pinging,
-                  ))
-                    if (!isDnsTunnelProfile(profile.code) ||
-                        isOwnDnsTunnel(profile.code))
-                      _ProtocolRow(
-                        code: profile.code,
-                        title: state.profileLabel(profile.code),
-                        subtitle: delayLabel(
-                          text,
-                          state.delaysFor(server.code)[profile.code],
-                        ),
-                        delay: state.delaysFor(server.code)[profile.code],
-                        mark: !decoyOn
-                            ? null
-                            : switch (_decoyMarks[profile.code]) {
-                                true => text.traitDecoySite,
-                                false => text.decoyNotApplied,
-                                null => null,
-                              },
-                        selected: profile.code == profileCode,
-                        onTap: () => _pickProtocol(server.code, profile.code),
-                      ),
-                  // The DNS tunnel's engines as one family, folded: each is
-                  // slow and for when nothing else gets through.
-                  ..._dnsTunnelRows(text, server, profileCode),
-                ],
-              ),
-            ),
-            if (server.code == LocalServerRepository.importedCode && !pinging)
-              _RemoveFailed(
-                failed: <String>{
-                  for (final MapEntry<String, ProtocolDelay> entry
-                      in state.delaysFor(server.code).entries)
-                    if (entry.value.outcome == DelayOutcome.failed) entry.key,
-                },
-              ),
-          ],
         ],
       ],
     );
