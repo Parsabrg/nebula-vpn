@@ -8,6 +8,21 @@ import 'package:nebula_mobile/core/xray/windows_vpn_supervisor.dart';
 import 'package:nebula_mobile/core/xray/windows_xray_tunnel.dart';
 
 void main() {
+  test('the kill switch choice reaches the script that applies it', () {
+    // Its rules are tested below, but starting the script needs Windows'
+    // permission prompt: only the source shows the choice being passed on.
+    final String source = File('lib/core/xray/windows_xray_tunnel.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    int count(String text) => text.allMatches(source).length;
+    // The app to the runtime, then Hysteria2's own tunnel.
+    expect(count('killSwitch: killSwitch,'), 2);
+    expect(count('_killSwitch = killSwitch &&'), 1);
+    expect(count('killSwitch: _killSwitch,'), 1);
+    expect(count('_startElevatedSupervisor( engine:'), 2);
+    expect(count('killSwitch ? "\'true\'" : "\'false\'"'), 1);
+  });
+
   test('never wraps ConvertFrom-Json directly in @()', () {
     // Windows PowerShell 5.1 emits a JSON array as one object, so this
     // idiom yields a one-item list holding the whole array. It made every

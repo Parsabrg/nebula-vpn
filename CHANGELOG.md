@@ -186,6 +186,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   and what stopped answering or turned out slow in use is not picked again.
 - **Connecting is quicker.** The check that data really moves waited for the test site to hang up, a second
   or two after everything had arrived.
+- **"Block ads" stops more ads on Cloudflare WARP,** where it works from a built-in list of ad networks:
+  24 more of them.
+- **Pages open sooner over Shadowsocks on weak networks (Android).** A lost DNS question left a page
+  waiting about 5 seconds. DNS is now asked over TCP there, as the desktop apps do.
 - **Extra help on difficult networks,** a new switch in Settings, Advanced, off by default. Some networks
   slow a connection's uploads to a crawl once it is about 20 seconds old. With the switch on, XHTTP
   moves to a new connection before then, also in the middle of an upload. WireGuard links you added
