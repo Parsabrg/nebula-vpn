@@ -20,10 +20,10 @@
     },
     {
       "@type": "Question",
-      "name": "Is there an iPhone app?",
+      "name": "Is there an iPhone or Mac app?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Not yet. Make a subscription link in the app and add it to any Xray-compatible app on the iPhone or iPad."
+        "text": "Not yet. Open your server's pairing link on the iPhone, iPad or Mac: the page lets you ask for an account, activate it and make a subscription link for any Xray-compatible app."
       }
     },
     {

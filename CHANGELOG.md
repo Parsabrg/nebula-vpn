@@ -8,6 +8,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **An account without the app.** On an iPhone, iPad or Mac the pairing link now opens a page to ask for
+  an account, activate it, set a new password and make the link for other apps. The activation email
+  names it too. Not on a server without a domain name: browsers do not trust its certificate.
 - **Faster uploads over VLESS (XHTTP+TLS).** nginx takes larger pieces of an upload at a time, which
   counts most on lines with a long delay.
 - **A server behind a CDN is reached both ways.** The app gets the server's own address together with
