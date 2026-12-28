@@ -52,6 +52,8 @@ const List<String> _every = <String>[
   'block:2001:db8::/32',
   'port:6881-6889',
   'block:port:25',
+  'block:bittorrent',
+  'block:quic',
 ];
 
 void main() {
@@ -91,10 +93,15 @@ void main() {
       'blocked',
       'direct',
       'blocked',
+      'blocked',
+      'blocked',
     ]);
     expect(own.first['domain'], <String>['domain:ads.shop.example']);
     expect(own[4]['ip'], <String>['2001:db8::/32']);
-    expect(own.last['port'], '25');
+    expect(own[6]['port'], '25');
+    expect(own[7]['protocol'], <String>['bittorrent']);
+    expect(own[8], containsPair('network', 'udp'));
+    expect(own[8], containsPair('port', '443'));
   });
 
   for (final String transport in <String>['xhttp', 'hysteria']) {

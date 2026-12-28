@@ -36,9 +36,13 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
   }
 
   Future<void> _add() async {
-    final bool taken = await ref
-        .read(advancedSettingsControllerProvider.notifier)
-        .addBypassDomain(_field.text, action: _action);
+    // Those have switches, and only block: a torrent that skips the VPN shows
+    // the person's own address to everyone it shares with.
+    final bool taken =
+        !TrafficRule.readyMade.contains(_field.text) &&
+        await ref
+            .read(advancedSettingsControllerProvider.notifier)
+            .addBypassDomain(_field.text, action: _action);
     if (!mounted) {
       return;
     }
@@ -52,9 +56,13 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
   Widget build(BuildContext context) {
     final NebulaPalette palette = context.palette;
     final AppText text = AppText.of(context);
-    final List<TrafficRule> rules = TrafficRule.listOf(
+    final List<TrafficRule> all = TrafficRule.listOf(
       ref.watch(advancedSettingsControllerProvider),
     );
+    final List<TrafficRule> rules = <TrafficRule>[
+      for (final TrafficRule r in all)
+        if (!r.isReadyMade) r,
+    ];
     final AdvancedSettingsController controller = ref.read(
       advancedSettingsControllerProvider.notifier,
     );
@@ -63,6 +71,19 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
       RuleAction.vpn => text.ruleVpn,
       RuleAction.block => text.ruleBlock,
     };
+
+    Widget readyMade(IconData icon, String title, String meta, String target) {
+      final String entry = TrafficRule(RuleAction.block, target).entry;
+      return NebulaSwitchRow(
+        icon: icon,
+        title: title,
+        subtitle: meta,
+        value: all.any((TrafficRule r) => r.entry == entry),
+        onChanged: (bool on) => on
+            ? controller.addBypassDomain(target, action: RuleAction.block)
+            : controller.removeBypassDomain(entry),
+      );
+    }
 
     return NebulaPage(
       title: text.bypassDomains,
@@ -145,6 +166,24 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
             ],
           ),
         ],
+        const SizedBox(height: 8),
+        NebulaSectionLabel(text.readyRules),
+        NebulaRowGroup(
+          children: <Widget>[
+            readyMade(
+              Icons.swap_vert,
+              text.blockTorrents,
+              text.blockTorrentsMeta,
+              TrafficRule.torrents,
+            ),
+            readyMade(
+              Icons.bolt_outlined,
+              text.blockQuic,
+              text.blockQuicMeta,
+              TrafficRule.quic,
+            ),
+          ],
+        ),
         const SizedBox(height: 16),
         Text(
           text.bypassDomainsNote,
