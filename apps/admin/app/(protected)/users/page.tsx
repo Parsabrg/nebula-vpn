@@ -74,6 +74,7 @@ export default async function UsersPage({
         }
         emptyMessage="No users match these filters."
         numeric={picked ? [] : [3]}
+        phone={{ side: picked ? 1 : 2, hide: [3, 4] }}
         rows={page.items.map((user) => {
           const email = (
             <Link

@@ -191,7 +191,7 @@ async def link_options(request: Request) -> list[tuple[str, str]]:
     /v1/sub/ on to here, relay-apply.sh), then this server's own name."""
 
     options = [
-        (AUTOMATIC, "Automatic: a relay server in Iran while it is up, else the CDN"),
+        (AUTOMATIC, "Automatic: a relay server while one is up, else the CDN"),
     ]
     settings = request.app.state.settings
     for cdn in settings.cdn_names():

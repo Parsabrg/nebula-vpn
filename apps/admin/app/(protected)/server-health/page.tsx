@@ -27,11 +27,11 @@ export const metadata: Metadata = {
 
 const OUTCOMES: Record<string, string> = {
   in_sync: "In sync",
-  drift_detected: "Drift detected",
+  drift_detected: "Difference found",
   repair_requested: "Repair requested",
   repair_succeeded: "Repair succeeded",
   repair_failed: "Repair failed",
-  ambiguous: "Ambiguous",
+  ambiguous: "Unclear",
 };
 
 const TRAFFIC_ENGINES = new Map([
@@ -150,148 +150,163 @@ export default async function ServerHealthPage({
         </div>
       </section>
 
-      {servers.length === 0 ? (
-        <EmptyState title="No servers yet">
-          <p>
-            A server appears here once its agent has enrolled with this control
-            plane.
-          </p>
-        </EmptyState>
-      ) : (
-        <section className="status-card" aria-labelledby="servers-title">
-          <h2 id="servers-title">Servers</h2>
-          <DataTable
-            caption="Servers"
-            headers={[
-              "Server",
-              "State",
-              "Health",
-              "Device limit",
-              "Checked",
-              "",
-            ]}
-            emptyMessage="No servers yet."
-            rows={servers.map((server) => ({
-              key: server.id,
-              cells: [
-                <span key="name" className="cell-stack">
-                  <strong>{server.displayName}</strong>
-                  <span className="muted">{server.code}</span>
-                </span>,
-                <span
-                  key="state"
-                  className={`badge badge--${server.state}`}
-                  title={
-                    server.relayOnly && server.state === "disabled"
-                      ? "Not an exit any more, and still forwarding for a relay."
-                      : undefined
-                  }
-                >
-                  {server.relayOnly && server.state === "disabled"
-                    ? "Disabled (relay only)"
-                    : label(server.state)}
-                </span>,
-                <ServerHealthSummary key="health" serverId={server.id} />,
-                <span key="devices" className="numeric">
-                  {server.maximumDevices}
-                </span>,
-                <ServerCheckedText key="checked" serverId={server.id} />,
-                <span key="manage" className="button-row">
-                  {/* Keyed by what is saved: Save must never put back what
+      <div className="columns">
+        <div>
+          {servers.length === 0 ? (
+            <EmptyState title="No servers yet">
+              <p>
+                A server appears here once its agent has connected to Nebula.
+              </p>
+            </EmptyState>
+          ) : (
+            <section className="status-card" aria-labelledby="servers-title">
+              <h2 id="servers-title">Servers</h2>
+              <DataTable
+                caption="Servers"
+                phone={{ side: 1, hide: [3, 4] }}
+                headers={[
+                  "Server",
+                  "State",
+                  "Health",
+                  "Device limit",
+                  "Checked",
+                  "",
+                ]}
+                emptyMessage="No servers yet."
+                rows={servers.map((server) => ({
+                  key: server.id,
+                  cells: [
+                    <span key="name" className="cell-stack">
+                      <strong>{server.displayName}</strong>
+                      <span className="muted">{server.code}</span>
+                    </span>,
+                    <span
+                      key="state"
+                      className={`badge badge--${server.state}`}
+                      title={
+                        server.relayOnly && server.state === "disabled"
+                          ? "Not an exit any more, and still forwarding for a relay."
+                          : undefined
+                      }
+                    >
+                      {server.relayOnly && server.state === "disabled"
+                        ? "Disabled (relay only)"
+                        : label(server.state)}
+                    </span>,
+                    <ServerHealthSummary key="health" serverId={server.id} />,
+                    <span key="devices" className="numeric">
+                      {server.maximumDevices}
+                    </span>,
+                    <ServerCheckedText key="checked" serverId={server.id} />,
+                    <span key="manage" className="button-row">
+                      {/* Keyed by what is saved: Save must never put back what
                       someone else has changed since. */}
-                  <ServerManage
-                    key={JSON.stringify([
-                      server.displayName,
-                      server.country,
-                      server.state,
-                      dnsTunnels[server.id],
-                    ])}
-                    serverId={server.id}
-                    code={server.code}
-                    name={server.displayName}
-                    country={server.country}
-                    state={server.state}
-                    dnsTunnels={dnsTunnels[server.id] ?? {}}
-                  />
-                  <Link
-                    className="button button--small"
-                    href={`/server-health/protocols?server=${encodeURIComponent(server.id)}`}
-                  >
-                    Protocols
-                  </Link>
-                </span>,
-              ],
-            }))}
-          />
-        </section>
-      )}
-
-      <section className="status-card" aria-labelledby="traffic-summary-title">
-        <h2 id="traffic-summary-title">Traffic by engine</h2>
-        <p className="status-card__desc">
-          Totals since install, from the servers&apos; own counters.
-        </p>
-        <DataTable
-          caption="Traffic by engine"
-          headers={["Engine", "Received", "Sent", "Total", "Last counted"]}
-          emptyMessage="No traffic has been counted yet."
-          rows={traffic.map((item) => ({
-            key: item.protocol,
-            cells: [
-              TRAFFIC_ENGINES.get(item.protocol) ?? item.protocol,
-              <Bytes key="rx" value={item.rxBytes} />,
-              <Bytes key="tx" value={item.txBytes} />,
-              <Bytes key="total" value={item.totalBytes} />,
-              item.newestCollectedAt === null ? (
-                "Unknown"
-              ) : (
-                <Ago key="sample" at={item.newestCollectedAt} now={now} />
-              ),
-            ],
-          }))}
-        />
-      </section>
-
-      <section className="status-card" aria-labelledby="reconciliation-title">
-        <div className="status-card__head">
-          <h2 id="reconciliation-title">Reconciliation</h2>
-          <ReconcileNowControl />
+                      <ServerManage
+                        key={JSON.stringify([
+                          server.displayName,
+                          server.country,
+                          server.state,
+                          dnsTunnels[server.id],
+                        ])}
+                        serverId={server.id}
+                        code={server.code}
+                        name={server.displayName}
+                        country={server.country}
+                        state={server.state}
+                        dnsTunnels={dnsTunnels[server.id] ?? {}}
+                      />
+                      <Link
+                        className="button button--small"
+                        href={`/server-health/protocols?server=${encodeURIComponent(server.id)}`}
+                      >
+                        Protocols
+                      </Link>
+                    </span>,
+                  ],
+                }))}
+              />
+            </section>
+          )}
         </div>
-        <p
-          className={`notice ${outstanding > 0 ? "notice--warning" : "notice--info"}`}
-          role="status"
-        >
-          <ReconciliationSummary outstanding={outstanding} />
-        </p>
-        {outstanding > 0 ? (
-          <DataTable
-            caption="Records not yet in sync"
-            headers={[
-              "Server",
-              "Waiting to add",
-              "Waiting to remove",
-              "Failed",
-            ]}
-            emptyMessage="No VPN servers are configured."
-            rows={reconciliation.map((entry) => ({
-              key: entry.serverId,
-              cells: [
-                entry.code,
-                entry.pendingProvisions,
-                entry.pendingRevocations,
-                entry.failedRecords,
-              ],
-            }))}
-          />
-        ) : null}
-      </section>
+        <div>
+          <section
+            className="status-card"
+            aria-labelledby="traffic-summary-title"
+          >
+            <h2 id="traffic-summary-title">Traffic by engine</h2>
+            <p className="status-card__desc">
+              Totals since install, from the servers&apos; own counters.
+            </p>
+            <DataTable
+              caption="Traffic by engine"
+              headers={["Engine", "Received", "Sent", "Total", "Last counted"]}
+              emptyMessage="No traffic has been counted yet."
+              rows={traffic.map((item) => ({
+                key: item.protocol,
+                cells: [
+                  TRAFFIC_ENGINES.get(item.protocol) ?? item.protocol,
+                  <Bytes key="rx" value={item.rxBytes} />,
+                  <Bytes key="tx" value={item.txBytes} />,
+                  <Bytes key="total" value={item.totalBytes} />,
+                  item.newestCollectedAt === null ? (
+                    "Unknown"
+                  ) : (
+                    <Ago key="sample" at={item.newestCollectedAt} now={now} />
+                  ),
+                ],
+              }))}
+            />
+          </section>
+
+          <section
+            className="status-card"
+            aria-labelledby="reconciliation-title"
+          >
+            <div className="status-card__head">
+              <h2 id="reconciliation-title">Key check</h2>
+              <ReconcileNowControl />
+            </div>
+            <p className="status-card__desc">
+              Compares every user&apos;s keys here with those on the servers,
+              every 15 minutes.
+            </p>
+            <p
+              className={`notice ${outstanding > 0 ? "notice--warning" : "notice--info"}`}
+              role="status"
+            >
+              <ReconciliationSummary outstanding={outstanding} />
+            </p>
+            {outstanding > 0 ? (
+              <DataTable
+                caption="Records not yet in sync"
+                headers={[
+                  "Server",
+                  "Waiting to add",
+                  "Waiting to remove",
+                  "Failed",
+                ]}
+                emptyMessage="No VPN servers are configured."
+                rows={reconciliation.map((entry) => ({
+                  key: entry.serverId,
+                  cells: [
+                    entry.code,
+                    entry.pendingProvisions,
+                    entry.pendingRevocations,
+                    entry.failedRecords,
+                  ],
+                }))}
+              />
+            ) : null}
+          </section>
+        </div>
+      </div>
 
       <details
         className="history"
         open={Boolean(params.server_id || params.target_id || params.outcome)}
       >
         <summary id="reconciliation-history-title">
-          Reconciliation history ({history.total})
+          Past key checks ({history.total})
         </summary>
         <FilterBar
           fields={[
@@ -318,18 +333,18 @@ export default async function ServerHealthPage({
           values={filterValues}
         />
         <DataTable
-          caption="Reconciliation checks"
+          caption="Past key checks"
           headers={[
             "Checked",
             "Server",
             "Target",
-            "Desired generation",
-            "Observed generation",
+            "Expected version",
+            "Version found",
             "Outcome",
             "Error code",
             "Action",
           ]}
-          emptyMessage="No reconciliation checks match these filters."
+          emptyMessage="No key checks match these filters."
           rows={history.items.map((item) => ({
             key: item.id,
             cells: [

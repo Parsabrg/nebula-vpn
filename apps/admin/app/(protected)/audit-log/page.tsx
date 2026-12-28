@@ -175,8 +175,9 @@ export default async function AuditLogPage({
           <h1 id="audit-log-title">Audit log</h1>
           <p>Append-only record of administrator and system actions.</p>
           <p className="section-note">
-            Keep exports off this server; <code>nebula-api audit-verify</code>{" "}
-            shows whether a later one still contains an earlier one unchanged.
+            Keep the exported files somewhere else: if anyone changes the log
+            later, <code>nebula-api audit-verify</code> shows it by comparing
+            two of them.
           </p>
         </div>
         <div className="page-heading__actions">
@@ -184,7 +185,7 @@ export default async function AuditLogPage({
             <span className="icon" aria-hidden="true">
               download
             </span>
-            Export as a hash chain
+            Export the log
           </a>
         </div>
       </section>
@@ -198,6 +199,7 @@ export default async function AuditLogPage({
         </h2>
         <DataTable
           wide
+          phone={{ title: 2, side: 4 }}
           caption="Audit events"
           headers={[
             "Recorded",

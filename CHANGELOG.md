@@ -11,6 +11,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **The admin panel is evenly spaced and lined up on every page,** on a phone, a tablet and a big
   monitor. DNS records is a proper table, account requests fit a tablet's screen, and a user's
   sessions show the device's name instead of its id.
+- **The panel uses the width of a big monitor and is shorter on a phone.** Lists take two or three short
+  lines per entry there, filters fold behind a button, and Settings has a picker for its sections.
+- **Plainer words in the panel:** "Key check" for reconciliation, "Export the log" for the hash chain.
 - **Installing, updating and changing protocols takes about a minute less.** The installer hands its
   protocol commands over together instead of one by one.
 - **The installer names servers that are out of service.** After restoring such a server it

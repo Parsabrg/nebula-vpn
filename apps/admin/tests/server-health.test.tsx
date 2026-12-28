@@ -71,9 +71,7 @@ it("shows unsettled records even when the agent is unreachable", async () => {
   const row = screen.getByRole("row", { name: /Node 1/ });
   const [agent] = await within(row).findAllByText("Down");
   expect(agent).toBeVisible();
-  expect(
-    screen.getByText("6 records are waiting or need review."),
-  ).toBeVisible();
+  expect(screen.getByText("6 keys are waiting or need review.")).toBeVisible();
   expect(apiFetch).toHaveBeenCalledWith("/v1/admin/vpn-servers/reconciliation");
 });
 
@@ -307,7 +305,7 @@ it("shows historical evidence, keeps unknown generations distinct from zero and 
       }),
     }),
   );
-  const table = screen.getByRole("table", { name: "Reconciliation checks" });
+  const table = screen.getByRole("table", { name: "Past key checks" });
   expect(within(table).getByText("0")).toBeVisible();
   // The generation nobody could read; a check without an error says "—".
   expect(within(table).getAllByText("Unknown")).toHaveLength(1);
@@ -330,7 +328,7 @@ it("shows historical evidence, keeps unknown generations distinct from zero and 
     },
   });
   // Folded away unless a filter is in use, as here.
-  expect(screen.getByText("Reconciliation history (52)")).toBeVisible();
+  expect(screen.getByText("Past key checks (52)")).toBeVisible();
 });
 
 it("uses the existing error boundary when history cannot be retrieved", async () => {

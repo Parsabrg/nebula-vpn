@@ -315,9 +315,8 @@ export function DnsUpstreamsControl({
         </label>
         <p className="field__hint" id={`${id}-hint`}>
           One per line, by IP address, asked in parallel: for example
-          https://1.1.1.1/dns-query or tcp://1.1.1.1:53. A server inside Iran
-          needs tcp:// ones (DNS over HTTPS and UDP there are reset or forged).
-          Up to 8.
+          https://1.1.1.1/dns-query or tcp://1.1.1.1:53. Where DNS over HTTPS
+          and UDP are reset or forged, use tcp:// ones. Up to 8.
         </p>
         <textarea
           id={id}
