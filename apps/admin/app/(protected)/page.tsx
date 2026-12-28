@@ -10,8 +10,10 @@ import {
 import { listEmailDeliveries } from "@/lib/email-deliveries";
 import { getSecurityStatus } from "@/lib/security";
 import { getVpnServerHealth, listVpnServers } from "@/lib/topology";
+import { getDailyTraffic, getOnlineNow } from "@/lib/traffic";
 import { listUsers } from "@/lib/users";
 import { StatTile } from "@/components/stat-tile";
+import { TrafficChart } from "@/components/traffic-chart";
 
 /** The card's sources, each allowed to fail without taking the page down. */
 export async function loadAttention(): Promise<AttentionItem[] | null> {
@@ -71,6 +73,50 @@ async function ServersTile({
           : undefined
       }
     />
+  );
+}
+
+const ONLINE = { label: "Online now", href: "/users?view=online" };
+
+/** Read when the page opens and never saved. A server nobody could read is
+ * said, so its people do not look like they are offline. */
+export async function OnlineTile() {
+  const now = await getOnlineNow().catch(() => null);
+  if (now === null) {
+    return <StatTile {...ONLINE} value="?" note="Could not be read" />;
+  }
+  const [first, ...more] = now.unreadServers;
+  return (
+    <StatTile
+      {...ONLINE}
+      value={now.online}
+      note={
+        first === undefined
+          ? undefined
+          : `Without ${more.length > 0 ? `${more.length + 1} servers` : first}: not read lately`
+      }
+    />
+  );
+}
+
+export async function TrafficCard() {
+  const data = await getDailyTraffic().catch(() => null);
+  return (
+    <section className="status-card" aria-labelledby="traffic-title">
+      <h2 id="traffic-title">Traffic per day</h2>
+      {data === null ? (
+        <p>Traffic could not be loaded. Reload the page to try again.</p>
+      ) : !data.enabled ? (
+        <p>
+          Off: no daily totals are kept.{" "}
+          <Link href="/settings#daily-traffic">Turn it on in Settings</Link>
+        </p>
+      ) : data.items.length === 0 ? (
+        <p>Nothing yet. The first figures appear within a minute.</p>
+      ) : (
+        <TrafficChart data={data} />
+      )}
+    </section>
   );
 }
 
@@ -186,6 +232,9 @@ export default async function OverviewPage() {
           value={totalUsers.total}
           href="/users"
         />
+        <Suspense fallback={<StatTile {...ONLINE} value="…" />}>
+          <OnlineTile />
+        </Suspense>
         <Suspense fallback={serversTile}>
           <ServersTile count={servers.length} attention={attention} />
         </Suspense>
@@ -207,6 +256,21 @@ export default async function OverviewPage() {
           <AttentionCard attention={attention} />
         </Suspense>
       ) : null}
+
+      <Suspense
+        fallback={
+          <section
+            className="status-card loading-card"
+            aria-labelledby="traffic-title"
+            aria-busy="true"
+          >
+            <h2 id="traffic-title">Traffic per day</h2>
+            <p role="status">Loading…</p>
+          </section>
+        }
+      >
+        <TrafficCard />
+      </Suspense>
     </>
   );
 }

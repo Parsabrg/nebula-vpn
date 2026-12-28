@@ -28,6 +28,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   whose access ends within a week, and who has run out.
 - **A traffic allowance can renew itself every month.** On a user's Traffic page an admin picks the day; on it,
   at 00:00 UTC, the count starts again with the same allowance. It is off until an admin turns it on.
+- **The panel's Overview says how many people are online now,** and can show how much each server carried on
+  each of the last 90 days. The daily totals are off by default (Settings, Traffic per day, or
+  `NEBULA_DAILY_TRAFFIC=on` for the installer), never say whose traffic it was, and are deleted when turned off.
 - **Plainer words in the panel:** "Key check" for reconciliation, "Export the log" for the hash chain.
 - **Installing, updating and changing protocols takes about a minute less.** The installer hands its
   protocol commands over together instead of one by one.
