@@ -90,6 +90,23 @@ Uint8List localSitesFrom(Uint8List data) {
   throw const FormatException('no list of local sites');
 }
 
+/// The sites in [file], made by [localSitesFrom], as Xray's domain rules.
+List<String> siteRules(Uint8List file) {
+  final _Fields list = _Fields(file, 0, file.length);
+  final (_, int from, int to) = list.next();
+  final _Fields entry = _Fields(file, from, to)..next();
+  _checkSites(file, _Fields(file, entry._at, to));
+  final List<String> rules = <String>[];
+  while (!entry.atEnd) {
+    final (_, int siteFrom, int siteTo) = entry.next();
+    final _Fields site = _Fields(file, siteFrom, siteTo);
+    final String kind = site.number(1) == 3 ? 'full' : 'domain';
+    final (_, int nameFrom, int nameTo) = site.next();
+    rules.add('$kind:${_text(file, nameFrom, nameTo)}');
+  }
+  return rules;
+}
+
 void _checkSites(Uint8List data, _Fields sites) {
   final Set<String> names = <String>{};
   while (!sites.atEnd) {

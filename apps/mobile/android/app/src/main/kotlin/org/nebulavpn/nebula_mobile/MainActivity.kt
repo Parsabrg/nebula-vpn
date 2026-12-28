@@ -142,6 +142,10 @@ class MainActivity : FlutterActivity() {
                     "updateDirectory" -> result.success(
                         java.io.File(cacheDir, "updates").also { it.mkdirs() }.absolutePath,
                     )
+                    // Where a newer list of local sites is kept (Utilities).
+                    "listsDirectory" -> result.success(
+                        java.io.File(filesDir, "lists").absolutePath,
+                    )
                     // Where Aether keeps its WARP identities (V2rayCoreManager).
                     "aetherDirectory" -> result.success(
                         java.io.File(filesDir, "aether").absolutePath,

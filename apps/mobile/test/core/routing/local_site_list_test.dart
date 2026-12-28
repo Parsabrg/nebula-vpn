@@ -17,7 +17,7 @@ List<int> _part(int key, List<int> payload) {
 }
 
 /// A geosite.dat with one list, [code], of [sites] and enough others.
-Uint8List _file({
+Uint8List siteFile({
   String code = 'IR',
   List<String> sites = const <String>['ir', 'shop.example'],
   int type = 2,
@@ -42,28 +42,28 @@ Uint8List _file({
 
 void main() {
   test('takes the local list alone, under the name the rules use', () {
-    final String made = latin1.decode(localSitesFrom(_file()));
+    final String made = latin1.decode(localSitesFrom(siteFile()));
     expect(made, contains('CATEGORY-IR'));
     expect(made, contains('shop.example'));
     expect(made, isNot(contains('ADS')));
   });
 
   test('refuses anything that is not a list of local sites', () {
-    final Uint8List good = _file();
+    final Uint8List good = siteFile();
     for (final (String why, Uint8List data) in <(String, Uint8List)>[
       ('an error page', ascii.encode('<!DOCTYPE html><html>Not found</html>')),
       ('nothing', Uint8List(0)),
       ('cut short', Uint8List.sublistView(good, 0, good.length - 9)),
-      ('no local list', _file(code: 'CN')),
-      ('few sites', _file(fill: 100)),
-      ('too many sites', _file(fill: 130000)),
-      ('keywords', _file(type: 0)),
-      ('patterns', _file(type: 1)),
-      ('a whole ending', _file(sites: <String>['com'])),
-      ('a foreign site', _file(sites: <String>['google.com'])),
-      ('an ending a foreign site is under', _file(sites: <String>['co.uk'])),
-      ('a sanctioned service', _file(sites: <String>['openai.com'])),
-      ('no host name', _file(sites: <String>['a b.example'])),
+      ('no local list', siteFile(code: 'CN')),
+      ('few sites', siteFile(fill: 100)),
+      ('too many sites', siteFile(fill: 130000)),
+      ('keywords', siteFile(type: 0)),
+      ('patterns', siteFile(type: 1)),
+      ('a whole ending', siteFile(sites: <String>['com'])),
+      ('a foreign site', siteFile(sites: <String>['google.com'])),
+      ('an ending a foreign site is under', siteFile(sites: <String>['co.uk'])),
+      ('a sanctioned service', siteFile(sites: <String>['openai.com'])),
+      ('no host name', siteFile(sites: <String>['a b.example'])),
     ]) {
       expect(() => localSitesFrom(data), throwsFormatException, reason: why);
     }
@@ -77,7 +77,7 @@ void main() {
 
     setUp(() async {
       asked.clear();
-      file = _file();
+      file = siteFile();
       sum = (await Sha256().hash(file)).bytes
           .map((int b) => b.toRadixString(16).padLeft(2, '0'))
           .join();

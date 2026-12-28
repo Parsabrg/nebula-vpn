@@ -1706,7 +1706,7 @@ mixin _Connecting on _DevicesCore {
             );
           }
           await _xrayTunnel.connect(
-            config,
+            await ref.read(localSitesProvider.notifier).applyTo(config),
             excludedPackages: _excludedPackages,
             killSwitch: ref
                 .read(protectionControllerProvider)

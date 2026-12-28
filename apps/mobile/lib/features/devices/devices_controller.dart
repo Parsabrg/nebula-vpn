@@ -21,6 +21,7 @@ import '../../core/network/dns_tunnel_resolvers.dart';
 import '../../core/network/dns_tunnel_sync.dart';
 import '../../core/network/error_copy.dart';
 import '../../core/network/network_guard.dart';
+import '../../core/routing/local_sites_update.dart';
 import '../../core/routing/tunnel_routes.dart';
 import '../../core/servers/server_latency.dart';
 import '../../core/servers/server_repository.dart';
@@ -828,6 +829,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// Records the connection a tunnel just came up on. Never fails a connect:
   /// without the record, a reopened app is only less informed.
   Future<void> _recordConnection() async {
+    unawaited(ref.read(localSitesProvider.notifier).updateIfOld());
     final String? serverCode = state.connectedServerCode;
     final String? profileCode = state.activeProfileCode;
     final String? protocolCode = state.activeProtocolCode;
