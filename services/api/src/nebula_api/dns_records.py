@@ -62,6 +62,8 @@ class ServerAddress:
     public_host: str
     agent_host: str
     id: UUID | None = None
+    # A joined server's own name at Cloudflare (server_cdn.py).
+    cdn_host: str | None = None
 
 
 @dataclass(frozen=True)
@@ -104,12 +106,16 @@ async def servers(sessions: SessionFactory) -> list[ServerAddress]:
     async with sessions() as session:
         rows = await session.execute(
             select(
-                VPNServer.code, VPNServer.public_host, VPNServer.agent_host, VPNServer.id
+                VPNServer.code,
+                VPNServer.public_host,
+                VPNServer.agent_host,
+                VPNServer.id,
+                VPNServer.cdn_host,
             ).order_by(VPNServer.code)
         )
         return [
-            ServerAddress(code, public, agent, server_id)
-            for code, public, agent, server_id in rows.all()
+            ServerAddress(code, public, agent, server_id, cdn)
+            for code, public, agent, server_id, cdn in rows.all()
         ]
 
 
@@ -166,6 +172,10 @@ def needed(
     for cdn in (part.strip().lower() for part in settings.cdn_host.split(",")):
         if cdn:
             add(Record(cdn, "A", control_ip, "cdn", proxied=True, server_code=control_code))
+    for server in by_code.values():
+        if server.cdn_host:
+            address = server_ip(server, settings) or UNKNOWN_ADDRESS
+            add(Record(server.cdn_host, "A", address, "cdn", proxied=True, server_code=server.code))
     for tunnel in tunnels:
         owner = by_code.get(tunnel.server_code)
         address = (owner and server_ip(owner, settings)) or UNKNOWN_ADDRESS

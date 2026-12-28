@@ -165,6 +165,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         text.sectionAdvanced,
         () => go(RoutePaths.homeAdvancedGroup),
       ),
+      _Entry(
+        text.backupTitle,
+        text.settingsMore,
+        () => go(RoutePaths.homeBackup),
+      ),
       _Entry(text.checkForUpdates, text.sectionAbout, _openMore),
       _Entry(
         text.openSourceLicenses,
@@ -562,6 +567,13 @@ class _MorePage extends ConsumerWidget {
                   : text.tunnelOptionsCustomised,
               trailing: NebulaRowTrailing.chevron(context),
               onTap: () => context.push(RoutePaths.homeAdvancedGroup),
+            ),
+            NebulaRow(
+              icon: Icons.settings_backup_restore,
+              title: text.backupTitle,
+              subtitle: text.backupMeta,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: () => context.push(RoutePaths.homeBackup),
             ),
           ],
         ),

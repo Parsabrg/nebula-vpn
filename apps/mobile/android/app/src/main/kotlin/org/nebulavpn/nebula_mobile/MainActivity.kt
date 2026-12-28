@@ -39,6 +39,7 @@ import java.io.StringReader
 class MainActivity : FlutterActivity() {
     private val channelName = "org.nebulavpn/wireguard_tunnel"
     private val vpnPrepareRequestCode = 8743
+    private val saveDocumentRequestCode = 8744
 
     private lateinit var backend: Backend
 
@@ -46,6 +47,7 @@ class MainActivity : FlutterActivity() {
         private var sharedBackend: Backend? = null
     }
     private var pendingPrepareResult: MethodChannel.Result? = null
+    private var pendingDocument: Pair<ByteArray, MethodChannel.Result>? = null
     private var tunnelChannel: MethodChannel? = null
 
     /**
@@ -108,6 +110,9 @@ class MainActivity : FlutterActivity() {
                         copySensitive(call.argument<String>("text") ?: "")
                         result.success(null)
                     }
+                    "saveDocument" -> saveDocument(
+                        call.argument<String>("name"), call.argument<ByteArray>("bytes"), result,
+                    )
                     "setSecure" -> {
                         // Keeps links and keys out of screenshots and the
                         // recent-apps preview while such a screen is open.
@@ -294,7 +299,50 @@ class MainActivity : FlutterActivity() {
             pendingPrepareResult = null
             return
         }
+        if (requestCode == saveDocumentRequestCode) {
+            val (bytes, result) = pendingDocument ?: return
+            pendingDocument = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) {
+                result.success(false)
+                return
+            }
+            // Off the main thread: the place chosen may be a cloud drive.
+            Thread {
+                val error = runCatching {
+                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+                }.exceptionOrNull()
+                runOnUiThread {
+                    if (error == null) result.success(true)
+                    else result.error("not_saved", error.javaClass.simpleName, null)
+                }
+            }.start()
+            return
+        }
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    /** Asks where to keep a file and writes it there (onActivityResult). */
+    private fun saveDocument(name: String?, bytes: ByteArray?, result: MethodChannel.Result) {
+        if (name == null || bytes == null) {
+            result.success(false)
+            return
+        }
+        pendingDocument?.second?.success(false)
+        pendingDocument = Pair(bytes, result)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(
+                Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json")
+                    .putExtra(Intent.EXTRA_TITLE, name),
+                saveDocumentRequestCode,
+            )
+        } catch (error: android.content.ActivityNotFoundException) {
+            pendingDocument = null
+            result.error("not_saved", "no file picker", null)
+        }
     }
 
     /** Hands an update the Dart side downloaded and checked (signed checksum

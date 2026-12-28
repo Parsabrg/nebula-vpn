@@ -9,10 +9,11 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException, Request, status
 
+from nebula_api import server_cdn
 from nebula_api.app_state import service_from
 from nebula_api.auth.http import client_network_prefix
-from nebula_api.cdn import CDN_PORT, CdnRoute, cdn_route_for
-from nebula_api.devices.schemas import DirectRoute, XrayClientResponse
+from nebula_api.cdn import CDN_PORT, CdnRoute
+from nebula_api.devices.schemas import BackupRoute, DirectRoute, XrayClientResponse
 from nebula_api.dns_profiles import deployment_dns_for, resolvers_for
 from nebula_api.provisioning.service import (
     ProvisioningService,
@@ -23,7 +24,10 @@ from nebula_api.relays import find_relay, relay_list, relays_up
 
 
 def to_xray_response(
-    result: RequestXrayClientResult, route: CdnRoute | None, client_dns: list[str] | None = None
+    result: RequestXrayClientResult,
+    route: CdnRoute | None,
+    client_dns: list[str] | None = None,
+    own: CdnRoute | None = None,
 ) -> XrayClientResponse:
     # A client that reached the API through the CDN hostname gets tunnel
     # endpoints through it as well; see nebula_api/cdn.py.
@@ -39,6 +43,7 @@ def to_xray_response(
     )
     through = route.tunnel(result.transport) if route and not direct_only else None
     host, ech = through if through else (None, None)
+    beside = own.tunnel(result.transport) if own and not direct_only else None
     return XrayClientResponse(
         client_id=result.client_id,
         uuid=result.uuid,
@@ -71,6 +76,18 @@ def to_xray_response(
             if host and route
             else None
         ),
+        # A joined server's own CDN name (server_cdn.py).
+        cdn=(
+            BackupRoute(
+                server_address=beside[0],
+                port=CDN_PORT,
+                sni=beside[0],
+                ech_config_list=beside[1],
+                first=not own.direct_first,
+            )
+            if beside and own
+            else None
+        ),
         # Hysteria2 too: its server lets this address through and the host
         # redirects it to the same resolver (install.sh). Without it the
         # phone's lookups left the server in plain text, forged inside Iran.
@@ -96,7 +113,6 @@ async def xray_client_for(
     AuthStateUnavailable for the caller to word.
     """
 
-    settings = request.app.state.settings
     relays = await relay_list(request)
     relay = find_relay(relays, server_code)
     relay_port = relay.port_for(protocol_profile_code) if relay else None
@@ -157,8 +173,5 @@ async def xray_client_for(
                 "relayed": True,
             }
         )
-    return to_xray_response(
-        result,
-        cdn_route_for(request) if settings.behind_cdn(server_code) else None,
-        resolvers_for(profile, own_dns),
-    )
+    route, own = (await server_cdn.routes(request))(server_code)
+    return to_xray_response(result, route, resolvers_for(profile, own_dns), own)

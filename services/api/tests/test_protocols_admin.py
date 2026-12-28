@@ -17,6 +17,7 @@ from test_relays_admin import HEADERS, FakeAuth
 
 import nebula_api.protocol_changes as changes
 import nebula_api.topology_admin.protocols_routes as routes
+from nebula_api import server_cdn
 from nebula_api.agent_client.client import (
     AgentClient,
     AgentProtocolJob,
@@ -29,6 +30,7 @@ from nebula_api.agent_client.client import (
 )
 from nebula_api.auth.admin_service import AdminAuthService
 from nebula_api.auth.http import install_auth_http_safeguards
+from nebula_api.dns_provider import ProviderError
 from nebula_api.relays import Relay
 from nebula_api.settings import Settings
 
@@ -103,6 +105,9 @@ class FakeSession:
     async def commit(self) -> None:
         return None
 
+    async def scalar(self, _: object) -> None:
+        return None
+
 
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch) -> World:
@@ -111,7 +116,14 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     async def server(_sessions: object, server_id: UUID) -> object:
         if server_id != NL:
             raise HTTPException(status_code=404, detail="Server not found")
-        return SimpleNamespace(id=NL, code="nl", agent_host=seen.host, agent_port=9443)
+        return SimpleNamespace(
+            id=NL,
+            code="nl",
+            agent_host=seen.host,
+            agent_port=9443,
+            cdn_host=None,
+            cdn_ready=False,
+        )
 
     async def relay_list(_request: object) -> tuple[Relay, ...]:
         return seen.relays
@@ -398,6 +410,12 @@ def test_the_usage_poll_acts_on_a_finished_change(
     async def seed_ss(_sessions: object) -> None:
         seeded.append("ss")
 
+    checked: list[str] = []
+
+    async def check(_sessions: object, code: str) -> None:
+        checked.append(code)
+
+    monkeypatch.setattr(server_cdn, "check", check)
     monkeypatch.setattr(changes, "seed_ss2022_protocol", seed_ss)
     monkeypatch.setattr(changes, "seed_ss2022_adblock_protocol", seed_ss)
     world.job = AgentProtocolJob(job=JOB, state="done", enabled=["shadowsocks-2022"])
@@ -406,6 +424,8 @@ def test_the_usage_poll_acts_on_a_finished_change(
     assert seeded == ["ss", "ss"]
     assert world.enabled == ["shadowsocks-2022", "shadowsocks-2022-adblock"]
     assert world.acked == [JOB]
+    # Its CDN name is looked at in the same round.
+    assert checked == ["nl"]
     # A server that does not answer: tried again at the next poll.
     world.away = True
     asyncio.run(poll._finish_protocol_change(cast(object, None), agent, "nl"))  # type: ignore[arg-type]
@@ -454,3 +474,80 @@ def test_upstreams_go_to_the_agent_and_are_audited(world: World) -> None:
     with _admin(world, step_up=False) as client:
         response = client.post(url, json={"upstreams": ["tcp://9.9.9.9:53"]}, headers=HEADERS)
     assert response.status_code in (401, 403)
+
+
+def test_a_joined_servers_cdn_name_is_turned_on_and_off(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token: list[str | None] = [None]
+    knows = [False]
+    failure: list[Exception] = []
+    prepared: list[UUID] = []
+    turned_off: list[UUID] = []
+
+    async def request_token(_request: object) -> str | None:
+        return token[0]
+
+    async def prepare(_sessions: object, _settings: object, _secret: str, server_id: UUID) -> str:
+        if failure:
+            raise failure[0]
+        prepared.append(server_id)
+        return "cdn-nl.example.org"
+
+    async def turn_off(_sessions: object, server_id: UUID) -> None:
+        turned_off.append(server_id)
+
+    seen = FakeAgent.protocols
+
+    async def protocols(self: FakeAgent) -> AgentProtocols | None:
+        state = await seen(self)
+        return state and state.model_copy(update={"takes_cdn_name": knows[0]})
+
+    monkeypatch.setattr(FakeAgent, "protocols", protocols)
+    monkeypatch.setattr(routes, "request_token", request_token)
+    monkeypatch.setattr(server_cdn, "prepare", prepare)
+    monkeypatch.setattr(server_cdn, "turn_off", turn_off)
+    page, cdn = f"/v1/admin/vpn-servers/{NL}/protocols", f"/v1/admin/vpn-servers/{NL}/cdn"
+
+    def turn(on: bool, step_up: bool = True) -> tuple[int, str]:
+        # A client each: the CSRF token is good for one change.
+        with _admin(world, step_up) as client:
+            answer = client.post(cdn, json={"on": on}, headers=HEADERS)
+            return answer.status_code, answer.json().get("detail", "")
+
+    def shown() -> dict[str, object] | None:
+        with _admin(world) as client:
+            return cast("dict[str, object] | None", client.get(page, headers=HEADERS).json()["cdn"])
+
+    def problem() -> object:
+        view = shown()
+        assert view is not None
+        return view["problem"]
+
+    # What stands in the way, on the page and when tried.
+    assert problem() == "agent_too_old"
+    assert turn(True) == (409, "no_dns_provider")
+    token[0] = "secret"
+    assert turn(True) == (409, "agent_too_old")
+    knows[0] = True
+    assert problem() is None
+    world.job = AgentProtocolJob(job=JOB, state="running")
+    assert turn(True) == (409, "a change is still being made")
+    world.job = None
+    failure.append(ProviderError("cdn-nl.example.org is in use"))
+    assert turn(True) == (409, "cdn-nl.example.org is in use")
+    failure[0] = httpx.ConnectTimeout("")
+    assert turn(True) == (409, "cloudflare_unreachable")
+    failure.clear()
+    assert (prepared, world.sent) == ([], [])
+
+    assert (turn(True)[0], prepared) == (202, [NL])
+    assert world.sent[0].cdn_name == "cdn-nl.example.org"
+    assert world.sent[0].protocols == {"grpc": 8447, "hysteria": 443}
+    assert (turn(False)[0], turned_off) == (202, [NL])
+    assert world.audited == ["cdn_name_on", "cdn_name_off"]
+    # The first server's names are on the CDN page.
+    world.host = "172.30.101.1"
+    assert shown() is None
+    world.host = "203.0.113.9"
+    assert turn(True, step_up=False)[0] == 403

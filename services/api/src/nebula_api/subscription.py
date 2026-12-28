@@ -355,6 +355,12 @@ def _routes(c: XrayClientResponse, name: str) -> list[tuple[XrayClientResponse, 
     """Each way to reach [c]'s server, under its own name: other apps do not
     move from one to the other by themselves, so both are listed."""
 
+    if c.cdn is not None:
+        # A joined server's own CDN name; port hopping is the address's.
+        there = c.cdn.model_dump(exclude={"first"})
+        cdn = c.model_copy(update={**there, "port_hop": None, "cdn": None})
+        both = [(c.model_copy(update={"cdn": None}), name), (cdn, f"{name} (CDN)")]
+        return both[::-1] if c.cdn.first else both
     if c.direct is None:
         return [(c, name)]
     own = c.direct.model_dump(exclude={"first"})

@@ -361,7 +361,7 @@ index 14830fd..f3d77bf 100644
  
      public static AppConfigs.V2RAY_CONNECTION_MODES getConnectionMode() {
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
-index 98a666e..16c24aa 100644
+index 98a666e..5a716fe 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 @@ -13,6 +13,7 @@ import android.content.Context;
@@ -372,8 +372,11 @@ index 98a666e..16c24aa 100644
  import android.os.Build;
  import android.os.CountDownTimer;
  import android.util.Log;
-@@ -31,23 +32,81 @@ import dev.amirzr.flutter_v2ray_client.v2ray.utils.V2rayConfig;
+@@ -29,25 +30,88 @@ import dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs;
+ import dev.amirzr.flutter_v2ray_client.v2ray.utils.Utilities;
+ import dev.amirzr.flutter_v2ray_client.v2ray.utils.V2rayConfig;
  
++import org.json.JSONArray;
  import org.json.JSONObject;
  
 +import java.io.File;
@@ -433,6 +436,10 @@ index 98a666e..16c24aa 100644
 +    // found its engine gone and took the new tunnel down.
 +    private final java.util.concurrent.atomic.AtomicInteger session =
 +            new java.util.concurrent.atomic.AtomicInteger();
++    // Held while Xray restarts under a running tunnel, so a stop at that
++    // moment waits and finds an engine to stop.
++    private final Object engineLock = new Object();
++    private volatile boolean restarting = false;
      public AppConfigs.V2RAY_STATES V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_DISCONNECTED;
      private boolean isLibV2rayCoreInitialized = false;
      private CountDownTimer countDownTimer;
@@ -455,7 +462,7 @@ index 98a666e..16c24aa 100644
      public static V2rayCoreManager getInstance() {
          if (INSTANCE == null) {
              synchronized (V2rayCoreManager.class) {
-@@ -64,28 +123,56 @@ public final class V2rayCoreManager {
+@@ -64,28 +128,56 @@ public final class V2rayCoreManager {
              @RequiresApi(api = Build.VERSION_CODES.M)
              public void onTick(long millisUntilFinished) {
  
@@ -523,7 +530,7 @@ index 98a666e..16c24aa 100644
                  String packageName = context.getPackageName();
                  Intent connection_info_intent = new Intent(packageName + ".V2RAY_CONNECTION_INFO");
                  connection_info_intent.setPackage(packageName);
-@@ -104,7 +191,14 @@ public final class V2rayCoreManager {
+@@ -104,7 +196,14 @@ public final class V2rayCoreManager {
  
              public void onFinish() {
                  countDownTimer.cancel();
@@ -539,7 +546,7 @@ index 98a666e..16c24aa 100644
                      makeDurationTimer(context, enable_traffic_statics);
              }
          }.start();
-@@ -115,16 +209,9 @@ public final class V2rayCoreManager {
+@@ -115,16 +214,9 @@ public final class V2rayCoreManager {
              v2rayServicesListener = (V2rayServicesListener) targetService;
              Libv2ray.initCoreEnv(getUserAssetsPath(targetService.getApplicationContext()), "");
  
@@ -559,7 +566,26 @@ index 98a666e..16c24aa 100644
              // Initialize controller with callback handler
              coreController = Libv2ray.newCoreController(new CoreCallbackHandler() {
                  @Override
-@@ -170,6 +257,7 @@ public final class V2rayCoreManager {
+@@ -136,6 +228,9 @@ public final class V2rayCoreManager {
+ 
+                 @Override
+                 public long shutdown() {
++                    if (restarting) {
++                        return 0;
++                    }
+                     if (v2rayServicesListener == null) {
+                         Log.e(V2rayCoreManager.class.getSimpleName(), "shutdown failed => can`t find initial service.");
+                         return -1;
+@@ -152,7 +247,7 @@ public final class V2rayCoreManager {
+ 
+                 @Override
+                 public long startup() {
+-                    if (v2rayServicesListener != null) {
++                    if (v2rayServicesListener != null && !restarting) {
+                         try {
+                             v2rayServicesListener.startService();
+                         } catch (Exception e) {
+@@ -170,6 +265,7 @@ public final class V2rayCoreManager {
              hours = 0;
              uploadSpeed = 0;
              downloadSpeed = 0;
@@ -567,7 +593,7 @@ index 98a666e..16c24aa 100644
              totalDownload = 0;
              totalUpload = 0;
              Log.e(V2rayCoreManager.class.getSimpleName(), "setUpListener => new initialize from "
-@@ -180,9 +268,16 @@ public final class V2rayCoreManager {
+@@ -180,9 +276,16 @@ public final class V2rayCoreManager {
          }
      }
  
@@ -585,7 +611,7 @@ index 98a666e..16c24aa 100644
          V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTING;
          if (!isLibV2rayCoreInitialized) {
              Log.e(V2rayCoreManager.class.getSimpleName(),
-@@ -192,19 +287,188 @@ public final class V2rayCoreManager {
+@@ -192,19 +295,188 @@ public final class V2rayCoreManager {
          if (isV2rayCoreRunning()) {
              stopCore();
          }
@@ -782,7 +808,7 @@ index 98a666e..16c24aa 100644
              coreController.startLoop(v2rayConfig.V2RAY_FULL_JSON_CONFIG, 0);
              V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTED;
              if (isV2rayCoreRunning()) {
-@@ -217,7 +481,479 @@ public final class V2rayCoreManager {
+@@ -217,7 +489,531 @@ public final class V2rayCoreManager {
          return true;
      }
  
@@ -1244,6 +1270,58 @@ index 98a666e..16c24aa 100644
 +        }
 +    }
 +
++    /**
++     * Restarts Xray under the running tunnel after the phone changed network,
++     * where the transport keeps everything on one shared connection: that
++     * connection stays on the old network, and nothing got through until it
++     * timed out (34 s, measured from mobile data to Wi-Fi). The others dial
++     * anew for each request, and the VPN interface stays up throughout.
++     */
++    public void networkChanged(final String config) {
++        final int mine = session.get();
++        if (hysteriaProcess != null || dnsTunnelProcess != null || aetherProcess != null
++                || !sharesConnection(config)) {
++            return;
++        }
++        new Thread(() -> {
++            synchronized (engineLock) {
++                if (session.get() != mine || !isV2rayCoreRunning()) {
++                    return;
++                }
++                restarting = true;
++                try {
++                    coreController.stopLoop();
++                    coreController.startLoop(config, 0);
++                    Log.i(V2rayCoreManager.class.getSimpleName(), "network changed => engine restarted.");
++                } catch (Exception e) {
++                    // The app notices an engine that is gone and says so.
++                    Log.e(V2rayCoreManager.class.getSimpleName(), "network changed => restart failed", e);
++                } finally {
++                    restarting = false;
++                }
++            }
++        }, "Network_Change").start();
++    }
++
++    private static boolean sharesConnection(final String config) {
++        try {
++            final JSONArray outbounds = new JSONObject(config).getJSONArray("outbounds");
++            for (int i = 0; i < outbounds.length(); i++) {
++                final JSONObject outbound = outbounds.getJSONObject(i);
++                final JSONObject stream = outbound.optJSONObject("streamSettings");
++                final JSONObject mux = outbound.optJSONObject("mux");
++                final String network = stream == null ? "" : stream.optString("network");
++                if (network.equals("xhttp") || network.equals("splithttp") || network.equals("grpc")
++                        || (mux != null && mux.optBoolean("enabled"))) {
++                    return true;
++                }
++            }
++        } catch (Exception e) {
++            Log.w("V2rayCoreManager", "could not read the transport", e);
++        }
++        return false;
++    }
++
      public void stopCore() {
 +        // Whether this was a Hysteria2 session has to be captured before the
 +        // child is killed, because stopHysteria() clears the handle and the
@@ -1262,23 +1340,30 @@ index 98a666e..16c24aa 100644
          try {
              // Safely cancel notification - handle cases where service might be null
              if (v2rayServicesListener != null && v2rayServicesListener.getService() != null) {
-@@ -232,14 +968,18 @@ public final class V2rayCoreManager {
+@@ -232,14 +1028,24 @@ public final class V2rayCoreManager {
          }
  
          try {
 -            if (isV2rayCoreRunning()) {
 -                if (coreController != null) {
-+            if (wasHysteria || wasDnsTunnel || wasAether || isV2rayCoreRunning()) {
+-                    coreController.stopLoop();
++            final boolean running;
++            synchronized (engineLock) {
++                running = isV2rayCoreRunning();
++            }
++            if (wasHysteria || wasDnsTunnel || wasAether || running) {
 +                // Only Xray has a loop to stop, and on the Hysteria2 path only
 +                // with Xray in front of the client; the child is gone by now.
-+                if (coreController != null && isV2rayCoreRunning()) {
-                     coreController.stopLoop();
++                synchronized (engineLock) {
++                    if (coreController != null && isV2rayCoreRunning()) {
++                        coreController.stopLoop();
++                    }
++                }
++                if (v2rayServicesListener != null) {
++                    v2rayServicesListener.stopService();
                  }
 -                v2rayServicesListener.stopService();
 -                Log.e(V2rayCoreManager.class.getSimpleName(), "stopCore success => v2ray core stopped.");
-+                if (v2rayServicesListener != null) {
-+                    v2rayServicesListener.stopService();
-+                }
 +                Log.i(V2rayCoreManager.class.getSimpleName(), "stopCore success => stopped.");
              } else {
 -                Log.e(V2rayCoreManager.class.getSimpleName(), "stopCore failed => v2ray core not running.");
@@ -1286,7 +1371,7 @@ index 98a666e..16c24aa 100644
              }
              sendDisconnectedBroadCast();
          } catch (Exception e) {
-@@ -288,7 +1028,8 @@ public final class V2rayCoreManager {
+@@ -288,7 +1094,8 @@ public final class V2rayCoreManager {
                  NotificationManager notificationManager = (NotificationManager) v2rayServicesListener.getService()
                          .getSystemService(Context.NOTIFICATION_SERVICE);
  
@@ -1296,7 +1381,7 @@ index 98a666e..16c24aa 100644
                  NotificationChannel channel = new NotificationChannel(channelId, channelName,
                          NotificationManager.IMPORTANCE_DEFAULT);
                  channel.setDescription(channelName);
-@@ -307,6 +1048,68 @@ public final class V2rayCoreManager {
+@@ -307,6 +1114,68 @@ public final class V2rayCoreManager {
          return "";
      }
  
@@ -1365,7 +1450,7 @@ index 98a666e..16c24aa 100644
      private void showNotification(final V2rayConfig v2rayConfig) {
          Service context = v2rayServicesListener.getService();
          if (context == null) {
-@@ -321,20 +1124,50 @@ public final class V2rayCoreManager {
+@@ -321,20 +1190,50 @@ public final class V2rayCoreManager {
              }
          }
  
@@ -1423,7 +1508,7 @@ index 98a666e..16c24aa 100644
  
          String notificationChannelID = createNotificationChannelID(v2rayConfig.APPLICATION_NAME);
  
-@@ -357,7 +1190,7 @@ public final class V2rayCoreManager {
+@@ -357,7 +1256,7 @@ public final class V2rayCoreManager {
                      notificationChannelID)
                      .setSmallIcon(v2rayConfig.APPLICATION_ICON)
                      .setContentTitle(v2rayConfig.REMARK)
@@ -1432,7 +1517,7 @@ index 98a666e..16c24aa 100644
                      .setPriority(NotificationCompat.PRIORITY_MIN)
                      .setShowWhen(false)
                      .setOnlyAlertOnce(true)
-@@ -366,6 +1199,10 @@ public final class V2rayCoreManager {
+@@ -366,6 +1265,10 @@ public final class V2rayCoreManager {
                      .setOngoing(true);
  
              context.startForeground(NOTIFICATION_ID, notificationBuilder.build());
@@ -1443,7 +1528,7 @@ index 98a666e..16c24aa 100644
          } catch (Exception e) {
              Log.w("V2rayCoreManager", "Failed to show notification, continuing without notification", e);
              // VPN/Proxy continues to work even if notification fails
-@@ -373,6 +1210,14 @@ public final class V2rayCoreManager {
+@@ -373,6 +1276,14 @@ public final class V2rayCoreManager {
      }
  
      public boolean isV2rayCoreRunning() {
@@ -1458,7 +1543,7 @@ index 98a666e..16c24aa 100644
          if (coreController != null) {
              return coreController.getIsRunning();
          }
-@@ -389,23 +1234,329 @@ public final class V2rayCoreManager {
+@@ -389,23 +1300,329 @@ public final class V2rayCoreManager {
          }
      }
  
@@ -2111,77 +2196,398 @@ index d6cc5c6..40d2fbc 100644
      }
  
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
-index 0747e40..6b054ff 100644
+index 0747e40..7acd652 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
-@@ -2,13 +2,16 @@ package dev.amirzr.flutter_v2ray_client.v2ray.services;
- 
- import android.app.Service;
- import android.content.Intent;
+@@ -1,335 +1,502 @@
+-package dev.amirzr.flutter_v2ray_client.v2ray.services;
+-
+-import android.app.Service;
+-import android.content.Intent;
 -import android.net.LocalSocket;
 -import android.net.LocalSocketAddress;
-+import android.net.ConnectivityManager;
-+import android.net.Network;
-+import android.net.NetworkCapabilities;
-+import android.net.NetworkRequest;
- import android.net.VpnService;
- import android.os.Build;
- import android.os.ParcelFileDescriptor;
- import android.util.Log;
- 
-+import dev.amirzr.flutter_v2ray_client.v2ray.V2rayController;
- import dev.amirzr.flutter_v2ray_client.v2ray.core.V2rayCoreManager;
- import dev.amirzr.flutter_v2ray_client.v2ray.interfaces.V2rayServicesListener;
- import dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs;
-@@ -19,16 +22,15 @@ import org.json.JSONException;
- import org.json.JSONObject;
- 
- import java.io.File;
+-import android.net.VpnService;
+-import android.os.Build;
+-import android.os.ParcelFileDescriptor;
+-import android.util.Log;
+-
+-import dev.amirzr.flutter_v2ray_client.v2ray.core.V2rayCoreManager;
+-import dev.amirzr.flutter_v2ray_client.v2ray.interfaces.V2rayServicesListener;
+-import dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs;
+-import dev.amirzr.flutter_v2ray_client.v2ray.utils.V2rayConfig;
+-
+-import org.json.JSONArray;
+-import org.json.JSONException;
+-import org.json.JSONObject;
+-
+-import java.io.File;
 -import java.io.FileDescriptor;
 -import java.io.OutputStream;
 -import java.util.ArrayList;
 -import java.util.Arrays;
-+import java.io.FileOutputStream;
-+import java.nio.charset.StandardCharsets;
- 
- public class V2rayVPNService extends VpnService implements V2rayServicesListener {
-     private ParcelFileDescriptor mInterface;
+-
+-public class V2rayVPNService extends VpnService implements V2rayServicesListener {
+-    private ParcelFileDescriptor mInterface;
 -    private Process process;
-     private V2rayConfig v2rayConfig;
-     private boolean isRunning = true;
-+    private Thread tun2socksWatch;
-+    private ConnectivityManager.NetworkCallback networkCallback;
- 
-     @Override
-     public void onCreate() {
-@@ -38,25 +40,31 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
- 
-     @Override
-     public int onStartCommand(Intent intent, int flags, int startId) {
+-    private V2rayConfig v2rayConfig;
+-    private boolean isRunning = true;
+-
+-    @Override
+-    public void onCreate() {
+-        super.onCreate();
+-        V2rayCoreManager.getInstance().setUpListener(this);
+-    }
+-
+-    @Override
+-    public int onStartCommand(Intent intent, int flags, int startId) {
 -        // Handle null intent case - can happen when service is restarted by system
 -        if (intent == null) {
 -            Log.w("V2rayVPNService", "onStartCommand called with null intent, stopping service");
 -            this.onDestroy();
 -            return START_NOT_STICKY;
 -        }
-+        AppConfigs.V2RAY_SERVICE_COMMANDS startCommand = intent == null
-+                ? null
-+                : (AppConfigs.V2RAY_SERVICE_COMMANDS) intent.getSerializableExtra("COMMAND");
- 
+-
 -        AppConfigs.V2RAY_SERVICE_COMMANDS startCommand = (AppConfigs.V2RAY_SERVICE_COMMANDS) intent
 -                .getSerializableExtra("COMMAND");
 -
 -        // Handle null command case
+-        if (startCommand == null) {
+-            Log.w("V2rayVPNService", "No command found in intent, stopping service");
+-            this.onDestroy();
+-            return START_NOT_STICKY;
+-        }
+-
+-        if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.START_SERVICE)) {
+-            v2rayConfig = (V2rayConfig) intent.getSerializableExtra("V2RAY_CONFIG");
+-            if (v2rayConfig == null) {
+-                Log.w("V2rayVPNService", "V2RAY_CONFIG is null, cannot start service");
+-                this.onDestroy();
+-                return START_NOT_STICKY;
+-            }
+-            if (V2rayCoreManager.getInstance().isV2rayCoreRunning()) {
+-                V2rayCoreManager.getInstance().stopCore();
+-            }
+-            if (V2rayCoreManager.getInstance().startCore(v2rayConfig)) {
+-                Log.i("V2rayVPNService", "onStartCommand success => v2ray core started.");
+-            } else {
+-                Log.e("V2rayVPNService", "Failed to start v2ray core");
+-                this.onDestroy();
+-                return START_NOT_STICKY;
+-            }
+-        } else if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.STOP_SERVICE)) {
+-            V2rayCoreManager.getInstance().stopCore();
+-            AppConfigs.V2RAY_CONFIG = null;
+-        } else if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.MEASURE_DELAY)) {
+-            new Thread(() -> {
+-                try {
+-                    String packageName = getPackageName();
+-                    Intent sendB = new Intent(packageName + ".CONNECTED_V2RAY_SERVER_DELAY");
+-                    sendB.setPackage(packageName);
+-                    sendB.putExtra("DELAY", String.valueOf(V2rayCoreManager.getInstance().getConnectedV2rayServerDelay()));
+-                    sendBroadcast(sendB);
+-                } catch (Exception e) {
+-                    Log.w("V2rayVPNService", "Failed to send delay broadcast", e);
+-                }
+-            }, "MEASURE_CONNECTED_V2RAY_SERVER_DELAY").start();
+-        } else {
+-            Log.w("V2rayVPNService", "Unknown command received, stopping service");
+-            this.onDestroy();
+-            return START_NOT_STICKY;
+-        }
+-        return START_STICKY;
+-    }
+-
+-    private void stopAllProcess() {
+-        stopForeground(true);
+-        isRunning = false;
+-        if (process != null) {
+-            process.destroy();
+-        }
+-        V2rayCoreManager.getInstance().stopCore();
+-        try {
+-            stopSelf();
+-        } catch (Exception e) {
+-            // ignore
+-            Log.e("CANT_STOP", "SELF");
+-        }
+-        try {
+-            mInterface.close();
+-        } catch (Exception e) {
+-            // ignored
+-        }
+-
+-    }
+-
+-    private void setup() {
+-        Intent prepare_intent = prepare(this);
+-        if (prepare_intent != null) {
+-            return;
+-        }
+-        Builder builder = new Builder();
+-        builder.setSession(v2rayConfig.REMARK);
+-        builder.setMtu(1500);
+-        builder.addAddress("26.26.26.1", 30);
+-
+-        if (v2rayConfig.BYPASS_SUBNETS == null || v2rayConfig.BYPASS_SUBNETS.isEmpty()) {
+-            builder.addRoute("0.0.0.0", 0);
+-        } else {
+-            for (String subnet : v2rayConfig.BYPASS_SUBNETS) {
+-                String[] parts = subnet.split("/");
+-                if (parts.length == 2) {
+-                    String address = parts[0];
+-                    int prefixLength = Integer.parseInt(parts[1]);
+-                    builder.addRoute(address, prefixLength);
+-                }
+-            }
+-        }
+-        if (v2rayConfig.BLOCKED_APPS != null) {
+-            for (int i = 0; i < v2rayConfig.BLOCKED_APPS.size(); i++) {
+-                try {
+-                    builder.addDisallowedApplication(v2rayConfig.BLOCKED_APPS.get(i));
+-                } catch (Exception e) {
+-                    // ignore
+-                }
+-            }
+-        }
+-        try {
+-            JSONObject json = new JSONObject(v2rayConfig.V2RAY_FULL_JSON_CONFIG);
+-            if (json.has("dns")) {
+-                JSONObject dnsObject = json.getJSONObject("dns");
+-                if (dnsObject.has("servers")) {
+-                    JSONArray serversArray = dnsObject.getJSONArray("servers");
+-                    for (int i = 0; i < serversArray.length(); i++) {
+-                        try {
+-                            Object entry = serversArray.get(i);
+-                            if (entry instanceof String) {
+-                                builder.addDnsServer((String) entry);
+-                            } else if (entry instanceof JSONObject) {
+-                                JSONObject obj = (JSONObject) entry;
+-                                if (obj.has("address")) {
+-                                    builder.addDnsServer(obj.getString("address"));
+-                                }
+-                            }
+-                        } catch (Exception ignored) {
+-                        }
+-                    }
+-                }
+-            }
+-        } catch (Exception e) {
+-            // If parsing fails, add sane fallback DNS
+-            try {
+-                builder.addDnsServer("1.1.1.1");
+-            } catch (Exception ignored) {
+-            }
+-            try {
+-                builder.addDnsServer("8.8.8.8");
+-            } catch (Exception ignored) {
+-            }
+-        }
+-        try {
+-            mInterface.close();
+-        } catch (Exception e) {
+-            // ignore
+-        }
+-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+-            builder.setMetered(false);
+-        }
+-
+-        try {
+-            mInterface = builder.establish();
+-            isRunning = true;
+-            runTun2socks();
+-        } catch (Exception e) {
+-            Log.e("VPN_SERVICE", "Failed to establish VPN interface", e);
+-            stopAllProcess();
+-        }
+-
+-    }
+-
+-    private void runTun2socks() {
+-        ArrayList<String> cmd = new ArrayList<>(
+-                Arrays.asList(new File(getApplicationInfo().nativeLibraryDir, "libtun2socks.so").getAbsolutePath(),
+-                        "--netif-ipaddr", "26.26.26.2",
+-                        "--netif-netmask", "255.255.255.252",
+-                        "--socks-server-addr", "127.0.0.1:" + v2rayConfig.LOCAL_SOCKS5_PORT,
+-                        "--tunmtu", "1500",
+-                        "--sock-path", "sock_path",
+-                        "--enable-udprelay",
+-                        "--loglevel", "error"));
+-        try {
+-            ProcessBuilder processBuilder = new ProcessBuilder(cmd);
+-            processBuilder.redirectErrorStream(true);
+-            process = processBuilder.directory(getApplicationContext().getFilesDir()).start();
+-            new Thread(() -> {
+-                try {
+-                    process.waitFor();
+-                    if (isRunning) {
+-                        runTun2socks();
+-                    }
+-                } catch (InterruptedException e) {
+-                    // ignore
+-                }
+-            }, "Tun2socks_Thread").start();
+-            sendFileDescriptor();
+-        } catch (Exception e) {
+-            Log.e("VPN_SERVICE", "FAILED=>", e);
+-            this.onDestroy();
+-        }
+-    }
+-
+-    private void sendFileDescriptor() {
+-        String localSocksFile = new File(getApplicationContext().getFilesDir(), "sock_path").getAbsolutePath();
+-        FileDescriptor tunFd = mInterface.getFileDescriptor();
+-        new Thread(() -> {
+-            int tries = 0;
+-            while (true) {
+-                try {
+-                    Thread.sleep(50L * tries);
+-                    LocalSocket clientLocalSocket = new LocalSocket();
+-                    clientLocalSocket
+-                            .connect(new LocalSocketAddress(localSocksFile, LocalSocketAddress.Namespace.FILESYSTEM));
+-                    if (!clientLocalSocket.isConnected()) {
+-                        Log.e("SOCK_FILE", "Unable to connect to localSocksFile [" + localSocksFile + "]");
+-                    } else {
+-                        Log.e("SOCK_FILE", "connected to sock file [" + localSocksFile + "]");
+-                    }
+-                    OutputStream clientOutStream = clientLocalSocket.getOutputStream();
+-                    clientLocalSocket.setFileDescriptorsForSend(new FileDescriptor[] { tunFd });
+-                    clientOutStream.write(32);
+-                    clientLocalSocket.setFileDescriptorsForSend(null);
+-                    clientLocalSocket.shutdownOutput();
+-                    clientLocalSocket.close();
+-                    break;
+-                } catch (Exception e) {
+-                    Log.e(V2rayVPNService.class.getSimpleName(), "sendFd failed =>", e);
+-                    if (tries > 5)
+-                        break;
+-                    tries += 1;
+-                }
+-            }
+-        }, "sendFd_Thread").start();
+-    }
+-
+-    @Override
+-    public void onDestroy() {
+-        Log.i("V2rayVPNService", "onDestroy called - cleaning up resources");
+-        isRunning = false;
+-        
+-        // Stop the V2ray core
+-        try {
+-            if (V2rayCoreManager.getInstance().isV2rayCoreRunning()) {
+-                V2rayCoreManager.getInstance().stopCore();
+-            }
+-        } catch (Exception e) {
+-            Log.e("V2rayVPNService", "Error stopping V2ray core in onDestroy", e);
+-        }
+-        
+-        // Stop foreground service and remove notification
+-        try {
+-            stopForeground(true);
+-        } catch (Exception e) {
+-            Log.e("V2rayVPNService", "Error stopping foreground in onDestroy", e);
+-        }
+-        
+-        // Destroy tun2socks process
+-        try {
+-            if (process != null) {
+-                process.destroy();
+-                process = null;
+-            }
+-        } catch (Exception e) {
+-            Log.e("V2rayVPNService", "Error destroying process in onDestroy", e);
+-        }
+-        
+-        // Close VPN interface
+-        try {
+-            if (mInterface != null) {
+-                mInterface.close();
+-                mInterface = null;
+-            }
+-        } catch (Exception e) {
+-            Log.e("V2rayVPNService", "Error closing VPN interface in onDestroy", e);
+-        }
+-        
+-        super.onDestroy();
+-    }
+-
+-    @Override
+-    public void onRevoke() {
+-        stopAllProcess();
+-    }
+-
+-    @Override
+-    public boolean onProtect(int socket) {
+-        return protect(socket);
+-    }
+-
+-    @Override
+-    public Service getService() {
+-        return this;
+-    }
+-
+-    @Override
+-    public void startService() {
+-        setup();
+-    }
+-
+-    @Override
+-    public void stopService() {
+-        stopAllProcess();
+-    }
+-}
++package dev.amirzr.flutter_v2ray_client.v2ray.services;
++
++import android.app.Service;
++import android.content.Intent;
++import android.net.ConnectivityManager;
++import android.net.Network;
++import android.net.NetworkCapabilities;
++import android.net.NetworkRequest;
++import android.net.VpnService;
++import android.os.Build;
++import android.os.ParcelFileDescriptor;
++import android.util.Log;
++
++import dev.amirzr.flutter_v2ray_client.v2ray.V2rayController;
++import dev.amirzr.flutter_v2ray_client.v2ray.core.V2rayCoreManager;
++import dev.amirzr.flutter_v2ray_client.v2ray.interfaces.V2rayServicesListener;
++import dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs;
++import dev.amirzr.flutter_v2ray_client.v2ray.utils.V2rayConfig;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.File;
++import java.io.FileOutputStream;
++import java.nio.charset.StandardCharsets;
++
++public class V2rayVPNService extends VpnService implements V2rayServicesListener {
++    private ParcelFileDescriptor mInterface;
++    private V2rayConfig v2rayConfig;
++    private boolean isRunning = true;
++    private Thread tun2socksWatch;
++    private ConnectivityManager.NetworkCallback networkCallback;
++
++    @Override
++    public void onCreate() {
++        super.onCreate();
++        V2rayCoreManager.getInstance().setUpListener(this);
++    }
++
++    @Override
++    public int onStartCommand(Intent intent, int flags, int startId) {
++        AppConfigs.V2RAY_SERVICE_COMMANDS startCommand = intent == null
++                ? null
++                : (AppConfigs.V2RAY_SERVICE_COMMANDS) intent.getSerializableExtra("COMMAND");
++
 +        // No command: the system is starting the service on its own -- Always-on
 +        // VPN at boot, or a restart after the process was killed. Upstream stopped
 +        // here, so Always-on VPN with "block connections without VPN" left the
 +        // phone with no connection at all. Start the saved tunnel instead, if a
 +        // tunnel was up.
 +        V2rayConfig restored = null;
-         if (startCommand == null) {
--            Log.w("V2rayVPNService", "No command found in intent, stopping service");
--            this.onDestroy();
--            return START_NOT_STICKY;
++        if (startCommand == null) {
 +            V2rayController.SavedTunnel saved = V2rayController.SavedTunnel.load(this);
 +            if (saved == null || !saved.vpn) {
 +                Log.w("V2rayVPNService", "started without a command and nothing saved; stopping");
@@ -2190,50 +2596,94 @@ index 0747e40..6b054ff 100644
 +            }
 +            restored = saved.config;
 +            startCommand = AppConfigs.V2RAY_SERVICE_COMMANDS.START_SERVICE;
-         }
- 
-         if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.START_SERVICE)) {
--            v2rayConfig = (V2rayConfig) intent.getSerializableExtra("V2RAY_CONFIG");
++        }
++
++        if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.START_SERVICE)) {
 +            v2rayConfig = restored != null
 +                    ? restored
 +                    : (V2rayConfig) intent.getSerializableExtra("V2RAY_CONFIG");
-             if (v2rayConfig == null) {
-                 Log.w("V2rayVPNService", "V2RAY_CONFIG is null, cannot start service");
-                 this.onDestroy();
-@@ -65,14 +73,17 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
-             if (V2rayCoreManager.getInstance().isV2rayCoreRunning()) {
-                 V2rayCoreManager.getInstance().stopCore();
-             }
--            if (V2rayCoreManager.getInstance().startCore(v2rayConfig)) {
++            if (v2rayConfig == null) {
++                Log.w("V2rayVPNService", "V2RAY_CONFIG is null, cannot start service");
++                this.onDestroy();
++                return START_NOT_STICKY;
++            }
++            if (V2rayCoreManager.getInstance().isV2rayCoreRunning()) {
++                V2rayCoreManager.getInstance().stopCore();
++            }
 +            if (V2rayCoreManager.getInstance().startCore(this, v2rayConfig)) {
-                 Log.i("V2rayVPNService", "onStartCommand success => v2ray core started.");
++                Log.i("V2rayVPNService", "onStartCommand success => v2ray core started.");
 +                V2rayController.SavedTunnel.save(this, v2rayConfig, true);
-             } else {
-                 Log.e("V2rayVPNService", "Failed to start v2ray core");
-                 this.onDestroy();
-                 return START_NOT_STICKY;
-             }
-         } else if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.STOP_SERVICE)) {
++            } else {
++                Log.e("V2rayVPNService", "Failed to start v2ray core");
++                this.onDestroy();
++                return START_NOT_STICKY;
++            }
++        } else if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.STOP_SERVICE)) {
 +            // Taken down on purpose: nothing to bring back after a restart.
 +            V2rayController.SavedTunnel.clear(this);
-             V2rayCoreManager.getInstance().stopCore();
-             AppConfigs.V2RAY_CONFIG = null;
-         } else if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.MEASURE_DELAY)) {
-@@ -98,9 +109,7 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
-     private void stopAllProcess() {
-         stopForeground(true);
-         isRunning = false;
--        if (process != null) {
--            process.destroy();
--        }
++            V2rayCoreManager.getInstance().stopCore();
++            AppConfigs.V2RAY_CONFIG = null;
++        } else if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.MEASURE_DELAY)) {
++            new Thread(() -> {
++                try {
++                    String packageName = getPackageName();
++                    Intent sendB = new Intent(packageName + ".CONNECTED_V2RAY_SERVER_DELAY");
++                    sendB.setPackage(packageName);
++                    sendB.putExtra("DELAY", String.valueOf(V2rayCoreManager.getInstance().getConnectedV2rayServerDelay()));
++                    sendBroadcast(sendB);
++                } catch (Exception e) {
++                    Log.w("V2rayVPNService", "Failed to send delay broadcast", e);
++                }
++            }, "MEASURE_CONNECTED_V2RAY_SERVER_DELAY").start();
++        } else {
++            Log.w("V2rayVPNService", "Unknown command received, stopping service");
++            this.onDestroy();
++            return START_NOT_STICKY;
++        }
++        return START_STICKY;
++    }
++
++    private void stopAllProcess() {
++        stopForeground(true);
++        isRunning = false;
 +        stopTun2socks();
-         V2rayCoreManager.getInstance().stopCore();
-         try {
-             stopSelf();
-@@ -138,6 +147,19 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
-                 }
-             }
-         }
++        V2rayCoreManager.getInstance().stopCore();
++        try {
++            stopSelf();
++        } catch (Exception e) {
++            // ignore
++            Log.e("CANT_STOP", "SELF");
++        }
++        try {
++            mInterface.close();
++        } catch (Exception e) {
++            // ignored
++        }
++
++    }
++
++    private void setup() {
++        Intent prepare_intent = prepare(this);
++        if (prepare_intent != null) {
++            return;
++        }
++        Builder builder = new Builder();
++        builder.setSession(v2rayConfig.REMARK);
++        builder.setMtu(1500);
++        builder.addAddress("26.26.26.1", 30);
++
++        if (v2rayConfig.BYPASS_SUBNETS == null || v2rayConfig.BYPASS_SUBNETS.isEmpty()) {
++            builder.addRoute("0.0.0.0", 0);
++        } else {
++            for (String subnet : v2rayConfig.BYPASS_SUBNETS) {
++                String[] parts = subnet.split("/");
++                if (parts.length == 2) {
++                    String address = parts[0];
++                    int prefixLength = Integer.parseInt(parts[1]);
++                    builder.addRoute(address, prefixLength);
++                }
++            }
++        }
 +        // Keep our own traffic out of our own tunnel. Without this the core's
 +        // outbound socket to the VPN server is captured by the interface it is
 +        // trying to feed, so it only works if something protects that socket by
@@ -2247,47 +2697,56 @@ index 0747e40..6b054ff 100644
 +        } catch (Exception e) {
 +            Log.w("V2rayVPNService", "could not exclude self from tunnel", e);
 +        }
-         if (v2rayConfig.BLOCKED_APPS != null) {
-             for (int i = 0; i < v2rayConfig.BLOCKED_APPS.size(); i++) {
-                 try {
-@@ -147,6 +169,7 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
-                 }
-             }
-         }
++        if (v2rayConfig.BLOCKED_APPS != null) {
++            for (int i = 0; i < v2rayConfig.BLOCKED_APPS.size(); i++) {
++                try {
++                    builder.addDisallowedApplication(v2rayConfig.BLOCKED_APPS.get(i));
++                } catch (Exception e) {
++                    // ignore
++                }
++            }
++        }
 +        int dnsAdded = 0;
-         try {
-             JSONObject json = new JSONObject(v2rayConfig.V2RAY_FULL_JSON_CONFIG);
-             if (json.has("dns")) {
-@@ -158,13 +181,20 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
-                             Object entry = serversArray.get(i);
-                             if (entry instanceof String) {
-                                 builder.addDnsServer((String) entry);
++        try {
++            JSONObject json = new JSONObject(v2rayConfig.V2RAY_FULL_JSON_CONFIG);
++            if (json.has("dns")) {
++                JSONObject dnsObject = json.getJSONObject("dns");
++                if (dnsObject.has("servers")) {
++                    JSONArray serversArray = dnsObject.getJSONArray("servers");
++                    for (int i = 0; i < serversArray.length(); i++) {
++                        try {
++                            Object entry = serversArray.get(i);
++                            if (entry instanceof String) {
++                                builder.addDnsServer((String) entry);
 +                                dnsAdded++;
-                             } else if (entry instanceof JSONObject) {
-                                 JSONObject obj = (JSONObject) entry;
--                                if (obj.has("address")) {
++                            } else if (entry instanceof JSONObject) {
++                                JSONObject obj = (JSONObject) entry;
 +                                // One with expectIPs is a resolver for Xray
 +                                // alone (the Iranian fallback, asked only
 +                                // after the tunnel's says a name does not
 +                                // exist), never one the device should ask.
 +                                if (obj.has("address") && !obj.has("expectIPs")) {
-                                     builder.addDnsServer(obj.getString("address"));
++                                    builder.addDnsServer(obj.getString("address"));
 +                                    dnsAdded++;
-                                 }
-                             }
-                         } catch (Exception ignored) {
++                                }
++                            }
++                        } catch (Exception ignored) {
 +                            // A name or a DoH URL: Android takes addresses only.
-                         }
-                     }
-                 }
-@@ -180,11 +210,19 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
-             } catch (Exception ignored) {
-             }
-         }
--        try {
--            mInterface.close();
--        } catch (Exception e) {
--            // ignore
++                        }
++                    }
++                }
++            }
++        } catch (Exception e) {
++            // If parsing fails, add sane fallback DNS
++            try {
++                builder.addDnsServer("1.1.1.1");
++            } catch (Exception ignored) {
++            }
++            try {
++                builder.addDnsServer("8.8.8.8");
++            } catch (Exception ignored) {
++            }
++        }
 +        // Never a VPN without a resolver: with none, Android asks the
 +        // underlying network's, outside the tunnel. This one is
 +        // routed through the tunnel like everything else.
@@ -2296,24 +2755,24 @@ index 0747e40..6b054ff 100644
 +                builder.addDnsServer("1.1.1.1");
 +            } catch (Exception ignored) {
 +            }
-         }
++        }
 +        // The old interface stays up until the new one is established:
 +        // Android hands traffic from one to the other, where closing first
 +        // left a gap in which apps went out directly.
 +        final ParcelFileDescriptor previous = mInterface;
-         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-             builder.setMetered(false);
-         }
-@@ -192,82 +230,209 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
-         try {
-             mInterface = builder.establish();
-             isRunning = true;
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
++            builder.setMetered(false);
++        }
++
++        try {
++            mInterface = builder.establish();
++            isRunning = true;
 +            recordKillSwitch();
 +            followNetwork();
-             runTun2socks();
-         } catch (Exception e) {
-             Log.e("VPN_SERVICE", "Failed to establish VPN interface", e);
-             stopAllProcess();
++            runTun2socks();
++        } catch (Exception e) {
++            Log.e("VPN_SERVICE", "Failed to establish VPN interface", e);
++            stopAllProcess();
 +        } finally {
 +            if (previous != null && previous != mInterface) {
 +                try {
@@ -2321,10 +2780,10 @@ index 0747e40..6b054ff 100644
 +                } catch (Exception ignored) {
 +                }
 +            }
-         }
- 
-     }
- 
++        }
++
++    }
++
 +    /**
 +     * Writes Android's always-on and block-without-VPN switches for this app
 +     * where the app's screen can read them. Only a running VpnService can
@@ -2350,16 +2809,7 @@ index 0747e40..6b054ff 100644
 +     * the engine's local proxy. Stopped first: setup() can run again over a
 +     * live tunnel, and hev refuses a second start while one runs.
 +     */
-     private void runTun2socks() {
--        ArrayList<String> cmd = new ArrayList<>(
--                Arrays.asList(new File(getApplicationInfo().nativeLibraryDir, "libtun2socks.so").getAbsolutePath(),
--                        "--netif-ipaddr", "26.26.26.2",
--                        "--netif-netmask", "255.255.255.252",
--                        "--socks-server-addr", "127.0.0.1:" + v2rayConfig.LOCAL_SOCKS5_PORT,
--                        "--tunmtu", "1500",
--                        "--sock-path", "sock_path",
--                        "--enable-udprelay",
--                        "--loglevel", "error"));
++    private void runTun2socks() {
 +        stopTun2socks();
 +        StringBuilder yaml = new StringBuilder()
 +                .append("tunnel:\n")
@@ -2387,21 +2837,7 @@ index 0747e40..6b054ff 100644
 +                .append("  log-level: ")
 +                .append(V2rayCoreManager.debugLogs(v2rayConfig.V2RAY_FULL_JSON_CONFIG) ? "info" : "warn")
 +                .append("\n");
-         try {
--            ProcessBuilder processBuilder = new ProcessBuilder(cmd);
--            processBuilder.redirectErrorStream(true);
--            process = processBuilder.directory(getApplicationContext().getFilesDir()).start();
--            new Thread(() -> {
--                try {
--                    process.waitFor();
--                    if (isRunning) {
--                        runTun2socks();
--                    }
--                } catch (InterruptedException e) {
--                    // ignore
--                }
--            }, "Tun2socks_Thread").start();
--            sendFileDescriptor();
++        try {
 +            File config = new File(getFilesDir(), "hev-socks5-tunnel.yaml");
 +            try (FileOutputStream out = new FileOutputStream(config)) {
 +                out.write(yaml.toString().getBytes(StandardCharsets.UTF_8));
@@ -2410,18 +2846,12 @@ index 0747e40..6b054ff 100644
 +                throw new IllegalStateException("hev-socks5-tunnel did not start");
 +            }
 +            watchTun2socks();
-         } catch (Exception e) {
-             Log.e("VPN_SERVICE", "FAILED=>", e);
-             this.onDestroy();
-         }
-     }
- 
--    private void sendFileDescriptor() {
--        String localSocksFile = new File(getApplicationContext().getFilesDir(), "sock_path").getAbsolutePath();
--        FileDescriptor tunFd = mInterface.getFileDescriptor();
--        new Thread(() -> {
--            int tries = 0;
--            while (true) {
++        } catch (Exception e) {
++            Log.e("VPN_SERVICE", "FAILED=>", e);
++            this.onDestroy();
++        }
++    }
++
 +    /**
 +     * Only where apps are left out of the VPN: asking who owns each
 +     * connection costs a little, and otherwise there is nobody to refuse.
@@ -2447,28 +2877,7 @@ index 0747e40..6b054ff 100644
 +        }
 +        tun2socksWatch = new Thread(() -> {
 +            while (isRunning) {
-                 try {
--                    Thread.sleep(50L * tries);
--                    LocalSocket clientLocalSocket = new LocalSocket();
--                    clientLocalSocket
--                            .connect(new LocalSocketAddress(localSocksFile, LocalSocketAddress.Namespace.FILESYSTEM));
--                    if (!clientLocalSocket.isConnected()) {
--                        Log.e("SOCK_FILE", "Unable to connect to localSocksFile [" + localSocksFile + "]");
--                    } else {
--                        Log.e("SOCK_FILE", "connected to sock file [" + localSocksFile + "]");
--                    }
--                    OutputStream clientOutStream = clientLocalSocket.getOutputStream();
--                    clientLocalSocket.setFileDescriptorsForSend(new FileDescriptor[] { tunFd });
--                    clientOutStream.write(32);
--                    clientLocalSocket.setFileDescriptorsForSend(null);
--                    clientLocalSocket.shutdownOutput();
--                    clientLocalSocket.close();
--                    break;
--                } catch (Exception e) {
--                    Log.e(V2rayVPNService.class.getSimpleName(), "sendFd failed =>", e);
--                    if (tries > 5)
--                        break;
--                    tries += 1;
++                try {
 +                    Thread.sleep(5000);
 +                } catch (InterruptedException e) {
 +                    return;
@@ -2476,7 +2885,7 @@ index 0747e40..6b054ff 100644
 +                if (isRunning && mInterface != null && !TProxyService.TProxyIsRunning()) {
 +                    Log.w("V2rayVPNService", "hev-socks5-tunnel stopped; starting it again");
 +                    runTun2socks();
-                 }
++                }
 +                // Only for the screen, so not with it off; the next reading
 +                // with it on is at most five seconds away.
 +                final android.os.PowerManager power =
@@ -2514,9 +2923,15 @@ index 0747e40..6b054ff 100644
 +            return;
 +        }
 +        networkCallback = new ConnectivityManager.NetworkCallback() {
++            private Network current;
++
 +            @Override
 +            public void onAvailable(Network network) {
 +                setUnderlyingNetworks(new Network[]{network});
++                if (current != null && !current.equals(network) && v2rayConfig != null) {
++                    V2rayCoreManager.getInstance().networkChanged(v2rayConfig.V2RAY_FULL_JSON_CONFIG);
++                }
++                current = network;
 +            }
 +
 +            @Override
@@ -2549,50 +2964,79 @@ index 0747e40..6b054ff 100644
 +            ConnectivityManager connectivity = getSystemService(ConnectivityManager.class);
 +            if (connectivity != null) {
 +                connectivity.unregisterNetworkCallback(networkCallback);
-             }
--        }, "sendFd_Thread").start();
++            }
 +        } catch (Exception e) {
 +            // Already gone with the service.
 +        }
 +        networkCallback = null;
-     }
- 
-     @Override
-     public void onDestroy() {
-         Log.i("V2rayVPNService", "onDestroy called - cleaning up resources");
-         isRunning = false;
++    }
++
++    @Override
++    public void onDestroy() {
++        Log.i("V2rayVPNService", "onDestroy called - cleaning up resources");
++        isRunning = false;
 +        stopFollowingNetwork();
-         
-         // Stop the V2ray core
-         try {
-@@ -285,15 +450,8 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
-             Log.e("V2rayVPNService", "Error stopping foreground in onDestroy", e);
-         }
-         
--        // Destroy tun2socks process
--        try {
--            if (process != null) {
--                process.destroy();
--                process = null;
--            }
--        } catch (Exception e) {
--            Log.e("V2rayVPNService", "Error destroying process in onDestroy", e);
--        }
++        
++        // Stop the V2ray core
++        try {
++            if (V2rayCoreManager.getInstance().isV2rayCoreRunning()) {
++                V2rayCoreManager.getInstance().stopCore();
++            }
++        } catch (Exception e) {
++            Log.e("V2rayVPNService", "Error stopping V2ray core in onDestroy", e);
++        }
++        
++        // Stop foreground service and remove notification
++        try {
++            stopForeground(true);
++        } catch (Exception e) {
++            Log.e("V2rayVPNService", "Error stopping foreground in onDestroy", e);
++        }
++        
 +        // Stop hev-socks5-tunnel before its interface is closed under it.
 +        stopTun2socks();
-         
-         // Close VPN interface
-         try {
-@@ -310,6 +468,9 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
- 
-     @Override
-     public void onRevoke() {
++        
++        // Close VPN interface
++        try {
++            if (mInterface != null) {
++                mInterface.close();
++                mInterface = null;
++            }
++        } catch (Exception e) {
++            Log.e("V2rayVPNService", "Error closing VPN interface in onDestroy", e);
++        }
++        
++        super.onDestroy();
++    }
++
++    @Override
++    public void onRevoke() {
 +        // Disconnected from Android's settings, or replaced by another VPN app:
 +        // either way a reboot must not bring this tunnel back.
 +        V2rayController.SavedTunnel.clear(this);
-         stopAllProcess();
-     }
- 
++        stopAllProcess();
++    }
++
++    @Override
++    public boolean onProtect(int socket) {
++        return protect(socket);
++    }
++
++    @Override
++    public Service getService() {
++        return this;
++    }
++
++    @Override
++    public void startService() {
++        setup();
++    }
++
++    @Override
++    public void stopService() {
++        stopAllProcess();
++    }
++}
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/utils/AppConfigs.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/utils/AppConfigs.java
 index 93ab730..6553b29 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/utils/AppConfigs.java

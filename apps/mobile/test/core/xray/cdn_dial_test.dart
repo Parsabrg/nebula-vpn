@@ -112,6 +112,34 @@ void main() {
     );
   });
 
+  test('a joined server: its CDN route with its own address beside it', () {
+    final Map<String, dynamic> sent = <String, dynamic>{
+      'server_address': 'nl.example.org',
+      'port': 8445,
+      'sni': 'nl.example.org',
+      'path': '/x',
+      'cdn': <String, dynamic>{
+        'server_address': 'cdn-nl.example.org',
+        'port': 443,
+        'sni': 'cdn-nl.example.org',
+        'ech_config_list': 'ech',
+        'first': false,
+      },
+    };
+    final Map<String, dynamic> read = withCdnRoute(sent);
+    expect(read['server_address'], 'cdn-nl.example.org');
+    expect(read['ech_config_list'], 'ech');
+    expect(read['path'], '/x');
+    expect(directRouteFrom(read['direct']), (
+      address: 'nl.example.org',
+      port: 8445,
+      sni: 'nl.example.org',
+      first: true,
+    ));
+    // Without one, or from an older server: as it came.
+    expect(withCdnRoute(<String, dynamic>{...sent, 'cdn': null})['port'], 8445);
+  });
+
   test('direct: the server itself, its own name and port, no ECH', () {
     final Map<String, dynamic> c = _render(
       _client(

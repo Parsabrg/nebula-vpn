@@ -290,3 +290,14 @@ def test_the_admin_email_goes_to_certbot_and_the_saved_answers(
     code, output = wrapper.apply_email({"job": JOB, "admin_email": "x@example.org"}, conf, accounts)
     assert code == 1 and wrapper.last_error(output) == "certbot did not take the address"
     assert "ops@example.org" in conf.read_text(encoding="utf-8")
+
+
+def test_a_cdn_name_is_checked_and_passed_on(tmp_path: Path) -> None:
+    asked = wrapper.check(_request(cdn_name="cdn-nl.example.org"), wrapper.RESERVED)
+    assert wrapper.environment(asked, tmp_path)["NEBULA_CDN_NAME"] == "cdn-nl.example.org"
+    assert "NEBULA_CDN_NAME" not in wrapper.environment(
+        wrapper.check(_request(), wrapper.RESERVED), tmp_path
+    )
+    for value in ("nodots", "a b.example.org", "x.example.org;id", "CDN.example.org", 5):
+        with pytest.raises(wrapper.Refused):
+            wrapper.check(_request(cdn_name=value), wrapper.RESERVED)

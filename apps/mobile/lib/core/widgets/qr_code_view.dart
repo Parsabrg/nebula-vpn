@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:zxing2/qrcode.dart';
 
@@ -10,6 +12,10 @@ List<List<bool>> qrModules(String data) {
       <bool>[for (int x = 0; x < matrix.width; x++) matrix.get(x, y) == 1],
   ];
 }
+
+/// Whether [data] fits a code a phone reads off another screen. The format
+/// holds about 2,300 bytes, but past this one its squares are too small.
+bool fitsQr(String data) => utf8.encode(data).length <= 1200;
 
 /// [data] as a QR code, dark on white whatever the theme (scanners expect
 /// it), with the four-module quiet zone around it that they need.

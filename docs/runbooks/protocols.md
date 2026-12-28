@@ -101,7 +101,8 @@ Not changed there, by design:
 
 - XHTTP's port: the installer writes nginx's site for it again on every run.
   Use `--configure` on the server.
-- The first server's gRPC port: the CDN route forwards to it.
+- The first server's gRPC port, and that of an added server with a Cloudflare route: the CDN
+  forwards to it.
 - The port of a protocol a relay forwards: relays forward to the usual port.
   Hysteria2 is the exception, since 8450 always leads to it.
 - Ports the server itself uses (SSH's, 22, 53, 80, 8444, 8446, 9443), TCP 443

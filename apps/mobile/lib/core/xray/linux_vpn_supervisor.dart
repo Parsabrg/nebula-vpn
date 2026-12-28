@@ -424,10 +424,26 @@ tunnel_lost() {
   cleanup
 ) > /dev/null 2>&1 &
 
+# This computer's address on the way out, as the engine's marked traffic
+# takes it; empty while there is no network. Nothing is sent to look it up.
+outside_address() {
+  ip -4 route get 1.1.1.1 mark "$MARK" 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'
+}
+outside="$(outside_address)"
+
 touch "$OUT/routes-ready"
 while true; do
   [ -e "$STATE/stop" ] && exit 0
   owner_alive || exit 0
+  # On another network, a connection from the old address is dead, but Linux
+  # keeps it: transports that share one got nothing through until it timed
+  # out (31 s, measured). Ended here, the engine opens a new one at once.
+  # A kernel that cannot end them leaves it at that.
+  now_outside="$(outside_address)"
+  if [ -n "$now_outside" ] && [ "$now_outside" != "$outside" ]; then
+    [ -n "$outside" ] && ss -K src "$outside" fwmark = "$MARK" > /dev/null 2>&1
+    outside="$now_outside"
+  fi
   [ "$dns_mode" = resolvconf ] && claim_resolv_conf
   if [ -n "$child" ]; then
     if ! kill -0 "$child" 2>/dev/null; then

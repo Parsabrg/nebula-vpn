@@ -307,6 +307,10 @@ class VPNServer(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="public_host_format",
         ),
         CheckConstraint(
+            "cdn_host IS NULL OR (cdn_host ~ '^[a-z0-9.-]+$' AND length(cdn_host) <= 253)",
+            name="cdn_host_format",
+        ),
+        CheckConstraint(
             "maximum_devices BETWEEN 1 AND 100000",
             name="maximum_devices_range",
         ),
@@ -318,6 +322,7 @@ class VPNServer(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="gateway_in_pool",
         ),
         UniqueConstraint("code", name="uq_vpn_servers_code"),
+        UniqueConstraint("cdn_host", name="uq_vpn_servers_cdn_host"),
         UniqueConstraint(
             "agent_host",
             "agent_port",
@@ -338,6 +343,12 @@ class VPNServer(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     agent_host: Mapped[str] = mapped_column(String(253), nullable=False)
     agent_port: Mapped[int] = mapped_column(Integer, nullable=False, default=9443)
     public_host: Mapped[str] = mapped_column(String(253), nullable=False)
+    # A joined server's own name at Cloudflare, its backup route
+    # (server_cdn.py); handed to apps only once it answered through there.
+    cdn_host: Mapped[str | None] = mapped_column(String(253))
+    cdn_ready: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     wireguard_client_pool: Mapped[str | None] = mapped_column(CIDR)
     wireguard_gateway_address: Mapped[str | None] = mapped_column(INET)
     maximum_devices: Mapped[int] = mapped_column(
