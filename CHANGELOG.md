@@ -156,6 +156,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Android: connecting works when the screen is switched off right after the tap.** The app was not told
+  that the VPN had started while the screen was off, so it gave up on a connection that worked.
 - **Android: reconnecting right after disconnecting no longer crashes the VPN.** It could happen when a
   setting such as Block ads was changed while connected, and the next connection then failed too.
 - **Fastest picks the fastest protocol, not the nearest server.** On Wi-Fi it asks every protocol on

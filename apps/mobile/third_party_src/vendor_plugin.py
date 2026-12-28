@@ -388,6 +388,15 @@ def build_hysteria(jni_libs: Path) -> None:
             print(f"  {abi:<12} built")
 
 
+def stamp() -> None:
+    """Which patch this copy was made from: the Android build compares it with
+    the patch in the tree and refuses a stale copy (one from before the Aether
+    hunks built fine and lacked them). Written last: a run cut short left a
+    stamped copy without its engines, and an app that crashed on connecting."""
+
+    (TARGET / ".patch-sha256").write_text(patch_digest() + "\n", encoding="ascii")
+
+
 def main() -> None:
     source = pub_cache_source()
     print(f"vendoring {source.name}")
@@ -416,14 +425,10 @@ def main() -> None:
     )
     if result.returncode != 0 or "Skipped patch" in result.stderr:
         raise SystemExit(f"patch failed:\n{result.stderr}")
-    # Which patch this copy was made from: the Android build compares it
-    # with the patch in the tree and refuses a stale copy (a
-    # copy from before the Aether hunks built fine and lacked them).
-    (TARGET / ".patch-sha256").write_text(patch_digest() + "\n", encoding="ascii")
-
     # Apple builds need the patched Dart side only; the Android engines
     # below need the NDK, which macOS runners do not carry.
     if "--source-only" in sys.argv[1:]:
+        stamp()
         print("done (source only: no Android engines).")
         return
 
@@ -451,6 +456,7 @@ def main() -> None:
     import trim_geodata
 
     trim_geodata.trim_path(TARGET / "android/libs/libv2ray.aar")
+    stamp()
 
     print()
     print("done. `flutter build apk` will now use the patched plugin via")
