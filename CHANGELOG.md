@@ -190,6 +190,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Share a connection you added as a QR code,** and add connections from a file: links, a WireGuard
+  file or an Xray configuration. Both are on "Your links".
 - **The decoy handshake is more reliable,** with fixes for Windows, for the first connection to a site and
   for connections that stay silent after the decoy. The apps' Xray is still v26.11.9.
 - **Screen readers can press every button.** The connect button, the tabs, sign-in and most other

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/free/free_mode.dart';
 import '../../core/free/subscriptions.dart';
 import '../../core/network/error_copy.dart';
+import '../../core/platform/secure_screen.dart';
 import '../../core/platform/sensitive_clipboard.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/theme/color_tokens.dart';
@@ -18,10 +21,20 @@ import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../core/widgets/nebula/nebula_surface.dart';
+import '../../core/widgets/qr_code_view.dart';
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../pairing/qr_scan.dart';
 import 'link_editor_screen.dart';
+
+/// The system's file picker; a provider so that tests can hand in a file.
+final pickLinkFileProvider = Provider<Future<XFile?> Function()>(
+  (Ref ref) => openFile,
+);
+
+/// More than any list of links needs, and little enough to read at once: the
+/// picker offers every file on the device.
+const int maxLinkFileBytes = 1024 * 1024;
 
 /// The third tab with no server: the relays this app connects through, where
 /// one's own is added, and the way back to a server.
@@ -276,6 +289,61 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
     }
   }
 
+  /// Any file: Android knows no type for .conf, and a filter would hide it.
+  Future<void> _openFile() async {
+    String? held;
+    try {
+      final XFile? file = await ref.read(pickLinkFileProvider)();
+      if (file == null) {
+        return;
+      }
+      if (await file.length() <= maxLinkFileBytes) {
+        // Windows' editors put a byte order mark first, which no link has.
+        held = utf8
+            .decode(await file.readAsBytes())
+            .replaceFirst('\u{FEFF}', '');
+      }
+    } on Object {
+      // Not text, or not readable: said below like any other wrong file.
+    }
+    if (!mounted) {
+      return;
+    }
+    if (held == null) {
+      showNebulaSnackbar(context, AppText.of(context).freeAddInvalid);
+      return;
+    }
+    await _take(held);
+  }
+
+  /// [profile] as a code for another phone's camera.
+  Future<void> _showQr(FreeProfile profile) {
+    final AppText text = AppText.of(context);
+    return showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => NebulaDialog(
+        title: profile.name,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (fitsQr(profile.link)) ...<Widget>[
+              SecureScreen(child: QrCodeView(data: profile.link, size: 260)),
+              const SizedBox(height: 12),
+              Text(text.linkQrNote, textAlign: TextAlign.center),
+            ] else
+              Text(text.linkQrTooLong),
+          ],
+        ),
+        actions: <Widget>[
+          NebulaButton(
+            label: text.close,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// A row's actions, from the bottom of the screen.
   Future<String?> _actions(List<(String, IconData, String)> actions) =>
       showModalBottomSheet<String>(
@@ -313,6 +381,7 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
     final String? action = await _actions(<(String, IconData, String)>[
       ('edit', Icons.edit_outlined, text.linkEdit),
       ('copy', Icons.copy, text.linkCopy),
+      ('qr', Icons.qr_code, text.linkQr),
       ('duplicate', Icons.control_point_duplicate, text.linkDuplicate),
       ('remove', Icons.close, text.freeRemove),
     ]);
@@ -327,6 +396,8 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
         if (mounted) {
           showNebulaSnackbar(context, text.linkCopied);
         }
+      case 'qr':
+        await _showQr(profile);
       case 'duplicate':
         await _edit(link: profile.link, copy: true);
       case 'remove':
@@ -406,6 +477,13 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
       const SizedBox(height: 10),
       NebulaRowGroup(
         children: <Widget>[
+          NebulaRow(
+            icon: Icons.folder_open,
+            title: text.linksOpenFile,
+            subtitle: text.linksOpenFileMeta,
+            trailing: NebulaRowTrailing.chevron(context),
+            onTap: _refreshing ? null : _openFile,
+          ),
           NebulaRow(
             icon: Icons.edit_note,
             title: text.linkAddByHand,
