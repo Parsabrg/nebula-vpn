@@ -66,6 +66,7 @@ export default async function UsersPage({
         <span className="count-badge">{page.total}</span>
       </h2>
       <DataTable
+        wide
         caption="Users"
         headers={
           picked

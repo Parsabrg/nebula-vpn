@@ -23,9 +23,15 @@ interface DataTableProps {
   /**
    * On a phone, two short lines per row instead of one per column: the title
    * column (the first unless given) with the side column at its right, then
-   * the others without their labels. Hidden ones are for the row's own page.
+   * the others without their labels. Hidden ones are for the row's own page,
+   * labelled ones keep their label.
    */
-  phone?: { title?: number; side: number; hide?: number[] };
+  phone?: {
+    title?: number;
+    side: number;
+    hide?: number[];
+    labelled?: number[];
+  };
 }
 
 /** Which place a cell takes in a phone's short row. */
@@ -36,7 +42,8 @@ function phonePlace(
 ) {
   if (index === (phone.title ?? 0)) return "title";
   if (index === phone.side) return "side";
-  return cell === "—" || phone.hide?.includes(index) ? "hide" : "rest";
+  if (cell === "—" || phone.hide?.includes(index)) return "hide";
+  return phone.labelled?.includes(index) ? "label" : "rest";
 }
 
 /**
@@ -69,7 +76,7 @@ export function DataTable({
                 key={header}
                 className={numeric.includes(index) ? "num" : undefined}
               >
-                {header}
+                {header || <span className="visually-hidden">Actions</span>}
               </th>
             ))}
           </tr>

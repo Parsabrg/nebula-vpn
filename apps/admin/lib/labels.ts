@@ -1,6 +1,9 @@
 /** Words for the API's codes ("pending_activation" -> "Pending activation").
  * Most read fine with the underscores gone; the rest are spelled out here. */
 const WORDS: Record<string, string> = {
+  // Device platforms
+  ios: "iOS",
+  macos: "macOS",
   // Audit events
   admin_seeded: "First admin created",
   identity_state_changed: "Account state changed",

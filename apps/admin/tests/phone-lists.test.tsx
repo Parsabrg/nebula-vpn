@@ -34,6 +34,7 @@ it("counts the filters in use on the button that unfolds them", async () => {
   const button = screen.getByRole("button", { name: "Filters (1 on)" });
   await userEvent.click(button);
   expect(button).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("link", { name: "Clear" })).toBeVisible();
 });
 
 it("opens the settings section picked from the list", async () => {

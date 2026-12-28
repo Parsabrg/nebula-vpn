@@ -160,10 +160,11 @@ export default async function ServerHealthPage({
             </EmptyState>
           ) : (
             <section className="status-card" aria-labelledby="servers-title">
-              <h2 id="servers-title">Servers</h2>
+              <h2 id="servers-title">All servers</h2>
               <DataTable
                 caption="Servers"
-                phone={{ side: 1, hide: [3, 4] }}
+                wide
+                phone={{ side: 1, hide: [3, 4], labelled: [2] }}
                 headers={[
                   "Server",
                   "State",

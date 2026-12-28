@@ -101,9 +101,7 @@ export function PermissionsPanel({
                           )
                         }
                       />
-                    ) : (
-                      "—"
-                    )}
+                    ) : null}
                   </td>
                 </tr>
               ))}

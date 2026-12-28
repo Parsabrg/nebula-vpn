@@ -64,6 +64,11 @@ export function FilterBar({ fields, values }: FilterBarProps) {
       <button type="submit" className="button button--secondary">
         Filter
       </button>
+      {used > 0 ? (
+        <a className="button button--ghost" href="?">
+          Clear
+        </a>
+      ) : null}
     </form>
   );
 }
