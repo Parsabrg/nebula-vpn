@@ -242,12 +242,16 @@ class _NebulaPressableState extends State<NebulaPressable> {
     final NebulaPalette p = context.palette;
     final bool enabled = widget.onTap != null;
     return Semantics(
+      container: true,
       button: widget.toggled == null,
       enabled: enabled,
       selected: widget.selected,
       toggled: widget.toggled,
       label: widget.semanticLabel,
       excludeSemantics: widget.excludeChildSemantics,
+      // Excluding the children drops the InkWell's action with them, and a
+      // screen reader then named a button it could not press.
+      onTap: widget.excludeChildSemantics ? widget.onTap : null,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(

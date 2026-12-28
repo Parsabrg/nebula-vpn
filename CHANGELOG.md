@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **The installer names servers that are out of service.** After restoring such a server it
+  said everything was fine, and nobody could connect.
 - **The installer says at once when a system is too old.** It needs Ubuntu 24.04 or Debian 12, or newer;
   on older ones it stopped halfway. It also installs `polkit` itself, which some small images lack.
 - **When another program uses a port Nebula needs, the installer says so,** and the next run repairs it.
@@ -181,6 +183,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - **The decoy handshake is more reliable,** with fixes for Windows, for the first connection to a site and
   for connections that stay silent after the decoy. The apps' Xray is still v26.11.9.
+- **Screen readers can press every button.** The connect button, the tabs, sign-in and most other
+  buttons were read out, but offered no way to press them.
 - **Plainer words:** "Release peer" is now "Remove this device's key", and Android's settings call the
   notification "VPN connection". The leak test no longer lists the resolver's address, which told nobody
   anything; the DNS line above it gives the answer, and the copied report still has the address.

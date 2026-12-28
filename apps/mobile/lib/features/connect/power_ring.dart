@@ -297,6 +297,8 @@ class _PowerRingState extends State<PowerRing>
       enabled: widget.onTap != null,
       label: subline == null ? title : '$title, $subline',
       excludeSemantics: true,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       child: SizedBox(
         width: size + 16,
         height: size + 16,
