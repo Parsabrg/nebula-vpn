@@ -60,11 +60,11 @@ ANDROID_ABIS = {
 # lists, Encrypted Client Hello lookups), plus the decoy hello (sockopt
 # dialMode "Decoy222"): 2dust's AndroidLibXrayLite v26.11.9 built unchanged
 # from Parsabrg/AndroidLibXrayLite, with xray-core replaced by
-# Parsabrg/Xray-core v26.11.9-nebula.4 (v26.11.9 plus that one feature, and a
+# Parsabrg/Xray-core v26.11.9-nebula.5 (v26.11.9 plus that one feature, and a
 # fix for a crash on 32-bit ARM when a WireGuard outbound is created).
 XRAY_AAR = (
-    "https://github.com/Parsabrg/AndroidLibXrayLite/releases/download/v26.11.9-nebula.4/libv2ray.aar",
-    "a6cff3eb3607758d1d6ffb0be9827991f059ba3072b4eb45d1459b77692a1732",
+    "https://github.com/Parsabrg/AndroidLibXrayLite/releases/download/v26.11.9-nebula.5/libv2ray.aar",
+    "61efacd49b44449cbb2ede3b7e8e2c64fe7b1ca8be23bb07631d815439042a6d",
 )
 
 # hev-socks5-tunnel, the bridge from the VPN interface to the engine's local
