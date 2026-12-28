@@ -156,6 +156,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **The decoy handshake is more reliable,** with fixes for Windows, for the first connection to a site and
+  for connections that stay silent after the decoy. The apps' Xray is still v26.11.9.
 - **Android: connecting works when the screen is switched off right after the tap.** The app was not told
   that the VPN had started while the screen was off, so it gave up on a connection that worked.
 - **Android: reconnecting right after disconnecting no longer crashes the VPN.** It could happen when a

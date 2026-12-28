@@ -10,8 +10,8 @@ destination="$root/assets/linux_runtime"
 # Xray v26.11.9 plus the decoy hello (sockopt dialMode "Decoy222"), which
 # needs Linux: built from Parsabrg/Xray-core, its release zip the v26.11.9 one
 # with only the xray binary rebuilt. The Android engine is the same source.
-xray_version='v26.11.9-nebula.4'
-xray_hash='f3d4ac256203e1525c16e11c8a75ad1b15abd28ff47f1cb36113df09b7c2fdf3'
+xray_version='v26.11.9-nebula.5'
+xray_hash='301ec2c61d386dbf10e3c5573015fde82309f683536a957c9d22869ca006ce43'
 hysteria_version='v2.14.1'
 hysteria_hash='365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115'
 # The DNS tunnel's engine (docs/runbooks/dns-tunnel.md): the same release Android ships.
