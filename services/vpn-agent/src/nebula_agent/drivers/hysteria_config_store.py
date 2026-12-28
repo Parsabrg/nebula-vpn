@@ -198,6 +198,27 @@ def _after_auth(
         *[f"    - reject({destination})" for destination in BLOCKED_DESTINATIONS],
         "    - direct(all)",
         "",
+        # A site asked for by its IPv6 address fails on a server without IPv6,
+        # and the app never tries IPv4: the site's name, read from the first
+        # packet, is dialled instead. Web ports only, where the client speaks
+        # first, so nothing else waits for it.
+        "sniff:",
+        "  enable: true",
+        "  timeout: 1s",
+        "  rewriteDomain: false",
+        "  tcpPorts: 80,443",
+        "  udpPorts: 443",
+        "",
+        # IPv4 first for a name, as Xray does (UseIPv4): on a server with
+        # both, YouTube ties a video's stream to the address that asked for
+        # the page, so one site must not leave by two. An IPv6-only
+        # destination still goes.
+        "outbounds:",
+        "  - name: direct",
+        "    type: direct",
+        "    direct:",
+        '      mode: "46"',
+        "",
         # Hysteria2 keeps per-user Tx/Rx of its own and serves them over this
         # HTTP endpoint, keyed by the username -- the client UUID, or with
         # HTTP auth the label the agent returned -- so the totals attribute to

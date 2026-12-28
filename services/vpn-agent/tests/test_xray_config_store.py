@@ -444,3 +444,14 @@ def test_the_other_server_programs_log_no_addresses() -> None:
         for block in blocks:
             assert "\n    access_log off;\n" in block
             assert "\n    error_log /var/log/nginx/error.log alert;\n" in block
+
+
+def test_only_ipv6_destinations_are_dialled_by_name() -> None:
+    config = json.loads(
+        render_xray_server_config(
+            DesiredXrayState(), (XHTTP_PROFILE,), tls_cert_file="/cert", tls_key_file="/key"
+        )
+    )
+    sniffing = config["inbounds"][0]["sniffing"]
+    assert sniffing["ipsExcluded"] == ["0.0.0.0/0"]
+    assert sniffing["routeOnly"] is False

@@ -152,3 +152,10 @@ def test_the_servers_own_resolver_answers_hysteria_when_it_has_one() -> None:
     allow = rendered.index("    - direct(198.18.0.53, udp/53)")
     assert allow < rendered.index("    - reject(198.18.0.0/15)")
     assert "    - direct(198.18.0.53, tcp/53)" in rendered
+
+
+def test_a_site_asked_for_by_ipv6_is_dialled_by_name_and_over_ipv4_first() -> None:
+    rendered = render_hysteria_server_config((CLIENT_A,), PROFILE)
+    assert "sniff:\n  enable: true\n" in rendered
+    # `direct` in the ACL is this outbound, so the block list still comes first.
+    assert 'name: direct\n    type: direct\n    direct:\n      mode: "46"' in rendered

@@ -318,23 +318,7 @@ String renderXrayClientConfigJson(
         // shipped behaviour by default -- on where a profile has rules to
         // feed, off where it has none, so nothing pays for a parse it
         // cannot use.
-        if (sniffingEnabledFor(result, settings))
-          'sniffing': <String, dynamic>{
-            'enabled': true,
-            // `quic` as well as the two TCP protocols. This inbound carries
-            // UDP, and Chrome and YouTube reach much of the web over QUIC,
-            // so reading only HTTP and TLS left the ad-block rules blind to
-            // exactly the traffic that carries the most ads -- they matched
-            // nothing and the request went straight through. The QUIC
-            // sniffer is compiled into the core this app ships.
-            'destOverride': <String>['http', 'tls', 'quic'],
-            // The name only picks the route; the connection keeps the
-            // address the app already resolved. Without it, the name went
-            // on to the server or Aether, which looked it up again through
-            // the tunnel: a round trip on every new connection, ~450 ms
-            // over WARP on mobile data.
-            'routeOnly': true,
-          },
+        'sniffing': ?_sniffingFor(result, settings),
       },
     ],
     'outbounds': <Map<String, dynamic>>[
@@ -1335,6 +1319,43 @@ List<String> _resolverAddresses(
 /// family into a tunnel that cannot carry it. A colon is enough to tell --
 /// this list holds addresses, never host:port pairs or names.
 bool _isIpv6Literal(String server) => server.contains(':');
+
+/// How the inbound reads hostnames out of connections, or null for not at all.
+Map<String, dynamic>? _sniffingFor(
+  XrayClientResult result,
+  AdvancedSettings settings,
+) {
+  // `quic` as well as the two TCP protocols: Chrome and YouTube reach much of
+  // the web over it, and without it the ad-block rules never saw that traffic.
+  const Map<String, dynamic> reading = <String, dynamic>{
+    'enabled': true,
+    'destOverride': <String>['http', 'tls', 'quic'],
+  };
+  final bool rules = blocksAds(result, settings) || _routes(result, settings);
+  // WARP reaches IPv6 itself, and a name costs it a lookup of ~450 ms.
+  final bool warpExit =
+      result.transport == kWarpTransport &&
+      !leavesThroughPsiphon(result, settings);
+  if (sniffingEnabledFor(result, settings) && (rules || warpExit)) {
+    // The name only picks the route; the connection keeps the address the app
+    // resolved. Without it the name was looked up again through the tunnel, a
+    // round trip on every new connection.
+    return <String, dynamic>{...reading, 'routeOnly': true};
+  }
+  if (warpExit || settings.sniffing == SniffingMode.never) {
+    return null;
+  }
+  // An app that looks names up itself (a browser with secure DNS) may pick a
+  // site's IPv6 address. The proxy accepts it on the phone, so on a server
+  // without IPv6 the site fails and the app never tries IPv4. Such a
+  // connection is sent by name instead, and the server picks an address it
+  // reaches. IPv4 connections are left exactly as they are.
+  return <String, dynamic>{
+    ...reading,
+    'routeOnly': false,
+    'ipsExcluded': <String>['0.0.0.0/0'],
+  };
+}
 
 /// Whether to read hostnames out of connections.
 ///

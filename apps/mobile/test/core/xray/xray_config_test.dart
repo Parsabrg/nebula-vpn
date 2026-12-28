@@ -825,7 +825,7 @@ void main() {
       },
     );
 
-    test('a plain profile has no blackhole, routing, or sniffing overhead', () {
+    test('a plain profile has no routing and leaves IPv4 alone', () {
       const XrayClientResult result = XrayClientResult(
         clientId: 'client-1',
         uuid: 'a1b2c3d4-0000-0000-0000-000000000000',
@@ -847,7 +847,9 @@ void main() {
       expect((config['outbounds'] as List<dynamic>).length, 1);
       final Map<String, dynamic> inbound =
           (config['inbounds'] as List<dynamic>).single as Map<String, dynamic>;
-      expect(inbound.containsKey('sniffing'), isFalse);
+      final Map<String, dynamic> sniffing =
+          inbound['sniffing'] as Map<String, dynamic>;
+      expect(sniffing['ipsExcluded'], <String>['0.0.0.0/0']);
     });
   });
 }
