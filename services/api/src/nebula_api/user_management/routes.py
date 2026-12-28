@@ -196,7 +196,6 @@ async def list_users(
     offset: int = Query(default=0, ge=0),
 ) -> UserListResponse:
     await require_admin_session(request)
-    usage = _usage(request)
     now = datetime.now(UTC)
     page = await _service(request).list_users(
         state=state,
@@ -204,9 +203,11 @@ async def list_users(
         view=view,
         limit=limit,
         offset=offset,
-        online=await usage.online_users(now) if view == "online" else None,
+        online=await _usage(request).online_users(now) if view == "online" else None,
     )
-    usages = await usage.usage_for_users([item.id for item in page.items], now)
+    # The list is still worth having without the figures.
+    usage = getattr(request.app.state, "usage_service", None)
+    usages = await usage.usage_for_users([item.id for item in page.items], now) if usage else {}
     apply_auth_response_headers(response)
     return UserListResponse(
         items=[_to_user_row(item, usages.get(item.id), now) for item in page.items],

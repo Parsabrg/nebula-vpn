@@ -10,13 +10,27 @@ const text = (node: React.ReactNode) =>
 
 it("says online, last used or not used yet, and never offline", () => {
   const at = "2026-12-28T09:00:00Z";
-  expect(text(<LastUsed user={{ activity: "active", lastUsedAt: at }} />)).toBe(
-    "Online now",
-  );
+  const traffic = {
+    usedBytes: 0,
+    quotaBytes: null,
+    remainingBytes: null,
+    exhaustedAt: null,
+    lifetimeBytes: 0,
+  };
   expect(
-    text(<LastUsed user={{ activity: "quiet", lastUsedAt: null }} />),
+    text(
+      <LastUsed
+        user={{ activity: "unknown", lastUsedAt: null, traffic: null }}
+      />,
+    ),
+  ).toBe("—");
+  expect(
+    text(<LastUsed user={{ activity: "active", lastUsedAt: at, traffic }} />),
+  ).toBe("Online now");
+  expect(
+    text(<LastUsed user={{ activity: "quiet", lastUsedAt: null, traffic }} />),
   ).toBe("Not used yet");
-  render(<LastUsed user={{ activity: "unknown", lastUsedAt: at }} />);
+  render(<LastUsed user={{ activity: "unknown", lastUsedAt: at, traffic }} />);
   expect(screen.getByText(/May be online/)).toBeVisible();
 });
 

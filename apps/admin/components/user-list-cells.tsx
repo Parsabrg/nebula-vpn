@@ -9,8 +9,10 @@ const DAY = 86_400_000;
 export function LastUsed({
   user,
 }: {
-  user: Pick<UserListRow, "activity" | "lastUsedAt">;
+  user: Pick<UserListRow, "activity" | "lastUsedAt" | "traffic">;
 }) {
+  // Nothing could be read: that is not "not used".
+  if (user.traffic === null) return "—";
   if (user.activity === "active") {
     return <span className="online">Online now</span>;
   }

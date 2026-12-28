@@ -296,6 +296,19 @@ def test_a_listed_user_says_when_it_was_used_and_how_much(
     assert row["traffic"]["used_bytes"] == 4 * 1024**3
 
 
+def test_users_are_listed_without_traffic_accounting() -> None:
+    service = FakeUserManagementService()
+    service.page = UserPage(items=[user_summary()], total=1)
+    with make_client(user_service=service, omit_usage_service=True) as client:
+        client.cookies.set(Settings(env="test").admin_cookie_name, "v1.session-canary")
+        row = client.get("/v1/admin/users/").json()["items"][0]
+        # Who is online cannot be known, which is not the same as nobody.
+        assert client.get("/v1/admin/users/?view=online").status_code == 503
+
+    assert row["traffic"] is None
+    assert row["activity"] == "unknown"
+
+
 def test_an_unknown_view_is_refused() -> None:
     with make_client() as client:
         client.cookies.set(Settings(env="test").admin_cookie_name, "v1.session-canary")
