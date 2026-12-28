@@ -105,7 +105,10 @@ class AndroidTunnelController implements TunnelController {
     bool killSwitch = false,
   }) {
     return _channel.connect(
-      withExcludedApplications(configText, excludedPackages),
+      withExcludedApplications(
+        withoutUnusedIpv6Route(configText),
+        excludedPackages,
+      ),
     );
   }
 

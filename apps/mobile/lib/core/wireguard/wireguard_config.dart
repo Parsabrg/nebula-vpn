@@ -63,6 +63,18 @@ String withExcludedApplications(
   return '$head$line\n$tail';
 }
 
+/// [configText] without its IPv6 route, for Android.
+///
+/// The tunnel has no IPv6 address, so whatever an app sent there vanished and
+/// the app waited for its own timeout. Android refuses a family the VPN names
+/// nothing of, at once, and lets none of it leave outside the VPN: the
+/// library keeps that up while everything over IPv4 is routed, so a narrowed
+/// list keeps its IPv6 route.
+String withoutUnusedIpv6Route(String configText) => configText.replaceFirst(
+  RegExp(r'^AllowedIPs = 0\.0\.0\.0/0, ::/0$', multiLine: true),
+  'AllowedIPs = 0.0.0.0/0',
+);
+
 /// The `AllowedIPs` value, narrowed to leave the local network direct.
 ///
 /// In WireGuard this is the client's own routing decision -- the server sends
