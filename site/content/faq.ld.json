@@ -49,6 +49,14 @@
         "@type": "Answer",
         "text": "Start with Automatic. It tests the protocols on your network and shows which ones carry data. See the protocols page for what each one is good at."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the VPN connected but nothing loads?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The network lets the connection open and then drops its traffic. Test the server's protocols and choose another one; the help page has the steps."
+      }
     }
   ]
 }
