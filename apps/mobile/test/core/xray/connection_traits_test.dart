@@ -48,7 +48,7 @@ void main() {
       connectionTraits(_client(transport: 'hysteria'), everything),
       <ConnectionTrait>{ConnectionTrait.iranDirect},
     );
-    expect(routesBypassSites(_client(transport: 'hysteria'), everything), true);
+    expect(bypassRuleCount(everything), 1);
     // Vision cannot be multiplexed; a relay in Iran is not reached through
     // WARP, so the hello is split instead.
     expect(

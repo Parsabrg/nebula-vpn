@@ -157,7 +157,7 @@ const Duration _probeTimeout = Duration(seconds: 8);
 
 /// Where the per-protocol test sends its request: v2ray's own default, a
 /// tiny empty answer from a host that is reachable wherever the tunnel is.
-const String _delayProbeUrl = 'https://www.gstatic.com/generate_204';
+const String _delayProbeUrl = 'https://$trafficCheckHost/generate_204';
 
 /// What the per-protocol test fetches: 128 KB, read to the end. A delay to
 /// the tiny URL above read as working on routes that answer small requests

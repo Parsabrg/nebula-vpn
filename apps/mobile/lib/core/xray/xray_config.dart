@@ -257,9 +257,7 @@ String renderXrayClientConfigJson(
   // measures through it: the client listens on a port of its own and Xray's
   // proxy outbound dials it. Before, websites that skip the VPN, Iranian
   // sites, sanctioned services and the ad block did nothing on Hysteria2.
-  if (hysteria &&
-      !blocksAds(result, settings) &&
-      !routesAnythingDirect(result, settings)) {
+  if (hysteria && !blocksAds(result, settings) && !_routes(result, settings)) {
     return _renderHysteriaClientConfigJson(
       result,
       localProxy: localProxy,
@@ -371,6 +369,8 @@ String renderXrayClientConfigJson(
         <String, dynamic>{'tag': 'ad-block', 'protocol': 'blackhole'},
       if (routesAnythingDirect(result, settings))
         <String, dynamic>{'tag': 'direct', 'protocol': 'freedom'},
+      if (_hasRule(settings, RuleAction.block))
+        <String, dynamic>{'tag': 'blocked', 'protocol': 'blackhole'},
       // Answers the device's DNS itself: see [_answersDeviceDns].
       if (_answersDeviceDns(result, settings))
         <String, dynamic>{'tag': 'dns-out', 'protocol': 'dns'},
@@ -380,7 +380,7 @@ String renderXrayClientConfigJson(
         <String, dynamic>{'tag': 'no-udp', 'protocol': 'blackhole'},
     ],
     if (blocksAds(result, settings) ||
-        routesAnythingDirect(result, settings) ||
+        _routes(result, settings) ||
         _answersDeviceDns(result, settings))
       'routing': <String, dynamic>{
         // No 'IPIfNonMatch': it looked every new name up through the tunnel
@@ -419,12 +419,28 @@ String renderXrayClientConfigJson(
               'port': '53',
               'outboundTag': 'direct',
             },
-          // First, so no direct rule below can claim the app's own API.
-          if (routesAnythingDirect(result, settings) && apiHosts.isNotEmpty)
+          // First, so no rule below can claim the app's own API, nor the one
+          // host the app asks to see whether the connection works: sent out
+          // directly, a dead tunnel would read as protected, and blocked, a
+          // good one as dead.
+          if (_routes(result, settings))
             <String, dynamic>{
               'type': 'field',
               'outboundTag': 'proxy',
-              'domain': <String>[for (final String h in apiHosts) 'full:$h'],
+              'domain': <String>[
+                for (final String h in <String>[...apiHosts, trafficCheckHost])
+                  'full:$h',
+              ],
+            },
+          // A rule for a range of ports must not take name lookups with it.
+          // Where Xray answers them itself they never get this far.
+          if (TrafficRule.listOf(settings)
+              .any((TrafficRule r) => r.ports != null))
+            <String, dynamic>{
+              'type': 'field',
+              'port': '53',
+              'network': result.dnsTunnel == null ? 'tcp,udp' : 'udp',
+              'outboundTag': result.dnsTunnel == null ? 'proxy' : 'no-udp',
             },
           if (blocksAds(result, settings))
             <String, dynamic>{
@@ -432,27 +448,26 @@ String renderXrayClientConfigJson(
               'outboundTag': 'ad-block',
               'domain': _adBlockDomains,
             },
-          // After the ad block, so an ad served from a bypassed site is
-          // still dropped; before everything else, so they win.
-          if (settings.bypassDomains.any((String d) => !isBypassAddress(d)))
+          // The person's own rules, one each and in their order: the first
+          // that matches wins. After the ad block, so an ad served from a
+          // listed site is still dropped; before everything else.
+          for (final TrafficRule rule in TrafficRule.listOf(settings))
             <String, dynamic>{
               'type': 'field',
-              'outboundTag': 'direct',
-              'domain': <String>[
-                for (final String d in settings.bypassDomains)
-                  if (!isBypassAddress(d)) 'domain:$d',
-              ],
-            },
-          // Addresses and ranges: matched on the destination address, so
-          // they need no hostname read out of the connection.
-          if (settings.bypassDomains.any(isBypassAddress))
-            <String, dynamic>{
-              'type': 'field',
-              'outboundTag': 'direct',
-              'ip': <String>[
-                for (final String d in settings.bypassDomains)
-                  if (isBypassAddress(d)) d,
-              ],
+              'outboundTag': switch (rule.action) {
+                RuleAction.direct => 'direct',
+                RuleAction.vpn => 'proxy',
+                RuleAction.block => 'blocked',
+              },
+              if (rule.ports case final String ports)
+                'port': ports
+              else if (rule.isAddress)
+                'ip': <String>[rule.target]
+              else
+                'domain': <String>['domain:${rule.target}'],
+              // A pasted DNS tunnel carries no UDP: left to the rule below.
+              if (rule.action == RuleAction.vpn && result.dnsTunnel != null)
+                'network': 'tcp',
             },
           if (routesIranDirect(result, settings)) ...<Map<String, dynamic>>[
             <String, dynamic>{
@@ -1324,7 +1339,7 @@ bool sniffingEnabledFor(XrayClientResult result, AdvancedSettings settings) {
   // connection would fall through to the direct rule, so the tunnel would be
   // up and carry nothing -- which is why it overrides even "never". Sites
   // that skip the VPN are domain rules too.
-  if (routesAnythingDirect(result, settings)) {
+  if (_routes(result, settings)) {
     return true;
   }
   return switch (settings.sniffing) {
@@ -1340,9 +1355,18 @@ bool sniffingEnabledFor(XrayClientResult result, AdvancedSettings settings) {
 /// front of its client for it.
 bool routesAnythingDirect(XrayClientResult result, AdvancedSettings settings) {
   return routesSanctionsOnly(result, settings) ||
-      settings.bypassDomains.isNotEmpty ||
+      _hasRule(settings, RuleAction.direct) ||
       settings.iranDirect;
 }
+
+/// Whether Xray has any routing to do besides the ad block: traffic that
+/// leaves directly, or a rule of the person's own that only blocks or only
+/// names what uses the VPN.
+bool _routes(XrayClientResult result, AdvancedSettings settings) =>
+    routesAnythingDirect(result, settings) || settings.bypassDomains.isNotEmpty;
+
+bool _hasRule(AdvancedSettings settings, RuleAction action) =>
+    TrafficRule.listOf(settings).any((TrafficRule r) => r.action == action);
 
 /// Whether a settings change alters which traffic goes through the server,
 /// so a running connection has to be rebuilt for it to apply.
@@ -1414,9 +1438,11 @@ Set<ConnectionTrait> connectionTraits(
   };
 }
 
-/// Whether websites the person listed leave directly.
-bool routesBypassSites(XrayClientResult result, AdvancedSettings settings) =>
-    settings.bypassDomains.isNotEmpty;
+/// How many of the person's own rules let something leave directly.
+int bypassRuleCount(AdvancedSettings settings) =>
+    TrafficRule.listOf(settings)
+        .where((TrafficRule r) => r.action == RuleAction.direct)
+        .length;
 
 /// Whether Iranian addresses and websites leave directly.
 bool routesIranDirect(XrayClientResult result, AdvancedSettings settings) {

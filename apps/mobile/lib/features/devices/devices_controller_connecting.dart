@@ -2111,9 +2111,7 @@ mixin _Connecting on _DevicesCore {
         traits: tunnelUp
             ? ConnectionTraits(
                 on: connectionTraits(result, settings),
-                bypassSites: routesBypassSites(result, settings)
-                    ? settings.bypassDomains.length
-                    : 0,
+                bypassSites: bypassRuleCount(settings),
                 // A local proxy carries only what is sent to it.
                 bypassApps: runningProxy == null ? _excludedPackages.length : 0,
               )

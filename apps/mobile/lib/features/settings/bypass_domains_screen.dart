@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/settings/protection_controller.dart';
+import '../../core/storage/advanced_settings_store.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
@@ -12,9 +13,9 @@ import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../l10n/app_localizations.dart';
 
-/// Websites that connect directly instead of through the VPN: a local bank
-/// or service that refuses foreign addresses. Each entry covers its
-/// subdomains. Applies from the next connection, to Xray protocols.
+/// The person's own routing rules: a website with its subdomains, an address
+/// or range, or a port, and whether it skips the VPN, uses it or is blocked.
+/// The first that matches wins. For Xray-routed protocols.
 class BypassDomainsScreen extends ConsumerStatefulWidget {
   const BypassDomainsScreen({super.key});
 
@@ -26,6 +27,7 @@ class BypassDomainsScreen extends ConsumerStatefulWidget {
 class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
   final TextEditingController _field = TextEditingController();
   bool _invalid = false;
+  RuleAction _action = RuleAction.direct;
 
   @override
   void dispose() {
@@ -36,7 +38,7 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
   Future<void> _add() async {
     final bool taken = await ref
         .read(advancedSettingsControllerProvider.notifier)
-        .addBypassDomain(_field.text);
+        .addBypassDomain(_field.text, action: _action);
     if (!mounted) {
       return;
     }
@@ -50,9 +52,17 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
   Widget build(BuildContext context) {
     final NebulaPalette palette = context.palette;
     final AppText text = AppText.of(context);
-    final List<String> domains = ref.watch(
-      advancedSettingsControllerProvider.select((s) => s.bypassDomains),
+    final List<TrafficRule> rules = TrafficRule.listOf(
+      ref.watch(advancedSettingsControllerProvider),
     );
+    final AdvancedSettingsController controller = ref.read(
+      advancedSettingsControllerProvider.notifier,
+    );
+    String label(RuleAction action) => switch (action) {
+      RuleAction.direct => text.ruleDirect,
+      RuleAction.vpn => text.ruleVpn,
+      RuleAction.block => text.ruleBlock,
+    };
 
     return NebulaPage(
       title: text.bypassDomains,
@@ -67,6 +77,15 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
           ),
         ),
         const SizedBox(height: 16),
+        NebulaSegmented<RuleAction>(
+          semanticsLabel: text.bypassDomains,
+          segments: <(RuleAction, String, IconData?)>[
+            for (final RuleAction a in RuleAction.values) (a, label(a), null),
+          ],
+          selected: _action,
+          onChanged: (RuleAction a) => setState(() => _action = a),
+        ),
+        const SizedBox(height: 12),
         NebulaField(
           label: text.bypassDomainsField,
           controller: _field,
@@ -79,23 +98,48 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
           addLabel: text.bypassDomainsAdd,
           onAdd: _add,
         ),
-        if (domains.isNotEmpty) ...<Widget>[
+        if (rules.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
           NebulaRowGroup(
             children: <Widget>[
-              for (final String domain in domains)
+              for (final (int i, TrafficRule rule) in rules.indexed)
                 NebulaRow(
-                  title: domain,
-                  trailing: IconButton(
-                    tooltip: text.bypassDomainsRemove,
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
-                    ),
-                    icon: Icon(Icons.close, size: 20, color: palette.textMuted),
-                    onPressed: () => ref
-                        .read(advancedSettingsControllerProvider.notifier)
-                        .removeBypassDomain(domain),
+                  title: rule.ports == null
+                      ? rule.target
+                      : text.rulePort(rule.ports!),
+                  subtitle: label(rule.action),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (i > 0)
+                        IconButton(
+                          tooltip: text.ruleMoveUp,
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          icon: Icon(
+                            Icons.arrow_upward,
+                            size: 20,
+                            color: palette.textMuted,
+                          ),
+                          onPressed: () => controller.moveRuleUp(rule.entry),
+                        ),
+                      IconButton(
+                        tooltip: text.bypassDomainsRemove,
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        icon: Icon(
+                          Icons.close,
+                          size: 20,
+                          color: palette.textMuted,
+                        ),
+                        onPressed: () =>
+                            controller.removeBypassDomain(rule.entry),
+                      ),
+                    ],
                   ),
                 ),
             ],
@@ -111,6 +155,7 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
           ),
         ),
         if (defaultTargetPlatform == TargetPlatform.windows &&
+            rules.any((TrafficRule r) => r.action == RuleAction.direct) &&
             ref
                 .watch(protectionControllerProvider)
                 .blockWhenVpnDrops) ...<Widget>[

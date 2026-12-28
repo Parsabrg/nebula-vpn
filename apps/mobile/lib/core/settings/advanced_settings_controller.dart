@@ -177,20 +177,40 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
     return _write(state.copyWith(blockAds: enabled));
   }
 
-  /// Adds a website that skips the VPN. Returns false for anything that is
-  /// not a host name, so the field can say so; an entry already listed is
-  /// taken and left as it was.
-  Future<bool> addBypassDomain(String input) async {
-    final String? domain = normalizeBypassEntry(input);
-    if (domain == null) {
+  /// Adds one of the person's own rules, last. Returns false for anything
+  /// that is no website, address or port, so the field can say so. A target
+  /// already listed keeps its place and takes the new [action].
+  Future<bool> addBypassDomain(
+    String input, {
+    RuleAction action = RuleAction.direct,
+  }) async {
+    final String? target = normalizeRuleTarget(input);
+    if (target == null) {
       return false;
     }
-    if (!state.bypassDomains.contains(domain)) {
-      await _write(
-        state.copyWith(bypassDomains: <String>[...state.bypassDomains, domain]),
-      );
+    final String entry = TrafficRule(action, target).entry;
+    final List<String> entries = <String>[...state.bypassDomains];
+    final int listed = entries.indexWhere(
+      (String e) => TrafficRule.parse(e)?.target == target,
+    );
+    if (listed < 0) {
+      entries.add(entry);
+    } else {
+      entries[listed] = entry;
     }
+    await _write(state.copyWith(bypassDomains: entries));
     return true;
+  }
+
+  /// One place up: the first rule that matches wins.
+  Future<void> moveRuleUp(String entry) async {
+    final List<String> entries = <String>[...state.bypassDomains];
+    final int at = entries.indexOf(entry);
+    if (at < 1) {
+      return;
+    }
+    entries.insert(at - 1, entries.removeAt(at));
+    await _write(state.copyWith(bypassDomains: entries));
   }
 
   Future<void> removeBypassDomain(String domain) {

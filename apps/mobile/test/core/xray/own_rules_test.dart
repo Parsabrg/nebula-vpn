@@ -1,0 +1,173 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nebula_mobile/core/servers/server_repository.dart';
+import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
+import 'package:nebula_mobile/core/xray/local_proxy.dart';
+import 'package:nebula_mobile/core/xray/windows_tunnel_config.dart';
+import 'package:nebula_mobile/core/xray/xray_config.dart';
+
+Map<String, dynamic> _render(
+  List<String> rules, {
+  String transport = 'xhttp',
+  RoutingMode mode = RoutingMode.everything,
+}) => jsonDecode(
+  renderXrayClientConfigJson(
+    XrayClientResult(
+      clientId: 'c',
+      uuid: '6f1c2a7e-3b9d-4c55-9a0e-2d1f00e2e2e2',
+      serverAddress: 'vpn.example.org',
+      port: 443,
+      sni: 'vpn.example.org',
+      transport: transport,
+      transportSecurity: 'tls',
+      adBlock: false,
+      path: '/x',
+    ),
+    localProxy: const LocalProxy(port: 10902, username: 'u', password: 'p'),
+    apiHosts: const <String>['api.example.org'],
+    settings: AdvancedSettings.defaults.copyWith(
+      bypassDomains: rules,
+      routingMode: mode,
+    ),
+  ),
+) as Map<String, dynamic>;
+
+List<Map<String, dynamic>> _rules(Map<String, dynamic> config) =>
+    ((config['routing'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+
+Set<Object?> _tags(Map<String, dynamic> config) => <Object?>{
+  for (final dynamic o in config['outbounds'] as List<dynamic>)
+    (o as Map<String, dynamic>)['tag'],
+};
+
+const List<String> _every = <String>[
+  'block:ads.shop.example',
+  'vpn:shop.example',
+  'example.com',
+  '203.0.113.0/24',
+  'block:2001:db8::/32',
+  'port:6881-6889',
+  'block:port:25',
+];
+
+void main() {
+  test('reads a website, an address and a port, and refuses the rest', () {
+    expect(normalizeRuleTarget('https://www.Shop.example/x'), 'shop.example');
+    expect(normalizeRuleTarget('203.0.113.7'), '203.0.113.7');
+    expect(normalizeRuleTarget(' 25 '), 'port:25');
+    expect(normalizeRuleTarget('6881 - 6889'), 'port:6881-6889');
+    for (final String bad in <String>['0', '70000', '90-80', '1-', 'word']) {
+      expect(normalizeRuleTarget(bad), isNull, reason: bad);
+    }
+  });
+
+  test('an entry from before rules still skips the VPN', () {
+    final TrafficRule rule = TrafficRule.parse('bank.example')!;
+    expect(rule.action, RuleAction.direct);
+    expect(rule.entry, 'bank.example');
+    for (final String entry in _every) {
+      expect(TrafficRule.parse(entry)!.entry, entry);
+    }
+  });
+
+  test('one rule each, in the order of the list', () {
+    final List<Map<String, dynamic>> own = _rules(_render(_every))
+        .where(
+          (Map<String, dynamic> r) =>
+              r['port'] != '53' &&
+              r['port'] != '853' &&
+              !jsonEncode(r).contains('full:'),
+        )
+        .toList();
+    expect(own.map((Map<String, dynamic> r) => r['outboundTag']), <String>[
+      'blocked',
+      'proxy',
+      'direct',
+      'direct',
+      'blocked',
+      'direct',
+      'blocked',
+    ]);
+    expect(own.first['domain'], <String>['domain:ads.shop.example']);
+    expect(own[4]['ip'], <String>['2001:db8::/32']);
+    expect(own.last['port'], '25');
+  });
+
+  for (final String transport in <String>['xhttp', 'hysteria']) {
+    test('a list that only blocks still works over $transport', () {
+      final Map<String, dynamic> config = _render(<String>[
+        'block:example.com',
+      ], transport: transport);
+      expect(_tags(config), contains('blocked'));
+      expect(_tags(config), isNot(contains('direct')));
+      expect(
+        (((config['inbounds'] as List<dynamic>).first
+                as Map<String, dynamic>)['sniffing']
+            as Map<String, dynamic>)['enabled'],
+        isTrue,
+      );
+    });
+  }
+
+  test("the API, the app's own check and name lookups stay in the VPN", () {
+    final List<Map<String, dynamic>> rules = _rules(
+      _render(<String>['port:1-65535', 'block:gstatic.com']),
+    );
+    final int own = rules.indexWhere(
+      (Map<String, dynamic> r) => r['port'] == '1-65535',
+    );
+    final List<Map<String, dynamic>> before = rules.sublist(0, own);
+    expect(
+      before.any(
+        (Map<String, dynamic> r) =>
+            r['outboundTag'] == 'proxy' &&
+            jsonEncode(r['domain']) ==
+                jsonEncode(<String>[
+                  'full:api.example.org',
+                  'full:$trafficCheckHost',
+                ]),
+      ),
+      isTrue,
+    );
+    expect(before.any((Map<String, dynamic> r) => r['port'] == '53'), isTrue);
+  });
+
+  test('a "use the VPN" rule comes before sanctions-only sends it out', () {
+    final List<Object?> tags = _rules(
+      _render(<String>['vpn:example.com'], mode: RoutingMode.sanctionedOnly),
+    ).map((Map<String, dynamic> r) => r['outboundTag']).toList();
+    expect(tags.last, 'direct');
+    expect(tags.indexOf('proxy'), lessThan(tags.indexOf('direct')));
+  });
+
+  // Set NEBULA_XRAY to an Xray binary: a rule it cannot read stops the whole
+  // connection, which no look at the JSON shows.
+  final String? xray = Platform.environment['NEBULA_XRAY'];
+  test('Xray takes every kind of rule', () async {
+    final Directory dir = Directory.systemTemp.createTempSync('nebula-rules');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    for (final Map<String, dynamic> config in <Map<String, dynamic>>[
+      _render(_every),
+      _render(_every, transport: 'hysteria'),
+      windowsXrayTunConfig(_render(_every)),
+    ]) {
+      final File file = File('${dir.path}/c.json')
+        ..writeAsStringSync(
+          jsonEncode(<String, dynamic>{
+            for (final MapEntry<String, dynamic> e in config.entries)
+              if (!e.key.startsWith('nebula')) e.key: e.value,
+          }),
+        );
+      final ProcessResult run = await Process.run(xray!, <String>[
+        'run',
+        '-test',
+        '-c',
+        file.path,
+      ]);
+      expect(run.exitCode, 0, reason: '${run.stdout}${run.stderr}');
+    }
+  }, skip: xray == null ? 'NEBULA_XRAY is not set' : false);
+}

@@ -598,7 +598,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
       // Validated coming out as well as going in, like the fragment ranges.
       bypassDomains:
           (_preferences.getStringList(_bypassDomainsKey) ?? const <String>[])
-              .where((String d) => normalizeBypassEntry(d) == d)
+              .where((String d) => TrafficRule.parse(d)?.entry == d)
               .toList(),
       iranDirect: _preferences.getBool(_iranDirectKey) ?? false,
       // Never set: on for someone who had picked an "(Ad-block)" profile,
@@ -764,6 +764,72 @@ class InMemoryAdvancedSettingsStore implements AdvancedSettingsStore {
   Future<void> write(AdvancedSettings settings) async {
     _settings = settings;
   }
+}
+
+/// What one of the person's own rules does with the traffic it names.
+enum RuleAction {
+  /// Straight out, over the device's own connection.
+  direct(''),
+
+  /// Through the server, whatever the routing mode.
+  vpn('vpn:'),
+
+  /// Nowhere.
+  block('block:');
+
+  const RuleAction(this.prefix);
+
+  /// How a stored entry begins. None for [direct]: the list held only
+  /// websites that skip the VPN before, and those entries still mean that.
+  final String prefix;
+}
+
+/// One of the person's own routing rules, kept in
+/// [AdvancedSettings.bypassDomains] as [entry]. The first that matches wins.
+class TrafficRule {
+  const TrafficRule(this.action, this.target);
+
+  final RuleAction action;
+
+  /// A website, an address or range, or `port:25` / `port:6881-6889`.
+  final String target;
+
+  String get entry => '${action.prefix}$target';
+
+  /// The ports, as Xray's `port` rule takes them; null for the other kinds.
+  String? get ports => target.startsWith('port:') ? target.substring(5) : null;
+
+  bool get isAddress => ports == null && isBypassAddress(target);
+
+  static TrafficRule? parse(String entry) {
+    final RuleAction action = RuleAction.values.lastWhere(
+      (RuleAction a) => entry.startsWith(a.prefix),
+    );
+    final String? target = normalizeRuleTarget(
+      entry.substring(action.prefix.length),
+    );
+    return target == null ? null : TrafficRule(action, target);
+  }
+
+  static List<TrafficRule> listOf(AdvancedSettings settings) => <TrafficRule>[
+    for (final String entry in settings.bypassDomains) ?parse(entry),
+  ];
+}
+
+/// What a rule names, as it is stored: a port or a range of them (`25`,
+/// `6881-6889`), or whatever [normalizeBypassEntry] takes.
+String? normalizeRuleTarget(String input) {
+  final RegExpMatch? ports = RegExp(r'^(?:port:)?(\d{1,5})(?:-(\d{1,5}))?$')
+      .firstMatch(input.trim().toLowerCase().replaceAll(' ', ''));
+  if (ports == null) {
+    return normalizeBypassEntry(input);
+  }
+  final int from = int.parse(ports[1]!);
+  final int to = int.parse(ports[2] ?? ports[1]!);
+  if (from < 1 || to > 65535 || from > to) {
+    return null;
+  }
+  return from == to ? 'port:$from' : 'port:$from-$to';
 }
 
 /// An entry of "Websites that skip the VPN": a website as
