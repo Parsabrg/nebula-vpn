@@ -33,11 +33,16 @@ Map<String, dynamic> _render(
   ),
 ) as Map<String, dynamic>;
 
-/// Without the refusal of DNS over TLS: block_ads_switch_test.dart covers it.
+/// Without the refusal of DNS over TLS (block_ads_switch_test.dart) and the
+/// rule for the app's own connection check (own_rules_test.dart).
 List<Map<String, dynamic>> _rules(Map<String, dynamic> config) =>
     ((config['routing'] as Map<String, dynamic>)['rules'] as List<dynamic>)
         .cast<Map<String, dynamic>>()
-        .where((Map<String, dynamic> r) => r['port'] != '853')
+        .where(
+          (Map<String, dynamic> r) =>
+              r['port'] != '853' &&
+              '${r['domain']}' != '[full:$trafficCheckHost]',
+        )
         .toList();
 
 Iterable<Object?> _tags(Map<String, dynamic> config) =>
@@ -239,11 +244,14 @@ void main() {
     );
     expect(rules[0]['outboundTag'], 'dns-out');
     expect(rules[1]['outboundTag'], 'ad-block');
-    expect(rules[2], <String, dynamic>{
-      'type': 'field',
-      'outboundTag': 'direct',
-      'domain': <String>['domain:bank.example', 'domain:shop.example'],
-    });
+    expect(
+      <Object?>[rules[2]['domain'], rules[3]['domain']],
+      <Object>[
+        <String>['domain:bank.example'],
+        <String>['domain:shop.example'],
+      ],
+    );
+    expect(rules[2]['outboundTag'], 'direct');
   });
 
   test('addresses and ranges skip the VPN by an ip rule beside the names', () {
@@ -265,11 +273,14 @@ void main() {
       'outboundTag': 'direct',
       'domain': <String>['domain:bank.example'],
     });
-    expect(rules[3], <String, dynamic>{
-      'type': 'field',
-      'outboundTag': 'direct',
-      'ip': <String>['203.0.113.7', '198.51.100.0/24', '2001:db8::/32'],
-    });
+    expect(
+      rules.sublist(3, 6).map((Map<String, dynamic> r) => r['ip']),
+      <Object>[
+        <String>['203.0.113.7'],
+        <String>['198.51.100.0/24'],
+        <String>['2001:db8::/32'],
+      ],
+    );
   });
 
   test('an entry is a website or an address or range, nothing else', () {
@@ -366,6 +377,7 @@ void main() {
       expect(rules[1]['domain'], <String>[
         'full:cdn.example.org',
         'full:front.example.app',
+        'full:$trafficCheckHost',
       ]);
     });
 

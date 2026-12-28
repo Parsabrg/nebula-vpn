@@ -33,18 +33,27 @@
   "iranDirectMeta": ".ir sites and Iranian addresses use your own connection",
   "blockAds": "Block ads",
   "blockAdsMeta": "Ads and trackers are blocked on every server and protocol",
-  "bypassDomains": "Websites that skip the VPN",
+  "bypassDomains": "Your own rules",
   "bypassDomainsNone": "none",
-  "bypassDomainsCount": "{count, plural, =1{1 website} other{{count} websites}}",
+  "bypassDomainsCount": "{count, plural, =1{1 rule} other{{count} rules}}",
   "@bypassDomainsCount": {
-    "description": "How many websites skip the VPN, under the row of that name.",
+    "description": "How many routing rules the person made, under the row of that name.",
     "placeholders": { "count": { "type": "int", "format": "decimalPattern" } }
   },
-  "bypassDomainsIntro": "These websites, and everything under them, connect directly over your own connection instead of through the VPN. Useful for a bank or service that refuses foreign addresses. IP addresses and ranges work too.",
+  "bypassDomainsIntro": "Decide what a website, an address or a port does: skip the VPN, use it, or be blocked. A website includes everything under it. The first rule that matches wins.",
+  "ruleDirect": "Skip the VPN",
+  "ruleVpn": "Use the VPN",
+  "ruleBlock": "Block",
+  "rulePort": "Port {ports}",
+  "ruleMoveUp": "Move up",
+  "@rulePort": {
+    "description": "One of the person's own rules, naming a port or a range of ports.",
+    "placeholders": { "ports": { "type": "String" } }
+  },
   "bypassDomainsAdd": "Add",
-  "bypassDomainsInvalid": "Enter a website such as example.com, or an address or range such as 203.0.113.0/24.",
+  "bypassDomainsInvalid": "Enter a website such as example.com, an address or range such as 203.0.113.0/24, or a port such as 25 or 6881-6889.",
   "bypassDomainsRemove": "Remove",
-  "bypassDomainsNote": "Applies right away, on every protocol except WireGuard, which sends every website through the VPN.",
+  "bypassDomainsNote": "Applies right away, on every protocol except WireGuard, which has no rules: there, everything uses the VPN and nothing is blocked.",
   "splitTunnelingCount": "{count, plural, =1{1 app bypasses} other{{count} apps bypass}}",
   "@splitTunnelingCount": {
     "description": "How many apps are routed around the tunnel, shown under the Split tunneling row.",
@@ -62,7 +71,7 @@
   "killSwitchBlocking": "The kill switch is blocking the internet until you connect again.",
   "killSwitchUnblock": "Unblock the internet",
   "wordBlocked": "Blocked",
-  "bypassDomainsKillSwitchWindows": "On Windows, while the kill switch is on, these sites are blocked too: it lets nothing leave outside the VPN.",
+  "bypassDomainsKillSwitchWindows": "On Windows, while the kill switch is on, whatever skips the VPN is blocked too: it lets nothing leave outside the VPN.",
   "killSwitchWarpLimit": "Over Cloudflare WARP the kill switch is not used when WARP leaves through Psiphon or connects over IPv6: the address it reaches is not known beforehand.",
   "@killSwitchMeta": {
     "description": "Drawn in amber. This is the one protection on the screen the app cannot deliver, so it must not read as settled."
@@ -793,7 +802,7 @@
   "@freeLinkLabel": {"description": "Free mode / Your links: the label of the field a link is pasted into."},
   "freeSubscriptionAddress": "Subscription address",
   "@freeSubscriptionAddress": {"description": "Free mode / Your links: the label of the field a subscription's https address is typed into."},
-  "bypassDomainsField": "Website or address",
+  "bypassDomainsField": "Website, address or port",
   "@bypassDomainsField": {"description": "Websites that skip the VPN: the label of the field a domain is typed into."},
   "signInNoAccountYet": "No account yet",
   "@signInNoAccountYet": {"description": "Sign in: the section with Request access and I have a code."},

@@ -8,6 +8,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+/// The host asked, once connected, to see whether the tunnel carries traffic.
+/// No routing rule may move it off the server: see renderXrayClientConfigJson.
+const String trafficCheckHost = 'www.gstatic.com';
+
 /// The tunnel's local SOCKS5 proxy on 127.0.0.1: its port and credentials.
 ///
 /// The proxy is how traffic gets from the VPN interface into the engine:
@@ -183,7 +187,7 @@ final localProxyFactoryProvider = Provider<Future<LocalProxy> Function()>(
 /// answer. [onBadCertificate] is for tests only.
 Future<bool> answersThroughSocks(
   LocalProxy proxy, {
-  String host = 'www.gstatic.com',
+  String host = trafficCheckHost,
   String path = '/generate_204',
   int port = 443,
   Duration timeout = const Duration(seconds: 8),
