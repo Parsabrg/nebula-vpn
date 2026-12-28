@@ -374,7 +374,7 @@ export function DnsUpstreamsControl({
   if (initial.dns_upstreams === null) {
     return (
       <p className="muted">
-        This server answers its tunnels&apos; DNS with the control plane&apos;s
+        This server answers its tunnels&apos; DNS with the main server&apos;s
         own resolver; its upstreams are not changed here.
       </p>
     );
@@ -403,9 +403,8 @@ export function DnsUpstreamsControl({
         </label>
         <p className="field__hint" id={`${id}-hint`}>
           One per line, by IP address, asked in parallel: for example
-          https://1.1.1.1/dns-query or tcp://1.1.1.1:53. A server inside Iran
-          needs tcp:// ones (DNS over HTTPS and UDP there are reset or forged).
-          Up to 8.
+          https://1.1.1.1/dns-query or tcp://1.1.1.1:53. Where DNS over HTTPS
+          and UDP are reset or forged, use tcp:// ones. Up to 8.
         </p>
         <textarea
           id={id}

@@ -160,9 +160,7 @@ def test_list_users_returns_page() -> None:
     session = ScriptedSession(scalar_values=[1], scalars_values=[[row]])
     instance = service(ScriptedFactory(session))
 
-    page = asyncio.run(
-        instance.list_users(state=None, email_prefix=None, username_prefix=None, limit=50, offset=0)
-    )
+    page = asyncio.run(instance.list_users(state=None, search=None, view=None, limit=50, offset=0))
 
     assert page.total == 1
     assert page.items[0].id == USER_ID

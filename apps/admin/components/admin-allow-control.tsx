@@ -41,7 +41,9 @@ export function AdminAllowControl({ initial }: { initial: AdminAllow }) {
           The last change was not made: {initial.job.reason ?? "unknown"}.
         </p>
       ) : null}
-      {sent ? <p role="status">Sent. nginx takes it in a moment.</p> : null}
+      {sent ? (
+        <p role="status">Sent. The server applies it in a moment.</p>
+      ) : null}
       <fieldset className="field">
         <legend className="field__label">Who may open the panel</legend>
         <label className="check-row">

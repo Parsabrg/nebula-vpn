@@ -17,10 +17,10 @@ export default async function SubscriptionLinkPage() {
       >
         <h1 id="subscription-link-title">Subscription links</h1>
         <p>
-          The link people make in the app for iPhone and iPad apps (Streisand,
-          V2Box, Hiddify, FoXray) names an address those apps fetch it from.
-          From Iran this server&apos;s own address and the CDN are often
-          blocked; a relay server in Iran passes the link on to here.
+          People can make a link in the app for other VPN apps, such as those on
+          iPhone and iPad. Those apps fetch it from the address chosen here.
+          Where this server&apos;s own address and the CDN are blocked, a relay
+          server passes the link on to here.
         </p>
       </section>
       <section className="status-card" aria-labelledby="subscription-choice">

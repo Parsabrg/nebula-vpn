@@ -3,37 +3,68 @@
    admits fonts from this origin only. */
 @font-face {
   font-family: Geist;
-  src: url("/fonts/Geist-Regular.ttf") format("truetype");
+  src: url("/fonts/Geist-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
   font-family: Geist;
-  src: url("/fonts/Geist-Medium.ttf") format("truetype");
+  src: url("/fonts/Geist-Medium.woff2") format("woff2");
   font-weight: 500;
   font-display: swap;
 }
 
 @font-face {
   font-family: Geist;
-  src: url("/fonts/Geist-SemiBold.ttf") format("truetype");
+  src: url("/fonts/Geist-SemiBold.woff2") format("woff2");
   font-weight: 600 800;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Geist Mono";
-  src: url("/fonts/GeistMono-Regular.ttf") format("truetype");
+  src: url("/fonts/GeistMono-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Geist Mono";
-  src: url("/fonts/GeistMono-Medium.ttf") format("truetype");
+  src: url("/fonts/GeistMono-Medium.woff2") format("woff2");
   font-weight: 500 800;
   font-display: swap;
+}
+
+/* System fonts drawn at Geist's width and height until it arrives, so no line
+   wraps differently and nothing below it moves. */
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial");
+  font-weight: 400 500;
+  size-adjust: 107%;
+  ascent-override: 93.9%;
+  descent-override: 27.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial Bold");
+  font-weight: 600 800;
+  size-adjust: 103.3%;
+  ascent-override: 97.3%;
+  descent-override: 28.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Geist Fallback Roboto";
+  src: local("Roboto");
+  size-adjust: 105.6%;
+  ascent-override: 95.2%;
+  descent-override: 27.9%;
+  line-gap-override: 0%;
 }
 
 :root {
@@ -44,6 +75,8 @@
     "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family:
     Geist,
+    "Geist Fallback",
+    "Geist Fallback Roboto",
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -415,7 +448,7 @@ html {
 }
 
 body {
-  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   color: var(--text);
   background: transparent;
@@ -1008,20 +1041,8 @@ h2 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .skip-link,
-  .nav-list a {
-    transition:
-      color 150ms ease,
-      background-color 150ms ease,
-      transform 150ms ease;
-  }
-
-  .button,
-  .stat-tile {
-    transition:
-      color 150ms ease,
-      background-color 150ms ease,
-      border-color 150ms ease;
+  .skip-link {
+    transition: transform 150ms ease;
   }
 }
 
@@ -1246,7 +1267,7 @@ textarea:focus-visible,
 .admin-shell {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .admin-header {
@@ -1310,7 +1331,7 @@ textarea:focus-visible,
   top: 56px;
   flex: none;
   width: 232px;
-  height: calc(100vh - 56px);
+  height: calc(100dvh - 56px);
   padding: 16px 12px;
   overflow: auto;
   border-right: 1px solid var(--border);
@@ -2178,14 +2199,19 @@ h2 {
   text-decoration: none;
 }
 
-.data-table td a:not(.button):hover,
 .data-table td a:not(.button):focus-visible {
   text-decoration: underline;
 }
 
+@media (hover: hover) {
+  .data-table td a:not(.button):hover {
+    text-decoration: underline;
+  }
+}
+
 /* One rhythm for every page: 20 between blocks, 14 from a card's title to
    what follows it, and nothing left over at a card's end. */
-:is(.page-shell, .list-detail__detail, .list-detail__list)
+:is(.page-shell, .list-detail__detail, .list-detail__list, .columns > div)
   > *
   + *:not(.crumb + *) {
   margin-top: 20px;
@@ -2472,7 +2498,7 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  min-height: 100dvh;
   padding: 24px 16px;
   box-sizing: border-box;
 }
@@ -2938,8 +2964,7 @@ fieldset.field legend {
   }
 
   .data-table td.data-table__actions::before {
-    flex: 0 0 max(6rem, 35%);
-    text-align: left;
+    content: none;
   }
 
   .data-table__actions > .button + .button {
@@ -3025,8 +3050,7 @@ fieldset.field legend {
   }
 
   .data-table td.data-table__actions::before {
-    flex: 0 0 max(6rem, 35%);
-    text-align: left;
+    content: none;
   }
 
   .data-table__actions > .button + .button {
@@ -3052,6 +3076,205 @@ fieldset.field legend {
   }
 }
 
+/* A phone's short rows (DataTable's `phone`): title and badge on one line,
+   the rest muted below them. */
+@container table (max-width: 40rem) {
+  .data-table tr:has(> [data-phone]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+  }
+
+  /* The line break after the title and badge. */
+  .data-table tr:has(> [data-phone])::before {
+    content: "";
+    flex: 1 1 100%;
+  }
+
+  .data-table td[data-phone] {
+    display: block;
+    flex: 0 1 auto;
+    width: auto;
+    padding: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .data-table td[data-phone]::before {
+    content: none;
+  }
+
+  /* A badge that says nothing by itself keeps its label. */
+  .data-table td[data-phone="label"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .data-table td[data-phone="label"]::before {
+    content: attr(data-label);
+  }
+
+  /* Twice, to win over the wide first column a full table gives it. */
+  .data-table td[data-phone][data-phone="title"] {
+    flex: 1 1 11rem;
+    min-width: 0;
+    order: -2;
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  .data-table td[data-phone="side"] {
+    flex: none;
+    order: -1;
+  }
+
+  /* The row's buttons, on a line of their own. */
+  .data-table td[data-phone][data-label=""] {
+    flex: 1 1 100%;
+    margin-top: 6px;
+  }
+
+  .data-table td[data-phone="hide"] {
+    display: none;
+  }
+}
+
+/* The same for tables with many columns, from where they stack. */
+@container wide-table (max-width: 56rem) {
+  .data-table tr:has(> [data-phone]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+  }
+
+  /* The line break after the title and badge. */
+  .data-table tr:has(> [data-phone])::before {
+    content: "";
+    flex: 1 1 100%;
+  }
+
+  .data-table td[data-phone] {
+    display: block;
+    flex: 0 1 auto;
+    width: auto;
+    padding: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .data-table td[data-phone]::before {
+    content: none;
+  }
+
+  /* A badge that says nothing by itself keeps its label. */
+  .data-table td[data-phone="label"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .data-table td[data-phone="label"]::before {
+    content: attr(data-label);
+  }
+
+  /* Twice, to win over the wide first column a full table gives it. */
+  .data-table td[data-phone][data-phone="title"] {
+    flex: 1 1 11rem;
+    min-width: 0;
+    order: -2;
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  .data-table td[data-phone="side"] {
+    flex: none;
+    order: -1;
+  }
+
+  /* The row's buttons, on a line of their own. */
+  .data-table td[data-phone][data-label=""] {
+    flex: 1 1 100%;
+    margin-top: 6px;
+  }
+
+  .data-table td[data-phone="hide"] {
+    display: none;
+  }
+}
+
+/* Filters fold on a phone, where scripts can unfold them. */
+.filter-bar__toggle {
+  display: none;
+}
+
+@media (max-width: 599px) and (scripting: enabled) {
+  .filter-bar__toggle {
+    display: inline-flex;
+    flex: 1 1 100%;
+  }
+
+  .filter-bar:not([data-open]) {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .filter-bar:not([data-open]) > :not(.filter-bar__toggle, [data-main]) {
+    display: none;
+  }
+}
+
+/* Two halves of a page, beside each other on a big monitor. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.columns > div > :first-child {
+  margin-top: 0;
+}
+
+@media (min-width: 1920px) {
+  .page-shell:has(.columns, .table-wrap--wide) {
+    max-width: 1680px;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+/* Controls answer a tap as an app's do: no grey flash over the pressed style,
+   no wait for a second tap, no text picked by a long press. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(a, button, summary, label, select, input) {
+  touch-action: manipulation;
+}
+
+:is(.button, .tabs a, .nav-list a, .section-links a, summary) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The header fits the narrowest phones without its second word. */
+@media (max-width: 359px) {
+  .admin-header .brand small {
+    display: none;
+  }
+}
+
 /* A finger, at any width: menu links, buttons, choices and fields at least
    44 px, and 16 px text in fields: iPhones zoom the page into smaller. */
 @media (pointer: coarse) {
@@ -3068,6 +3291,7 @@ fieldset.field legend {
     font-size: 16px;
   }
 
+  .check-row,
   .field .check-row {
     padding-block: 11px;
   }
@@ -3151,6 +3375,21 @@ fieldset.field legend {
 
   .settings-sections > .setting-card {
     scroll-margin-top: 128px;
+  }
+}
+
+.section-picker {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .settings-layout .section-picker {
+    display: grid;
+    margin: 0;
+  }
+
+  .settings-layout .section-links ul {
+    display: none;
   }
 }
 
@@ -3264,4 +3503,161 @@ fieldset.field legend {
   gap: 8px 12px;
   text-align: left;
   white-space: normal;
+}
+
+/* Digits of one width, so a column of numbers or times lines up and a live
+   figure does not nudge its neighbours. */
+:is(.data-table, .stat-tile, dl) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A line short enough to read back from, and no last word left alone. */
+:where(main p:not(.notice)) {
+  max-width: 70ch;
+  text-wrap: pretty;
+}
+
+:is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+/* Glass turned solid for whoever asks their system for less transparency or
+   more contrast. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root[data-look="glass"][data-theme="dark"] {
+    --side: #101018;
+    --surface: #1a1a22;
+    --surface-raised: #24242e;
+    --card-blur: none;
+  }
+
+  :root[data-look="glass"][data-theme="light"] {
+    --side: #f4f5fa;
+    --surface: #ffffff;
+    --surface-raised: #f1f2f8;
+    --card-blur: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-look][data-theme] {
+    --border: var(--border-strong);
+    --card-border: 1px solid var(--border-strong);
+  }
+}
+
+/* The Users list: who, last use, traffic, end date. */
+.user-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.user-cell small,
+.user-cell__note {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.online {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.online::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  content: "";
+}
+
+.traffic-cell {
+  width: max-content;
+  min-width: 8rem;
+}
+
+.traffic-cell__bar {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.traffic-cell__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.traffic-cell__bar[data-level="high"] > span {
+  background: var(--warning);
+}
+
+.traffic-cell__bar[data-level="spent"] > span {
+  background: var(--danger);
+}
+
+.ends--soon {
+  color: var(--warning-text);
+}
+
+.ends--past {
+  color: var(--danger-text);
+}
+
+/* A phone's row has no column names to say what a date is. */
+@container wide-table (max-width: 56rem) {
+  .used-at::before {
+    content: "Used ";
+  }
+
+  .ends--on::before {
+    content: "Until ";
+  }
+}
+
+/* Beside a picked user the list is narrow: the name gives way, not the card. */
+.list-detail__list .data-table td:first-child[data-label="User"] {
+  min-width: 7rem;
+}
+
+.quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 16px 0;
+  gap: 8px;
+}
+
+.quick-filters a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.quick-filters a[aria-current] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* On a phone the search box stays; the other filters fold as elsewhere. */
+@media (max-width: 599px) and (scripting: enabled) {
+  .filter-bar[data-main] {
+    gap: 10px;
+  }
+
+  .filter-bar[data-main] > .field[data-main] {
+    order: -1;
+  }
 }

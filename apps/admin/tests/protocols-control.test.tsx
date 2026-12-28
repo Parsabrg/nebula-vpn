@@ -218,7 +218,7 @@ describe("DnsUpstreamsControl", () => {
         initial={{ ...STATE, dns_upstreams: null }}
       />,
     );
-    expect(screen.getByText(/control plane's/)).toBeInTheDocument();
+    expect(screen.getByText(/main server's/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Resolver upstreams")).toBeNull();
   });
 });

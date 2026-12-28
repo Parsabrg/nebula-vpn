@@ -32,6 +32,8 @@ export function PaginationControls({
 }: PaginationControlsProps) {
   const hasPrev = offset > 0;
   const hasNext = offset + limit < total;
+  // Everything is on this page: nothing to turn to.
+  if (!hasPrev && !hasNext) return null;
   const prevOffset = Math.max(0, offset - limit);
   const nextOffset = offset + limit;
   const start = total === 0 ? 0 : offset + 1;

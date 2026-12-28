@@ -33,7 +33,7 @@ export function AdminsPanel({ initial }: { initial: AdminItem[] }) {
   return (
     <>
       <section className="status-card" aria-labelledby="admins-list-title">
-        <h2 id="admins-list-title">Admins</h2>
+        <h2 id="admins-list-title">All admins</h2>
         <div className="table-wrap table-wrap--wide">
           <table className="data-table" aria-label="Admins">
             <thead>

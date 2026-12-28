@@ -1,6 +1,6 @@
 """Admin-facing user listing, detail, and step-up-gated lifecycle mutation routes."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Literal, NoReturn, cast
 from uuid import UUID, uuid4
 
@@ -11,8 +11,14 @@ from nebula_api.app_state import service_from
 from nebula_api.auth.admin_authorization import authorize_admin_mutation, require_admin_session
 from nebula_api.auth.http import apply_auth_response_headers, client_network_prefix
 from nebula_api.auth.redis_state import AuthStateUnavailable
-from nebula_api.models.types import AdminRole
-from nebula_api.usage.service import AccountUsage, DeviceActivity, UsageService
+from nebula_api.models.types import AccountState, AdminRole
+from nebula_api.usage.service import (
+    FRESH,
+    AccountUsage,
+    DeviceActivity,
+    UsageService,
+    UserUsage,
+)
 from nebula_api.user_management.schemas import (
     ActivationCodeResponse,
     ActivationReissuedResponse,
@@ -27,6 +33,7 @@ from nebula_api.user_management.schemas import (
     UserDetailResponse,
     UserListItem,
     UserListResponse,
+    UserListRow,
     UserSessionListItem,
 )
 from nebula_api.user_management.service import (
@@ -37,6 +44,7 @@ from nebula_api.user_management.service import (
     UserManagementService,
     UserSessionSummary,
     UserSummary,
+    UserView,
 )
 
 router = APIRouter(prefix="/v1/admin/users", tags=["admin-users"])
@@ -111,8 +119,22 @@ def _to_traffic(usage: AccountUsage) -> TrafficAllowanceItem:
     )
 
 
-# Usage counters are read every 15 s; two missed reads is still "now".
-_FRESH = timedelta(minutes=2)
+def _to_user_row(summary: UserSummary, usage: UserUsage | None, now: datetime) -> UserListRow:
+    row = UserListRow(**_to_user_item(summary).model_dump())
+    if usage is None:
+        return row
+    activity: Literal["active", "quiet", "unknown"] = "quiet"
+    if usage.last_used_at is not None and now - usage.last_used_at <= FRESH:
+        activity = "active"
+    elif usage.unread and summary.state is AccountState.ACTIVE:
+        activity = "unknown"
+    return row.model_copy(
+        update={
+            "activity": activity,
+            "last_used_at": usage.last_used_at,
+            "traffic": _to_traffic(usage.traffic),
+        }
+    )
 
 
 def _with_activity(
@@ -124,8 +146,8 @@ def _with_activity(
     active_at = activity.tunnel_active_at if activity else None
     checked_at = activity.tunnel_checked_at if activity else None
     state: Literal["active", "quiet", "unknown"] = "unknown"
-    if checked_at is not None and now - checked_at <= _FRESH:
-        state = "active" if active_at is not None and now - active_at <= _FRESH else "quiet"
+    if checked_at is not None and now - checked_at <= FRESH:
+        state = "active" if active_at is not None and now - active_at <= FRESH else "quiet"
     return item.model_copy(
         update={
             "activity": state,
@@ -168,22 +190,27 @@ async def list_users(
     request: Request,
     response: Response,
     state: str | None = None,
-    email_prefix: str | None = None,
-    username_prefix: str | None = None,
+    search: str | None = Query(default=None, max_length=320),
+    view: UserView | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> UserListResponse:
     await require_admin_session(request)
+    now = datetime.now(UTC)
     page = await _service(request).list_users(
         state=state,
-        email_prefix=email_prefix,
-        username_prefix=username_prefix,
+        search=search,
+        view=view,
         limit=limit,
         offset=offset,
+        online=await _usage(request).online_users(now) if view == "online" else None,
     )
+    # The list is still worth having without the figures.
+    usage = getattr(request.app.state, "usage_service", None)
+    usages = await usage.usage_for_users([item.id for item in page.items], now) if usage else {}
     apply_auth_response_headers(response)
     return UserListResponse(
-        items=[_to_user_item(item) for item in page.items],
+        items=[_to_user_row(item, usages.get(item.id), now) for item in page.items],
         total=page.total,
         limit=limit,
         offset=offset,

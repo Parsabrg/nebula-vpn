@@ -1,10 +1,8 @@
+import { formatBytes } from "@/lib/format-bytes";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import {
-  TrafficAllowancePanel,
-  formatBytes,
-} from "@/components/traffic-allowance-panel";
+import { TrafficAllowancePanel } from "@/components/traffic-allowance-panel";
 import type { TrafficAllowance } from "@/lib/users";
 
 const grantTrafficQuota = vi.hoisted(() => vi.fn());

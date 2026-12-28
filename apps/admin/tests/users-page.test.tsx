@@ -13,8 +13,8 @@ describe("usersHref", () => {
   });
 
   it("escapes what came from the address", () => {
-    expect(usersHref({ email_prefix: "a&user=x" })).toBe(
-      "/users?email_prefix=a%26user%3Dx",
+    expect(usersHref({ search: "a&user=x" })).toBe(
+      "/users?search=a%26user%3Dx",
     );
   });
 });

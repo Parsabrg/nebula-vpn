@@ -17,8 +17,8 @@ export function describeReconciliation(result: ReconcileNowResult): string {
     [total("inSync"), "in sync"],
     [total("repaired"), "repaired"],
     [total("repairFailed"), "repair failed"],
-    [total("ambiguous"), "ambiguous"],
-    [total("errored"), "errored"],
+    [total("ambiguous"), "unclear"],
+    [total("errored"), "could not be checked"],
   ]
     .filter(([count]) => count !== 0)
     .map(([count, label]) => `${count} ${label}`);
@@ -36,20 +36,18 @@ export function ReconcileNowControl({ targetId }: { targetId?: string }) {
   return (
     <>
       <MutationButton
-        triggerLabel={targetId ? "Check again" : "Run reconciliation now"}
+        triggerLabel={targetId ? "Check again" : "Check now"}
         triggerClassName="button"
-        confirmTitle={
-          targetId ? "Check this credential again" : "Run reconciliation now"
-        }
-        confirmLabel="Run"
+        confirmTitle={targetId ? "Check this key again" : "Check every key now"}
+        confirmLabel="Check"
         confirmBody={
           <p>
             {targetId
-              ? "Asks its server about this one credential now. "
-              : "Asks every running server about every live credential now. "}
-            Safe drift is repaired and anything uncertain is only recorded,
-            exactly as the automatic run every 15 minutes does. The history
-            below shows the new checks when it finishes.
+              ? "Asks its server about this one key now. "
+              : "Asks every running server about every key in use now. "}
+            What is safe to repair is repaired; anything unclear is only noted,
+            as in the automatic check every 15 minutes. The new checks show
+            under &ldquo;Past key checks&rdquo;.
           </p>
         }
         action={() => reconcileNow(targetId)}

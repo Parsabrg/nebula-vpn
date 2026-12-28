@@ -83,8 +83,8 @@ export function ReconciliationSummary({
   if (outstanding > 0) {
     return (
       <>
-        {outstanding} record{outstanding === 1 ? " is" : "s are"} waiting or
-        need review.
+        {outstanding} key{outstanding === 1 ? " is" : "s are"} waiting or need
+        review.
       </>
     );
   }
@@ -101,7 +101,7 @@ export function ReconciliationSummary({
       unreachable.
     </>
   ) : (
-    <>All in sync: every credential is where it should be.</>
+    <>All in sync: every key is where it should be.</>
   );
 }
 

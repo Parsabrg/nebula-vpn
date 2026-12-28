@@ -23,8 +23,18 @@ class UserListItem(AuthModel):
     created_at: datetime
 
 
+class UserListRow(UserListItem):
+    """An account in the list, with what tells one from another at a glance."""
+
+    # As a device's: "unknown" when a server it uses was not read lately.
+    activity: Literal["active", "quiet", "unknown"] = "unknown"
+    # When its tunnels' traffic last moved, on any device.
+    last_used_at: datetime | None = None
+    traffic: "TrafficAllowanceItem | None" = None
+
+
 class UserListResponse(AuthModel):
-    items: list[UserListItem]
+    items: list[UserListRow]
     total: int
     limit: int
     offset: int

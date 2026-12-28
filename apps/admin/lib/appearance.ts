@@ -91,18 +91,27 @@ export function applyAppearance(
   root.dataset.look = appearance.look;
   root.dataset.accent = appearance.accent;
   root.dataset.theme = dark ? "dark" : "light";
+  const bar = root.ownerDocument.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  );
+  if (bar) {
+    bar.content = getComputedStyle(root).getPropertyValue("--background");
+  }
 }
 
 /**
  * The same, inline in <head> before anything paints, so a light or glass
  * panel does not flash dark first. Kept tiny and dependency-free; it follows
- * the system's mode while the page is open.
+ * the system's mode while the page is open. Once the styles are in, it tints
+ * a phone's status bar with the look's background.
  */
 export const APPEARANCE_BOOT_SCRIPT = `(function(){try{
 var k=${JSON.stringify(APPEARANCE_KEY)},L=${JSON.stringify(LOOKS.map((l) => l.id))},M=${JSON.stringify(MODES.map((m) => m.id))},A=${JSON.stringify(ACCENTS.map((a) => a.id))};
 var r=document.documentElement,a={};try{a=JSON.parse(localStorage.getItem(k)||"{}")||{}}catch(e){}
 var look=L.indexOf(a.look)>=0?a.look:${JSON.stringify(DEFAULT_APPEARANCE.look)},mode=M.indexOf(a.mode)>=0?a.mode:${JSON.stringify(DEFAULT_APPEARANCE.mode)},acc=A.indexOf(a.accent)>=0?a.accent:${JSON.stringify(DEFAULT_APPEARANCE.accent)};
 var q=window.matchMedia("(prefers-color-scheme: dark)");
-function set(){var d=mode==="system"?q.matches:mode==="dark";r.dataset.look=look;r.dataset.accent=acc;r.dataset.theme=d?"dark":"light"}
+function set(){var d=mode==="system"?q.matches:mode==="dark";r.dataset.look=look;r.dataset.accent=acc;r.dataset.theme=d?"dark":"light";tint()}
+var t;function tint(){if(t)t.content=getComputedStyle(r).getPropertyValue("--background")}
+addEventListener("load",function(){t=document.querySelector('meta[name="theme-color"]')||document.head.appendChild(Object.assign(document.createElement("meta"),{name:"theme-color"}));tint()});
 set();if(mode==="system"&&q.addEventListener)q.addEventListener("change",set);
 }catch(e){}})();`;

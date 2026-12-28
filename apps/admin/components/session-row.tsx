@@ -44,9 +44,7 @@ export function SessionRow({
             action={() => revokeUserSession(userId, current.id)}
             onSuccess={setCurrent}
           />
-        ) : (
-          "—"
-        )}
+        ) : null}
       </td>
     </tr>
   );

@@ -90,9 +90,7 @@ export function AssignmentsPanel({
                           )
                         }
                       />
-                    ) : (
-                      "—"
-                    )}
+                    ) : null}
                   </td>
                 </tr>
               ))}

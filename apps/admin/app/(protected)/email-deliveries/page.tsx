@@ -100,6 +100,7 @@ export default async function EmailDeliveriesPage({
         </h2>
         <DataTable
           wide
+          phone={{ side: 3, hide: [2, 4] }}
           caption="Email deliveries"
           headers={[
             "Recipient",

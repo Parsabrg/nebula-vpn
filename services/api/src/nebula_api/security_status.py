@@ -218,7 +218,7 @@ class SecurityStatusService:
         try:
             rows = await self._topology.get_vpn_server_reconciliation()
         except Exception:
-            return Check("reconciliation", "Reconciliation", "unknown", "Could not read it")
+            return Check("reconciliation", "Key check", "unknown", "Could not read it")
         pending = sum(row.pending_provisions + row.pending_revocations for row in rows)
         failed = sum(row.failed_records for row in rows)
         # The records say what was last checked; an agent that cannot be
@@ -236,7 +236,7 @@ class SecurityStatusService:
         except TimeoutError:
             return Check(
                 "reconciliation",
-                "Reconciliation",
+                "Key check",
                 "unknown",
                 "The servers took too long to answer; see Server health",
             )
@@ -245,19 +245,19 @@ class SecurityStatusService:
         if unreachable:
             return Check(
                 "reconciliation",
-                "Reconciliation",
+                "Key check",
                 "warning",
                 f"Not checking {', '.join(unreachable)}: agent unreachable",
             )
         if failed:
             return Check(
                 "reconciliation",
-                "Reconciliation",
+                "Key check",
                 "warning",
                 f"{failed} failed, {pending} pending",
             )
         detail = f"{pending} pending" if pending else "Clean"
-        return Check("reconciliation", "Reconciliation", "ok", detail)
+        return Check("reconciliation", "Key check", "ok", detail)
 
     def _certificate_check(self, key: str, label: str, certificate: x509.Certificate) -> Check:
         expires = certificate.not_valid_after_utc

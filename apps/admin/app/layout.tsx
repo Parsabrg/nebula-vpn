@@ -26,6 +26,16 @@ export default async function RootLayout({
     // React hydrates; they are this browser's choice, not the server's.
     <html lang="en" suppressHydrationWarning>
       <head>
+        {["Regular", "Medium", "SemiBold"].map((weight) => (
+          <link
+            key={weight}
+            rel="preload"
+            href={`/fonts/Geist-${weight}.woff2`}
+            as="font"
+            type="font/woff2"
+            crossOrigin="anonymous"
+          />
+        ))}
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }}
