@@ -356,6 +356,15 @@ String renderXrayClientConfigJson(
         <String, dynamic>{'tag': 'ad-block', 'protocol': 'blackhole'},
       if (routesAnythingDirect(result, settings))
         <String, dynamic>{'tag': 'direct', 'protocol': 'freedom'},
+      if (_namesIpv6(result, settings))
+        <String, dynamic>{
+          'tag': _byNameTag,
+          'protocol': 'loopback',
+          'settings': <String, dynamic>{
+            'inboundTag': _byNameTag,
+            'sniffing': _namesIpv6Only,
+          },
+        },
       if (_hasRule(settings, RuleAction.block))
         <String, dynamic>{'tag': 'blocked', 'protocol': 'blackhole'},
       // Answers the device's DNS itself: see [_answersDeviceDns].
@@ -375,7 +384,7 @@ String renderXrayClientConfigJson(
         // made pages and apps start late and unevenly.
         // Iranian sites are matched by name (.ir and the known list) and
         // Iranian addresses when an app connects to one directly.
-        'rules': <Map<String, dynamic>>[
+        'rules': _ipv6ByName(result, settings, <Map<String, dynamic>>[
           // On Android the device's lookups reach Xray as packets to the
           // tunnel's resolver: handed to Xray's DNS, which can fall back to
           // an Iranian resolver. The desktop TUN does this with its own
@@ -502,7 +511,7 @@ String renderXrayClientConfigJson(
               'network': 'tcp,udp',
             },
           ],
-        ],
+        ]),
       },
   };
   if (hysteria) {
@@ -1348,16 +1357,72 @@ Map<String, dynamic>? _sniffingFor(
   if (warpExit || settings.sniffing == SniffingMode.never) {
     return null;
   }
-  // An app that looks names up itself (a browser with secure DNS) may pick a
-  // site's IPv6 address. The proxy accepts it on the phone, so on a server
-  // without IPv6 the site fails and the app never tries IPv4. Such a
-  // connection is sent by name instead, and the server picks an address it
-  // reaches. IPv4 connections are left exactly as they are.
-  return <String, dynamic>{
-    ...reading,
-    'routeOnly': false,
-    'ipsExcluded': <String>['0.0.0.0/0'],
+  return _namesIpv6Only;
+}
+
+/// Sends a connection made to an IPv6 address by the site's name instead.
+///
+/// An app that looks names up itself (a browser with secure DNS) may pick a
+/// site's IPv6 address. The proxy accepts it on the phone, so on a server
+/// without IPv6 the site fails and the app never tries IPv4. By name, the
+/// server picks an address it reaches. IPv4 connections are left as they are.
+///
+/// Not for `quic`: a browser that gets no answer over it uses TCP, and where
+/// the server has IPv6 it works as it is.
+const Map<String, dynamic> _namesIpv6Only = <String, dynamic>{
+  'enabled': true,
+  'destOverride': <String>['http', 'tls'],
+  'routeOnly': false,
+  'ipsExcluded': <String>['0.0.0.0/0'],
+};
+
+const String _byNameTag = 'by-name';
+
+/// Whether [_namesIpv6Only] needs a step of its own: with rules in place the
+/// inbound reads names only to pick a route, and keeps the address.
+bool _namesIpv6(XrayClientResult result, AdvancedSettings settings) =>
+    (blocksAds(result, settings) || _routes(result, settings)) &&
+    settings.sniffing != SniffingMode.never &&
+    (result.transport != kWarpTransport ||
+        leavesThroughPsiphon(result, settings));
+
+/// [rules], with whatever they send to the server over IPv6 taken through
+/// [_namesIpv6Only] first. Traffic that leaves directly or is blocked is
+/// decided exactly as before.
+List<Map<String, dynamic>> _ipv6ByName(
+  XrayClientResult result,
+  AdvancedSettings settings,
+  List<Map<String, dynamic>> rules,
+) {
+  if (!_namesIpv6(result, settings)) {
+    return rules;
+  }
+  Map<String, dynamic> named(Map<String, dynamic> rule) => <String, dynamic>{
+    ...rule,
+    // A rule for IPv6 addresses keeps them; one for IPv4 matches nothing here.
+    'ip': rule['ip'] ?? const <String>['::/0'],
+    'network': 'tcp',
+    'outboundTag': _byNameTag,
   };
+  return <Map<String, dynamic>>[
+    <String, dynamic>{
+      'type': 'field',
+      'inboundTag': <String>[_byNameTag],
+      'outboundTag': 'proxy',
+    },
+    for (final Map<String, dynamic> rule in rules) ...<Map<String, dynamic>>[
+      if (rule['outboundTag'] == 'proxy' &&
+          !((rule['ip'] as List<dynamic>?)?.any(
+                (dynamic ip) => !'$ip'.contains(':'),
+              ) ??
+              false))
+        named(rule),
+      rule,
+    ],
+    // What no rule claims goes to the server, except in the sanctions mode.
+    if (!routesSanctionsOnly(result, settings))
+      named(const <String, dynamic>{'type': 'field'}),
+  ];
 }
 
 /// Whether to read hostnames out of connections.

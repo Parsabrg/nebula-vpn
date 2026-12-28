@@ -10,8 +10,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Servers
 - **Websites open on servers without IPv6 even when an app picks the site's IPv6 address,** as browsers
   with their own secure DNS do. The server connects by the site's name instead, and the app asks for
-  that on servers that are not updated yet. On Hysteria2 it takes an updated app. WireGuard needs none of
-  this: apps switch to IPv4 there by themselves.
+  that on servers that are not updated yet. Hysteria2, and WireGuard with Extra help on,
+  need an updated app. On WireGuard without it, apps that also know the site's IPv4 address use that one.
 - **The admin panel is evenly spaced and lined up on every page,** on a phone, a tablet and a big
   monitor. DNS records is a proper table, account requests fit a tablet's screen, and a user's
   sessions show the device's name instead of its id.
