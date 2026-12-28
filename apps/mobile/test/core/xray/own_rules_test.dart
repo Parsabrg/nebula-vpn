@@ -80,6 +80,7 @@ void main() {
           (Map<String, dynamic> r) =>
               r['port'] != '53' &&
               r['port'] != '853' &&
+              !jsonEncode(r).contains('by-name') &&
               !jsonEncode(r).contains('full:'),
         )
         .toList();
@@ -149,6 +150,31 @@ void main() {
     ).map((Map<String, dynamic> r) => r['outboundTag']).toList();
     expect(tags.last, 'direct');
     expect(tags.indexOf('proxy'), lessThan(tags.indexOf('direct')));
+  });
+
+  test('with rules on, IPv6 connections still go to the server by name', () {
+    // Reading names for the rules keeps the address, and a server without
+    // IPv6 cannot reach one: the step that names it has to stay.
+    final Map<String, dynamic> config = _render(<String>[
+      'vpn:shop.example',
+      'example.com',
+      'vpn:203.0.113.0/24',
+    ]);
+    expect(_tags(config), contains('by-name'));
+    final List<Map<String, dynamic>> rules = _rules(config);
+    // Coming back from it, straight to the server: never round again.
+    expect(rules.first['inboundTag'], <String>['by-name']);
+    expect(rules.first['outboundTag'], 'proxy');
+    int at(String tag, String target) => rules.indexWhere(
+      (Map<String, dynamic> r) =>
+          r['outboundTag'] == tag && jsonEncode(r).contains(target),
+    );
+    expect(at('by-name', 'shop.example'), at('proxy', 'shop.example') - 1);
+    expect(at('by-name', '203.0.113.0'), -1);
+    // A site that skips the VPN is decided before the rest is named.
+    expect(at('direct', 'example.com'), lessThan(rules.length - 1));
+    expect(rules.last['outboundTag'], 'by-name');
+    expect(rules.last['ip'], <String>['::/0']);
   });
 
   // Set NEBULA_XRAY to an Xray binary: a rule it cannot read stops the whole

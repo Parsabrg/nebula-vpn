@@ -488,7 +488,10 @@ class _HostileNetwork {
     if (udpBlocked && config.contains('nebulaHysteriaConfig')) {
       return false;
     }
-    if (blocked.any((String name) => config.contains('"$name"'))) {
+    // Hysteria2's client names its server with the port.
+    if (blocked.any(
+      (String name) => config.contains('"$name"') || config.contains('"$name:'),
+    )) {
       return false;
     }
     // By the credential in use: a test config also carries a fresh local
