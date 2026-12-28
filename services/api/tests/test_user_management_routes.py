@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -10,7 +11,7 @@ from nebula_api.auth.admin_service import AdminAuthService, AdminPrincipal
 from nebula_api.auth.http import install_auth_http_safeguards
 from nebula_api.models.types import AccountState, AdminRole, LifecycleState
 from nebula_api.settings import Settings
-from nebula_api.usage.service import AccountUsage, DeviceActivity, UsageService
+from nebula_api.usage.service import AccountUsage, DeviceActivity, UsageService, UserUsage
 from nebula_api.user_management.routes import _to_detail, router
 from nebula_api.user_management.service import (
     DeviceSummary,
@@ -200,6 +201,14 @@ class FakeUsageService:
             baseline_bytes=0,
         )
         self.activity: dict[UUID, DeviceActivity] = {}
+        self.last_used_at: datetime | None = None
+        self.unread = False
+
+    async def usage_for_users(self, user_ids: list[UUID], _now: datetime) -> dict[UUID, UserUsage]:
+        return {i: UserUsage(self.usage, self.last_used_at, self.unread) for i in user_ids}
+
+    async def online_users(self, _now: datetime) -> set[UUID]:
+        return {USER_ID}
 
     async def usage_for_user(self, _user_id: UUID) -> AccountUsage:
         return self.usage
@@ -255,6 +264,42 @@ def test_list_users_returns_items() -> None:
 
     assert response.status_code == 200
     assert response.json()["total"] == 1
+
+
+@pytest.mark.parametrize(
+    ("minutes_ago", "unread", "activity"),
+    [
+        (1, False, "active"),
+        # Seen moving on one server, while another was not read.
+        (1, True, "active"),
+        (30, False, "quiet"),
+        (None, False, "quiet"),
+        # Not seen, but not looked at either: never called offline.
+        (30, True, "unknown"),
+    ],
+)
+def test_a_listed_user_says_when_it_was_used_and_how_much(
+    minutes_ago: int | None, unread: bool, activity: str
+) -> None:
+    service = FakeUserManagementService()
+    service.page = UserPage(items=[user_summary()], total=1)
+    usage = FakeUsageService()
+    usage.unread = unread
+    if minutes_ago is not None:
+        usage.last_used_at = datetime.now(UTC) - timedelta(minutes=minutes_ago)
+    with make_client(user_service=service, usage_service=usage) as client:
+        client.cookies.set(Settings(env="test").admin_cookie_name, "v1.session-canary")
+        row = client.get("/v1/admin/users/").json()["items"][0]
+
+    assert row["activity"] == activity
+    assert (row["last_used_at"] is None) == (minutes_ago is None)
+    assert row["traffic"]["used_bytes"] == 4 * 1024**3
+
+
+def test_an_unknown_view_is_refused() -> None:
+    with make_client() as client:
+        client.cookies.set(Settings(env="test").admin_cookie_name, "v1.session-canary")
+        assert client.get("/v1/admin/users/?view=everyone").status_code == 422
 
 
 def test_get_user_not_found_returns_404() -> None:

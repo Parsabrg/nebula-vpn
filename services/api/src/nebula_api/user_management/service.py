@@ -14,10 +14,11 @@ for an optional note belongs with a future, purpose-built column if needed.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,8 +36,12 @@ from nebula_api.usage.quota import QuotaChange, grant_traffic_quota
 from nebula_api.usage.service import UsageService
 
 Clock = Callable[[], datetime]
+UserView = Literal["online", "ending", "spent", "ended"]
 
 _MAX_LIMIT = 200
+
+# How far ahead "ending soon" looks.
+ENDING_SOON = timedelta(days=7)
 
 
 class UserManagementRejected(Exception):
@@ -115,25 +120,45 @@ class UserManagementService:
         self,
         *,
         state: str | None,
-        email_prefix: str | None,
-        username_prefix: str | None,
+        search: str | None,
+        view: UserView | None,
         limit: int,
         offset: int,
+        online: set[UUID] | None = None,
     ) -> UserPage:
+        """[online]: who is online now, for that view (see UsageService)."""
+
         bounded_limit = max(1, min(limit, _MAX_LIMIT))
         bounded_offset = max(0, offset)
         conditions: list[ColumnElement[bool]] = []
         if state is not None:
             conditions.append(User.state == state)
-        if email_prefix:
-            conditions.append(User.email_normalized.startswith(email_prefix.casefold()))
-        if username_prefix:
-            conditions.append(User.username_normalized.startswith(username_prefix.casefold()))
+        if search and (wanted := search.strip().casefold()):
+            conditions.append(
+                or_(
+                    User.email_normalized.contains(wanted, autoescape=True),
+                    User.username_normalized.contains(wanted, autoescape=True),
+                )
+            )
+        now = self._now()
+        order: ColumnElement[datetime] | ColumnElement[datetime | None] = User.created_at.desc()
+        if view == "online":
+            conditions.append(User.id.in_(online or ()))
+        elif view == "ending":
+            # A disabled account has nothing left to end.
+            conditions.append(User.state == AccountState.ACTIVE)
+            conditions.append(User.expires_at.between(now, now + ENDING_SOON))
+            order = User.expires_at.asc()
+        elif view == "ended":
+            conditions.append(User.expires_at < now)
+            order = User.expires_at.desc()
+        elif view == "spent":
+            conditions.append(User.quota_exhausted_at.is_not(None))
         async with self._session_factory() as session:
             statement = (
                 select(User)
                 .where(*conditions)
-                .order_by(User.created_at.desc())
+                .order_by(order, User.id)
                 .limit(bounded_limit)
                 .offset(bounded_offset)
             )
