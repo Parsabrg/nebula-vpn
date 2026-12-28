@@ -110,10 +110,7 @@ class LocalSitesController extends Notifier<LocalSitesState> {
         await fresh.rename(_file(folder).path);
         await _preferences.setString(_releaseKey, newer.release);
       }
-      await _preferences.setInt(
-        _checkedKey,
-        DateTime.now().millisecondsSinceEpoch,
-      );
+      await _checkedNow();
       if (!ref.mounted) return;
       state = (
         release: newer?.release ?? have,
@@ -121,10 +118,16 @@ class LocalSitesController extends Notifier<LocalSitesState> {
       );
     } on Object catch (error) {
       appLog('local sites not updated: ${error.runtimeType}');
+      // The same list would be refused after every connect, and downloaded
+      // whole each time. One that did not arrive is tried again at the next.
+      if (error is FormatException) await _checkedNow();
       if (!ref.mounted) return;
       state = (release: have, update: LocalSitesUpdate.failed);
     }
   }
+
+  Future<void> _checkedNow() =>
+      _preferences.setInt(_checkedKey, DateTime.now().millisecondsSinceEpoch);
 
   /// [config] with the downloaded list, before the engine starts with it.
   ///

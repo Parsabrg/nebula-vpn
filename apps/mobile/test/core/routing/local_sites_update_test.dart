@@ -123,6 +123,20 @@ void main() {
     expect(asked, 1);
   });
 
+  test('a refused list is not downloaded again on every connect', () async {
+    final ProviderContainer c = await start();
+    await c
+        .read(advancedSettingsControllerProvider.notifier)
+        .setIranDirect(enabled: true);
+    final LocalSitesController sites = c.read(localSitesProvider.notifier);
+    answer = (_) async => throw const SocketException('no answer');
+    await sites.updateIfOld();
+    answer = (_) async => throw const FormatException('few sites');
+    await sites.updateIfOld();
+    await sites.updateIfOld();
+    expect(asked, 2);
+  });
+
   test('a newer list built into the app beats a downloaded one', () async {
     file().writeAsBytesSync(<int>[1]);
     final ProviderContainer c = await start(
