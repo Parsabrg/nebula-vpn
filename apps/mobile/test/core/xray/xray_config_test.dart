@@ -664,7 +664,13 @@ void main() {
       );
 
       final Map<String, dynamic> config = jsonDecode(
-        renderXrayClientConfigJson(result, localProxy: _localProxy),
+        renderXrayClientConfigJson(
+          result,
+          localProxy: _localProxy,
+          settings: AdvancedSettings.defaults.copyWith(
+            sniffing: SniffingMode.never,
+          ),
+        ),
       ) as Map<String, dynamic>;
       final Map<String, dynamic> inbound =
           (config['inbounds'] as List<dynamic>).single as Map<String, dynamic>;

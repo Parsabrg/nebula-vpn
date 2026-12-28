@@ -331,8 +331,9 @@ void main() {
     // The tunnel's own inbound stays where tun2socks dials.
     expect(jsonEncode(config['inbounds']), contains('"port":${_proxy.port}'));
 
-    // Nothing to route (no settings, not an ad-block profile): the client
-    // alone, as before.
+    // Nothing to route: Xray stays in front to send a site asked for by IPv6
+    // by its name, which a server without IPv6 can still open. IPv4
+    // connections are left alone.
     const XrayClientResult plainClient = XrayClientResult(
       clientId: 'c',
       uuid: '6f1c2a7e-3b9d-4c55-9a0e-2d1f00e2e2e2',
@@ -343,8 +344,27 @@ void main() {
       transportSecurity: 'tls',
       adBlock: false,
     );
-    final Map<String, dynamic> plain = jsonDecode(
+    final Map<String, dynamic> named = jsonDecode(
       renderXrayClientConfigJson(plainClient, localProxy: _proxy),
+    ) as Map<String, dynamic>;
+    expect(named['nebulaHysteriaFront'], front);
+    final Map<String, dynamic> inbound =
+        (named['inbounds'] as List<dynamic>).single as Map<String, dynamic>;
+    expect(inbound['sniffing'], containsPair('routeOnly', false));
+    expect(
+      inbound['sniffing'],
+      containsPair('ipsExcluded', <String>['0.0.0.0/0']),
+    );
+
+    // Reading site names turned off: the client alone.
+    final Map<String, dynamic> plain = jsonDecode(
+      renderXrayClientConfigJson(
+        plainClient,
+        localProxy: _proxy,
+        settings: AdvancedSettings.defaults.copyWith(
+          sniffing: SniffingMode.never,
+        ),
+      ),
     ) as Map<String, dynamic>;
     expect(plain.containsKey('nebulaHysteriaFront'), isFalse);
     expect(

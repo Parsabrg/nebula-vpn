@@ -252,12 +252,15 @@ String renderXrayClientConfigJson(
   final bool xrayWarp =
       result.transport == kWarpTransport && warpIdentity != null;
   final bool hysteria = result.transport == 'hysteria';
-  // Hysteria2 runs on its reference client, which has no routing. With
-  // routing to do, Xray sits in front of it, as the protocol test already
+  // Hysteria2 runs on its reference client, which neither routes nor reads
+  // site names. So Xray sits in front of it, as the protocol test already
   // measures through it: the client listens on a port of its own and Xray's
-  // proxy outbound dials it. Before, websites that skip the VPN, Iranian
-  // sites, sanctioned services and the ad block did nothing on Hysteria2.
-  if (hysteria && !blocksAds(result, settings) && !_routes(result, settings)) {
+  // proxy outbound dials it. Without it no rule applied to Hysteria2, and a
+  // site asked for by IPv6 did not open on a server without IPv6.
+  if (hysteria &&
+      !blocksAds(result, settings) &&
+      !_routes(result, settings) &&
+      _sniffingFor(result, settings) == null) {
     return _renderHysteriaClientConfigJson(
       result,
       localProxy: localProxy,
