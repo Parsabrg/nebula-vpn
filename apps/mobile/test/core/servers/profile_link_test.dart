@@ -170,6 +170,8 @@ void main() {
       )!;
       final Map<String, dynamic> out = outbound(profile);
       expect(out['protocol'], 'trojan');
+      // Newer Xray servers drop a Trojan client's UDP when it comes in Mux.
+      expect(out.containsKey('mux'), isFalse);
       final Map<String, dynamic> server =
           out['settings'] as Map<String, dynamic>;
       expect(server['password'], 's3cret@pw');

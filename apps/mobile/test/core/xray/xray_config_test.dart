@@ -13,6 +13,36 @@ const LocalProxy _localProxy = LocalProxy(
 );
 
 void main() {
+  test("WireGuard's delay test sends the server's preshared key", () {
+    Map<String, dynamic> peerOf(String? key) {
+      final Map<String, dynamic> config = jsonDecode(
+        renderWireGuardDelayProbeConfigJson(
+          privateKeyBase64: 'private',
+          peer: WireGuardPeerResult(
+            peerId: 'p',
+            assignedAddress: '10.0.0.2',
+            serverPublicKey: 'server',
+            listenPort: 51820,
+            publicEndpoint: '192.0.2.1:51820',
+            clientDns: '10.0.0.1',
+            clientAllowedIps: '0.0.0.0/0',
+            persistentKeepaliveSeconds: 25,
+            presharedKey: key,
+          ),
+        ),
+      ) as Map<String, dynamic>;
+      final Map<String, dynamic> outbound =
+          (config['outbounds'] as List<dynamic>).single as Map<String, dynamic>;
+      return ((outbound['settings'] as Map<String, dynamic>)['peers']
+                  as List<dynamic>)
+              .single
+          as Map<String, dynamic>;
+    }
+
+    expect(peerOf('shared')['preSharedKey'], 'shared');
+    expect(peerOf(null).containsKey('preSharedKey'), isFalse);
+  });
+
   group('the per-protocol delay probe', () {
     const XrayClientResult ws = XrayClientResult(
       clientId: 'c1',

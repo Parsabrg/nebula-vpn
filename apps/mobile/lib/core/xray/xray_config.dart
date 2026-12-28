@@ -176,6 +176,8 @@ String renderWireGuardDelayProbeConfigJson({
           'peers': <Map<String, dynamic>>[
             <String, dynamic>{
               'publicKey': peer.serverPublicKey,
+              // A server that gave one ignores a handshake without it.
+              'preSharedKey': ?peer.presharedKey,
               'endpoint': peer.publicEndpoint,
             },
           ],
@@ -1361,7 +1363,7 @@ Set<ConnectionTrait> connectionTraits(
         !hysteria &&
         !vision &&
         !encrypted &&
-        <String>{'vless', 'trojan'}.contains(result.protocol))
+        result.protocol == 'vless')
       ConnectionTrait.mux,
     if (blocksAds(result, settings)) ConnectionTrait.adBlock,
   };
@@ -1407,12 +1409,11 @@ Map<String, dynamic> _withMux(
   Map<String, dynamic> outbound,
   AdvancedSettings settings,
 ) {
-  // Vision handles its own framing; Xray refuses it inside Mux. Mux.Cool is
-  // VLESS's and Trojan's; Shadowsocks carries UDP on its own.
+  // Vision handles its own framing; Xray refuses it inside Mux. Trojan and
+  // Shadowsocks carry UDP on their own, and newer Xray servers drop every
+  // UDP packet a Trojan client sends through Mux.
   final bool vision = outbound.toString().contains('xtls-rprx-vision');
-  if (vision ||
-      _vlessEncrypted(outbound) ||
-      !<String>{'vless', 'trojan'}.contains(outbound['protocol'])) {
+  if (vision || _vlessEncrypted(outbound) || outbound['protocol'] != 'vless') {
     return outbound;
   }
   return <String, dynamic>{
