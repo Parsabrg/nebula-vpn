@@ -2,6 +2,7 @@ import asyncio
 import json
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any, cast
 from uuid import UUID, uuid4
 
@@ -28,6 +29,22 @@ from nebula_api.models.types import AccountState, AdminRole, AdminState, Request
 from nebula_api.settings import Settings
 
 NOW = datetime(2026, 7, 20, 12, 0, tzinfo=UTC)
+_PAGE = f"https://vpn.example.org/pair#v=1&d={uuid4()}"
+
+
+@pytest.fixture(autouse=True)
+def pairing_record(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """What the activation email's page address is made from."""
+
+    found = SimpleNamespace(trust=None, link=lambda: _PAGE)
+
+    async def record(_self: object) -> SimpleNamespace:
+        return found
+
+    monkeypatch.setattr("nebula_api.accounts.service.PairingService.record", record)
+    return found
+
+
 REQUEST_ID = UUID("11111111-1111-4111-8111-111111111111")
 ADMIN_ID = UUID("22222222-2222-4222-8222-222222222222")
 USER_ID = UUID("33333333-3333-4333-8333-333333333333")
@@ -363,6 +380,28 @@ def test_approve_creates_user_and_activation_and_stages_email() -> None:
     assert added_types.count("UserActivation") == 1
     assert added_types.count("EmailDelivery") == 1
     assert len(outbox.staged) == 1
+    assert _PAGE in str(outbox.staged)
+
+
+def test_no_page_is_mailed_where_browsers_do_not_trust_the_server(
+    pairing_record: SimpleNamespace,
+) -> None:
+    pairing_record.trust = object()
+    request = pending_request()
+    instance, _redis, outbox = service(
+        ScriptedFactory(ScriptedSession(scalar_values=[request, None]))
+    )
+
+    asyncio.run(
+        instance.approve(
+            account_request_id=request.id,
+            admin_id=ADMIN_ID,
+            network_prefix="203.0.113.0/24",
+            request_id=REQUEST_ID,
+        )
+    )
+
+    assert _PAGE not in str(outbox.staged)
 
 
 def test_approve_gives_every_server_and_protocol_only_when_asked() -> None:

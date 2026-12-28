@@ -57,6 +57,10 @@ PAGES = [
          "Answers about Nebula VPN: is it free, does it work on filtered networks, iPhone support, logs, "
          "Free mode and running your own server.",
          "content/faq.html", nav="faq/"),
+    Page("help/", "VPN connected but no internet, or not connecting",
+         "What to do when a VPN is connected but there is no internet, does not connect, is slow or "
+         "stops in the background: steps for Nebula VPN on Android, Windows and Linux.",
+         "content/help.html", nav="help/"),
     Page("privacy.html", "Privacy policy",
          "What Nebula VPN stores, for how long, and what its apps send where.", "docs/privacy.md"),
     Page("terms.html", "Terms of use",
@@ -65,7 +69,7 @@ PAGES = [
          "content/404.html", index=False),
 ]
 
-MENU = [("install/", "Install"), ("server/", "Run a server"), ("protocols/", "Protocols"), ("faq/", "FAQ")]
+MENU = [("install/", "Install"), ("server/", "Server"), ("protocols/", "Protocols"), ("faq/", "FAQ"), ("help/", "Help")]
 
 
 def inline(text: str) -> str:
@@ -260,7 +264,7 @@ def layout(page: Page) -> str:
 <footer class="foot">
   <div class="cols">
     <div><b>Nebula VPN</b><p>A free, open-source VPN for networks that filter and throttle.</p></div>
-    <div><b>Use it</b><a href="{BASE}install/">Install</a><a href="{BASE}server/">Run a server</a><a href="{BASE}protocols/">Protocols</a><a href="{BASE}faq/">FAQ</a></div>
+    <div><b>Use it</b><a href="{BASE}install/">Install</a><a href="{BASE}server/">Run a server</a><a href="{BASE}protocols/">Protocols</a><a href="{BASE}faq/">FAQ</a><a href="{BASE}help/">Help</a></div>
     <div><b>Project</b><a href="{REPO}">Source code</a><a href="{REPO}/releases">Releases</a><a href="{REPO}/blob/main/CHANGELOG.md">Changelog</a><a href="{REPO}/blob/main/SECURITY.md">Security</a></div>
     <div><b>Legal</b><a href="{BASE}privacy.html">Privacy policy</a><a href="{BASE}terms.html">Terms of use</a><a href="{REPO}/blob/main/LICENSE">License (GPL-3.0)</a></div>
   </div>

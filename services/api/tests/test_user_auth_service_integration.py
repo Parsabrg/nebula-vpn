@@ -31,7 +31,7 @@ from nebula_api.auth.user_service import (
 )
 from nebula_api.db.engine import create_database_engine, create_session_factory
 from nebula_api.models.types import DevicePlatform
-from nebula_api.passwords import hash_password
+from nebula_api.passwords import hash_password, hash_password_async
 from nebula_api.settings import Settings
 
 _DATABASE_URL_ENV = "NEBULA_DATABASE_URL"
@@ -150,6 +150,7 @@ async def exercise_subscription(database_url: str, redis_url: str) -> None:
     )
     service = UserAuthService(session_factory, redis_state, key_material, Settings(env="test"))
     user_id = uuid4()
+    email = f"sub-{uuid4().hex[:12]}@example.com"
     async with engine.begin() as connection:
         await connection.execute(
             text(
@@ -158,7 +159,7 @@ async def exercise_subscription(database_url: str, redis_url: str) -> None:
                 "activated_at) VALUES "
                 "(:id, :email, :email, 'x', 'active', 1, now())"
             ),
-            {"id": user_id, "email": f"sub-{uuid4().hex[:12]}@example.com"},
+            {"id": user_id, "email": email},
         )
     try:
         first = await service.new_subscription(user_id=user_id, request_id=uuid4())
@@ -169,6 +170,32 @@ async def exercise_subscription(database_url: str, redis_url: str) -> None:
         assert await service.subscription_owner(first) is None
         assert (await service.subscription_owner(second) or (None,))[0] == user_id
         assert await service.subscription_owner("short") is None
+        # Without the app: email and password, and still a limit of one, as
+        # the check itself takes no device's place.
+        password = "correct horse battery"  # noqa: S105
+        async with engine.begin() as connection:
+            await connection.execute(
+                text("UPDATE users SET password_hash = :hash WHERE id = :id"),
+                {"id": user_id, "hash": await hash_password_async(password)},
+            )
+
+        async def by_password(typed: str) -> str:
+            return await service.subscription_for_password(
+                identifier=email, password=typed, network_prefix="192.0.2.0/24", request_id=uuid4()
+            )
+
+        with pytest.raises(AuthenticationRejected):
+            await by_password("wrong")
+        assert (await service.subscription_owner(second) or (None,))[0] == user_id
+        third = await by_password(password)
+        assert await service.subscription_owner(second) is None
+        assert (await service.subscription_owner(third) or (None,))[0] == user_id
+        async with engine.connect() as connection:
+            sessions = await connection.scalar(
+                text("SELECT count(*) FROM user_sessions WHERE user_id = :id"), {"id": user_id}
+            )
+        assert sessions == 0
+        second = third
         # After a pepper rotation, with the old pepper kept, the link works.
         rotated = UserAuthService(
             session_factory,

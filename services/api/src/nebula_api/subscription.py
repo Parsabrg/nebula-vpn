@@ -22,9 +22,15 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from nebula_api.account.service import AccountService
 from nebula_api.app_state import service_from
-from nebula_api.auth.http import apply_auth_response_headers
+from nebula_api.auth.http import (
+    apply_auth_response_headers,
+    client_network_prefix,
+    require_json_request,
+)
 from nebula_api.auth.redis_state import AuthStateUnavailable
+from nebula_api.auth.schemas import SubscriptionLinkRequest
 from nebula_api.auth.user_authorization import require_user_session
+from nebula_api.auth.user_routes import raise_public_auth_error
 from nebula_api.auth.user_service import (
     AuthenticatedUser,
     AuthenticationRejected,
@@ -38,6 +44,7 @@ from nebula_api.provisioning.service import (
     ProvisioningRateLimited,
     ProvisioningService,
 )
+from nebula_api.qr import qr_svg
 from nebula_api.relays import relay_list, relays_up, with_relays
 from nebula_api.servers.service import AvailableServerEntry, ServerDiscoveryService
 from nebula_api.topology_seed import WIREGUARD_PROTOCOL_CODE
@@ -130,6 +137,36 @@ async def new_subscription(
     except AuthenticationRejected as error:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN) from error
     apply_auth_response_headers(response)
+    return await _made(request, secret)
+
+
+@router.post("/v1/auth/subscription")
+async def subscription_without_the_app(
+    payload: SubscriptionLinkRequest, request: Request, response: Response
+) -> dict[str, str]:
+    """The same for somebody who has only a browser: the pairing page's last
+    step. Email and password in, the link and its QR code out."""
+
+    require_json_request(request)
+    try:
+        secret = await service_from(
+            request, "user_auth_service", UserAuthService
+        ).subscription_for_password(
+            identifier=payload.identifier,
+            password=payload.password.get_secret_value(),
+            network_prefix=client_network_prefix(request),
+            request_id=uuid4(),
+        )
+    except (AuthenticationRejected, AuthStateUnavailable) as error:
+        raise_public_auth_error(error)
+    apply_auth_response_headers(response)
+    made = await _made(request, secret)
+    own = str(request.app.state.settings.api_public_url).rstrip("/")
+    url = made.get("url") or f"{own}{made['path']}"
+    return {"url": url, "qr_svg": qr_svg(url)}
+
+
+async def _made(request: Request, secret: str) -> dict[str, str]:
     # Its credentials, before another app first asks for them.
     owner = await service_from(request, "user_auth_service", UserAuthService).subscription_owner(
         secret

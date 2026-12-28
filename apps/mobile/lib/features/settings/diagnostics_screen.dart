@@ -271,11 +271,6 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                   DnsVerdict.failed => palette.amberText,
                 },
               ),
-              if (report.resolverNetwork != null)
-                _Row(
-                  label: text.leakTestResolver,
-                  value: report.resolverNetwork!,
-                ),
               _Row(
                 label: text.leakTestIpv6,
                 value: switch (report.ipv6) {

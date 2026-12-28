@@ -89,6 +89,43 @@ void main() {
     expect(_tags(config), isNot(contains('direct')));
   });
 
+  test('Shadowsocks asks DNS over TCP, on every platform', () {
+    const XrayClientResult client = XrayClientResult(
+      clientId: 'c',
+      uuid: '',
+      serverAddress: 'vpn.example.org',
+      port: 8388,
+      sni: '',
+      transport: 'raw',
+      transportSecurity: 'none',
+      adBlock: false,
+      protocol: 'shadowsocks',
+      method: 'aes-128-gcm',
+      password: 'p',
+      clientDns: <String>['10.77.0.1'],
+    );
+    final Map<String, dynamic> config = jsonDecode(
+      renderXrayClientConfigJson(
+        client,
+        localProxy: _proxy,
+        settings: AdvancedSettings.defaults,
+      ),
+    ) as Map<String, dynamic>;
+    // TCP first. The plain address stays: Android gives it to the device,
+    // which would ask the network's own resolver without one.
+    expect((config['dns'] as Map<String, dynamic>)['servers'], <Object>[
+      <String, dynamic>{'address': 'tcp://10.77.0.1'},
+      '10.77.0.1',
+    ]);
+    expect(_rules(config).first['outboundTag'], 'dns-out');
+    // The desktop tunnels take only the address, and ask it over TCP anyway.
+    expect(windowsTunnelDnsServers(config), <String>['10.77.0.1']);
+    expect(
+      (windowsXrayTunConfig(config)['dns'] as Map<String, dynamic>)['servers'],
+      <String>['tcp://10.77.0.1'],
+    );
+  });
+
   test('Iranian sites: .ir, category-ir and geoip:ir go direct', () {
     final Map<String, dynamic> config = _render(
       AdvancedSettings.defaults.copyWith(iranDirect: true),
