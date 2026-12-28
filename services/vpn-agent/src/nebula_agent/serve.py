@@ -38,6 +38,9 @@ def build_uvicorn_config(settings: Settings) -> uvicorn.Config:
         # connection the other is about to reuse. A fresh mutual-TLS
         # handshake costs about a second over a slow international link.
         timeout_keep_alive=AGENT_KEEP_ALIVE_SECONDS,
+        # That idle connection otherwise held a stop up for 30 s, during
+        # which an update left the server without new keys.
+        timeout_graceful_shutdown=10,
     )
 
 

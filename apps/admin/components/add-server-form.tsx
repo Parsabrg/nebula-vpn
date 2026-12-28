@@ -60,8 +60,8 @@ export function AddServerForm() {
     return (
       <div>
         <p role="status">
-          On the new server (Ubuntu or Debian), clone Nebula, then run this in
-          its folder. It works once, until{" "}
+          On the new server (Ubuntu 24.04 or Debian 12, or newer), clone Nebula,
+          then run this in its folder. It works once, until{" "}
           {<LocalTime value={joined.expiresAt} />}.
         </p>
         <pre className="command" aria-label="Command for the new server">

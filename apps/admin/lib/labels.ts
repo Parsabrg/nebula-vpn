@@ -11,7 +11,7 @@ const WORDS: Record<string, string> = {
   capability_changed: "Server protocol changed",
   assignment_changed: "Server access changed",
   credential_changed: "VPN credential changed",
-  peer_changed: "WireGuard peer changed",
+  peer_changed: "VPN key changed",
   operation_changed: "Server operation changed",
   email_delivery_changed: "Email changed",
   user_authenticated: "User signed in",

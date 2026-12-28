@@ -35,6 +35,10 @@ def test_config_disables_access_logging() -> None:
     assert config.access_log is False
 
 
+def test_an_idle_connection_does_not_hold_up_a_stop() -> None:
+    assert build_uvicorn_config(Settings(env="test")).timeout_graceful_shutdown == 10
+
+
 def test_keeps_idle_connections_longer_than_the_control_plane() -> None:
     # The control plane drops its idle connection after 60 s; this end must
     # not close first, or a reused connection fails mid-request.

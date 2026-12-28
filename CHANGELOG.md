@@ -8,6 +8,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **The installer says at once when a system is too old.** It needs Ubuntu 24.04 or Debian 12, or newer;
+  on older ones it stopped halfway. It also installs `polkit` itself, which some small images lack.
+- **When another program uses a port Nebula needs, the installer says so,** and the next run repairs it.
+- **Switching VMess or REALITY off closes both of its ports** in the firewall. The second one stayed open,
+  with nothing listening.
+- **The audit log says "VPN key changed"** for every protocol's key; it called them all WireGuard.
+- **Updating a server leaves it without new keys for at most 10 seconds,** not 30.
 - **An account without the app.** On an iPhone, iPad or Mac the pairing link now opens a page to ask for
   an account, activate it, set a new password and make the link for other apps. The activation email
   names it too. Not on a server without a domain name: browsers do not trust its certificate.
