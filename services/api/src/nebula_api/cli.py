@@ -4,12 +4,13 @@ import argparse
 import asyncio
 import contextlib
 import getpass
+import io
 import os
 import secrets
 import signal
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -153,6 +154,12 @@ def build_parser() -> argparse.ArgumentParser:
     seed = commands.add_parser("seed-admin", help="interactively create the first administrator")
     seed.add_argument("--email", required=True, help="initial administrator email")
     seed.add_argument("--username", help="optional 3-32 character ASCII username")
+
+    commands.add_parser(
+        "batch",
+        help="run the commands on standard input, one a line, and stop at the first that fails; "
+        "a line starting with '-' may fail",
+    )
 
     commands.add_parser(
         "seed-wireguard-protocol",
@@ -1731,6 +1738,22 @@ def _write_new_secret_file(path: Path, data: bytes) -> None:
         pass
 
 
+def run_batch(lines: Iterable[str]) -> int:
+    """Run several commands in one start: starting takes seconds, most commands far less."""
+
+    for line in lines:
+        words = line.removeprefix("-").split()
+        if not words:
+            continue
+        if not line.startswith("-"):
+            if code := main(words):
+                return code
+            continue
+        with contextlib.suppress(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            main(words)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse and execute an operator command."""
 
@@ -1746,6 +1769,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     password=password,
                 )
             )
+        if arguments.command == "batch":
+            return run_batch(sys.stdin)
         if arguments.command == "seed-wireguard-protocol":
             return asyncio.run(run_seed_wireguard_protocol())
         if arguments.command == "seed-vless-xhttp-protocol":
