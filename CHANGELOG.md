@@ -158,6 +158,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Android: reconnecting right after disconnecting no longer crashes the VPN.** It could happen when a
+  setting such as Block ads was changed while connected, and the next connection then failed too.
 - **Fastest picks the fastest protocol, not the nearest server.** On Wi-Fi it asks every protocol on
   every server, then times a real half-megabyte download through the best of them, your own added links
   included. The result is kept for six hours on that network; on mobile data nothing is downloaded.
