@@ -201,6 +201,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   nothing.** Before, WebSocket, gRPC and XHTTP over TLS only went through the CDN, so they failed where
   the CDN is blocked. The app remembers which way worked, per server and per network. Someone who chose
   a clean address of the CDN still starts with it.
+- **Android: moving between Wi-Fi and mobile data no longer interrupts XHTTP and gRPC.** They keep
+  everything on one connection, which stayed on the old network: for up to half a minute nothing got
+  through. The app now opens a new one as soon as the network changes, with the VPN on throughout.
 - **Android: connecting works when the screen is switched off right after the tap.** The app was not told
   that the VPN had started while the screen was off, so it gave up on a connection that worked.
 - **Android: reconnecting right after disconnecting no longer crashes the VPN.** It could happen when a
