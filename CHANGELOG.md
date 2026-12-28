@@ -209,6 +209,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **WireGuard on Android refuses IPv6 at once.** The tunnel carries IPv4 only, and an app that used a site's
+  IPv6 address waited for its own timeout. Now it can go on to the IPv4 address right away.
 - **Settings is one page.** Every switch is on it, in groups, instead of behind tiles and submenus. The search
   shows the settings themselves, so one can be changed from the results, and finds them by the names other
   apps use. Resetting the connection tweaks no longer clears the DNS servers or the log level.
