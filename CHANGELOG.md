@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Someone who registers during the regular key check keeps their access.** Their new key could be taken for
+  an unknown one and removed, until the next check up to 15 minutes later.
 - **Websites open on servers without IPv6 even when an app picks the site's IPv6 address,** as browsers
   with their own secure DNS do. The server connects by the site's name instead, and the app asks for
   that on servers that are not updated yet. Hysteria2 and WireGuard do not do this yet.
