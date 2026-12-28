@@ -47,6 +47,15 @@ String _config({List<String> excluded = const <String>[]}) {
 }
 
 void main() {
+  test('Android gets no IPv6 route where everything goes by IPv4', () {
+    const String all = '[Peer]\nAllowedIPs = 0.0.0.0/0, ::/0\n';
+    expect(withoutUnusedIpv6Route(all), '[Peer]\nAllowedIPs = 0.0.0.0/0\n');
+    // Narrowed for the local network: without it the library would let IPv6
+    // leave outside the VPN.
+    const String narrowed = '[Peer]\nAllowedIPs = 1.0.0.0/8, ::/0\n';
+    expect(withoutUnusedIpv6Route(narrowed), narrowed);
+  });
+
   group('the selection', () {
     test('starts empty, so a fresh install tunnels everything', () {
       // The safe default for a tool whose whole job is to carry traffic.
