@@ -361,7 +361,7 @@ index 14830fd..f3d77bf 100644
  
      public static AppConfigs.V2RAY_CONNECTION_MODES getConnectionMode() {
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
-index 98a666e..745c97e 100644
+index 98a666e..406197f 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 @@ -13,6 +13,7 @@ import android.content.Context;
@@ -560,7 +560,22 @@ index 98a666e..745c97e 100644
              totalDownload = 0;
              totalUpload = 0;
              Log.e(V2rayCoreManager.class.getSimpleName(), "setUpListener => new initialize from "
-@@ -192,19 +273,188 @@ public final class V2rayCoreManager {
+@@ -180,7 +261,13 @@ public final class V2rayCoreManager {
+         }
+     }
+ 
+-    public boolean startCore(final V2rayConfig v2rayConfig) {
++    public boolean startCore(final Service service, final V2rayConfig v2rayConfig) {
++        // Android can keep the stopped service a moment longer and hand it the
++        // next start, without the onCreate that sets the listener the stop
++        // cleared. A reconnect right after a disconnect crashed on that.
++        if (v2rayServicesListener != service) {
++            setUpListener(service);
++        }
+         makeDurationTimer(v2rayServicesListener.getService().getApplicationContext(),
+                 v2rayConfig.ENABLE_TRAFFIC_STATICS);
+         V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTING;
+@@ -192,19 +279,188 @@ public final class V2rayCoreManager {
          if (isV2rayCoreRunning()) {
              stopCore();
          }
@@ -757,7 +772,7 @@ index 98a666e..745c97e 100644
              coreController.startLoop(v2rayConfig.V2RAY_FULL_JSON_CONFIG, 0);
              V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTED;
              if (isV2rayCoreRunning()) {
-@@ -217,7 +467,479 @@ public final class V2rayCoreManager {
+@@ -217,7 +473,479 @@ public final class V2rayCoreManager {
          return true;
      }
  
@@ -1237,7 +1252,7 @@ index 98a666e..745c97e 100644
          try {
              // Safely cancel notification - handle cases where service might be null
              if (v2rayServicesListener != null && v2rayServicesListener.getService() != null) {
-@@ -232,14 +954,18 @@ public final class V2rayCoreManager {
+@@ -232,14 +960,18 @@ public final class V2rayCoreManager {
          }
  
          try {
@@ -1261,7 +1276,7 @@ index 98a666e..745c97e 100644
              }
              sendDisconnectedBroadCast();
          } catch (Exception e) {
-@@ -307,6 +1033,68 @@ public final class V2rayCoreManager {
+@@ -307,6 +1039,68 @@ public final class V2rayCoreManager {
          return "";
      }
  
@@ -1330,7 +1345,7 @@ index 98a666e..745c97e 100644
      private void showNotification(final V2rayConfig v2rayConfig) {
          Service context = v2rayServicesListener.getService();
          if (context == null) {
-@@ -321,20 +1109,50 @@ public final class V2rayCoreManager {
+@@ -321,20 +1115,50 @@ public final class V2rayCoreManager {
              }
          }
  
@@ -1388,7 +1403,7 @@ index 98a666e..745c97e 100644
  
          String notificationChannelID = createNotificationChannelID(v2rayConfig.APPLICATION_NAME);
  
-@@ -357,7 +1175,7 @@ public final class V2rayCoreManager {
+@@ -357,7 +1181,7 @@ public final class V2rayCoreManager {
                      notificationChannelID)
                      .setSmallIcon(v2rayConfig.APPLICATION_ICON)
                      .setContentTitle(v2rayConfig.REMARK)
@@ -1397,7 +1412,7 @@ index 98a666e..745c97e 100644
                      .setPriority(NotificationCompat.PRIORITY_MIN)
                      .setShowWhen(false)
                      .setOnlyAlertOnce(true)
-@@ -366,6 +1184,10 @@ public final class V2rayCoreManager {
+@@ -366,6 +1190,10 @@ public final class V2rayCoreManager {
                      .setOngoing(true);
  
              context.startForeground(NOTIFICATION_ID, notificationBuilder.build());
@@ -1408,7 +1423,7 @@ index 98a666e..745c97e 100644
          } catch (Exception e) {
              Log.w("V2rayCoreManager", "Failed to show notification, continuing without notification", e);
              // VPN/Proxy continues to work even if notification fails
-@@ -373,6 +1195,14 @@ public final class V2rayCoreManager {
+@@ -373,6 +1201,14 @@ public final class V2rayCoreManager {
      }
  
      public boolean isV2rayCoreRunning() {
@@ -1423,7 +1438,7 @@ index 98a666e..745c97e 100644
          if (coreController != null) {
              return coreController.getIsRunning();
          }
-@@ -389,23 +1219,329 @@ public final class V2rayCoreManager {
+@@ -389,23 +1225,329 @@ public final class V2rayCoreManager {
          }
      }
  
@@ -2032,7 +2047,7 @@ index 0000000..d1d0a2a
 +    public static native long[] TProxyGetStats();
 +}
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayProxyOnlyService.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayProxyOnlyService.java
-index d6cc5c6..a2902aa 100644
+index d6cc5c6..40d2fbc 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayProxyOnlyService.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayProxyOnlyService.java
 @@ -7,6 +7,7 @@ import android.util.Log;
@@ -2043,9 +2058,12 @@ index d6cc5c6..a2902aa 100644
  import dev.amirzr.flutter_v2ray_client.v2ray.core.V2rayCoreManager;
  import dev.amirzr.flutter_v2ray_client.v2ray.interfaces.V2rayServicesListener;
  import dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs;
-@@ -51,12 +52,14 @@ public class V2rayProxyOnlyService extends Service implements V2rayServicesListe
+@@ -49,14 +50,16 @@ public class V2rayProxyOnlyService extends Service implements V2rayServicesListe
+             if (V2rayCoreManager.getInstance().isV2rayCoreRunning()) {
+                 V2rayCoreManager.getInstance().stopCore();
              }
-             if (V2rayCoreManager.getInstance().startCore(v2rayConfig)) {
+-            if (V2rayCoreManager.getInstance().startCore(v2rayConfig)) {
++            if (V2rayCoreManager.getInstance().startCore(this, v2rayConfig)) {
                  Log.i("V2rayProxyOnlyService", "onStartCommand success => v2ray core started.");
 +                V2rayController.SavedTunnel.save(this, v2rayConfig, false);
              } else {
@@ -2073,7 +2091,7 @@ index d6cc5c6..a2902aa 100644
      }
  
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
-index 0747e40..3f74469 100644
+index 0747e40..6b054ff 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/services/V2rayVPNService.java
 @@ -2,13 +2,16 @@ package dev.amirzr.flutter_v2ray_client.v2ray.services;
@@ -2162,9 +2180,12 @@ index 0747e40..3f74469 100644
              if (v2rayConfig == null) {
                  Log.w("V2rayVPNService", "V2RAY_CONFIG is null, cannot start service");
                  this.onDestroy();
-@@ -67,12 +75,15 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+@@ -65,14 +73,17 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
+             if (V2rayCoreManager.getInstance().isV2rayCoreRunning()) {
+                 V2rayCoreManager.getInstance().stopCore();
              }
-             if (V2rayCoreManager.getInstance().startCore(v2rayConfig)) {
+-            if (V2rayCoreManager.getInstance().startCore(v2rayConfig)) {
++            if (V2rayCoreManager.getInstance().startCore(this, v2rayConfig)) {
                  Log.i("V2rayVPNService", "onStartCommand success => v2ray core started.");
 +                V2rayController.SavedTunnel.save(this, v2rayConfig, true);
              } else {
