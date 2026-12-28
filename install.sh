@@ -71,6 +71,9 @@
 # Only the VPN half is installed there; users, the panel and backups stay on
 # the first server, which this one enrols with.
 set -euo pipefail
+# Not the caller's: with 077 (hardened servers) the agent's own user could not
+# read the code installed for it. Secrets are written under 077 below.
+umask 022
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ETC=/etc/nebula
@@ -1887,6 +1890,12 @@ if [ -n "$LOGS_OLD" ]; then
        rm -f /var/log/syslog.* /var/log/nginx/{access,error}.log.*
        truncate -c -s 0 /var/log/syslog /var/log/nginx/{access,error}.log"
 fi
+# Restarted by systemd again and again, a broken agent looks started.
+for i in $(seq 1 30); do
+  [ -z "$(ss -Hltn "sport = :9443")" ] || break
+  [ "$i" -lt 30 ] || die "the VPN agent does not start: journalctl -u nebula-vpn-agent"
+  sleep 1
+done
 ok "agent running; server enrolled${JOIN_URL:+ with $JOIN_URL}"
 
 if [ -z "$JOIN_URL" ]; then
