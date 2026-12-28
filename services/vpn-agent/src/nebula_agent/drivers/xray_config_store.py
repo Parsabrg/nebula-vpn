@@ -361,6 +361,7 @@ def render_xray_server_config(
                 "protocol": protocol,
                 "settings": settings,
                 "streamSettings": stream_settings,
+                "sniffing": _IPV6_BY_NAME,
             }
         )
 
@@ -487,6 +488,18 @@ def render_xray_server_config(
     }
     return json.dumps(config, indent=2)
 
+
+# An app that looks names up itself (a browser with secure DNS) may ask for a
+# site's IPv6 address. Accepted by the tunnel, it fails on a server without
+# IPv6 and the app never tries IPv4. The site's name, read from the first
+# packet, is dialled instead, over an address this server reaches. IPv4
+# destinations are excluded and stay as asked.
+_IPV6_BY_NAME = {
+    "enabled": True,
+    "destOverride": ["http", "tls", "quic"],
+    "routeOnly": False,
+    "ipsExcluded": ["0.0.0.0/0"],
+}
 
 # Loopback only. The stats service has no authentication of its own, so the
 # bind address is the whole access control -- anything that can reach this
