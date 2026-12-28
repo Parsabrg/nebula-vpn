@@ -320,8 +320,10 @@ def _routes(c: XrayClientResponse, name: str) -> list[tuple[XrayClientResponse, 
 
     if c.direct is None:
         return [(c, name)]
-    direct = c.model_copy(update={**c.direct.model_dump(), "ech_config_list": None, "direct": None})
-    return [(direct, name), (c, f"{name} (CDN)")]
+    own = c.direct.model_dump(exclude={"first"})
+    direct = c.model_copy(update={**own, "ech_config_list": None, "direct": None})
+    both = [(direct, name), (c, f"{name} (CDN)")]
+    return both if c.direct.first else both[::-1]
 
 
 def share_link(c: XrayClientResponse, name: str) -> str | None:

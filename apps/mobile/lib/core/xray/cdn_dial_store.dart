@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../servers/server_repository.dart';
 import '../storage/storage_providers.dart';
 import '../warp/warp_settings.dart';
 import 'xray_config.dart';
@@ -44,31 +45,60 @@ class LastCdnDial {
 
   static const String _key = 'nebula.cdn_dial';
 
-  /// [server] is the server's own address, for one that can also be dialled
-  /// directly: what works is then kept for that server alone, as a network
-  /// that blocks one address lets another through, and a network not met
-  /// before starts with the direct route.
-  CdnDial? read(String network, {String? server}) {
-    final String? name = server == null
-        ? _preferences.getString('$_key.$network') ??
-              _preferences.getString(_key)
-        : _preferences.getString('$_key.$network.$server');
-    for (final CdnDial dial in CdnDial.values) {
-      if (dial.name == name) {
-        return dial;
-      }
+  /// How long the backup route is started with after it carried a connection
+  /// the first one did not: blocks are lifted, and one bad moment is no
+  /// reason to leave the first route for good.
+  static const Duration keepBackupFor = Duration(days: 1);
+
+  /// With [direct], a server that can also be dialled by itself, what works
+  /// is kept for that server alone, as a network that blocks one address lets
+  /// another through; a network not met before starts with the route the
+  /// administrator put first, and so does every one after that changes.
+  CdnDial? read(String network, {DirectRoute? direct}) {
+    if (direct == null) {
+      return _named(
+        _preferences.getString('$_key.$network') ??
+            _preferences.getString(_key),
+      );
     }
-    return null;
+    final List<String> kept =
+        (_preferences.getString('$_key.$network.${direct.address}') ?? '')
+            .split(' ');
+    if (kept.length != 3 || kept[1] != _order(direct)) {
+      return null;
+    }
+    final CdnDial? dial = _named(kept[0]);
+    final bool backup = (dial == CdnDial.direct) != direct.first;
+    final int age =
+        DateTime.now().millisecondsSinceEpoch - (int.tryParse(kept[2]) ?? 0);
+    return backup && age > keepBackupFor.inMilliseconds ? null : dial;
   }
 
-  Future<void> write(String network, CdnDial dial, {String? server}) async {
-    if (server != null) {
-      await _preferences.setString('$_key.$network.$server', dial.name);
+  Future<void> write(
+    String network,
+    CdnDial dial, {
+    DirectRoute? direct,
+  }) async {
+    if (direct != null) {
+      // Not when it is kept already: the time is when it was found.
+      if (read(network, direct: direct) != dial) {
+        await _preferences.setString(
+          '$_key.$network.${direct.address}',
+          '${dial.name} ${_order(direct)} '
+              '${DateTime.now().millisecondsSinceEpoch}',
+        );
+      }
       return;
     }
     await _preferences.setString(_key, dial.name);
     await _preferences.setString('$_key.$network', dial.name);
   }
+
+  static String _order(DirectRoute direct) =>
+      direct.first ? 'direct-first' : 'cdn-first';
+
+  static CdnDial? _named(String? name) =>
+      CdnDial.values.where((CdnDial d) => d.name == name).firstOrNull;
 }
 
 final lastCdnDialProvider = Provider<LastCdnDial>(

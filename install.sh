@@ -24,9 +24,9 @@
 # itself; kept in the secrets folder, so later runs keep it),
 # NEBULA_CDN_NAME (the CDN route's name: cdn.<domain> with a token, or "off"),
 # NEBULA_OTHER_CDN_HOSTS (names on any other CDN, comma-separated),
-# NEBULA_FRONT_HOSTS (names on a web host such as Vercel or Netlify that
-# forwards to this server; XHTTP only), NEBULA_CDN_ECH (Encrypted Client
-# Hello for the Cloudflare names, empty for none): all three also on the
+# NEBULA_CDN_ECH (Encrypted Client Hello for the Cloudflare names, empty for
+# none), NEBULA_ROUTE_ORDER ("direct", the default: apps try a server's own
+# address first and the CDN as the backup; "cdn": the other way round): all on the
 # panel's CDN page, which shows the origin to point them at,
 # NEBULA_XRAY_HYSTERIA_HOP_PORTS (Hysteria2's hopping range, or empty for none),
 # NEBULA_ALERT_EMAIL (where problems on any server are mailed: the admin
@@ -934,17 +934,20 @@ if [ -n "$CDN" ]; then
   [[ ",$was," == *",https://$CDN,"* ]] || was="$was,https://$CDN"
   setenv NEBULA_API_ROUTES "$was"
 fi
-# Any other CDN, a web host in front (Vercel, Netlify) and Cloudflare's ECH:
+# Any other CDN, Cloudflare's ECH and which route apps try first:
 # given here they go to compose.env; the panel's CDN page (Server health)
 # changes them later and its values win once saved. Each points at this
 # server's TLS site (port NEBULA_CDN_ORIGIN_PORT); the panel shows how.
 names_ok() { [[ $1 =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(,([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})*$ ]]; }
-for key in NEBULA_OTHER_CDN_HOSTS NEBULA_FRONT_HOSTS; do
-  [ -n "${!key+given}" ] || continue
-  value=${!key,,}; value=${value// /}
-  [ -z "$value" ] || names_ok "$value" || die "$key: comma-separated domain names, not '${!key}'"
-  setenv "$key" "$value"
-done
+if [ -n "${NEBULA_OTHER_CDN_HOSTS+given}" ]; then
+  value=${NEBULA_OTHER_CDN_HOSTS,,}; value=${value// /}
+  [ -z "$value" ] || names_ok "$value" || die "NEBULA_OTHER_CDN_HOSTS: comma-separated domain names, not '$NEBULA_OTHER_CDN_HOSTS'"
+  setenv NEBULA_OTHER_CDN_HOSTS "$value"
+fi
+if [ -n "${NEBULA_ROUTE_ORDER:-}" ]; then
+  [[ $NEBULA_ROUTE_ORDER =~ ^(direct|cdn)$ ]] || die "NEBULA_ROUTE_ORDER: direct or cdn, not '$NEBULA_ROUTE_ORDER'"
+  setenv NEBULA_ROUTE_ORDER "$NEBULA_ROUTE_ORDER"
+fi
 if [ -n "${NEBULA_CDN_ECH+given}" ]; then
   [[ $NEBULA_CDN_ECH =~ ^[A-Za-z0-9+/=._:-]*$ ]] || die "NEBULA_CDN_ECH: an echConfigList (name+dns server, or base64)"
   setenv NEBULA_CDN_ECH "$NEBULA_CDN_ECH"

@@ -17,7 +17,7 @@ and [CHANGELOG.md](CHANGELOG.md) lists what changed in each.
   Hysteria2, and WireGuard. *Automatic* tests them on the network the phone
   is on and keeps a score per protocol and server.
 - **Getting past blocks:** the app reaches its API directly, through a
-  Cloudflare route with ECH, or through a web-host front (Vercel), races a
+  Cloudflare route with ECH, races a
   stalled request down the next route, and learns new routes from the
   server without a new build. Tunnels cross the CDN when one is configured;
   a scan finds the cleanest Cloudflare address from the device.

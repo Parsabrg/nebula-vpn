@@ -5,19 +5,9 @@ CDN name instead: Cloudflare-proxied names (`NEBULA_CDN_HOST`, which get
 Cloudflare's ECH) and any other CDN's (`NEBULA_OTHER_CDN_HOSTS`, which get
 nothing Cloudflare-specific). A network that throttles one provider's names
 often leaves another's alone, and the tunnel is pointed back through
-whichever one the client arrived by. `NEBULA_FRONT_HOSTS` does the same for
-a web host such as Vercel or Netlify, which carries XHTTP only. All of them
-are set on the panel's CDN page (cdn_choices.py), compose.env giving the
-defaults; nothing about any one deployment is built in.
-
-When a web host is configured, XHTTP goes through it on every route, and
-only WebSocket and gRPC through Cloudflare. Since October 2026 Iran gives
-`cloudflare-ech.com`, the outer name every
-Cloudflare ECH hello carries, got no answer at all, so the Cloudflare route
-carried nothing with ECH, without it, or with the hello split; XHTTP through
-the Vercel front carried 6 of 6 fresh connections, 28.8 Mbit/s down and 23.4
-up. WebSocket and gRPC stay on Cloudflare for networks where ECH still works,
-and the app tries each protocol in turn.
+whichever one the client arrived by. All of them are set on the panel's CDN
+page (cdn_choices.py), compose.env giving the defaults; nothing about any one
+deployment is built in.
 
 A tunnel through Cloudflare is handed `NEBULA_CDN_ECH` too: from Iran, on
 home lines and Hamrah-e-Avval mobile data, WebSocket, XHTTP and gRPC
@@ -29,8 +19,9 @@ the tunnel endpoints it is handed go through Cloudflare too.
 
 The server's own address goes along with them (`XrayClientResponse.direct`).
 Which of the two a network lets through differs from network to network and
-changes over time, so the app tries the direct one first, falls back to the
-CDN, and remembers per network which one carried traffic.
+changes over time, so the app tries one first, falls back to the other, and
+remembers per network which one carried traffic. The direct one comes first
+unless the administrator says otherwise (`NEBULA_ROUTE_ORDER`, or the panel).
 
 WebSocket, XHTTP and gRPC cross it. Hysteria2 is QUIC over UDP and raw
 TCP+TLS is not HTTP at all, so neither can.
@@ -56,9 +47,6 @@ from fastapi import Request
 from nebula_api.settings import Settings
 
 CDN_TRANSPORTS = frozenset({"websocket", "grpc", "xhttp"})
-# A web host (Vercel, Netlify) forwards ordinary HTTP requests and nothing
-# else: no WebSocket upgrade, no gRPC. XHTTP was made for exactly that.
-FRONT_TRANSPORTS = frozenset({"xhttp"})
 CDN_PORT = 443
 
 
@@ -67,56 +55,43 @@ class CdnRoute(NamedTuple):
     transports: frozenset[str]
     # Xray's echConfigList for a tunnel through this route, or None.
     ech: str | None = None
-    # A web host that carries XHTTP instead of this route; see above.
-    front: str | None = None
+    # Whether the app tries the server's own address before this route.
+    direct_first: bool = True
 
     def tunnel(self, transport: str | None) -> tuple[str, str | None] | None:
         """Where a tunnel of [transport] goes on this route: (host, ECH), or
         None for the direct address."""
 
-        if self.front and transport in FRONT_TRANSPORTS:
-            return (self.front, None)
         return (self.host, self.ech) if transport in self.transports else None
 
 
-def _names(value: str) -> set[str]:
-    return {name.strip().lower() for name in value.split(",") if name.strip()}
-
-
 def cdn_route_for(request: Request) -> CdnRoute | None:
-    """The CDN or web-host name this request arrived through; the first CDN
-    for a direct arrival when one is configured; else None.
+    """The CDN name this request arrived through; the first one for a direct
+    arrival when one is configured; else None.
 
-    A CDN keeps its own name in `Host`. A web host's rewrite sends this
-    server's name there instead and its own in `X-Forwarded-Host`, so both
-    are read. Believing a forged header costs nothing: only configured names
-    match, and all the sender gets is a tunnel pointed at one of them.
+    A CDN keeps its own name in `Host`, or sends this server's name there and
+    its own in `X-Forwarded-Host`, so both are read. Believing a forged header
+    costs nothing: only configured names match, and all the sender gets is a
+    tunnel pointed at one of them.
     """
 
     settings: Settings = request.app.state.settings
     ordered = settings.cdn_names()
-    cdns, fronts = set(ordered), _names(settings.front_hosts)
-    cloudflare = set(settings.cloudflare_names())
-    ech_value = settings.cdn_ech.strip() or None
+    if not ordered:
+        return None
 
-    def ech(name: str) -> str | None:
+    def through(name: str) -> CdnRoute:
         # Cloudflare's ECH key means nothing to another CDN.
-        return ech_value if name in cloudflare else None
+        ech = settings.cdn_ech.strip() if name in settings.cloudflare_names() else ""
+        return CdnRoute(name, CDN_TRANSPORTS, ech or None, settings.route_order == "direct")
 
-    # The one the client arrived by if that was a web host, else the first.
-    front = min(fronts) if fronts else None
     arrived = [
         request.headers.get("host", ""),
         *request.headers.get("x-forwarded-host", "").split(","),
     ]
     for name in (entry.rsplit(":", 1)[0].strip().lower() for entry in arrived):
-        if name in cdns:
-            return CdnRoute(name, CDN_TRANSPORTS, ech(name), front)
-        if name in fronts:
-            # WebSocket and gRPC cannot cross a web host; they take the CDN.
-            if ordered:
-                return CdnRoute(ordered[0], CDN_TRANSPORTS, ech(ordered[0]), name)
-            return CdnRoute(name, FRONT_TRANSPORTS)
+        if name in ordered:
+            return through(name)
     # Arriving directly proves only that the API answers there. The direct
     # address carried the API's small requests while every tunnel through it
     # stalled after its first exchange: Xray logged `api...:8448` for a
@@ -124,8 +99,4 @@ def cdn_route_for(request: Request) -> CdnRoute | None:
     # through Cloudflare loaded every page. So with a CDN
     # configured, every tunnel that can cross it is given that route, and the
     # direct one beside it for the app to try with real traffic.
-    if ordered:
-        return CdnRoute(ordered[0], CDN_TRANSPORTS, ech(ordered[0]), front)
-    if front:
-        return CdnRoute(front, FRONT_TRANSPORTS)
-    return None
+    return through(ordered[0])

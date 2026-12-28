@@ -171,16 +171,16 @@ services:
       NEBULA_ALLOWED_ORIGINS: ${NEBULA_ALLOWED_ORIGINS:?NEBULA_ALLOWED_ORIGINS must be set}
       # The CDN routes clients fall back to when this server's own address is
       # blocked. These are defaults: the panel's CDN page (Server health ->
-      # CDN and web hosts) replaces each once saved there.
+      # CDN) replaces each once saved there.
       # Cloudflare-proxied names (empty: none). See infrastructure/nginx/
       # README.md, "The Cloudflare backup route".
       NEBULA_CDN_HOST: ${NEBULA_CDN_HOST:-}
       # Any other CDN's names, sending their requests to this server's port
       # NEBULA_CDN_ORIGIN_PORT.
       NEBULA_OTHER_CDN_HOSTS: ${NEBULA_OTHER_CDN_HOSTS:-}
-      # Names on a web host (Vercel, Netlify) whose rewrite forwards to this
-      # server; XHTTP only.
-      NEBULA_FRONT_HOSTS: ${NEBULA_FRONT_HOSTS:-}
+      # What apps try first: "direct" (the server's own address, the CDN as
+      # the backup) or "cdn" (the other way round).
+      NEBULA_ROUTE_ORDER: ${NEBULA_ROUTE_ORDER:-direct}
       # Encrypted Client Hello for the Cloudflare names only (Xray's
       # echConfigList); empty turns it off.
       NEBULA_CDN_ECH: ${NEBULA_CDN_ECH-cloudflare-ech.com+udp://1.1.1.1}

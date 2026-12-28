@@ -19,8 +19,8 @@ that deployment only, never a published release.
 0.1.31 is the one exception, and the last: it still carries the operator
 deployment's address and keeps it as the phone's pairing on first launch
 (`pairing_providers.dart`), so the generic 0.1.32 that follows does not send
-every existing user back to the pairing screen. Build it without the
-Vercel front, which is gone (`API_BACKUP_URL=<cdn url>` only).
+every existing user back to the pairing screen. Build it with
+`API_BACKUP_URL=<cdn url>` only.
 
 ## 1. Version
 

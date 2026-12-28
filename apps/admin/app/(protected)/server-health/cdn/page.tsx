@@ -4,28 +4,22 @@ import { CdnControl } from "@/components/cdn-control";
 import { getCdnSettings } from "@/lib/cdn";
 
 export const metadata: Metadata = {
-  title: "CDN and web hosts",
+  title: "CDN",
 };
 
 export default async function CdnPage() {
   const settings = await getCdnSettings();
   const origin = settings.origin ?? "https://<this server's name>:8445";
   const originHost = origin.replace(/^https:\/\//, "").replace(/:\d+$/, "");
-  const vercel = JSON.stringify(
-    { rewrites: [{ source: "/(.*)", destination: `${origin}/$1` }] },
-    null,
-    2,
-  );
-  const netlify = `/*  ${origin}/:splat  200!`;
 
   return (
     <>
       <section className="page-heading" aria-labelledby="cdn-title">
-        <h1 id="cdn-title">CDN and web hosts</h1>
+        <h1 id="cdn-title">CDN</h1>
         <p>
-          Other names apps can reach this server by when its own address is
-          blocked. Each one forwards to the origin below; the app learns every
-          name here on its next request and tries them in turn.
+          A second way to reach this server, through another company&apos;s
+          network, for when one of the two is blocked. Each name forwards to the
+          origin below; the app learns every name here on its next request.
         </p>
       </section>
 
@@ -35,9 +29,9 @@ export default async function CdnPage() {
           initial={{
             cdn_hosts: settings.cdn_hosts,
             other_cdn_hosts: settings.other_cdn_hosts,
-            front_hosts: settings.front_hosts,
             cdn_ech: settings.cdn_ech,
             cdn_servers: settings.cdn_servers,
+            route_order: settings.route_order,
           }}
           sources={settings.sources}
           serverCodes={settings.server_codes}
@@ -65,21 +59,6 @@ export default async function CdnPage() {
           header <code>{originHost}</code>, with WebSocket (and gRPC where the
           CDN has it) on and caching off. Point your name at the CDN as it tells
           you, then add the name under Other CDN names.
-        </p>
-        <h3>Vercel</h3>
-        <p>
-          A project holding only <code>vercel.json</code>:
-        </p>
-        <pre>{vercel}</pre>
-        <h3>Netlify</h3>
-        <p>
-          A site holding only a <code>_redirects</code> file:
-        </p>
-        <pre>{netlify}</pre>
-        <p>
-          A free web-host plan has a monthly traffic allowance; every byte of
-          XHTTP through it counts. The app moves to the next route when one
-          stops answering.
         </p>
       </section>
     </>

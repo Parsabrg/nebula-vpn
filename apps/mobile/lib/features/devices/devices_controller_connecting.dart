@@ -1385,7 +1385,7 @@ mixin _Connecting on _DevicesCore {
     try {
       return ref
           .read(lastCdnDialProvider)
-          .read(_network, server: result.direct?.address);
+          .read(_network, direct: result.direct);
     } on Object {
       return null;
     }
@@ -1409,6 +1409,7 @@ mixin _Connecting on _DevicesCore {
       lastWorked: _lastCdnDial(result) ?? (pinned ? CdnDial.asGiven : null),
       hasIpv6: await ref.read(deviceHasIpv6Provider)(),
       hasDirect: result.direct != null,
+      directFirst: result.direct?.first ?? true,
       cloudflare: isCloudflareRoute(result),
     );
   }
@@ -1624,7 +1625,7 @@ mixin _Connecting on _DevicesCore {
           ? cdnDials
           : await _cdnDialsFor(result);
       final CdnDial dial = dials.first;
-      _directServer = dial == CdnDial.direct ? result.direct?.address : null;
+      _directRoute = dial == CdnDial.direct ? result.direct : null;
       if (dials.length > 1) {
         _mark('route: ${dial.name}');
       }
@@ -1982,7 +1983,7 @@ mixin _Connecting on _DevicesCore {
         // Online: then which step to the server failed, if any, says more
         // than "may be blocking it".
         // The tunnel's address came from the API's route in use. Asked again
-        // over the next one (a CDN, a web-host front), the API hands out a
+        // over the next one (a CDN), the API hands out a
         // tunnel through that one instead -- the way past an address that is
         // throttled rather than blocked. Only then is it tried: the same
         // credential over again would carry nothing over again.
@@ -2074,11 +2075,11 @@ mixin _Connecting on _DevicesCore {
       // Not a direct route that has stalled on real data by now.
       if (tunnelUp &&
           _hasOtherDials(result) &&
-          (dial != CdnDial.direct || _directServer != null)) {
+          (dial != CdnDial.direct || _directRoute != null)) {
         try {
           await ref
               .read(lastCdnDialProvider)
-              .write(_network, dial, server: result.direct?.address);
+              .write(_network, dial, direct: result.direct);
         } on Object {
           // A hint for next time; the connection does not depend on it.
         }

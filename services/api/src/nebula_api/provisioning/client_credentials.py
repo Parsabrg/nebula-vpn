@@ -27,7 +27,7 @@ def to_xray_response(
 ) -> XrayClientResponse:
     # A client that reached the API through the CDN hostname gets tunnel
     # endpoints through it as well; see nebula_api/cdn.py.
-    # The server's own address goes with them, for the app to try first.
+    # The server's own address goes with them, for the app to try as well.
     # A profile with its own encryption and no TLS (Shadowsocks-2022, VLESS
     # Encryption, VMess) is dialled at the server itself: the CDN carries TLS.
     # REALITY is direct too: it borrows another site's TLS, which no CDN
@@ -62,8 +62,13 @@ def to_xray_response(
         ad_block=result.ad_block,
         ech_config_list=ech,
         direct=(
-            DirectRoute(server_address=result.server_address, port=result.port, sni=result.sni)
-            if host
+            DirectRoute(
+                server_address=result.server_address,
+                port=result.port,
+                sni=result.sni,
+                first=route.direct_first,
+            )
+            if host and route
             else None
         ),
         # Hysteria2 too: its server lets this address through and the host

@@ -53,7 +53,7 @@ function NamesField({
   );
 }
 
-/** Edit the CDN and web-host routes; one Save applies them all. */
+/** Edit the CDN routes and their order; one Save applies them all. */
 export function CdnControl({
   initial,
   sources,
@@ -67,25 +67,45 @@ export function CdnControl({
   const echId = useId();
   const [cloudflare, setCloudflare] = useState(initial.cdn_hosts.join("\n"));
   const [other, setOther] = useState(initial.other_cdn_hosts.join("\n"));
-  const [fronts, setFronts] = useState(initial.front_hosts.join("\n"));
+  const [order, setOrder] = useState(initial.route_order);
   const [ech, setEch] = useState(initial.cdn_ech);
   const [servers, setServers] = useState<string[]>(initial.cdn_servers);
 
   const draft: CdnChoices = {
     cdn_hosts: parseNames(cloudflare),
     other_cdn_hosts: parseNames(other),
-    front_hosts: parseNames(fronts),
     cdn_ech: ech.trim(),
     cdn_servers: servers,
+    route_order: order,
   };
   const changed = JSON.stringify(draft) !== JSON.stringify(initial);
-  const total =
-    draft.cdn_hosts.length +
-    draft.other_cdn_hosts.length +
-    draft.front_hosts.length;
+  const total = draft.cdn_hosts.length + draft.other_cdn_hosts.length;
 
   return (
     <div className="auth-form">
+      <fieldset className="field" aria-describedby={`${echId}-order-hint`}>
+        <legend className="field__label">Apps try first</legend>
+        <p className="field__hint" id={`${echId}-order-hint`}>
+          The other one is the backup. Each app remembers which one worked on
+          its network. A change here can take an app two connections to follow.
+        </p>
+        {(
+          [
+            ["direct", "The server's own address"],
+            ["cdn", "The CDN"],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="check-row">
+            <input
+              type="radio"
+              name={`${echId}-order`}
+              checked={order === value}
+              onChange={() => setOrder(value)}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </fieldset>
       <NamesField
         label="Cloudflare names"
         hint="Proxied through Cloudflare. With a Cloudflare token the DNS records page makes them and their rules; Cloudflare's ECH below applies to these only."
@@ -99,13 +119,6 @@ export function CdnControl({
         value={other}
         onChange={setOther}
         source={sources.other_cdn_hosts}
-      />
-      <NamesField
-        label="Web hosts (Vercel, Netlify)"
-        hint="A site whose rewrite forwards to the origin below. Only XHTTP and the app's own requests cross a web host."
-        value={fronts}
-        onChange={setFronts}
-        source={sources.front_hosts}
       />
       <div className="field">
         <label className="field__label" htmlFor={echId}>
@@ -158,7 +171,7 @@ export function CdnControl({
           confirmBody={
             <p>
               {total === 0
-                ? "No CDN or web host: apps reach this server only by its own address."
+                ? "No CDN: apps reach this server only by its own address."
                 : `Apps get ${total} route${total === 1 ? "" : "s"} besides this server's own address, from their next request.`}{" "}
               A name that does not forward to the origin leaves the apps that
               try it with nothing; check it first.

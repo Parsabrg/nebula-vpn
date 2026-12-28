@@ -558,8 +558,9 @@ XrayClientResult dialledAs(XrayClientResult result, CdnDial dial) =>
 /// mobile firewall), so the app tries them in turn and remembers the one
 /// that carried traffic.
 enum CdnDial {
-  /// The server's own address. First on a network not met before: nothing in
-  /// between to fail or to slow it down.
+  /// The server's own address. First on a network not met before, unless the
+  /// administrator put the CDN first: nothing in between to fail or to slow
+  /// it down.
   direct,
 
   /// As the server hands it out: Encrypted Client Hello. Iran stopped
@@ -585,16 +586,20 @@ enum CdnDial {
 
 /// The dials to try, the one that worked last time first.
 /// [cloudflare] is false for a CDN whose edge the other shapes do not fit.
+/// Without [directFirst] the direct route follows the CDN as handed out,
+/// ahead of its other shapes: a backup is no use behind four failed dials.
 List<CdnDial> cdnDialOrder({
   CdnDial? lastWorked,
   required bool hasIpv6,
   bool hasDirect = false,
+  bool directFirst = true,
   bool cloudflare = true,
 }) {
   final List<CdnDial> order = <CdnDial>[
     ?lastWorked,
+    if (!directFirst && lastWorked != CdnDial.asGiven) CdnDial.asGiven,
     for (final CdnDial dial in CdnDial.values)
-      if (dial != lastWorked) dial,
+      if (dial != lastWorked && (directFirst || dial != CdnDial.asGiven)) dial,
   ];
   return <CdnDial>[
     for (final CdnDial dial in order)
@@ -609,8 +614,8 @@ List<CdnDial> cdnDialOrder({
 }
 
 /// A tunnel the server routed through Cloudflare: it hands those out with an
-/// ECH key, and a free relay is a `workers.dev` name. The web-host front
-/// (Vercel) is neither, and keeps its own dial.
+/// ECH key, and a free relay is a `workers.dev` name. Another CDN's
+/// name is neither, and keeps its own dial.
 bool isCloudflareRoute(XrayClientResult result) =>
     cdnTransports.contains(result.transport) &&
     (result.echConfigList != null ||

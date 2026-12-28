@@ -133,7 +133,8 @@ class WireGuardPeerResult {
 }
 
 /// Where a server answers by itself, beside the route through a CDN.
-typedef DirectRoute = ({String address, int port, String sni});
+/// [first]: tried before the CDN, or after it, as the administrator chose.
+typedef DirectRoute = ({String address, int port, String sni, bool first});
 
 /// The direct route as the API sends it and the credential store keeps it.
 DirectRoute? directRouteFrom(Object? value) => switch (value) {
@@ -142,7 +143,7 @@ DirectRoute? directRouteFrom(Object? value) => switch (value) {
     'port': final int port,
     'sni': final String sni,
   } =>
-    (address: address, port: port, sni: sni),
+    (address: address, port: port, sni: sni, first: value['first'] != false),
   _ => null,
 };
 

@@ -7,7 +7,7 @@ relays finds the same choices, and a block on one protocol leaves the others.
 | Name in `NEBULA_PROTOCOLS` | Protocol | What it is for |
 |---|---|---|
 | `reality` | VLESS REALITY, Vision and XHTTP | Looks like TLS to a borrowed site; needs no domain. See vless-reality.md |
-| (always on) | VLESS XHTTP + TLS | The one that goes through a CDN, the Vercel front and ECH when the server's address is blocked |
+| (always on) | VLESS XHTTP + TLS | The one that goes through a CDN with ECH when the server's address is blocked |
 | `ws` | VLESS WebSocket + TLS | Also passes Cloudflare; a fallback for XHTTP |
 | `grpc` | VLESS gRPC + TLS | Also passes Cloudflare |
 | `tcp` | VLESS raw TCP + TLS | Simple and fast; carries well through relays |

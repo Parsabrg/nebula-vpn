@@ -81,6 +81,7 @@ Map<String, dynamic> _encode(XrayClientResult c) => <String, dynamic>{
       'server_address': own.address,
       'port': own.port,
       'sni': own.sni,
+      'first': own.first,
     },
 };
 

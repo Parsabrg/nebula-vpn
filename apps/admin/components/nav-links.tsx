@@ -31,7 +31,7 @@ const groups = [
         label: "Subscription links",
         icon: "rss_feed",
       },
-      { href: "/server-health/cdn", label: "CDN and web hosts", icon: "cloud" },
+      { href: "/server-health/cdn", label: "CDN", icon: "cloud" },
     ],
   },
   {

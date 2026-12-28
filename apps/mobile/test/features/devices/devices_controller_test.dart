@@ -1864,7 +1864,7 @@ void main() {
         expect(harness.xrayTunnel.lastConnectConfig, contains('"chrome"'));
       });
 
-      const XrayClientResult twoRoutes = XrayClientResult(
+      XrayClientResult twoRoutes({bool first = true}) => XrayClientResult(
         clientId: 'client-1',
         uuid: '11111111-2222-3333-4444-555555555555',
         serverAddress: 'cdn.example.test',
@@ -1879,6 +1879,7 @@ void main() {
           address: 'de.example.test',
           port: 8448,
           sni: 'de.example.test',
+          first: first,
         ),
       );
 
@@ -1893,7 +1894,7 @@ void main() {
         );
         addTearDown(harness.container.dispose);
         final DevicesController notifier = await setUpXraySelection(harness);
-        harness.repository.requestXrayClientResult = twoRoutes;
+        harness.repository.requestXrayClientResult = twoRoutes();
 
         await notifier.connect(_deviceId);
 
@@ -1913,6 +1914,31 @@ void main() {
         expect(state.xrayClient?.serverAddress, 'de.example.test');
       });
 
+      test('with the CDN put first by the administrator, the server itself is '
+          'the backup', () async {
+        late final FakeXrayTunnelController tunnel;
+        final harness = _harness(
+          extra: <Override>[
+            lastCdnDialProvider.overrideWithValue(await noDialsYet()),
+          ],
+          tunnelCarries: (_, {bool slow = false}) async =>
+              (tunnel.lastConnectConfig ?? '').contains('de.example.test'),
+        );
+        tunnel = harness.xrayTunnel;
+        addTearDown(harness.container.dispose);
+        final DevicesController notifier = await setUpXraySelection(harness);
+        harness.repository.requestXrayClientResult = twoRoutes(first: false);
+
+        await notifier.connect(_deviceId);
+        // The CDN once, then the server itself: none of the CDN's other
+        // shapes in between.
+        expect(harness.xrayTunnel.connectCalls, 2);
+        expect(
+          harness.container.read(devicesControllerProvider).tunnelEstablished,
+          isTrue,
+        );
+      });
+
       test('a direct route that carries nothing gives way to the CDN, which '
           'the next connect starts with', () async {
         late final FakeXrayTunnelController tunnel;
@@ -1926,7 +1952,7 @@ void main() {
         tunnel = harness.xrayTunnel;
         addTearDown(harness.container.dispose);
         final DevicesController notifier = await setUpXraySelection(harness);
-        harness.repository.requestXrayClientResult = twoRoutes;
+        harness.repository.requestXrayClientResult = twoRoutes();
 
         await notifier.connect(_deviceId);
         expect(harness.xrayTunnel.connectCalls, 2);
@@ -1952,7 +1978,7 @@ void main() {
         );
         addTearDown(harness.container.dispose);
         final DevicesController notifier = await setUpXraySelection(harness);
-        harness.repository.requestXrayClientResult = twoRoutes;
+        harness.repository.requestXrayClientResult = twoRoutes();
 
         await notifier.connect(_deviceId);
         await Future<void>.delayed(const Duration(milliseconds: 20));

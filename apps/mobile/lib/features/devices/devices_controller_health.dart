@@ -490,16 +490,16 @@ mixin _HealthChecks on _DevicesCore {
   /// this server, on this network, starts with its CDN. The connection itself
   /// is left alone, as every silent one is.
   Future<void> _directRouteFailed() async {
-    final String? server = _directServer;
-    if (server == null || !ref.mounted) {
+    final DirectRoute? direct = _directRoute;
+    if (direct == null || !ref.mounted) {
       return;
     }
-    _directServer = null;
+    _directRoute = null;
     _mark('route: direct stalled, the CDN first next time');
     try {
       await ref
           .read(lastCdnDialProvider)
-          .write(_network, CdnDial.asGiven, server: server);
+          .write(_network, CdnDial.asGiven, direct: direct);
     } on Object {
       // A hint for next time; nothing depends on it.
     }
@@ -839,7 +839,7 @@ mixin _HealthChecks on _DevicesCore {
               // One site failing is not a stall; no data at all is.
               if (!moves &&
                   ref.mounted &&
-                  _directServer != null &&
+                  _directRoute != null &&
                   !await ref.read(tunnelMovesBulkDataProvider)(
                     viaProxy ? _tunnelProxy : null,
                   )) {

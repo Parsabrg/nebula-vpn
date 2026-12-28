@@ -2648,8 +2648,8 @@ h2 {
   cursor: pointer;
 }
 
-.check-row input[type="checkbox"],
-.field .check-row input[type="checkbox"] {
+.check-row input:is([type="checkbox"], [type="radio"]),
+.field .check-row input:is([type="checkbox"], [type="radio"]) {
   flex: none;
   width: 16px;
   height: 16px;
@@ -2657,6 +2657,13 @@ h2 {
   margin: 0;
   padding: 0;
   accent-color: var(--accent);
+}
+
+fieldset.field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .field .check-row {

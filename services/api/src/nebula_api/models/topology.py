@@ -558,19 +558,20 @@ class DeploymentChoice(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "deployment_choices"
     __table_args__ = (
         CheckConstraint(
-            "key IN ('subscription_host', 'cdn_hosts', 'other_cdn_hosts', 'front_hosts', "
-            "'cdn_ech', 'cdn_servers', 'alert_email', 'alert_traffic_gb_per_day')",
+            "key IN ('subscription_host', 'cdn_hosts', 'other_cdn_hosts', 'cdn_ech', "
+            "'cdn_servers', 'route_order', 'alert_email', 'alert_traffic_gb_per_day')",
             name="key_allowlist",
         ),
         CheckConstraint(
             "(key = 'subscription_host' AND value ~ '^[A-Za-z0-9.:-]+$' "
             "AND char_length(value) <= 260) OR "
-            "(key IN ('cdn_hosts', 'other_cdn_hosts', 'front_hosts') "
+            "(key IN ('cdn_hosts', 'other_cdn_hosts') "
             "AND value ~ '^[a-z0-9.,-]*$' AND char_length(value) <= 2000) OR "
             "(key = 'cdn_ech' AND value ~ '^[A-Za-z0-9+/=._:-]*$' "
             "AND char_length(value) <= 4000) OR "
             "(key = 'cdn_servers' AND value ~ '^[A-Za-z0-9_,-]*$' "
             "AND char_length(value) <= 2000) OR "
+            "(key = 'route_order' AND value IN ('direct', 'cdn')) OR "
             "(key = 'alert_email' AND value ~ '^(off|[^@[:space:],;<>]+@[^@[:space:],;<>]+)$' "
             "AND char_length(value) <= 320) OR "
             "(key = 'alert_traffic_gb_per_day' AND value ~ '^[0-9]{1,7}$')",
