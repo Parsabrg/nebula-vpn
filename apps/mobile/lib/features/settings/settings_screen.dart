@@ -156,6 +156,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           () => go(RoutePaths.homeDnsTunnelResolvers),
         ),
       _Entry(
+        text.extraHelp,
+        text.sectionAdvanced,
+        () => go(RoutePaths.homeAdvancedGroup),
+      ),
+      _Entry(
         text.localProxyMode,
         text.sectionAdvanced,
         () => go(RoutePaths.homeAdvancedGroup),

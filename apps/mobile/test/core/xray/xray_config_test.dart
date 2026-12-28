@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
+import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
 
@@ -252,8 +253,12 @@ void main() {
       );
     });
 
-    test('XHTTP uploads in pieces, on connections that are still new', () {
-      Map<String, dynamic> xhttp(String security, String clientId) {
+    test('XHTTP is plain, and with extra help uploads in pieces', () {
+      Map<String, dynamic> xhttp(
+        String security,
+        String clientId, {
+        bool help = true,
+      }) {
         final Map<String, dynamic> config = jsonDecode(
           renderXrayClientConfigJson(
             XrayClientResult(
@@ -269,6 +274,7 @@ void main() {
               realityPublicKey: 'abc',
             ),
             localProxy: _localProxy,
+            settings: AdvancedSettings.defaults.copyWith(extraHelp: help),
           ),
         ) as Map<String, dynamic>;
         final Map<String, dynamic> outbound =
@@ -279,7 +285,11 @@ void main() {
             as Map<String, dynamic>;
       }
 
+      expect(AdvancedSettings.defaults.extraHelp, isFalse);
       for (final String security in <String>['tls', 'reality']) {
+        expect(xhttp(security, 'c1', help: false), <String, dynamic>{
+          'path': '/x',
+        });
         expect(xhttp(security, 'c1')['mode'], 'packet-up');
         // All of them: the engine drops its defaults when one is set.
         expect(xhttp(security, 'c1')['xmux'], <String, dynamic>{

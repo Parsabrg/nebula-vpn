@@ -56,7 +56,10 @@ Map<String, dynamic> _serverOutbound(
     ? _wireGuardOutbound(result)
     : _withDecoySni(
         _withFragment(
-          _withMux(_withDeadPeerTimeout(_vlessOutbound(result)), settings),
+          _withMux(
+            _withDeadPeerTimeout(_vlessOutbound(result, settings)),
+            settings,
+          ),
           settings,
         ),
         result,
@@ -906,7 +909,10 @@ const Map<String, dynamic> _warpDnsModule = <String, dynamic>{
   'servers': <String>['1.1.1.1'],
 };
 
-Map<String, dynamic> _vlessStreamSettings(XrayClientResult result) {
+Map<String, dynamic> _vlessStreamSettings(
+  XrayClientResult result,
+  AdvancedSettings settings,
+) {
   final Map<String, dynamic> streamSettings = <String, dynamic>{
     'network': result.transport,
     'security': result.transportSecurity,
@@ -915,22 +921,25 @@ Map<String, dynamic> _vlessStreamSettings(XrayClientResult result) {
     case 'xhttp':
       streamSettings['xhttpSettings'] = <String, dynamic>{
         'path': result.path,
+        // Only with the switch on: otherwise the engine's own XHTTP.
         // In pieces, each its own request: one stream for the whole upload,
         // the engine's choice under REALITY, stays on the connection it
         // started on. A server elsewhere may take only that one, so a link
         // added by hand keeps it.
-        if (result.clientId != 'imported' ||
-            result.transportSecurity != 'reality')
+        if (settings.extraHelp &&
+            (result.clientId != 'imported' ||
+                result.transportSecurity != 'reality'))
           'mode': 'packet-up',
         // Some networks slow a connection's uploads to a crawl once it is
         // about 16 s old, unless it sent much before then; a new one is
         // fast. So requests move to a new one in time. The other two are the
         // engine's own defaults, which it drops when any of them is set.
-        'xmux': <String, dynamic>{
-          'maxConnections': 3,
-          'hMaxRequestTimes': '600-900',
-          'hMaxReusableSecs': '8-12',
-        },
+        if (settings.extraHelp)
+          'xmux': <String, dynamic>{
+            'maxConnections': 3,
+            'hMaxRequestTimes': '600-900',
+            'hMaxReusableSecs': '8-12',
+          },
       };
     case 'grpc':
       streamSettings['grpcSettings'] = <String, dynamic>{
@@ -1035,7 +1044,10 @@ String? echConfigListFor(XrayClientResult result) {
 /// Cloudflare's ECH key, looked up under its public name through 1.1.1.1.
 const String kCloudflareEch = 'cloudflare-ech.com+udp://1.1.1.1';
 
-Map<String, dynamic> _vlessOutbound(XrayClientResult result) {
+Map<String, dynamic> _vlessOutbound(
+  XrayClientResult result,
+  AdvancedSettings settings,
+) {
   return <String, dynamic>{
     // The name the plugin queries counters under. Not cosmetic: an untagged
     // outbound gets a generated name, `queryStats("proxy", ...)` matches
@@ -1062,7 +1074,7 @@ Map<String, dynamic> _vlessOutbound(XrayClientResult result) {
         },
       },
     },
-    'streamSettings': _vlessStreamSettings(result),
+    'streamSettings': _vlessStreamSettings(result, settings),
   };
 }
 
@@ -1238,6 +1250,7 @@ bool routingChanged(AdvancedSettings before, AdvancedSettings after) =>
     before.routingMode != after.routingMode ||
     before.iranDirect != after.iranDirect ||
     before.blockAds != after.blockAds ||
+    before.extraHelp != after.extraHelp ||
     !listEquals(before.bypassDomains, after.bypassDomains);
 
 /// A setting that changes how a connection behaves, shown with it.

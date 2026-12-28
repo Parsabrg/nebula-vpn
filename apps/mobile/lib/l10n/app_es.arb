@@ -312,6 +312,8 @@
   "sniffAutoExplain": "Lee el nombre de host solo en los perfiles con reglas que comparar, como la app ha hecho siempre.",
   "sniffAlwaysExplain": "Lee el nombre de host de cada conexión, lo necesite algo o no.",
   "sniffNeverExplain": "Nunca lee nombres de host. Los perfiles con bloqueo de anuncios dejan de bloquear, porque sus reglas no tienen nombre con el que coincidir.",
+  "extraHelp": "Ayuda extra en redes difíciles",
+  "extraHelpMeta": "Para redes que ralentizan la VPN. Mantiene rápidas las subidas por XHTTP. Desactivado: conexiones sin cambios.",
   "sectionGettingThrough": "Sortear filtros",
   "splitTlsHandshake": "Fragmentar la negociación TLS",
   "fragmentMeta": "{packets} · {length} bytes",

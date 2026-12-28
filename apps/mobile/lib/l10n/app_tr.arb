@@ -312,6 +312,8 @@
   "sniffAutoExplain": "Ana bilgisayar adını yalnızca eşleştirecek kuralı olan profillerde okur; bu uygulama hep böyle yaptı.",
   "sniffAlwaysExplain": "Gerekip gerekmediğine bakmadan her bağlantıdan ana bilgisayar adını okur.",
   "sniffNeverExplain": "Ana bilgisayar adlarını asla okumaz. Reklam engelleyen profiller hiçbir şeyi engellemez, çünkü kurallarının eşleştireceği bir ad kalmaz.",
+  "extraHelp": "Zor ağlarda ek yardım",
+  "extraHelpMeta": "VPN'i yavaşlatan ağlar için. XHTTP üzerinden yüklemeleri hızlı tutar. Kapalı: değiştirilmemiş bağlantılar.",
   "sectionGettingThrough": "Engelleri aşma",
   "splitTlsHandshake": "TLS el sıkışmasını böl",
   "fragmentMeta": "{packets} · {length} bayt",

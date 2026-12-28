@@ -854,4 +854,16 @@ void main() {
       );
     });
   });
+
+  test('extra help is off until turned on, and survives a restart', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    final SharedPreferencesAdvancedSettingsStore store =
+        SharedPreferencesAdvancedSettingsStore(preferences);
+    expect(store.read().extraHelp, isFalse);
+    await store.write(store.read().copyWith(extraHelp: true));
+    expect(store.read().extraHelp, isTrue);
+    // A running connection takes it up at once, as with the other switches.
+    expect(routingChanged(AdvancedSettings.defaults, store.read()), isTrue);
+  });
 }
