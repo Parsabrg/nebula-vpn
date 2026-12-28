@@ -313,7 +313,7 @@
   "sniffAlwaysExplain": "Lit le nom d'hôte de chaque connexion, qu'il serve ou non.",
   "sniffNeverExplain": "Ne lit jamais les noms d'hôte. Les profils anti-pub ne bloquent plus rien, car leurs règles n'ont plus de nom à comparer.",
   "extraHelp": "Aide supplémentaire sur les réseaux difficiles",
-  "extraHelpMeta": "Pour les réseaux qui ralentissent le VPN. Garde les envois via XHTTP rapides. Désactivé : connexions inchangées.",
+  "extraHelpMeta": "Pour les réseaux qui ralentissent le VPN. Garde les envois via XHTTP rapides et aide vos propres liens WireGuard à se connecter. Désactivé : connexions inchangées.",
   "sectionGettingThrough": "Passer les filtres",
   "splitTlsHandshake": "Fragmenter la négociation TLS",
   "fragmentMeta": "{packets} · {length} octets",
