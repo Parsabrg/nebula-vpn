@@ -181,6 +181,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Screen readers can press every button.** The connect button, the tabs, sign-in and most other
+  buttons were read out, but offered no way to press them.
 - **Plainer words:** "Release peer" is now "Remove this device's key", and Android's settings call the
   notification "VPN connection". The leak test no longer lists the resolver's address, which told nobody
   anything; the DNS line above it gives the answer, and the copied report still has the address.
