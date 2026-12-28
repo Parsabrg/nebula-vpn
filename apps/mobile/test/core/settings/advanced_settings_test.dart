@@ -737,7 +737,13 @@ void main() {
 
     List<Map<String, dynamic>> rules(Map<String, dynamic> config) =>
         (_section(config, 'routing')['rules'] as List<dynamic>)
-            .cast<Map<String, dynamic>>();
+            .cast<Map<String, dynamic>>()
+            // The app's own connection check: own_rules_test.dart.
+            .where(
+              (Map<String, dynamic> r) =>
+                  '${r['domain']}' != '[full:www.gstatic.com]',
+            )
+            .toList();
 
     test('everything mode renders exactly what it rendered before', () {
       // The default must not pay for the feature: no direct outbound, no
