@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -136,7 +137,7 @@ class LocalSitesController extends Notifier<LocalSitesState> {
   /// need a check of its own. Android's plugin takes the file, as a
   /// configuration this long does not fit in what starts a service.
   Future<String> applyTo(String config) async {
-    const String name = '"geosite:category-ir"';
+    const String name = 'geosite:category-ir';
     if (!config.contains(name)) return config;
     try {
       final Directory? folder = await ref.read(localSitesFolderProvider)();
@@ -148,7 +149,24 @@ class LocalSitesController extends Notifier<LocalSitesState> {
       }
       if (defaultTargetPlatform == TargetPlatform.android) return config;
       final List<String> sites = siteRules(await file.readAsBytes());
-      return config.replaceAll(name, sites.map((String s) => '"$s"').join(','));
+      final Map<String, dynamic> made =
+          jsonDecode(config) as Map<String, dynamic>;
+      final Object? routing = made['routing'];
+      final Object? rules = routing is Map ? routing['rules'] : null;
+      // In the routing rules only. The DNS block names the list as well, and
+      // keeps the built-in one: twice this long, the engine took 1.3 s to
+      // start instead of 0.6.
+      for (final Object? rule in rules is List ? rules : const <Object?>[]) {
+        if (rule is! Map) continue;
+        final Object? domains = rule['domain'];
+        if (domains is List && domains.contains(name)) {
+          rule['domain'] = <Object?>[
+            ...domains.where((Object? d) => d != name),
+            ...sites,
+          ];
+        }
+      }
+      return jsonEncode(made);
     } on Object catch (error) {
       appLog('local sites not used: ${error.runtimeType}');
       return config;

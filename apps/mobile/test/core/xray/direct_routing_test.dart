@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nebula_mobile/core/network/own_resolver.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
 import 'package:nebula_mobile/core/xray/linux_tunnel_config.dart';
@@ -145,7 +146,7 @@ void main() {
     final List<Map<String, dynamic>> rules = _rules(config);
     // The DNS hand-off first (see the test below), then the ad block.
     expect(rules[0]['outboundTag'], 'dns-out');
-    expect(rules[1]['ip'], iranFallbackResolvers);
+    expect(rules[1]['ip'], <String>[ownResolver, ...iranFallbackResolvers]);
     expect(rules[2]['outboundTag'], 'ad-block');
     expect(rules[3], <String, dynamic>{
       'type': 'field',
@@ -174,9 +175,9 @@ void main() {
       expect(servers.first, isA<String>());
       expect(
         servers.whereType<Map<String, dynamic>>().map((m) => m['address']),
-        iranFallbackResolvers,
+        <String>[ownResolver, ...iranFallbackResolvers],
       );
-      expect(iranDnsFallbacks(config), hasLength(2));
+      expect(iranDnsFallbacks(config), hasLength(3));
       for (final Map<String, dynamic> f in iranDnsFallbacks(config)) {
         // Iranian answers only, and no AAAA questions over the open network.
         expect(f['expectIPs'], <String>['geoip:ir']);
@@ -189,6 +190,42 @@ void main() {
         _rules(off).map((Map<String, dynamic> r) => r['ip']),
         isNot(contains(iranFallbackResolvers)),
       );
+    });
+
+    test('only a listed name is asked of the network\'s own resolver', () {
+      final Map<String, dynamic> own = iranDnsFallbacks(config)
+          .singleWhere((Map<String, dynamic> f) => f['address'] == ownResolver);
+      expect(own['domains'], <String>['domain:ir', 'geosite:category-ir']);
+      // Without it every foreign name would go there too, in the clear.
+      expect(own['skipFallback'], isTrue);
+      expect(own['timeoutMs'], 1000);
+    });
+
+    test('the network\'s own resolver takes its place at the start', () async {
+      final String json = jsonEncode(config);
+      final String used = await withOwnResolver(
+        json,
+        find: () async => '192.168.7.1',
+      );
+      expect(used, isNot(contains(ownResolver)));
+      expect('192.168.7.1'.allMatches(used), hasLength(2));
+      expect(
+        await withOwnResolver(json, find: () async => null),
+        isNot(contains(ownResolver)),
+      );
+      // Not looked for where nothing asks for it.
+      expect(await withOwnResolver('{}', find: () => fail('asked')), '{}');
+    });
+
+    test('the first resolver that is not this computer', () {
+      expect(
+        firstResolver(
+          '# nameserver 9.9.9.9\nnameserver 127.0.0.53\n'
+          'nameserver fe80::1\r\nnameserver 10.0.0.1\r\n',
+        ),
+        '10.0.0.1',
+      );
+      expect(firstResolver('nameserver 127.0.0.53\n'), isNull);
     });
 
     test('Android: the device\'s lookups go to Xray, Iranian ones direct', () {
@@ -207,7 +244,9 @@ void main() {
       // Not the tunnel's own resolvers: those the system asks.
       expect(
         windowsTunnelDnsServers(config),
-        isNot(anyElement(isIn(iranFallbackResolvers))),
+        isNot(
+          anyElement(isIn(<String>[ownResolver, ...iranFallbackResolvers])),
+        ),
       );
       for (final Map<String, dynamic> tun in <Map<String, dynamic>>[
         windowsXrayTunConfig(config),
@@ -216,7 +255,7 @@ void main() {
         final List<dynamic> servers =
             (tun['dns'] as Map<String, dynamic>)['servers'] as List<dynamic>;
         expect(servers.whereType<String>(), everyElement(startsWith('tcp://')));
-        expect(servers.whereType<Map<String, dynamic>>(), hasLength(2));
+        expect(servers.whereType<Map<String, dynamic>>(), hasLength(3));
         final List<Map<String, dynamic>> rules = _rules(tun);
         final int direct = rules.indexWhere(
           (r) =>
@@ -230,7 +269,10 @@ void main() {
         );
         expect(direct, greaterThanOrEqualTo(0));
         expect(direct, lessThan(proxied));
-        expect(rules[direct]['ip'], iranFallbackResolvers);
+        expect(rules[direct]['ip'], <String>[
+          ownResolver,
+          ...iranFallbackResolvers,
+        ]);
         expect(_tags(tun).where((Object? t) => t == 'dns-out'), hasLength(1));
       }
     });

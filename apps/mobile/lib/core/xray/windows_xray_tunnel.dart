@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../diagnostics/debug_log.dart';
 import '../network/dns_tunnel_engine.dart';
+import '../network/own_resolver.dart';
 import '../routing/tunnel_routes.dart';
 import '../tunnel/tunnel_traffic.dart';
 import '../tunnel/windows_process.dart';
@@ -134,8 +135,9 @@ class WindowsXrayRuntime {
     _stateDirectory = state;
     _killSwitch = killSwitch;
     try {
-      final Map<String, dynamic> source =
-          jsonDecode(encodedConfig) as Map<String, dynamic>;
+      final Map<String, dynamic> source = jsonDecode(
+        await withOwnResolver(encodedConfig),
+      ) as Map<String, dynamic>;
       // Hysteria2 with Xray in front of its client (routing to do): the
       // client is started outside the tunnel on its own port and Xray's
       // proxy outbound dials it, as the Android plugin does.

@@ -474,6 +474,13 @@ const List<String> iranFallbackResolvers = <String>[
   '78.157.42.101',
 ];
 
+/// Stands for the resolver of the network the device is on, which knows every
+/// local name the public ones above may not: measured 2026-12-29, they had no
+/// answer for a site its own network's resolver found every time. Replaced
+/// just before the engine starts (own_resolver.dart; on Android the plugin).
+/// An address set aside for documentation, so it never means anything else.
+const String ownResolver = '192.0.2.53';
+
 /// The Iranian fallback entries a rendered config's DNS block carries.
 List<Map<String, dynamic>> iranDnsFallbacks(Map<String, dynamic> config) {
   final Object? dns = config['dns'];
