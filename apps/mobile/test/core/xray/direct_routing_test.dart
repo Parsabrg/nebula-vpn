@@ -33,14 +33,16 @@ Map<String, dynamic> _render(
   ),
 ) as Map<String, dynamic>;
 
-/// Without the refusal of DNS over TLS (block_ads_switch_test.dart) and the
-/// rule for the app's own connection check (own_rules_test.dart).
+/// Without the step that names IPv6 connections and the rule for the app's own
+/// connection check (own_rules_test.dart), and the refusal of DNS over TLS
+/// (block_ads_switch_test.dart).
 List<Map<String, dynamic>> _rules(Map<String, dynamic> config) =>
     ((config['routing'] as Map<String, dynamic>)['rules'] as List<dynamic>)
         .cast<Map<String, dynamic>>()
         .where(
           (Map<String, dynamic> r) =>
               r['port'] != '853' &&
+              !jsonEncode(r).contains('by-name') &&
               '${r['domain']}' != '[full:$trafficCheckHost]',
         )
         .toList();
