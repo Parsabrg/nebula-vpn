@@ -85,7 +85,7 @@ void main() {
       addTearDown(container.dispose);
       await _pump(tester, container);
 
-      await tester.tap(find.text('Connect when the app opens'));
+      await tester.tap(find.text('Auto-connect'));
       await tester.pumpAndSettle();
 
       expect(
@@ -107,7 +107,7 @@ void main() {
       addTearDown(container.dispose);
       await _pump(tester, container);
 
-      await tester.tap(find.text('Live download and upload'));
+      await tester.tap(find.text('In the notification'));
       await tester.pumpAndSettle();
 
       expect(store.read().notificationSpeed, isFalse);
@@ -202,7 +202,7 @@ void main() {
       await _pump(tester, container);
 
       // Android's restart receiver has no desktop counterpart.
-      expect(find.text('Reconnect after a restart'), findsNothing);
+      expect(find.text('Auto-reconnect'), findsNothing);
       await tester.tap(find.text('Open when the computer starts'));
       await tester.pumpAndSettle();
       expect(item.on, isTrue);

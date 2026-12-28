@@ -108,7 +108,7 @@ void main() {
               ('sni', 'SNI spoofing', true),
               ('check for', 'Check for updates', true),
               // Only Android has a notification that shows the speed.
-              ('in the notif', 'Speed in the notification', notification),
+              ('show speed', 'Show speed', notification),
               // Names people know from other apps.
               ('split tunn', 'Apps that skip the VPN', true),
               ('fragment', 'Connection tweaks', true),
