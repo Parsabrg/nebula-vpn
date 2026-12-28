@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import hashlib
+import re
 from pathlib import Path
 from typing import cast
 from urllib.parse import parse_qs, urlsplit
@@ -223,3 +224,14 @@ def test_only_the_pages_own_script_may_run() -> None:
     assert f"script-src 'sha256-{digest}'" in policy
     assert "default-src 'none'" in policy
     assert "unsafe" not in policy
+
+
+def test_every_word_of_the_account_part_exists_in_every_language() -> None:
+    from nebula_api import pairing_account
+
+    used = set(re.findall(r'data-w="(\w+)"', pairing_account.HTML))
+    used |= set(re.findall(r"\bA\.(\w+)", pairing_account.SCRIPT))
+    assert len(pairing_account.WORDS) == 10
+    for lang, words in pairing_account.WORDS.items():
+        assert used == set(words), lang
+        assert all(words.values()), lang

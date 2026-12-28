@@ -37,6 +37,13 @@ class UserLoginRequest(AuthModel):
     _password_size = field_validator("password")(_bounded_password)
 
 
+class SubscriptionLinkRequest(AuthModel):
+    identifier: str = Field(min_length=3, max_length=320)
+    password: SecretStr = Field(min_length=1, max_length=1024)
+
+    _password_size = field_validator("password")(_bounded_password)
+
+
 class RefreshRequest(AuthModel):
     refresh_token: SecretStr = Field(min_length=10, max_length=128)
 

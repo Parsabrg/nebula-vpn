@@ -46,7 +46,7 @@ def _service(request: Request) -> UserAuthService:
     )
 
 
-def _raise_public_auth_error(error: Exception) -> NoReturn:
+def raise_public_auth_error(error: Exception) -> NoReturn:
     if isinstance(error, AuthenticationRateLimited):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -92,7 +92,7 @@ async def login(
             request_id=uuid4(),
         )
     except (AuthenticationRejected, AuthStateUnavailable) as error:
-        _raise_public_auth_error(error)
+        raise_public_auth_error(error)
     apply_auth_response_headers(response)
     return TokenPairResponse(
         access_token=result.access_token,
@@ -113,7 +113,7 @@ async def refresh(
             request_id=uuid4(),
         )
     except (AuthenticationRejected, AuthStateUnavailable) as error:
-        _raise_public_auth_error(error)
+        raise_public_auth_error(error)
     apply_auth_response_headers(response)
     return TokenPairResponse(
         access_token=result.access_token,
@@ -131,7 +131,7 @@ async def logout(payload: LogoutRequest, request: Request) -> Response:
             request_id=uuid4(),
         )
     except AuthStateUnavailable as error:
-        _raise_public_auth_error(error)
+        raise_public_auth_error(error)
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     apply_auth_response_headers(response)
     return response
@@ -185,7 +185,7 @@ async def request_password_reset(
                     extra={"delivery_id": str(issue.delivery_id)},
                 )
     except AuthenticationRateLimited as error:
-        _raise_public_auth_error(error)
+        raise_public_auth_error(error)
     except (AuthenticationRejected, AuthStateUnavailable):
         # Reset requests are intentionally neutral, including temporary delivery
         # failures. Operational state is recorded without reflecting identifiers.
@@ -207,7 +207,7 @@ async def confirm_password_reset(
             request_id=uuid4(),
         )
     except (AuthenticationRejected, AuthStateUnavailable) as error:
-        _raise_public_auth_error(error)
+        raise_public_auth_error(error)
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     apply_auth_response_headers(response)
     return response

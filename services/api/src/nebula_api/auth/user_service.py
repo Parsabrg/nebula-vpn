@@ -193,6 +193,72 @@ class UserAuthService:
                 hardware_id=hardware_id,
             )
 
+    async def _signed_in(
+        self,
+        session: AsyncSession,
+        *,
+        identifier: str,
+        password: str,
+        network_prefix: str,
+        request_id: UUID,
+        now: datetime,
+    ) -> User:
+        """The account this password opens, its row locked, or the denial."""
+
+        normalized = _normalize_identifier(identifier)
+        user = await self._find_user(session, normalized, for_update=True)
+        account_bucket = str(user.id) if user is not None else normalized.key
+        await self._require_rate_limit(
+            session,
+            buckets=(RateBucket("user-account", account_bucket),),
+            limit=self._settings.user_login_rate_limit,
+            request_id=request_id,
+            now=now,
+        )
+        await self._require_rate_limit(
+            session,
+            buckets=(RateBucket("user-login-network", network_prefix),),
+            limit=self._settings.user_network_rate_limit,
+            request_id=request_id,
+            now=now,
+        )
+        candidate_hash = user.password_hash if user is not None else None
+        password_valid = await verify_password_or_dummy_async(candidate_hash, password)
+        eligible = user is not None and _user_can_authenticate(user, now)
+        if password_valid and user is not None and _only_expired(user, now):
+            _add_audit(
+                session,
+                actor_kind="user",
+                actor_id=user.id,
+                target_kind="user",
+                target_id=user.id,
+                event_code="user_authenticated",
+                outcome="denied",
+                request_id=request_id,
+                reason_code="account_expired",
+            )
+            await session.commit()
+            raise AccountExpired
+        if not password_valid or not eligible:
+            _add_audit(
+                session,
+                actor_kind="anonymous",
+                actor_id=None,
+                target_kind="auth_attempt",
+                target_id=request_id,
+                event_code="user_authenticated",
+                outcome="denied",
+                request_id=request_id,
+                reason_code="invalid_credentials",
+            )
+            await session.commit()
+            raise AuthenticationRejected("Authentication was not accepted")
+        if user is None or user.password_hash is None:
+            raise AuthenticationRejected("Authentication was not accepted")
+        if password_hash_needs_rehash(user.password_hash):
+            user.password_hash = await hash_password_async(password)
+        return user
+
     async def _login(
         self,
         *,
@@ -206,61 +272,16 @@ class UserAuthService:
         request_id: UUID,
         hardware_id: str | None,
     ) -> UserTokenPair:
-        normalized = _normalize_identifier(identifier)
         now = self._now()
         async with self._session_factory() as session:
-            user = await self._find_user(session, normalized, for_update=True)
-            account_bucket = str(user.id) if user is not None else normalized.key
-            await self._require_rate_limit(
+            user = await self._signed_in(
                 session,
-                buckets=(RateBucket("user-account", account_bucket),),
-                limit=self._settings.user_login_rate_limit,
+                identifier=identifier,
+                password=password,
+                network_prefix=network_prefix,
                 request_id=request_id,
                 now=now,
             )
-            await self._require_rate_limit(
-                session,
-                buckets=(RateBucket("user-login-network", network_prefix),),
-                limit=self._settings.user_network_rate_limit,
-                request_id=request_id,
-                now=now,
-            )
-            candidate_hash = user.password_hash if user is not None else None
-            password_valid = await verify_password_or_dummy_async(candidate_hash, password)
-            eligible = user is not None and _user_can_authenticate(user, now)
-            if password_valid and user is not None and _only_expired(user, now):
-                _add_audit(
-                    session,
-                    actor_kind="user",
-                    actor_id=user.id,
-                    target_kind="user",
-                    target_id=user.id,
-                    event_code="user_authenticated",
-                    outcome="denied",
-                    request_id=request_id,
-                    reason_code="account_expired",
-                )
-                await session.commit()
-                raise AccountExpired
-            if not password_valid or not eligible:
-                _add_audit(
-                    session,
-                    actor_kind="anonymous",
-                    actor_id=None,
-                    target_kind="auth_attempt",
-                    target_id=request_id,
-                    event_code="user_authenticated",
-                    outcome="denied",
-                    request_id=request_id,
-                    reason_code="invalid_credentials",
-                )
-                await session.commit()
-                raise AuthenticationRejected("Authentication was not accepted")
-            if user is None or user.password_hash is None:
-                raise AuthenticationRejected("Authentication was not accepted")
-            if password_hash_needs_rehash(user.password_hash):
-                user.password_hash = await hash_password_async(password)
-
             device = await self._resolve_device(
                 session,
                 user=user,
@@ -1034,9 +1055,33 @@ class UserAuthService:
         return True
 
     async def new_subscription(self, *, user_id: UUID, request_id: UUID) -> str:
-        """A new subscription link's secret, replacing the account's last one.
+        """A new subscription link's secret, replacing the account's last one."""
 
-        The link is a device of its own (platform "ios"): it counts against
+        async with self._session_factory() as session:
+            user = await session.scalar(select(User).where(User.id == user_id).with_for_update())
+            if user is None or user.state != AccountState.ACTIVE:
+                raise AuthenticationRejected
+            return await self._new_link(session, user, request_id=request_id)
+
+    async def subscription_for_password(
+        self, *, identifier: str, password: str, network_prefix: str, request_id: UUID
+    ) -> str:
+        """The same, for somebody without the app: checked as a sign-in is,
+        but without a device or session, which would take a place of their own."""
+
+        async with sign_in_slot(), self._session_factory() as session:
+            user = await self._signed_in(
+                session,
+                identifier=identifier,
+                password=password,
+                network_prefix=network_prefix,
+                request_id=request_id,
+                now=self._now(),
+            )
+            return await self._new_link(session, user, request_id=request_id)
+
+    async def _new_link(self, session: AsyncSession, user: User, *, request_id: UUID) -> str:
+        """The link is a device of its own (platform "ios"): it counts against
         the device limit, holds its own credentials, and is revoked like any
         device. Only an HMAC of the secret is kept, in the hardware-hash
         column, so the database cannot give the link back out.
@@ -1049,38 +1094,34 @@ class UserAuthService:
             key_version=self._settings.token_key_version,
         )
         now = datetime.now(UTC)
-        async with self._session_factory() as session:
-            user = await session.scalar(select(User).where(User.id == user_id).with_for_update())
-            if user is None or user.state != AccountState.ACTIVE:
-                raise AuthenticationRejected
-            await end_subscription_link(session, user_id, now=now)
-            if not await self._make_room(session, user=user, now=now, request_id=request_id):
-                await session.rollback()
-                raise DeviceLimitReached
-            device = Device(
-                id=uuid4(),
-                user_id=user_id,
-                name=SUBSCRIPTION_DEVICE_NAME,
-                platform=DevicePlatform.IOS,
-                client_version="subscription",
-                state=LifecycleState.ACTIVE,
-                revoked_at=None,
-                hardware_key_version=version,
-                hardware_hash=digest,
-            )
-            session.add(device)
-            _add_audit(
-                session,
-                actor_kind="user",
-                actor_id=user_id,
-                target_kind="device",
-                target_id=device.id,
-                event_code="device_state_changed",
-                outcome="succeeded",
-                request_id=request_id,
-                reason_code="subscription_created",
-            )
-            await session.commit()
+        await end_subscription_link(session, user.id, now=now)
+        if not await self._make_room(session, user=user, now=now, request_id=request_id):
+            await session.rollback()
+            raise DeviceLimitReached
+        device = Device(
+            id=uuid4(),
+            user_id=user.id,
+            name=SUBSCRIPTION_DEVICE_NAME,
+            platform=DevicePlatform.IOS,
+            client_version="subscription",
+            state=LifecycleState.ACTIVE,
+            revoked_at=None,
+            hardware_key_version=version,
+            hardware_hash=digest,
+        )
+        session.add(device)
+        _add_audit(
+            session,
+            actor_kind="user",
+            actor_id=user.id,
+            target_kind="device",
+            target_id=device.id,
+            event_code="device_state_changed",
+            outcome="succeeded",
+            request_id=request_id,
+            reason_code="subscription_created",
+        )
+        await session.commit()
         return secret
 
     async def subscription_owner(self, secret: str) -> tuple[UUID, UUID] | None:

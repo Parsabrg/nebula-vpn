@@ -119,6 +119,24 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
         if username:
             identifiers += f"  Username: {username}\n"
 
+        # Absent from payloads staged before the API sent it, and for a
+        # server whose certificate no browser trusts.
+        page_url = payload.get("page_url", "")
+        no_app = (
+            "No app for your device, as on an iPhone, iPad or Mac? Activate the\n"
+            f"account and get a link for other apps here:\n  {page_url}\n\n"
+            if page_url
+            else ""
+        )
+        no_app_html = (
+            _p("No app for your device, as on an iPhone, iPad or Mac?")
+            + f'<p style="margin:8px 0 0;font:400 15px/24px {_SANS}">'
+            f'<a href="{escape(page_url, quote=True)}" style="color:{_ACCENT}">'
+            "Activate the account and get a link for other apps</a></p>"
+            if page_url
+            else ""
+        )
+
         # Label and value side by side, as the design has them, in a table
         # of fixed layout whose value column wraps: a long address in mono
         # ran past the box on a phone.
@@ -160,6 +178,7 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
                 "You choose your own password in step 4. No password has been\n"
                 "created for you, and nobody here can see or set it.\n\n"
                 "After activating, sign in with the password you just chose.\n\n"
+                f"{no_app}"
                 f"This code works once and expires at {expires_at}.\n"
                 "If it expires, ask an administrator to approve a new request.\n"
             ),
@@ -185,6 +204,7 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
                     "created for you, and nobody here can see or set it."
                 )
                 + _p("After activating, sign in with the password you just chose.")
+                + no_app_html
                 + _p(
                     "If it expires, ask an administrator to approve a new request.",
                     muted=True,
@@ -207,8 +227,8 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
                 _p("A password reset was requested for your Nebula account.")
                 + _code("Reset code", token, f"This code expires at {expires_at}.")
                 + _p(
-                    "Enter it in the app on the “Check your email” screen, "
-                    "with the new password you want."
+                    "Enter it in the app on the “Check your email” screen, or on the "
+                    "page where you asked for it, with the new password you want."
                 )
                 + _p("If you did not request this, no action is needed.", muted=True),
             ),
