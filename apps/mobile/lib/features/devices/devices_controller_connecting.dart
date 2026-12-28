@@ -116,7 +116,10 @@ mixin _Connecting on _DevicesCore {
     required String serverCode,
     required String profileCode,
   }) async {
-    if (_protocolCodeFor(profileCode) != wireguardProtocolCode) {
+    // With extra help on, the server's WireGuard runs on Xray's client, which
+    // can get it through; the system's own cannot.
+    if (_protocolCodeFor(profileCode) != wireguardProtocolCode ||
+        ref.read(advancedSettingsControllerProvider).extraHelp) {
       await _connectXray(
         attempt: attempt,
         deviceId: deviceId,
@@ -1512,10 +1515,10 @@ mixin _Connecting on _DevicesCore {
         try {
           result = await runGuarded(
             ref,
-            () => _repository.requestXrayClient(
+            () => _requestCredential(
               deviceId: deviceId,
               serverCode: serverCode,
-              protocolProfileCode: protocolProfileCode,
+              profileCode: protocolProfileCode,
             ),
           );
           await _remember(
@@ -1569,8 +1572,10 @@ mixin _Connecting on _DevicesCore {
         xrayClient: () => result,
         fromSavedCredential: fromSavedCredential,
         connectedServerCode: () => serverCode,
-        activeProtocolCode: () =>
-            _protocolCodeFor(protocolProfileCode) ?? protocolProfileCode,
+        // Not `wireguard`, which stands for the system's own client.
+        activeProtocolCode: () => result.protocol == kOwnWireGuard
+            ? kOwnWireGuard
+            : _protocolCodeFor(protocolProfileCode) ?? protocolProfileCode,
         activeProfileCode: () => protocolProfileCode,
       );
 

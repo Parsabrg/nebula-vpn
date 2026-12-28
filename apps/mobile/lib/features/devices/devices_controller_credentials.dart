@@ -3,6 +3,42 @@ part of 'devices_controller.dart';
 /// Credentials: confirming them with the server, keeping and recalling
 /// them, revoking them, and checking the account still has access.
 mixin _Credentials on _DevicesCore {
+  bool _isWireGuard(String serverCode, String profileCode) => state.servers.any(
+    (AvailableServer s) =>
+        s.code == serverCode &&
+        s.profiles.any(
+          (AvailableProfile p) =>
+              p.code == profileCode && p.protocolCode == wireguardProtocolCode,
+        ),
+  );
+
+  /// The server's key for a protocol run by Xray: a WireGuard one too, when
+  /// it is ([serverWireGuard]).
+  @override
+  Future<XrayClientResult> _requestCredential({
+    required String deviceId,
+    required String serverCode,
+    required String profileCode,
+  }) async {
+    if (!_isWireGuard(serverCode, profileCode)) {
+      return _repository.requestXrayClient(
+        deviceId: deviceId,
+        serverCode: serverCode,
+        protocolProfileCode: profileCode,
+      );
+    }
+    final WireGuardKeyPair keyPair = await _currentOrNewKeyPair();
+    return serverWireGuard(
+      privateKeyBase64: keyPair.privateKeyBase64,
+      peer: await _repository.requestPeer(
+        deviceId: deviceId,
+        serverCode: serverCode,
+        protocolProfileCode: profileCode,
+        publicKey: keyPair.publicKeyBase64,
+      ),
+    );
+  }
+
   /// Asks the server for this protocol's credential and saves it. True when
   /// it differs from [saved] in anything the connection is made with.
   @override
@@ -15,10 +51,10 @@ mixin _Credentials on _DevicesCore {
     try {
       final XrayClientResult fresh = await runGuarded(
         ref,
-        () => _repository.requestXrayClient(
+        () => _requestCredential(
           deviceId: deviceId,
           serverCode: serverCode,
-          protocolProfileCode: profileCode,
+          profileCode: profileCode,
         ),
       );
       await _remember(
@@ -47,10 +83,10 @@ mixin _Credentials on _DevicesCore {
     try {
       final XrayClientResult fresh = await runGuarded(
         ref,
-        () => _repository.requestXrayClient(
+        () => _requestCredential(
           deviceId: deviceId,
           serverCode: serverCode,
-          protocolProfileCode: profileCode,
+          profileCode: profileCode,
         ),
       );
       await _remember(
@@ -107,11 +143,18 @@ mixin _Credentials on _DevicesCore {
     required String serverCode,
     required String protocolProfileCode,
   }) async {
-    await _repository.revokeXrayClient(
-      deviceId: deviceId,
-      serverCode: serverCode,
-      protocolProfileCode: protocolProfileCode,
-    );
+    if (_isWireGuard(serverCode, protocolProfileCode)) {
+      await ref
+          .read(wireGuardPeerStoreProvider)
+          .forget(serverCode: serverCode, profileCode: protocolProfileCode);
+      await _repository.revokePeer(deviceId: deviceId, serverCode: serverCode);
+    } else {
+      await _repository.revokeXrayClient(
+        deviceId: deviceId,
+        serverCode: serverCode,
+        protocolProfileCode: protocolProfileCode,
+      );
+    }
     try {
       await ref
           .read(xrayCredentialStoreProvider)

@@ -111,29 +111,30 @@ Map<String, dynamic> _wireGuardOutbound(
         <String, dynamic>{'address': host, 'port': result.port},
       ],
     },
-    // Some networks drop WireGuard by its first packet. Two short random
-    // packets ahead of it get it through; the server ignores them. Sent again
-    // only after 30 s of silence, longer than `keepAlive`: by then a network
-    // may have forgotten the connection and judge its next packet as a first.
-    if (settings.extraHelp)
-      'streamSettings': <String, dynamic>{
-        'finalmask': <String, dynamic>{
-          'udp': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'type': 'noise',
-              'settings': <String, dynamic>{
-                'reset': 30,
-                'noise': <Map<String, dynamic>>[
-                  <String, dynamic>{'rand': '20-40'},
-                  <String, dynamic>{'rand': '20-40'},
-                ],
-              },
-            },
+    if (settings.extraHelp) 'streamSettings': _wireGuardOpener,
+  };
+}
+
+/// Some networks drop WireGuard by its first packet. Two short random packets
+/// ahead of it get it through; the server ignores them. Sent again only after
+/// 30 s of silence, longer than `keepAlive`: by then a network may have
+/// forgotten the connection and judge its next packet as a first.
+const Map<String, dynamic> _wireGuardOpener = <String, dynamic>{
+  'finalmask': <String, dynamic>{
+    'udp': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'type': 'noise',
+        'settings': <String, dynamic>{
+          'reset': 30,
+          'noise': <Map<String, dynamic>>[
+            <String, dynamic>{'rand': '20-40'},
+            <String, dynamic>{'rand': '20-40'},
           ],
         },
       },
-  };
-}
+    ],
+  },
+};
 
 /// Hysteria2's probe: the plugin starts the reference client from
 /// `nebulaHysteriaConfig` for the length of the test, and Xray measures
@@ -165,6 +166,7 @@ String renderHysteriaDelayProbeConfigJson(
 String renderWireGuardDelayProbeConfigJson({
   required String privateKeyBase64,
   required WireGuardPeerResult peer,
+  bool extraHelp = false,
 }) {
   return jsonEncode(<String, dynamic>{
     'outbounds': <Map<String, dynamic>>[
@@ -182,6 +184,8 @@ String renderWireGuardDelayProbeConfigJson({
             },
           ],
         },
+        // As a connect would.
+        if (extraHelp) 'streamSettings': _wireGuardOpener,
       },
     ],
   });
@@ -1576,6 +1580,7 @@ Object dialSettingsKey(AdvancedSettings s) => (
   s.cleanIp,
   s.cleanIp == null ? null : s.cleanIpHost,
   s.warp.throughWarp,
+  s.extraHelp,
 );
 
 /// Whether the decoy hello goes ahead of this connection's own: switched on,

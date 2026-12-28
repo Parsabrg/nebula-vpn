@@ -192,8 +192,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   waiting about 5 seconds. DNS is now asked over TCP there, as the desktop apps do.
 - **Extra help on difficult networks,** a new switch in Settings, Advanced, off by default. Some networks
   slow a connection's uploads to a crawl once it is about 20 seconds old. With the switch on, XHTTP
-  moves to a new connection before then, also in the middle of an upload. WireGuard links you added
-  yourself start with two short random packets, which gets them through where WireGuard is blocked.
+  moves to a new connection before then, also in the middle of an upload. WireGuard, a server's
+  own and links you added yourself, starts with two short random packets, which gets it through where
+  WireGuard is blocked.
 - **Change your own connections.** Tap a link under Your links to edit it, copy it, duplicate it or remove it. Every setting the app reads can be changed, in fields or as text.
 - **Add a connection by hand.** Choose a protocol and fill in the details, for when you have the settings but no link.
 - **"Next" on the keyboard goes to the next field.** With the keyboard open it could jump to the button at the bottom instead.
