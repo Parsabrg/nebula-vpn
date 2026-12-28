@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Installing, updating and changing protocols takes about a minute less.** The installer hands its
+  protocol commands over together instead of one by one.
 - **The installer says at once when a system is too old.** It needs Ubuntu 24.04 or Debian 12, or newer;
   on older ones it stopped halfway. It also installs `polkit` itself, which some small images lack.
 - **When another program uses a port Nebula needs, the installer says so,** and the next run repairs it.

@@ -1901,11 +1901,6 @@ ok "agent running; server enrolled${JOIN_URL:+ with $JOIN_URL}"
 
 if [ -z "$JOIN_URL" ]; then
 step "Protocols"
-for s in wireguard-protocol wireguard-adblock-profile vless-xhttp-protocol vless-xhttp-adblock-protocol \
-         vless-grpc-protocol vless-grpc-adblock-protocol vless-ws-protocol vless-ws-adblock-protocol \
-         vless-tcp-protocol vless-tcp-adblock-protocol hysteria2-protocol hysteria2-adblock-protocol; do
-  api "seed-$s" >/dev/null
-done
 server=$(compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select code from vpn_servers order by created_at limit 1"' | tr -d '\r')
 # gRPC, WebSocket, TCP and Hysteria2 (the first four) only while they are on
 # here: a rerun must not offer apps what --configure or the panel turned off.
@@ -1914,23 +1909,30 @@ for entry in "${PROTOCOLS[@]:0:4}"; do
   IFS='|' read -r _ key _ _ _ code <<<"$entry"
   [ "$(agentget "$key")" != true ] || offered+=("$code" "$code-adblock")
 done
-for p in "${offered[@]}"; do
-  api enable-server-capability --server-code "$server" --protocol-profile-code "$p" >/dev/null
-done
+# One batch: every start of the command takes seconds.
+{
+  printf 'seed-%s\n' wireguard-protocol wireguard-adblock-profile vless-xhttp-protocol vless-xhttp-adblock-protocol \
+    vless-grpc-protocol vless-grpc-adblock-protocol vless-ws-protocol vless-ws-adblock-protocol \
+    vless-tcp-protocol vless-tcp-adblock-protocol hysteria2-protocol hysteria2-adblock-protocol
+  printf "enable-server-capability --server-code $server --protocol-profile-code %s\n" "${offered[@]}"
+} | api batch >/dev/null
 ok "${#offered[@]} protocol profiles on server $server"
 fi
 if [ -n "$CONFIGURE" ] && [ -z "$JOIN_URL" ]; then
   server=$(compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select code from vpn_servers where agent_host = '"'"'172.30.101.1'"'"' limit 1"' | tr -d '\r')
-  if grep -q shadowsocks <<<"${ENABLE_CODES[*]}"; then api seed-ss2022-protocol >/dev/null; fi
-  if grep -qE 'vless-enc|vmess|reality' <<<"${ENABLE_CODES[*]}"; then api seed-direct-protocols >/dev/null; fi
-  for code in "${ENABLE_CODES[@]}"; do
-    api enable-server-capability --server-code "$server" --protocol-profile-code "$code" >/dev/null
-    api enable-server-capability --server-code "$server" --protocol-profile-code "$code-adblock" >/dev/null 2>&1 || true
-  done
-  for code in "${DISABLE_CODES[@]}"; do
-    api disable-server-capability --server-code "$server" --protocol-profile-code "$code" >/dev/null
-    api disable-server-capability --server-code "$server" --protocol-profile-code "$code-adblock" >/dev/null 2>&1 || true
-  done
+  {
+    if grep -q shadowsocks <<<"${ENABLE_CODES[*]}"; then echo seed-ss2022-protocol; fi
+    if grep -qE 'vless-enc|vmess|reality' <<<"${ENABLE_CODES[*]}"; then echo seed-direct-protocols; fi
+    # "-": not every protocol has an ad-blocking twin.
+    for code in "${ENABLE_CODES[@]}"; do
+      echo "enable-server-capability --server-code $server --protocol-profile-code $code"
+      echo "-enable-server-capability --server-code $server --protocol-profile-code $code-adblock"
+    done
+    for code in "${DISABLE_CODES[@]}"; do
+      echo "disable-server-capability --server-code $server --protocol-profile-code $code"
+      echo "-disable-server-capability --server-code $server --protocol-profile-code $code-adblock"
+    done
+  } | api batch >/dev/null
   ok "the control plane offers what $server serves"
 elif [ -n "$CONFIGURE" ]; then
   # The control plane reads what this server serves at its next usage poll

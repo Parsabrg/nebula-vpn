@@ -169,3 +169,29 @@ def test_server_problems_hands_over_the_saved_traffic_limit(
     found, build, traffic = check.await_args.args
     assert (found, traffic) == (["t"], 40)
     assert build("h", 9443) is not None
+
+
+def test_a_batch_stops_at_the_first_failure_unless_the_line_may_fail(
+    engine: MagicMock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list[str] = []
+
+    async def disable(_sessions: object, *, protocol_profile_code: str, **_: object) -> bool:
+        asked.append(protocol_profile_code)
+        if protocol_profile_code.startswith("no"):
+            raise ValueError("unknown profile")
+        return True
+
+    monkeypatch.setattr(cli_module, "disable_server_capability", disable)
+    line = "disable-server-capability --server-code nl --protocol-profile-code "
+    may_fail = [line + "one\n", "\n", "-" + line + "no-twin\n", line + "two\n"]
+    monkeypatch.setattr(cli_module.sys, "stdin", may_fail)
+    assert cli_module.main(["batch"]) == 0
+    assert asked == ["one", "no-twin", "two"]
+    assert capsys.readouterr().err == ""
+
+    monkeypatch.setattr(cli_module.sys, "stdin", [line + "nothing\n", line + "three\n"])
+    with pytest.raises(SystemExit) as failed:
+        cli_module.main(["batch"])
+    assert failed.value.code
+    assert "three" not in asked
