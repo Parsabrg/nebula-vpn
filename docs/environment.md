@@ -221,7 +221,7 @@ Default retention:
 - Administrator audit logs: 365 days
 - Authentication operational logs: 90 days
 - Email-delivery metadata: 90 days
-- Encrypted backups: 30 days
+- Encrypted backups: 14 days on the server, 30 days in the off-site bucket
 
 Backups must be encrypted before leaving the VPS, copied off-host, checked for age
 and size daily, and restored in a scheduled exercise. A backup is not considered

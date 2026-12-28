@@ -404,7 +404,12 @@ case "${1:-}" in -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}
 # stopped. The lock is released when this process exits.
 exec 9>/run/nebula-install.lock
 flock -n 9 || die "another ./install.sh is already running; wait for it to finish"
-command -v apt-get >/dev/null || die "this installer supports Ubuntu and Debian"
+# Older ones ship a polkit that cannot read the rule letting Nebula's agent
+# restart the VPN services: the install would stop halfway.
+command -v apt-get >/dev/null && ( . /etc/os-release
+  case "${ID:-}" in ubuntu) least=24.04 ;; debian) least=12 ;; *) exit 0 ;; esac
+  [ -z "${VERSION_ID:-}" ] || dpkg --compare-versions "$VERSION_ID" ge "$least" ) \
+  || die "this installer needs Ubuntu 24.04 or newer, or Debian 12 or newer"
 case "$(uname -m)" in
   x86_64) ARCH=amd64 ;; aarch64|arm64) ARCH=arm64 ;;
   *) die "unsupported CPU architecture $(uname -m)" ;;
@@ -787,7 +792,7 @@ if [ -n "${NEBULA_INSTALL_PROXY:-}" ]; then remember NEBULA_INSTALL_PROXY "$NEBU
 step "Installing packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get -qq update
-apt-get -qq install -y ca-certificates curl openssl nginx certbot wireguard-tools python3-venv unzip acl ufw age fail2ban unattended-upgrades >/dev/null
+apt-get -qq install -y ca-certificates curl openssl nginx certbot wireguard-tools python3-venv unzip acl ufw age fail2ban unattended-upgrades polkitd >/dev/null
 # Host hardening the first server got by hand (production-readiness audit H-1
 # and M-5): fail2ban's sshd jail (on by default in Debian/Ubuntu), security
 # updates installed daily, and swap on a small server with none.
@@ -1091,7 +1096,14 @@ if ! grep -qE "^ *aaaa_disabled: $want\$" $ETC/adguard/conf/AdGuardHome.yaml; th
   ADGUARD_NEW=1
 fi
 compose up -d --no-build --wait --wait-timeout 300 >$WORK/nebula-up.log 2>&1 || {
-  tail -n 20 $WORK/nebula-up.log; compose logs --tail 30 api; die "the stack did not become healthy"; }
+  tail -n 20 $WORK/nebula-up.log; compose logs --tail 30 api
+  if grep -qE "port is already allocated|address already in use" $WORK/nebula-up.log; then
+    # Some Docker versions keep such a container without its port, and the
+    # next run then started it like that: healthy, and reached by nobody.
+    compose rm -sf api admin dns >/dev/null 2>&1
+    die "another program uses a port Nebula needs (named above); stop it, then run ./install.sh again"
+  fi
+  die "the stack did not become healthy"; }
 [ -z "$ADGUARD_NEW" ] || compose restart dns >/dev/null 2>&1
 # The worker reads the mail credential when it starts, and a changed key file
 # alone does not make compose recreate it.
@@ -1756,6 +1768,8 @@ if [ -n "$CONFIGURE" ]; then
     IFS='|' read -r name key portkey default proto codes <<<"$entry"
     was=$(agentget "$key"); was=${was:-false}
     oldport=$(agentget "$portkey"); oldport=${oldport:-$default}
+    # VMess and REALITY have a second one, right after the first.
+    second=(); case $key in NEBULA_XRAY_VMESS_ENABLED|NEBULA_XRAY_REALITY_ENABLED) second=("$(( oldport + 1 ))/tcp") ;; esac
     short=${key#NEBULA_XRAY_}; short=${short%_ENABLED}; short=${short,,}
     if yes_no "$name" "$([ "$was" = true ] && echo Y || echo n)" "$short"; then
       ask_port newport "${!portkey:-$oldport}"
@@ -1789,7 +1803,7 @@ if [ -n "$CONFIGURE" ]; then
           agentset NEBULA_XRAY_REALITY_SERVER_NAME "$site"
           agentset NEBULA_XRAY_REALITY_DEST "$site:443" ;;
       esac
-      [ "$was" = true ] && [ "$oldport" != "$newport" ] && CLOSE_PORTS+=("$oldport/$proto")
+      [ "$was" = true ] && [ "$oldport" != "$newport" ] && CLOSE_PORTS+=("$oldport/$proto" "${second[@]}")
       OPEN_PORTS+=("$newport/$proto")
       [ "$key" = NEBULA_XRAY_VMESS_ENABLED ] && OPEN_PORTS+=("$(( newport + 1 ))/tcp") \
         && agentset NEBULA_XRAY_VMESS_WS_PORT "$(( newport + 1 ))"
@@ -1798,7 +1812,7 @@ if [ -n "$CONFIGURE" ]; then
       if [ "$was" != true ]; then read -ra list <<<"$codes"; ENABLE_CODES+=("${list[@]}"); fi
     else
       agentset "$key" false
-      if [ "$was" = true ]; then CLOSE_PORTS+=("$oldport/$proto"); read -ra list <<<"$codes"; DISABLE_CODES+=("${list[@]}"); fi
+      if [ "$was" = true ]; then CLOSE_PORTS+=("$oldport/$proto" "${second[@]}"); read -ra list <<<"$codes"; DISABLE_CODES+=("${list[@]}"); fi
     fi
   done
   oldxhttp=$(agentget NEBULA_XRAY_PUBLIC_PORT); oldxhttp=${oldxhttp:-8445}
