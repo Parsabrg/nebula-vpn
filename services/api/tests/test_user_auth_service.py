@@ -593,6 +593,12 @@ def _record_revocations(monkeypatch: pytest.MonkeyPatch) -> list[UUID]:
     return devices
 
 
+def subscription_link() -> Device:
+    return Device(
+        id=uuid4(), user_id=USER_ID, platform=DevicePlatform.IOS, state=LifecycleState.ACTIVE
+    )
+
+
 def test_password_reset_confirmation_consumes_once_and_revokes_sessions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -611,7 +617,7 @@ def test_password_reset_confirmation_consumes_once_and_revokes_sessions(
     )
     database = ScriptedSession(
         scalar_values=(reset, user()),
-        scalars_values=((active_session(),),),
+        scalars_values=((active_session(),), (link := subscription_link(),)),
     )
     auth, _redis = service(ScriptedFactory(database))
 
@@ -627,7 +633,9 @@ def test_password_reset_confirmation_consumes_once_and_revokes_sessions(
     assert reset.state is TokenState.CONSUMED
     assert reset.consumed_at == NOW
     assert len(database.executed) == 3
-    assert revoked_devices == [DEVICE_ID]
+    # The device that signed in, and the link for other apps.
+    assert revoked_devices == [DEVICE_ID, link.id]
+    assert link.state is LifecycleState.REVOKED
     assert database.commits == 1
 
 
@@ -881,7 +889,8 @@ class TestChangingThePasswordWhileSignedIn:
         other = active_session()
         other.id, other.device_id = uuid4(), uuid4()
         database = ScriptedSession(
-            scalar_values=(account,), scalars_values=((active_session(), other),)
+            scalar_values=(account,),
+            scalars_values=((active_session(), other), (link := subscription_link(),)),
         )
         auth, _ = service(ScriptedFactory(database))
 
@@ -897,8 +906,10 @@ class TestChangingThePasswordWhileSignedIn:
         assert account.password_hash != old_hash
         # Reset links, then the other session and its refresh tokens.
         assert len(database.executed) == 3
-        # The device in hand stays connected; the other loses its VPN.
-        assert revoked_devices == [other.device_id]
+        # The device in hand stays connected; the other loses its VPN, and so
+        # does whoever has the link for other apps.
+        assert revoked_devices == [other.device_id, link.id]
+        assert link.state is LifecycleState.REVOKED
         assert [a.event_code for a in _audits(database)] == ["password_changed"]
         assert database.commits == 1
 

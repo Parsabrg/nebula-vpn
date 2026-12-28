@@ -17,6 +17,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **Web hosts are no longer a route.** `NEBULA_FRONT_HOSTS` and its field on the CDN page are gone; a
   web host carried one protocol only and had a traffic allowance. Names saved there are deleted by the
   update; a CDN's names stay.
+- **A new password ends the link for other apps.** Before, whoever had the link kept access after the
+  password was changed or reset. Apps that use it need a new link.
 - **A server set to "Out of service" keeps no keys.** Before, every key on it went on working, also
   of a phone that was signed out later. Whoever is connected there is cut off; when the server is
   back, the app gets a new key by itself.
