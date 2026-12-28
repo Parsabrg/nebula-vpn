@@ -411,7 +411,7 @@ String renderXrayClientConfigJson(
           if (routesIranDirect(result, settings))
             <String, dynamic>{
               'type': 'field',
-              'ip': iranFallbackResolvers,
+              'ip': <String>[ownResolver, ...iranFallbackResolvers],
               'port': '53',
               'outboundTag': 'direct',
             },
@@ -1223,6 +1223,20 @@ Map<String, dynamic> dnsModuleFor(
       // Still listed after those: the platforms take the device's resolvers
       // from here, and Xray asks them when TCP gets no answer.
       ...(module['servers'] as List<dynamic>).cast<Object>(),
+      // The sites that skip the VPN are looked up where they are opened: on
+      // the person's own network, and first. No other name goes there
+      // (`skipFallback`), and what it answers has to be an Iranian address.
+      // Where it is silent, the ones above and below are asked a second later.
+      if (routesIranDirect(result, settings))
+        <String, dynamic>{
+          'address': ownResolver,
+          'port': 53,
+          'domains': <String>['domain:ir', 'geosite:category-ir'],
+          'skipFallback': true,
+          'timeoutMs': 1000,
+          'expectIPs': <String>['geoip:ir'],
+          'queryStrategy': 'UseIPv4',
+        },
       if (routesIranDirect(result, settings))
         for (final String ip in iranFallbackResolvers)
           <String, dynamic>{

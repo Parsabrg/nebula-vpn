@@ -361,7 +361,7 @@ index 14830fd..f3d77bf 100644
  
      public static AppConfigs.V2RAY_CONNECTION_MODES getConnectionMode() {
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
-index 98a666e..2ce3560 100644
+index 98a666e..65540e0 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/core/V2rayCoreManager.java
 @@ -13,6 +13,7 @@ import android.content.Context;
@@ -615,7 +615,7 @@ index 98a666e..2ce3560 100644
          V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTING;
          if (!isLibV2rayCoreInitialized) {
              Log.e(V2rayCoreManager.class.getSimpleName(),
-@@ -192,19 +297,188 @@ public final class V2rayCoreManager {
+@@ -192,20 +297,189 @@ public final class V2rayCoreManager {
          if (isV2rayCoreRunning()) {
              stopCore();
          }
@@ -652,7 +652,7 @@ index 98a666e..2ce3560 100644
 +                        return;
 +                    }
 +                    try {
-+                        coreController.startLoop(xrayConfig, 0);
++                        startEngine(xrayConfig);
 +                        V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTED;
 +                    } catch (Exception e) {
 +                        Log.e(V2rayCoreManager.class.getSimpleName(), "startCore failed =>", e);
@@ -746,7 +746,7 @@ index 98a666e..2ce3560 100644
 +                    return;
 +                }
 +                try {
-+                    coreController.startLoop(xrayConfig, 0);
++                    startEngine(xrayConfig);
 +                    V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTED;
 +                } catch (Exception e) {
 +                    Log.e(V2rayCoreManager.class.getSimpleName(), "startCore failed =>", e);
@@ -787,7 +787,7 @@ index 98a666e..2ce3560 100644
 +                    return;
 +                }
 +                try {
-+                    coreController.startLoop(xrayConfig, 0);
++                    startEngine(xrayConfig);
 +                    V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTED;
 +                } catch (Exception e) {
 +                    Log.e(V2rayCoreManager.class.getSimpleName(), "startCore failed =>", e);
@@ -809,10 +809,12 @@ index 98a666e..2ce3560 100644
 -                Libv2ray.setProtectorServer(server, false);
 -            } catch (Exception ignored) {
 -            }
-             coreController.startLoop(v2rayConfig.V2RAY_FULL_JSON_CONFIG, 0);
+-            coreController.startLoop(v2rayConfig.V2RAY_FULL_JSON_CONFIG, 0);
++            startEngine(v2rayConfig.V2RAY_FULL_JSON_CONFIG);
              V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTED;
              if (isV2rayCoreRunning()) {
-@@ -217,7 +491,531 @@ public final class V2rayCoreManager {
+                 showNotification(v2rayConfig);
+@@ -217,7 +491,536 @@ public final class V2rayCoreManager {
          return true;
      }
  
@@ -1274,6 +1276,11 @@ index 98a666e..2ce3560 100644
 +        }
 +    }
 +
++    private void startEngine(final String config) throws Exception {
++        coreController.startLoop(Utilities.withOwnResolver(
++                v2rayServicesListener.getService().getApplicationContext(), config), 0);
++    }
++
 +    /**
 +     * Restarts Xray under the running tunnel after the phone changed network,
 +     * where the transport keeps everything on one shared connection: that
@@ -1295,7 +1302,7 @@ index 98a666e..2ce3560 100644
 +                restarting = true;
 +                try {
 +                    coreController.stopLoop();
-+                    coreController.startLoop(config, 0);
++                    startEngine(config);
 +                    Log.i(V2rayCoreManager.class.getSimpleName(), "network changed => engine restarted.");
 +                } catch (Exception e) {
 +                    // The app notices an engine that is gone and says so.
@@ -1344,7 +1351,7 @@ index 98a666e..2ce3560 100644
          try {
              // Safely cancel notification - handle cases where service might be null
              if (v2rayServicesListener != null && v2rayServicesListener.getService() != null) {
-@@ -232,14 +1030,24 @@ public final class V2rayCoreManager {
+@@ -232,14 +1035,24 @@ public final class V2rayCoreManager {
          }
  
          try {
@@ -1375,7 +1382,7 @@ index 98a666e..2ce3560 100644
              }
              sendDisconnectedBroadCast();
          } catch (Exception e) {
-@@ -288,7 +1096,8 @@ public final class V2rayCoreManager {
+@@ -288,7 +1101,8 @@ public final class V2rayCoreManager {
                  NotificationManager notificationManager = (NotificationManager) v2rayServicesListener.getService()
                          .getSystemService(Context.NOTIFICATION_SERVICE);
  
@@ -1385,7 +1392,7 @@ index 98a666e..2ce3560 100644
                  NotificationChannel channel = new NotificationChannel(channelId, channelName,
                          NotificationManager.IMPORTANCE_DEFAULT);
                  channel.setDescription(channelName);
-@@ -307,6 +1116,68 @@ public final class V2rayCoreManager {
+@@ -307,6 +1121,68 @@ public final class V2rayCoreManager {
          return "";
      }
  
@@ -1454,7 +1461,7 @@ index 98a666e..2ce3560 100644
      private void showNotification(final V2rayConfig v2rayConfig) {
          Service context = v2rayServicesListener.getService();
          if (context == null) {
-@@ -321,20 +1192,50 @@ public final class V2rayCoreManager {
+@@ -321,20 +1197,50 @@ public final class V2rayCoreManager {
              }
          }
  
@@ -1512,7 +1519,7 @@ index 98a666e..2ce3560 100644
  
          String notificationChannelID = createNotificationChannelID(v2rayConfig.APPLICATION_NAME);
  
-@@ -357,7 +1258,7 @@ public final class V2rayCoreManager {
+@@ -357,7 +1263,7 @@ public final class V2rayCoreManager {
                      notificationChannelID)
                      .setSmallIcon(v2rayConfig.APPLICATION_ICON)
                      .setContentTitle(v2rayConfig.REMARK)
@@ -1521,7 +1528,7 @@ index 98a666e..2ce3560 100644
                      .setPriority(NotificationCompat.PRIORITY_MIN)
                      .setShowWhen(false)
                      .setOnlyAlertOnce(true)
-@@ -366,6 +1267,10 @@ public final class V2rayCoreManager {
+@@ -366,6 +1272,10 @@ public final class V2rayCoreManager {
                      .setOngoing(true);
  
              context.startForeground(NOTIFICATION_ID, notificationBuilder.build());
@@ -1532,7 +1539,7 @@ index 98a666e..2ce3560 100644
          } catch (Exception e) {
              Log.w("V2rayCoreManager", "Failed to show notification, continuing without notification", e);
              // VPN/Proxy continues to work even if notification fails
-@@ -373,6 +1278,14 @@ public final class V2rayCoreManager {
+@@ -373,6 +1283,14 @@ public final class V2rayCoreManager {
      }
  
      public boolean isV2rayCoreRunning() {
@@ -1547,7 +1554,7 @@ index 98a666e..2ce3560 100644
          if (coreController != null) {
              return coreController.getIsRunning();
          }
-@@ -389,23 +1302,329 @@ public final class V2rayCoreManager {
+@@ -389,23 +1307,329 @@ public final class V2rayCoreManager {
          }
      }
  
@@ -3054,29 +3061,73 @@ index 93ab730..6553b29 100644
      public enum V2RAY_SERVICE_COMMANDS {
          START_SERVICE,
 diff --git a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/utils/Utilities.java b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/utils/Utilities.java
-index 7a668ee..1028e03 100644
+index 7a668ee..a8d86b3 100644
 --- a/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/utils/Utilities.java
 +++ b/android/src/main/java/dev/amirzr/flutter_v2ray_client/v2ray/utils/Utilities.java
-@@ -28,15 +28,9 @@ public class Utilities {
+@@ -1,6 +1,8 @@
+ package dev.amirzr.flutter_v2ray_client.v2ray.utils;
+ 
+ import android.content.Context;
++import android.net.ConnectivityManager;
++import android.net.LinkProperties;
+ import android.util.Log;
+ 
+ import dev.amirzr.flutter_v2ray_client.v2ray.core.V2rayCoreManager;
+@@ -13,6 +15,8 @@ import java.io.FileOutputStream;
+ import java.io.IOException;
+ import java.io.InputStream;
+ import java.io.OutputStream;
++import java.net.Inet4Address;
++import java.net.InetAddress;
+ import java.util.ArrayList;
+ 
+ public class Utilities {
+@@ -28,15 +32,37 @@ public class Utilities {
      }
  
      public static String getUserAssetsPath(Context context) {
 -        File extDir = context.getExternalFilesDir("assets");
 -        if (extDir == null) {
 -            return "";
--        }
++        // Private to the app. The lists say what leaves outside the VPN, and
++        // up to Android 10 other apps can write to the external folder.
++        return context.getDir("assets", 0).getAbsolutePath();
++    }
++
++    /**
++     * The config with the resolver of the network the phone is on where it
++     * names 192.0.2.53 (the app's ownResolver). Asked at every start of the
++     * engine: a saved config would carry one network's resolver to the next.
++     */
++    public static String withOwnResolver(final Context context, final String config) {
++        final String placeholder = "192.0.2.53";
++        if (config == null || !config.contains(placeholder)) {
++            return config;
+         }
 -        if (!extDir.exists()) {
 -            return context.getDir("assets", 0).getAbsolutePath();
 -        } else {
 -            return extDir.getAbsolutePath();
--        }
-+        // Private to the app. The lists say what leaves outside the VPN, and
-+        // up to Android 10 other apps can write to the external folder.
-+        return context.getDir("assets", 0).getAbsolutePath();
++        // One of the app's public fallbacks, where the network names none.
++        String resolver = "78.157.42.100";
++        try {
++            ConnectivityManager networks = context.getSystemService(ConnectivityManager.class);
++            // The app is outside its own VPN, so this is the real network.
++            LinkProperties link = networks.getLinkProperties(networks.getActiveNetwork());
++            for (InetAddress address : link.getDnsServers()) {
++                if (address instanceof Inet4Address && !address.isLoopbackAddress()) {
++                    resolver = address.getHostAddress();
++                    break;
++                }
++            }
++        } catch (Exception e) {
++            Log.w("Utilities", "no resolver of the network's own", e);
+         }
++        return config.replace(placeholder, resolver);
      }
  
      public static void copyAssets(final Context context) {
-@@ -45,7 +39,19 @@ public class Utilities {
+@@ -45,7 +71,19 @@ public class Utilities {
              String geo = "geosite.dat,geoip.dat";
              for (String assets_obj : context.getAssets().list("")) {
                  if (geo.contains(assets_obj)) {
@@ -3097,7 +3148,7 @@ index 7a668ee..1028e03 100644
                  }
              }
          } catch (Exception e) {
-@@ -68,6 +74,7 @@ public class Utilities {
+@@ -68,6 +106,7 @@ public class Utilities {
          v2rayConfig.APPLICATION_ICON = AppConfigs.APPLICATION_ICON;
          v2rayConfig.APPLICATION_NAME = AppConfigs.APPLICATION_NAME;
          v2rayConfig.NOTIFICATION_DISCONNECT_BUTTON_NAME = AppConfigs.NOTIFICATION_DISCONNECT_BUTTON_NAME;
@@ -3105,7 +3156,7 @@ index 7a668ee..1028e03 100644
          try {
              JSONObject config_json = new JSONObject(config);
              try {
-@@ -76,6 +83,12 @@ public class Utilities {
+@@ -76,6 +115,12 @@ public class Utilities {
                      try {
                          if (inbounds.getJSONObject(i).getString("protocol").equals("socks")) {
                              v2rayConfig.LOCAL_SOCKS5_PORT = inbounds.getJSONObject(i).getInt("port");
@@ -3118,7 +3169,7 @@ index 7a668ee..1028e03 100644
                          }
                      } catch (Exception e) {
                          //ignore
-@@ -102,14 +115,15 @@ public class Utilities {
+@@ -102,14 +147,15 @@ public class Utilities {
                          .getJSONArray("vnext").getJSONObject(0)
                          .getString("port");
              } catch (Exception e) {

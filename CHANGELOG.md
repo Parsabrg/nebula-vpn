@@ -209,6 +209,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Iranian sites that only Iran's DNS knows open with the VPN on.** With "Iranian sites skip the VPN", sites on
+  the list are looked up on your own network, and no other site is. Two public resolvers were asked before,
+  and they did not always know them.
 - **The list of Iranian sites updates inside the app,** once a week while that setting is on, through the VPN.
   Settings shows its date and updates it at a tap. A list that is damaged or holds a site that belongs in the
   VPN is refused, and the one in use stays.

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../network/dns_tunnel_engine.dart';
+import '../network/own_resolver.dart';
 import '../platform/owned_process.dart';
 import '../routing/tunnel_routes.dart';
 import '../tunnel/tunnel_traffic.dart';
@@ -116,8 +117,9 @@ class LinuxXrayRuntime {
     List<String>? routes,
   }) async {
     await stop();
-    final Map<String, dynamic> source =
-        jsonDecode(encodedConfig) as Map<String, dynamic>;
+    final Map<String, dynamic> source = jsonDecode(
+      await withOwnResolver(encodedConfig),
+    ) as Map<String, dynamic>;
     // Hysteria2 with Xray in front of its client (routing to do): the client
     // runs as the person, outside the tunnel, on its own port.
     final int? hysteriaFront = source.remove('nebulaHysteriaFront') as int?;

@@ -66,9 +66,12 @@ void main() {
 
   File file() => File('${folder.path}/geosite.dat');
   const String config =
-      '{"rules":[{"domain":["domain:ir","geosite:category-ir"]}]}';
+      '{"dns":{"servers":[{"domains":["geosite:category-ir"]}]},'
+      '"routing":{"rules":[{"domain":["domain:ir","geosite:category-ir"]}]}}';
   List<dynamic> sitesIn(String made) =>
-      (((jsonDecode(made) as Map<String, dynamic>)['rules'] as List<dynamic>)
+      ((((jsonDecode(made) as Map<String, dynamic>)['routing']
+                          as Map<String, dynamic>)['rules']
+                      as List<dynamic>)
                   .single
               as Map<String, dynamic>)['domain']
           as List<dynamic>;
@@ -83,7 +86,10 @@ void main() {
       release: '202701011200',
       update: LocalSitesUpdate.newest,
     ));
-    final List<dynamic> used = sitesIn(await sites.applyTo(config));
+    final String made = await sites.applyTo(config);
+    // The DNS block keeps the short name.
+    expect(made, contains('{"domains":["geosite:category-ir"]}'));
+    final List<dynamic> used = sitesIn(made);
     expect(used, contains('domain:shop.example'));
     expect(used, isNot(contains('geosite:category-ir')));
 
