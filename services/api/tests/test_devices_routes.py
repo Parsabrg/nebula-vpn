@@ -429,7 +429,6 @@ def test_revoke_xray_client_maps_a_generic_rejection_to_400() -> None:
 def _cdn_client(
     provisioning_service: FakeProvisioningService,
     cdn_host: str = "cdn.example.test",
-    front_hosts: str = "",
     xray_client_dns: str = "",
     cdn_servers: str = "",
     resolver_up: bool = True,
@@ -437,7 +436,6 @@ def _cdn_client(
     settings = Settings(
         env="test",
         cdn_host=cdn_host,
-        front_hosts=front_hosts,
         xray_client_dns=xray_client_dns,
         cdn_servers=cdn_servers,
     )
@@ -532,89 +530,6 @@ def test_request_xray_client_through_a_second_cdn_host_points_back_through_it() 
         443,
         "d111.cloudfront.example.test",
     )
-
-
-@pytest.mark.parametrize(
-    "arrival",
-    [
-        {"X-Forwarded-Host": "front.example.test"},
-        {"Host": "cdn.example.test"},
-        {},
-    ],
-    ids=["through the web host", "through the cdn", "directly"],
-)
-def test_xhttp_goes_through_the_web_host_however_the_api_was_reached(
-    arrival: dict[str, str],
-) -> None:
-    # Cloudflare's ECH was blocked from Iran on 2026-10-21 while XHTTP through
-    # the web host carried everything; see nebula_api/cdn.py.
-    with _cdn_client(FakeProvisioningService(), front_hosts="front.example.test") as client:
-        response = client.post(
-            f"/v1/devices/{DEVICE_ID}/xray-client",
-            json=VALID_XRAY_BODY,
-            headers={**AUTH_HEADERS, **arrival},
-        )
-
-    body = response.json()
-    assert (body["server_address"], body["port"], body["sni"]) == (
-        "front.example.test",
-        443,
-        "front.example.test",
-    )
-    assert body["transport_security"] == "tls"
-    # A web host is not Cloudflare: there is no ECH key to use.
-    assert body["ech_config_list"] is None
-
-
-def test_with_no_cdn_xhttp_keeps_the_web_host() -> None:
-    with _cdn_client(
-        FakeProvisioningService(), cdn_host="", front_hosts="front.example.test"
-    ) as client:
-        response = client.post(
-            f"/v1/devices/{DEVICE_ID}/xray-client",
-            json=VALID_XRAY_BODY,
-            headers={**AUTH_HEADERS, "X-Forwarded-Host": "front.example.test"},
-        )
-
-    body = response.json()
-    assert body["server_address"] == "front.example.test"
-    # Not Cloudflare: no ECH key to use.
-    assert body["ech_config_list"] is None
-
-
-def test_request_xray_client_through_a_web_host_sends_websocket_through_the_cdn() -> None:
-    # A web host does not carry the WebSocket upgrade, but the CDN does --
-    # and the direct address is usually why the web host was used.
-    service = FakeProvisioningService()
-    service.xray_request_result = replace(
-        service.xray_request_result, transport="websocket", port=8448, path="/ws"
-    )
-    with _cdn_client(service, front_hosts="front.example.test") as client:
-        response = client.post(
-            f"/v1/devices/{DEVICE_ID}/xray-client",
-            json=VALID_XRAY_BODY,
-            headers={**AUTH_HEADERS, "X-Forwarded-Host": "front.example.test"},
-        )
-
-    assert response.json()["server_address"] == "cdn.example.test"
-    assert response.json()["sni"] == "cdn.example.test"
-    assert response.json()["port"] == 443
-
-
-def test_through_a_web_host_with_no_cdn_websocket_stays_direct() -> None:
-    service = FakeProvisioningService()
-    service.xray_request_result = replace(
-        service.xray_request_result, transport="websocket", port=8448, path="/ws"
-    )
-    with _cdn_client(service, cdn_host="", front_hosts="front.example.test") as client:
-        response = client.post(
-            f"/v1/devices/{DEVICE_ID}/xray-client",
-            json=VALID_XRAY_BODY,
-            headers={**AUTH_HEADERS, "X-Forwarded-Host": "front.example.test"},
-        )
-
-    assert response.json()["server_address"] == "vps1.example.com"
-    assert response.json()["port"] == 8448
 
 
 def test_request_xray_client_directly_still_tunnels_through_the_cdn() -> None:

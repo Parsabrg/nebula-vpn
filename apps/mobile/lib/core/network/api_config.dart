@@ -49,7 +49,7 @@ abstract final class ApiConfig {
     'API_BACKUP_URL',
   );
 
-  /// Other addresses of the same API (a CDN, a web-host front), in the order
+  /// Other addresses of the same API (a CDN), in the order
   /// to try them when [baseUrl] cannot be reached (see `route_fallback.dart`).
   /// Comma-separated; empty means none. Built in, not only learned from the
   /// server, because learning needs a call that gets through -- on a

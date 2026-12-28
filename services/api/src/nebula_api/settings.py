@@ -64,9 +64,9 @@ class Settings(BaseSettings):
     # DNS tunnel of its own, the first free tN beside the API's name. The panel's
     # Settings page overrides it once saved (deployment_settings.py).
     new_server_dns_tunnel: bool = True
-    # Names on a web host (Vercel, Netlify) whose rewrite forwards plain HTTP
-    # requests here; only XHTTP crosses one. Comma-separated. See cdn.py.
-    front_hosts: str = ""
+    # Which way apps try first to a server that is also behind a CDN: its own
+    # address ("direct") or the CDN ("cdn"). The other is the backup.
+    route_order: Literal["direct", "cdn"] = "direct"
     # The servers behind NEBULA_CDN_HOST, by code, comma-separated. Empty means
     # every server, which is right while there is one. With a second server the
     # CDN name still points at the first, and a tunnel to the second sent

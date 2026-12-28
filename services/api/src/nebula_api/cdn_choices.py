@@ -1,10 +1,10 @@
 """The CDN routes, chosen in the admin panel; see nebula_api.cdn for what they do.
 
 compose.env gives the defaults (NEBULA_CDN_HOST, NEBULA_OTHER_CDN_HOSTS,
-NEBULA_FRONT_HOSTS, NEBULA_CDN_ECH, NEBULA_CDN_SERVERS); a value saved here replaces its
+NEBULA_CDN_ECH, NEBULA_CDN_SERVERS, NEBULA_ROUTE_ORDER); a value saved here replaces its
 default, an empty one included ("none"). Nothing about any one provider is
 built in: Cloudflare can be set up with its API (dns_provider.apply_cdn),
-any other CDN or web host by the operator, with the origin this page shows.
+any other CDN by the operator, with the origin this page shows.
 
 The API is one process, so the saved values are applied to
 `app.state.settings` at startup and on every save; the CLI applies them with
@@ -17,7 +17,7 @@ import binascii
 import logging
 import re
 from collections.abc import Iterable
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -39,9 +39,9 @@ _LOGGER = logging.getLogger(__name__)
 FIELDS = {
     "cdn_hosts": "cdn_host",
     "other_cdn_hosts": "other_cdn_hosts",
-    "front_hosts": "front_hosts",
     "cdn_ech": "cdn_ech",
     "cdn_servers": "cdn_servers",
+    "route_order": "route_order",
 }
 _HOST = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 
@@ -125,7 +125,7 @@ def ech(value: str) -> str:
 
 
 def origin(settings: Settings, servers: Iterable[ServerAddress]) -> str | None:
-    """Where a CDN or web host sends requests on this server: the control
+    """Where a CDN sends requests on this server: the control
     plane's TLS site, which serves the XHTTP path and the API (/v1/). None
     before it has a server."""
 
@@ -145,10 +145,11 @@ class CdnChoices(BaseModel):
     cdn_hosts: list[str] = Field(default_factory=list, max_length=20)
     # Any other CDN's names.
     other_cdn_hosts: list[str] = Field(default_factory=list, max_length=20)
-    front_hosts: list[str] = Field(default_factory=list, max_length=20)
     cdn_ech: str = Field(default="", max_length=4000)
     # Codes of the servers a CDN name reaches; empty: every server.
     cdn_servers: list[str] = Field(default_factory=list, max_length=100)
+    # What apps try first: the server's own address, or the CDN.
+    route_order: Literal["direct", "cdn"] = "direct"
 
 
 class CdnView(CdnChoices):
@@ -179,9 +180,9 @@ async def get_cdn(request: Request, response: Response) -> CdnView:
     return CdnView(
         cdn_hosts=_split(settings.cdn_host),
         other_cdn_hosts=_split(settings.other_cdn_hosts),
-        front_hosts=_split(settings.front_hosts),
         cdn_ech=settings.cdn_ech.strip(),
         cdn_servers=_split(settings.cdn_servers),
+        route_order=settings.route_order,
         sources={
             key: "saved" if field in stored else "environment" for key, field in FIELDS.items()
         },
@@ -197,18 +198,14 @@ def validate(payload: CdnChoices, known_servers: set[str]) -> dict[str, str]:
     values = {
         "cdn_hosts": hosts(payload.cdn_hosts, "Cloudflare"),
         "other_cdn_hosts": hosts(payload.other_cdn_hosts, "CDN"),
-        "front_hosts": hosts(payload.front_hosts, "Web host"),
         "cdn_ech": ech(payload.cdn_ech),
         "cdn_servers": ",".join(dict.fromkeys(c.strip() for c in payload.cdn_servers if c.strip())),
+        "route_order": payload.route_order,
     }
     unknown = [c for c in _split(values["cdn_servers"]) if c not in known_servers]
     if unknown:
         raise ValueError(f"Servers: no server with the code {', '.join(unknown)}")
-    seen = [
-        name
-        for key in ("cdn_hosts", "other_cdn_hosts", "front_hosts")
-        for name in _split(values[key])
-    ]
+    seen = [name for key in ("cdn_hosts", "other_cdn_hosts") for name in _split(values[key])]
     twice = sorted({name for name in seen if seen.count(name) > 1})
     if twice:
         raise ValueError(f"{', '.join(twice)}: a name goes in one list only")

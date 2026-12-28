@@ -31,6 +31,7 @@ String renderXrayDelayProbeConfigJson(
   AdvancedSettings settings = AdvancedSettings.defaults,
   CdnDial cdnDial = CdnDial.asGiven,
 }) {
+  result = dialledAs(result, cdnDial);
   final Map<String, dynamic> config = <String, dynamic>{
     'log': logModuleFor(settings),
     // Read by the Android plugin: Hysteria2 and tun2socks log verbosely too.
@@ -110,29 +111,30 @@ Map<String, dynamic> _wireGuardOutbound(
         <String, dynamic>{'address': host, 'port': result.port},
       ],
     },
-    // Some networks drop WireGuard by its first packet. Two short random
-    // packets ahead of it get it through; the server ignores them. Sent again
-    // only after 30 s of silence, longer than `keepAlive`: by then a network
-    // may have forgotten the connection and judge its next packet as a first.
-    if (settings.extraHelp)
-      'streamSettings': <String, dynamic>{
-        'finalmask': <String, dynamic>{
-          'udp': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'type': 'noise',
-              'settings': <String, dynamic>{
-                'reset': 30,
-                'noise': <Map<String, dynamic>>[
-                  <String, dynamic>{'rand': '20-40'},
-                  <String, dynamic>{'rand': '20-40'},
-                ],
-              },
-            },
+    if (settings.extraHelp) 'streamSettings': _wireGuardOpener,
+  };
+}
+
+/// Some networks drop WireGuard by its first packet. Two short random packets
+/// ahead of it get it through; the server ignores them. Sent again only after
+/// 30 s of silence, longer than `keepAlive`: by then a network may have
+/// forgotten the connection and judge its next packet as a first.
+const Map<String, dynamic> _wireGuardOpener = <String, dynamic>{
+  'finalmask': <String, dynamic>{
+    'udp': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'type': 'noise',
+        'settings': <String, dynamic>{
+          'reset': 30,
+          'noise': <Map<String, dynamic>>[
+            <String, dynamic>{'rand': '20-40'},
+            <String, dynamic>{'rand': '20-40'},
           ],
         },
       },
-  };
-}
+    ],
+  },
+};
 
 /// Hysteria2's probe: the plugin starts the reference client from
 /// `nebulaHysteriaConfig` for the length of the test, and Xray measures
@@ -164,6 +166,7 @@ String renderHysteriaDelayProbeConfigJson(
 String renderWireGuardDelayProbeConfigJson({
   required String privateKeyBase64,
   required WireGuardPeerResult peer,
+  bool extraHelp = false,
 }) {
   return jsonEncode(<String, dynamic>{
     'outbounds': <Map<String, dynamic>>[
@@ -175,10 +178,14 @@ String renderWireGuardDelayProbeConfigJson({
           'peers': <Map<String, dynamic>>[
             <String, dynamic>{
               'publicKey': peer.serverPublicKey,
+              // A server that gave one ignores a handshake without it.
+              'preSharedKey': ?peer.presharedKey,
               'endpoint': peer.publicEndpoint,
             },
           ],
         },
+        // As a connect would.
+        if (extraHelp) 'streamSettings': _wireGuardOpener,
       },
     ],
   });
@@ -238,6 +245,7 @@ String renderXrayClientConfigJson(
   CdnDial cdnDial = CdnDial.asGiven,
   WarpIdentity? warpIdentity,
 }) {
+  result = dialledAs(result, cdnDial);
   // WARP inside Xray with the identity Aether registered (warp_xray.dart):
   // passed only where Xray can carry it (usesXrayWarp); without one, Aether
   // does as before.
@@ -568,12 +576,23 @@ Map<String, dynamic> _withCdnRoute(
   return config;
 }
 
-/// How a tunnel through Cloudflare is dialled. The firewalls in front of
+/// What [dial] connects to: the server itself for [CdnDial.direct], else the
+/// address [result] was handed out with.
+XrayClientResult dialledAs(XrayClientResult result, CdnDial dial) =>
+    dial == CdnDial.direct ? result.directly : result;
+
+/// How a server that is also behind a CDN is dialled: at its own address, or
+/// through the CDN in one of several shapes. The firewalls in front of
 /// Iran's two mobile operators each let a different shape through, and which
 /// one a network uses changes (a Hamrah-e-Avval SIM can sit behind the
 /// mobile firewall), so the app tries them in turn and remembers the one
 /// that carried traffic.
 enum CdnDial {
+  /// The server's own address. First on a network not met before, unless the
+  /// administrator put the CDN first: nothing in between to fail or to slow
+  /// it down.
+  direct,
+
   /// As the server hands it out: Encrypted Client Hello. Iran stopped
   /// answering `cloudflare-ech.com`, ECH's public name, on 2026-10-21.
   asGiven,
@@ -596,21 +615,37 @@ enum CdnDial {
 }
 
 /// The dials to try, the one that worked last time first.
-List<CdnDial> cdnDialOrder({CdnDial? lastWorked, required bool hasIpv6}) {
+/// [cloudflare] is false for a CDN whose edge the other shapes do not fit.
+/// Without [directFirst] the direct route follows the CDN as handed out,
+/// ahead of its other shapes: a backup is no use behind four failed dials.
+List<CdnDial> cdnDialOrder({
+  CdnDial? lastWorked,
+  required bool hasIpv6,
+  bool hasDirect = false,
+  bool directFirst = true,
+  bool cloudflare = true,
+}) {
   final List<CdnDial> order = <CdnDial>[
     ?lastWorked,
+    if (!directFirst && lastWorked != CdnDial.asGiven) CdnDial.asGiven,
     for (final CdnDial dial in CdnDial.values)
-      if (dial != lastWorked) dial,
+      if (dial != lastWorked && (directFirst || dial != CdnDial.asGiven)) dial,
   ];
   return <CdnDial>[
     for (final CdnDial dial in order)
-      if (dial != CdnDial.ipv6 || hasIpv6) dial,
+      if (switch (dial) {
+        CdnDial.direct => hasDirect,
+        CdnDial.asGiven => true,
+        CdnDial.plain || CdnDial.ff => cloudflare,
+        CdnDial.ipv6 => cloudflare && hasIpv6,
+      })
+        dial,
   ];
 }
 
 /// A tunnel the server routed through Cloudflare: it hands those out with an
-/// ECH key, and a free relay is a `workers.dev` name. The web-host front
-/// (Vercel) is neither, and keeps its own dial.
+/// ECH key, and a free relay is a `workers.dev` name. Another CDN's
+/// name is neither, and keeps its own dial.
 bool isCloudflareRoute(XrayClientResult result) =>
     cdnTransports.contains(result.transport) &&
     (result.echConfigList != null ||
@@ -1332,7 +1367,7 @@ Set<ConnectionTrait> connectionTraits(
         !hysteria &&
         !vision &&
         !encrypted &&
-        <String>{'vless', 'trojan'}.contains(result.protocol))
+        result.protocol == 'vless')
       ConnectionTrait.mux,
     if (blocksAds(result, settings)) ConnectionTrait.adBlock,
   };
@@ -1378,12 +1413,11 @@ Map<String, dynamic> _withMux(
   Map<String, dynamic> outbound,
   AdvancedSettings settings,
 ) {
-  // Vision handles its own framing; Xray refuses it inside Mux. Mux.Cool is
-  // VLESS's and Trojan's; Shadowsocks carries UDP on its own.
+  // Vision handles its own framing; Xray refuses it inside Mux. Trojan and
+  // Shadowsocks carry UDP on their own, and newer Xray servers drop every
+  // UDP packet a Trojan client sends through Mux.
   final bool vision = outbound.toString().contains('xtls-rprx-vision');
-  if (vision ||
-      _vlessEncrypted(outbound) ||
-      !<String>{'vless', 'trojan'}.contains(outbound['protocol'])) {
+  if (vision || _vlessEncrypted(outbound) || outbound['protocol'] != 'vless') {
     return outbound;
   }
   return <String, dynamic>{
@@ -1505,6 +1539,7 @@ Object dialSettingsKey(AdvancedSettings s) => (
   s.cleanIp,
   s.cleanIp == null ? null : s.cleanIpHost,
   s.warp.throughWarp,
+  s.extraHelp,
 );
 
 /// Whether the decoy hello goes ahead of this connection's own: switched on,

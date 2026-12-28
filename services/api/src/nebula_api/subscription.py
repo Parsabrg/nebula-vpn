@@ -300,16 +300,30 @@ async def _links(
                 # One profile that cannot be had leaves the others listed.
                 complete = False
                 continue
-            link = share_link(credential, f"{server.display_name} | {profile.display_name}")
-            if link is not None:
-                links.append(link)
-                if sink is not None:
-                    sink.append(link)
+            name = f"{server.display_name} | {profile.display_name}"
+            for route, route_name in _routes(credential, name):
+                link = share_link(route, route_name)
+                if link is not None:
+                    links.append(link)
+                    if sink is not None:
+                        sink.append(link)
         return links, complete
 
     # Servers side by side, so one slow agent does not hold up the others.
     built = await asyncio.gather(*(server_links(server) for server in servers))
     return [link for links, _ in built for link in links], all(ok for _, ok in built)
+
+
+def _routes(c: XrayClientResponse, name: str) -> list[tuple[XrayClientResponse, str]]:
+    """Each way to reach [c]'s server, under its own name: other apps do not
+    move from one to the other by themselves, so both are listed."""
+
+    if c.direct is None:
+        return [(c, name)]
+    own = c.direct.model_dump(exclude={"first"})
+    direct = c.model_copy(update={**own, "ech_config_list": None, "direct": None})
+    both = [(direct, name), (c, f"{name} (CDN)")]
+    return both if c.direct.first else both[::-1]
 
 
 def share_link(c: XrayClientResponse, name: str) -> str | None:

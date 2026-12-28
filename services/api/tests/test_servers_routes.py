@@ -219,7 +219,7 @@ def test_through_the_cdn_every_profile_is_listed() -> None:
             ],
         )
     ]
-    settings = Settings(env="test", cdn_host="cdn.example.test", front_hosts="front.example.test")
+    settings = Settings(env="test", cdn_host="cdn.example.test")
     app = FastAPI()
     app.state.settings = settings
     app.state.user_auth_service = cast(UserAuthService, FakeUserAuthService())
@@ -230,9 +230,6 @@ def test_through_the_cdn_every_profile_is_listed() -> None:
     with TestClient(app) as client:
         via_cdn = client.get("/v1/servers/", headers={**AUTH_HEADERS, "Host": "cdn.example.test"})
         direct = client.get("/v1/servers/", headers=AUTH_HEADERS)
-        via_front = client.get(
-            "/v1/servers/", headers={**AUTH_HEADERS, "X-Forwarded-Host": "front.example.test"}
-        )
 
     cdn_profiles = {p["code"]: p["required_port"] for p in via_cdn.json()["items"][0]["profiles"]}
     assert cdn_profiles == {
@@ -243,12 +240,6 @@ def test_through_the_cdn_every_profile_is_listed() -> None:
         "vless-xhttp-tls": 443,
     }
     assert len(direct.json()["items"][0]["profiles"]) == 5
-    # Through the web host every tunnel the CDN carries goes through the CDN;
-    # what it cannot carry stays direct.
-    front_profiles = {
-        p["code"]: p["required_port"] for p in via_front.json()["items"][0]["profiles"]
-    }
-    assert front_profiles == cdn_profiles
 
 
 def test_a_server_the_cdn_does_not_reach_is_listed_at_its_own_port() -> None:

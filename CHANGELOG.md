@@ -8,6 +8,19 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Faster uploads over VLESS (XHTTP+TLS).** nginx takes larger pieces of an upload at a time, which
+  counts most on lines with a long delay.
+- **A server behind a CDN is reached both ways.** The app gets the server's own address together with
+  the CDN's, and the link for other apps lists both, the second marked "(CDN)". Older apps go on
+  using the CDN.
+- **The administrator chooses which route apps try first:** the server's own address (the default) or
+  the CDN. On the panel's CDN page, or `NEBULA_ROUTE_ORDER=cdn` for the installer. The other one is
+  the backup.
+- **Web hosts are no longer a route.** `NEBULA_FRONT_HOSTS` and its field on the CDN page are gone; a
+  web host carried one protocol only and had a traffic allowance. Names saved there are deleted by the
+  update; a CDN's names stay.
+- **A new password ends the link for other apps.** Before, whoever had the link kept access after the
+  password was changed or reset. Apps that use it need a new link.
 - **A server set to "Out of service" keeps no keys.** Before, every key on it went on working, also
   of a phone that was signed out later. Whoever is connected there is cut off; when the server is
   back, the app gets a new key by itself.
@@ -158,6 +171,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - **The decoy handshake is more reliable,** with fixes for Windows, for the first connection to a site and
   for connections that stay silent after the decoy. The apps' Xray is still v26.11.9.
+- **Calls, games and DNS work over pasted Trojan links again** when the server runs a recent Xray.
+- **WireGuard's delay test works on servers that use a preshared key,** as every Nebula server does.
+- **A server behind a CDN is dialled at its own address first, and through the CDN when that carries
+  nothing.** Before, WebSocket, gRPC and XHTTP over TLS only went through the CDN, so they failed where
+  the CDN is blocked. The app remembers which way worked, per server and per network. Someone who chose
+  a clean address of the CDN still starts with it.
 - **Android: connecting works when the screen is switched off right after the tap.** The app was not told
   that the VPN had started while the screen was off, so it gave up on a connection that worked.
 - **Android: reconnecting right after disconnecting no longer crashes the VPN.** It could happen when a
@@ -171,8 +190,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   or two after everything had arrived.
 - **Extra help on difficult networks,** a new switch in Settings, Advanced, off by default. Some networks
   slow a connection's uploads to a crawl once it is about 20 seconds old. With the switch on, XHTTP
-  moves to a new connection before then, also in the middle of an upload. WireGuard links you added
-  yourself start with two short random packets, which gets them through where WireGuard is blocked.
+  moves to a new connection before then, also in the middle of an upload. WireGuard, a server's
+  own and links you added yourself, starts with two short random packets, which gets it through where
+  WireGuard is blocked.
 - **Change your own connections.** Tap a link under Your links to edit it, copy it, duplicate it or remove it. Every setting the app reads can be changed, in fields or as text.
 - **Add a connection by hand.** Choose a protocol and fill in the details, for when you have the settings but no link.
 - **"Next" on the keyboard goes to the next field.** With the keyboard open it could jump to the button at the bottom instead.

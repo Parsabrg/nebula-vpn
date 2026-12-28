@@ -202,7 +202,7 @@ void main() {
   );
 
   test('a front that refuses in its own words is a dead route', () async {
-    // A disabled Vercel front answered every request with this 402, and the
+    // A disabled front answered every request with this 402, and the
     // app showed "Data limit reached" while the API worked on every other
     // route.
     final (Dio dio, _Network network, _) = await _client(

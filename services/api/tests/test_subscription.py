@@ -22,7 +22,7 @@ from nebula_api.devices.schemas import XrayClientResponse
 from nebula_api.provisioning.service import ProvisioningRejected, RequestXrayClientResult
 from nebula_api.servers.service import AvailableProfileEntry, AvailableServerEntry
 from nebula_api.settings import Settings
-from nebula_api.subscription import share_link
+from nebula_api.subscription import _routes, share_link
 
 _ID = UUID("11111111-2222-3333-4444-555555555555")
 
@@ -65,6 +65,23 @@ def test_websocket_and_grpc_carry_their_settings() -> None:
     assert ws is not None and "type=ws" in ws and "path=%2Fws" in ws and "host=de.example.org" in ws
     grpc = share_link(_credential(transport="grpc", service_name="svc"), "x")
     assert grpc is not None and "serviceName=svc" in grpc and "mode=gun" in grpc
+
+
+def test_both_routes_to_a_server_are_listed() -> None:
+    credential = _credential(
+        server_address="cdn.example.org",
+        sni="cdn.example.org",
+        transport="xhttp",
+        ech_config_list="cloudflare-ech.com+udp://1.1.1.1",
+        direct={"server_address": "de.example.org", "port": 8445, "sni": "de.example.org"},
+    )
+    links = [urlsplit(share_link(c, name) or "") for c, name in _routes(credential, "x")]
+    assert [link.hostname for link in links] == ["de.example.org", "cdn.example.org"]
+    assert [link.port for link in links] == [8445, 443]
+    assert [link.fragment for link in links] == ["x", "x%20%28CDN%29"]
+    assert ["ech" in parse_qs(link.query) for link in links] == [False, True]
+    assert parse_qs(links[0].query)["sni"] == ["de.example.org"]
+    assert _routes(_credential(), "x") == [(_credential(), "x")]
 
 
 def test_vmess_link_is_base64_json() -> None:

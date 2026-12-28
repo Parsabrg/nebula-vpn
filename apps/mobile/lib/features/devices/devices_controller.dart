@@ -24,6 +24,7 @@ import '../../core/network/network_guard.dart';
 import '../../core/routing/tunnel_routes.dart';
 import '../../core/servers/server_latency.dart';
 import '../../core/servers/server_repository.dart';
+import '../../core/servers/wireguard_link.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/settings/locale_controller.dart';
 import '../../core/settings/protection_controller.dart';
@@ -1124,6 +1125,11 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   bool _cancelled(int attempt);
   Future<void> _stopLeftoverTunnel();
   Future<void> disconnect(String deviceId, {bool keepConnecting = false});
+  Future<XrayClientResult> _requestCredential({
+    required String deviceId,
+    required String serverCode,
+    required String profileCode,
+  });
   Future<bool> _serverChangedCredential({
     required String deviceId,
     required String serverCode,
@@ -1175,6 +1181,10 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     CdnDial cdnDial,
   );
   Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result);
+
+  /// The server's own address while the connection goes straight to it and has
+  /// a CDN to fall back on; null otherwise, and once that route has stalled.
+  DirectRoute? _directRoute;
 }
 
 class DevicesController extends _DevicesCore
