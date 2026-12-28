@@ -13,6 +13,8 @@ import json
 from functools import lru_cache
 from html import escape
 
+from nebula_api import pairing_account as account
+
 # open, copy, copied, get the app, hint
 _WORDS: dict[str, tuple[str, str, str, str, str]] = {
     "en": (
@@ -128,6 +130,7 @@ if($('get'))$('get').textContent=w[3];
 $('open').href='nebula://pair?u='+encodeURIComponent(location.origin)+'&d='+d+'&v='+v+(ca?'&ca='+ca:'');
 $('copy').onclick=function(){navigator.clipboard.writeText(location.href).then(function(){
 $('copy').textContent=w[2]})};
+__ACCOUNT_SCRIPT__
 $('missing').hidden=true;$('pair').hidden=false;
 })();
 """
@@ -138,7 +141,11 @@ def pairing_page(releases_repository: str | None) -> tuple[str, str]:
     """The page and the Content-Security-Policy that lets only it run."""
 
     words = json.dumps(_WORDS, ensure_ascii=False, separators=(",", ":"))
-    script = _SCRIPT.replace("__WORDS__", words)
+    more = json.dumps(account.WORDS, ensure_ascii=False, separators=(",", ":"))
+    script = _SCRIPT.replace("__WORDS__", words).replace(
+        "__ACCOUNT_SCRIPT__", account.SCRIPT.replace("__ACCOUNT__", more)
+    )
+    style = _STYLE + account.STYLE
     get_app = (
         f'<a id="get" href="https://github.com/{escape(releases_repository, quote=True)}'
         '/releases/latest"></a>'
@@ -149,10 +156,10 @@ def pairing_page(releases_repository: str | None) -> tuple[str, str]:
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta name="robots" content="noindex"><title>404 Not Found</title>'
-        f"<style>{_STYLE}</style></head><body><main>"
+        f"<style>{style}</style></head><body><main>"
         '<h1 id="missing">404 Not Found</h1>'
         '<div id="pair" hidden><p id="server" dir="ltr"></p><a id="open" href="#"></a>'
-        f'<button id="copy" type="button"></button>{get_app}<p id="hint"></p></div>'
+        f'<button id="copy" type="button"></button>{get_app}<p id="hint"></p>{account.HTML}</div>'
         f"</main><script>{script}</script></body></html>"
     )
 
@@ -161,7 +168,7 @@ def pairing_page(releases_repository: str | None) -> tuple[str, str]:
 
     policy = (
         f"default-src 'none'; script-src 'sha256-{digest(script)}'; "
-        f"style-src 'sha256-{digest(_STYLE)}'; base-uri 'none'; form-action 'none'; "
-        "frame-ancestors 'none'"
+        f"style-src 'sha256-{digest(style)}'; connect-src 'self'; img-src data:; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
     return page, policy

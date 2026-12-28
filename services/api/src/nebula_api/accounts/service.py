@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import or_, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nebula_api import deployment_settings
@@ -29,6 +29,7 @@ from nebula_api.models.approval import AccountRequest, AccountRequestEvent, User
 from nebula_api.models.identity import AdminUser, User
 from nebula_api.models.operations import EmailDelivery
 from nebula_api.models.types import AccountState, AdminState, RequestState, TokenState
+from nebula_api.pairing import PairingError, PairingService
 from nebula_api.passwords import hash_password_async
 from nebula_api.settings import Settings
 
@@ -754,6 +755,17 @@ class AccountRequestService:
             )
             await session.commit()
 
+    async def _page_url(self) -> str:
+        """The pairing page, where an account can be activated without the app.
+        Empty for a server with its own certificate: no browser trusts it."""
+
+        try:
+            record = await PairingService(self._session_factory, self._settings).record()
+        except (PairingError, SQLAlchemyError):
+            # The account is approved already; its mail goes out without this.
+            return ""
+        return "" if record.trust else record.link()
+
     async def _stage_delivery(
         self,
         *,
@@ -761,6 +773,8 @@ class AccountRequestService:
         payload: dict[str, str],
         ttl_seconds: int,
     ) -> None:
+        if payload.get("template_code") == "user_activation":
+            payload = {**payload, "page_url": await self._page_url()}
         try:
             await stage_email_payload(
                 self._outbox_client,
