@@ -173,7 +173,10 @@ export default async function AuditLogPage({
       >
         <div>
           <h1 id="audit-log-title">Audit log</h1>
-          <p>Append-only record of administrator and system actions.</p>
+          <p>
+            What admins and the system did. The panel adds entries and never
+            changes them.
+          </p>
           <p className="section-note">
             Keep the exported files somewhere else: if anyone changes the log
             later, <code>nebula-api audit-verify</code> shows it by comparing

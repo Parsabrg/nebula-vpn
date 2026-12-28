@@ -13,6 +13,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   sessions show the device's name instead of its id.
 - **The panel uses the width of a big monitor and is shorter on a phone.** Lists take two or three short
   lines per entry there, filters fold behind a button, and Settings has a picker for its sections.
+- **The panel opens lighter and steadier.** Its fonts are less than half the size, text no longer jumps when
+  they arrive, and the glass look turns solid when the system asks for less transparency or more contrast.
 - **Plainer words in the panel:** "Key check" for reconciliation, "Export the log" for the hash chain.
 - **Installing, updating and changing protocols takes about a minute less.** The installer hands its
   protocol commands over together instead of one by one.

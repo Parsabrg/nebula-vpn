@@ -3,37 +3,68 @@
    admits fonts from this origin only. */
 @font-face {
   font-family: Geist;
-  src: url("/fonts/Geist-Regular.ttf") format("truetype");
+  src: url("/fonts/Geist-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
   font-family: Geist;
-  src: url("/fonts/Geist-Medium.ttf") format("truetype");
+  src: url("/fonts/Geist-Medium.woff2") format("woff2");
   font-weight: 500;
   font-display: swap;
 }
 
 @font-face {
   font-family: Geist;
-  src: url("/fonts/Geist-SemiBold.ttf") format("truetype");
+  src: url("/fonts/Geist-SemiBold.woff2") format("woff2");
   font-weight: 600 800;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Geist Mono";
-  src: url("/fonts/GeistMono-Regular.ttf") format("truetype");
+  src: url("/fonts/GeistMono-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Geist Mono";
-  src: url("/fonts/GeistMono-Medium.ttf") format("truetype");
+  src: url("/fonts/GeistMono-Medium.woff2") format("woff2");
   font-weight: 500 800;
   font-display: swap;
+}
+
+/* System fonts drawn at Geist's width and height until it arrives, so no line
+   wraps differently and nothing below it moves. */
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial");
+  font-weight: 400 500;
+  size-adjust: 107%;
+  ascent-override: 93.9%;
+  descent-override: 27.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial Bold");
+  font-weight: 600 800;
+  size-adjust: 103.3%;
+  ascent-override: 97.3%;
+  descent-override: 28.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Geist Fallback Roboto";
+  src: local("Roboto");
+  size-adjust: 105.6%;
+  ascent-override: 95.2%;
+  descent-override: 27.9%;
+  line-gap-override: 0%;
 }
 
 :root {
@@ -44,6 +75,8 @@
     "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family:
     Geist,
+    "Geist Fallback",
+    "Geist Fallback Roboto",
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -1008,20 +1041,8 @@ h2 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .skip-link,
-  .nav-list a {
-    transition:
-      color 150ms ease,
-      background-color 150ms ease,
-      transform 150ms ease;
-  }
-
-  .button,
-  .stat-tile {
-    transition:
-      color 150ms ease,
-      background-color 150ms ease,
-      border-color 150ms ease;
+  .skip-link {
+    transition: transform 150ms ease;
   }
 }
 
@@ -3480,4 +3501,45 @@ html {
   gap: 8px 12px;
   text-align: left;
   white-space: normal;
+}
+
+/* Digits of one width, so a column of numbers or times lines up and a live
+   figure does not nudge its neighbours. */
+:is(.data-table, .stat-tile, dl) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A line short enough to read back from, and no last word left alone. */
+:where(main p:not(.notice)) {
+  max-width: 70ch;
+  text-wrap: pretty;
+}
+
+:is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+/* Glass turned solid for whoever asks their system for less transparency or
+   more contrast. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root[data-look="glass"][data-theme="dark"] {
+    --side: #101018;
+    --surface: #1a1a22;
+    --surface-raised: #24242e;
+    --card-blur: none;
+  }
+
+  :root[data-look="glass"][data-theme="light"] {
+    --side: #f4f5fa;
+    --surface: #ffffff;
+    --surface-raised: #f1f2f8;
+    --card-blur: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-look][data-theme] {
+    --border: var(--border-strong);
+    --card-border: 1px solid var(--border-strong);
+  }
 }
