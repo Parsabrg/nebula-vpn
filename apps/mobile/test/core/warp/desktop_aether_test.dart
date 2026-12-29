@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/warp/desktop_aether.dart';
 
@@ -79,6 +81,21 @@ void main() {
     ]);
     expect((rules.first as Map<String, dynamic>)['outboundTag'], direct['tag']);
   });
+
+  test('a scan nobody waits for any more is stopped', () async {
+    final Stopwatch took = Stopwatch()..start();
+    await expectLater(
+      startAether(
+        '/bin/sleep',
+        <String>['30'],
+        'serving',
+        (_) {},
+        abandoned: () => took.elapsed > const Duration(milliseconds: 300),
+      ),
+      throwsStateError,
+    );
+    expect(took.elapsed, lessThan(const Duration(seconds: 5)));
+  }, skip: Platform.isLinux ? false : 'Linux starts it this way');
 
   test('Windows: no mark, and every bridge has its own password', () {
     final Map<String, dynamic> config = withAetherBridge(

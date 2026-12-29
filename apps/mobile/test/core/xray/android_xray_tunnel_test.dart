@@ -51,6 +51,44 @@ void main() {
     expect(error, isA<TunnelStartTimeout>());
   });
 
+  testWidgets('Cancel stops an engine that is still searching', (
+    WidgetTester tester,
+  ) async {
+    final List<String> calls = <String>[];
+    messenger
+      ..setMockStreamHandler(
+        _status,
+        MockStreamHandler.inline(onListen: (_, _) {}),
+      )
+      ..setMockMethodCallHandler(_methods, (MethodCall call) async {
+        calls.add(call.method);
+        return null;
+      });
+    Future<bool> endsOnCancel(String config) async {
+      final AndroidXrayTunnelController tunnel = AndroidXrayTunnelController();
+      bool ended = false;
+      unawaited(
+        tunnel
+            .connect(config)
+            .catchError((Object _) {})
+            .whenComplete(() => ended = true),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      calls.clear();
+      tunnel.abandonStart();
+      await tester.pump(const Duration(seconds: 1));
+      final bool atOnce = ended;
+      await tester.pump(const Duration(minutes: 3));
+      return atOnce;
+    }
+
+    expect(await endsOnCancel(_warp), isTrue);
+    expect(calls, contains('stopV2Ray'));
+    // An ordinary start is over in a moment, and is left to finish.
+    expect(await endsOnCancel('{}'), isFalse);
+    expect(calls, isNot(contains('stopV2Ray')));
+  });
+
   testWidgets('the end of the previous tunnel is not a failed start', (
     WidgetTester tester,
   ) async {

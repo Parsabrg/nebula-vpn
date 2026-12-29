@@ -186,13 +186,19 @@ class WindowsXrayRuntime {
           ? null
           : AetherBridge((aether['port'] as int) + 1);
       if (aetherEngine != null) {
-        await registerAether(aetherEngine, aetherArgs, _log);
+        await registerAether(
+          aetherEngine,
+          aetherArgs,
+          _log,
+          abandoned: () => _abandoned,
+        );
         if (proxyOnly) {
           _aetherPid = await startAetherHidden(
             aetherEngine,
             aetherArgs,
             aetherReady,
             _log,
+            abandoned: () => _abandoned,
           );
         }
       }
@@ -358,6 +364,7 @@ class WindowsXrayRuntime {
           aetherArgs,
           aetherReady,
           _log,
+          abandoned: () => _abandoned,
           upstream: bridge!.upstream,
         );
       }
