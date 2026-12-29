@@ -1,0 +1,108 @@
+<section class="hero">
+  <div class="hero-text">
+    <p class="pill">Открытый код · GPL-3.0</p>
+    <h1>Nebula VPN: VPN с&nbsp;открытым кодом для&nbsp;сетей с&nbsp;блокировками</h1>
+    <p class="lede">Nebula VPN работает на Android, Windows и Linux. Перед подключением приложение пробует несколько протоколов в вашей сети и берёт тот, который работает. За само приложение платить не нужно. Для подключения нужен сервер: арендуйте свой, возьмите доступ у того, у кого он есть, или попробуйте публичные серверы в бесплатном режиме.</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/Parsabrg/nebula-vpn/releases/latest">Скачать</a>
+      <a class="button" href="/nebula-vpn/ru/install/">Как установить</a>
+    </div>
+    <p class="meta">Android · Windows · Linux</p>
+  </div>
+  <div class="phones" aria-hidden="true">
+    <img class="phone front" src="/nebula-vpn/img/connect.webp" alt="" width="300" height="654" fetchpriority="high">
+  </div>
+</section>
+
+<section class="section">
+  <h2>Что умеет Nebula</h2>
+  <div class="bento">
+    <article class="glass tile wide">
+      <h3>Сама выбирает протокол</h3>
+      <p>На одном сервере есть несколько протоколов. Перед подключением приложение проверяет их в вашей сети и берёт тот, через который идут данные. Если протокол перестал работать, приложение скажет почему. Само, без предупреждения, оно на другой не переключится.</p>
+      <ul class="probe" aria-label="Пример проверки протоколов">
+        <li><span>Hysteria2</span><i class="ok">96 ms</i></li>
+        <li><span>VLESS REALITY</span><i class="ok">143 ms</i></li>
+        <li><span>VLESS XHTTP</span><i class="ok">188 ms</i></li>
+        <li><span>WireGuard</span><i class="bad">нет данных</i></li>
+      </ul>
+    </article>
+    <article class="glass tile">
+      <h3>Если адрес сервера заблокировали</h3>
+      <p>Приложение подключается через Cloudflare (с ECH) или через промежуточный сервер внутри страны. Новые маршруты оно получает с сервера, обновлять приложение для этого не нужно.</p>
+    </article>
+    <article class="glass tile">
+      <h3>DNS-туннель на случай отключений</h3>
+      <p>Иногда работает только DNS. Тогда Nebula передаёт трафик внутри DNS-запросов. Это медленно, но сообщения и простые страницы загружаются.</p>
+    </article>
+    <article class="glass tile">
+      <h3>Бесплатный режим</h3>
+      <p>Если сервера нет, можно взять публичные. Ещё можно добавить ссылки vless://, vmess://, trojan://, ss://, hysteria2:// и подписки, которым вы доверяете, и проверить их все. Публичные серверы появляются и пропадают, и они медленнее своего.</p>
+    </article>
+    <article class="glass tile">
+      <h3>iPhone, iPad и Mac</h3>
+      <p>Приложения для них пока нет. На странице вашего сервера можно получить ссылку, которая подходит к любому приложению с поддержкой Xray.</p>
+    </article>
+    <article class="glass tile">
+      <h3>Что хранится</h3>
+      <p>Журнал подключений мы не ведём. Выпуски подписаны, поэтому можно проверить, что скачанный файл настоящий.</p>
+    </article>
+  </div>
+</section>
+
+<section class="section">
+  <h2>Как выглядит приложение</h2>
+  <div class="shots" tabindex="0" role="group" aria-label="Как выглядит приложение">
+    <figure>
+      <img src="/nebula-vpn/img/app-servers.webp" alt="Серверы и промежуточные серверы в приложении Nebula VPN" width="488" height="1048" loading="lazy">
+      <figcaption><strong>Серверы</strong> Выберите сервер сами или нажмите «Самый быстрый». Через промежуточный сервер вы входите в одной стране, а выходите в другой. Для Cloudflare WARP сервер не нужен.</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-protocols.webp" alt="Проверка протоколов в приложении Nebula VPN" width="488" height="1048" loading="lazy">
+      <figcaption><strong>Проверка протоколов</strong> Посмотрите задержку и скорость каждого в вашей сети или оставьте «Автоматически».</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-dns-tunnel.webp" alt="DNS-туннель в приложении Nebula VPN" width="488" height="1048" loading="lazy">
+      <figcaption><strong>DNS-туннель</strong> Есть три движка. Они медленные, поэтому включаются, только если вы сами их выберете.</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-choose-apps.webp" alt="Выбор приложений в Nebula VPN" width="488" height="1048" loading="lazy">
+      <figcaption><strong>Выбор приложений</strong> На Android отмеченные приложения идут мимо VPN, через обычное соединение.</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-tests.webp" alt="Встроенные проверки в приложении Nebula VPN" width="488" height="1048" loading="lazy">
+      <figcaption><strong>Встроенные проверки</strong> Измерьте скорость и потерю пакетов и посмотрите, не уходит ли что-то мимо VPN.</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-looks.webp" alt="Оформление приложения Nebula VPN" width="488" height="1048" loading="lazy">
+      <figcaption><strong>Оформление</strong> Четыре варианта, светлая и тёмная тема, любой акцентный цвет.</figcaption>
+    </figure>
+  </div>
+  <p class="meta">Серверы и цифры на картинках взяты для примера. Приложение есть и на русском.</p>
+</section>
+
+<section class="section split">
+  <div>
+    <h2>Свой сервер</h2>
+    <p>Возьмите VPS с Ubuntu или Debian и выполните эти команды. Установщик настроит протоколы, панель управления, сертификат и файрвол, а каждую ночь будет делать зашифрованную резервную копию. Захотите что-то поменять, запустите его ещё раз.</p>
+    <ul class="ticks">
+      <li>Люди просят доступ, а вы одобряете их в панели. Открытой регистрации нет.</li>
+      <li>Для каждого человека вы задаёте число устройств и дату окончания доступа.</li>
+      <li>Промежуточный сервер или ещё один обычный добавляются из той же панели.</li>
+    </ul>
+    <p><a class="more" href="/nebula-vpn/server/" hreflang="en">Инструкция по серверу (на английском)</a></p>
+  </div>
+  <pre class="glass code" aria-label="Команды установки"><code><span class="c"># Ubuntu 24.04+ или Debian 12+, от root</span>
+git clone https://github.com/Parsabrg/nebula-vpn nebula
+cd nebula &amp;&amp; sudo ./install.sh</code></pre>
+</section>
+
+<section class="section">
+  <h2>Скачать приложение</h2>
+  <div class="platforms">
+    <a class="glass tile" href="https://github.com/Parsabrg/nebula-vpn/releases/latest"><h3>Android</h3><p>APK для arm64 или универсальный APK. О новых версиях сообщит само приложение.</p></a>
+    <a class="glass tile" href="https://github.com/Parsabrg/nebula-vpn/releases/latest"><h3>Windows</h3><p>Установщик для Windows 10 и 11 или архив .zip без установки.</p></a>
+    <a class="glass tile" href="https://github.com/Parsabrg/nebula-vpn/releases/latest"><h3>Linux</h3><p>.deb для Debian и Ubuntu, AppImage или .tar.gz.</p></a>
+  </div>
+  <p class="center"><a class="more" href="/nebula-vpn/ru/install/">Установка по шагам и проверка файла</a></p>
+</section>
