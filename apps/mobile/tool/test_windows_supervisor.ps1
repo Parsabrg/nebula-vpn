@@ -3,6 +3,8 @@ Runs the Windows supervisor (windows_vpn_supervisor.dart) for real, with the
 pinned Xray, and checks that:
   - a config other than the one the app wrote is refused;
   - the route to the server, gone with its network, is made again;
+  - other rules are taken without lifting the block or the DNS rule, and
+    nothing but rules is;
   - a stop undoes everything;
   - with the kill switch on, its block outlives a dead engine, on every
     adapter, until the app asks;
@@ -119,6 +121,37 @@ try {
   Remove-NetRoute '192.0.2.10/32' -Confirm:$false
   Check 'a route to the server that went with its network is made again' (Until { Get-NetRoute '192.0.2.10/32' -ErrorAction SilentlyContinue } 40)
   Check 'and the session is still up behind its block' ((Rules).Count -eq 3 -and -not (Test-Path "$($s.Out)\stopped"))
+
+  # Other rules, while a second process tries the blocked address throughout.
+  $first = (Get-Process xray).Id
+  $next = Get-Content "$($s.State)\xray.json" -Raw | ConvertFrom-Json
+  $next.inbounds[0].settings.dns = @('9.9.9.9')
+  $next.outbounds = @($next.outbounds[0], @{ tag = 'blocked'; protocol = 'blackhole' })
+  $next | Add-Member routing @{ rules = @(@{ type = 'field'; domain = @('domain:example.net'); outboundTag = 'blocked' }) }
+  $next.log = @{ loglevel = 'debug'; access = "$work\written-by-the-engine" }
+  $watch = Start-Job { param($fw) $gone = 0; $end = (Get-Date).AddSeconds(25)
+    while ((Get-Date) -lt $end) {
+      if (@(Get-NetFirewallRule -Group $fw -ErrorAction SilentlyContinue).Count -ne 3) { $gone++ }
+      if (-not (Get-DnsClientNrptRule | Where-Object Comment -like 'Nebula VPN session *')) { $gone++ }
+    }; $gone } -ArgumentList $fw
+  Start-Sleep -Seconds 3
+  [IO.File]::WriteAllText("$($s.State)\next-1.json", ($next | ConvertTo-Json -Depth 20))
+  New-Item -ItemType File "$($s.State)\swap-1" | Out-Null
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  Check 'other rules are taken while connected' (Until { Test-Path "$($s.Out)\swapped-1" } 40)
+  "    in $([int]$clock.Elapsed.TotalMilliseconds) ms"
+  $now = Get-Content "$($s.Out)\xray.json" -Raw | ConvertFrom-Json
+  Check 'by another engine, with those rules' ((Get-Process xray).Id -ne $first -and $now.routing.rules[0].outboundTag -eq 'blocked' -and
+    @($now.outbounds).Count -eq 2 -and $now.outbounds[0].tag -eq 'proxy' -and $now.inbounds[0].settings.gateway[0] -eq '172.19.0.1/30')
+  Check 'and nothing else from that file' ($now.log.loglevel -eq 'warning' -and $null -eq $now.log.access -and -not (Test-Path "$work\written-by-the-engine"))
+  Check 'with its DNS servers' ((Get-DnsClientNrptRule | Where-Object Comment -like 'Nebula VPN session *').NameServers -contains '9.9.9.9')
+  Check 'and the block and the DNS rule there throughout' (($watch | Wait-Job | Receive-Job) -eq 0)
+  $second = (Get-Process xray).Id
+  $next.outbounds = @($next.outbounds[0], @{ tag = 'x'; protocol = 'freedom'; streamSettings = @{ security = 'tls' } })
+  [IO.File]::WriteAllText("$($s.State)\next-2.json", ($next | ConvertTo-Json -Depth 20))
+  New-Item -ItemType File "$($s.State)\swap-2" | Out-Null
+  Check 'more than rules is refused, the session left as it was' ((Until { Test-Path "$($s.Out)\refused-2" } 10) -and (Get-Process xray).Id -eq $second)
+
   Stop-Session $s
   Check 'a stop undoes everything' ((Left) -eq '')
 
