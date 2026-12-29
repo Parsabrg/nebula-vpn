@@ -50,7 +50,7 @@ More under [Install a server](#install-a-server).
   configurations verified through Xray), plus any links and subscriptions the
   person adds (VLESS, REALITY, VMess, Trojan, Shadowsocks, Hysteria2).
 - **Routing:** sanctioned services (sites that block your country) through the VPN
-  and everything else direct, local sites direct, your own rules, local network direct.
+  and everything else direct, your own rules, local network direct.
   Switches apply to a live connection at once.
 - **Protection:** kill switch on Windows and Linux, Android's always-on VPN,
   continuous tunnel health checks with reconnect, DNS through the tunnel.
