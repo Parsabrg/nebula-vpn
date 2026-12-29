@@ -14,6 +14,8 @@
   "connectOnLaunchMeta": "عند فتح التطبيق",
   "startAtLogin": "الفتح عند تشغيل الكمبيوتر",
   "startAtLoginMeta": "عند تسجيل دخولك",
+  "hideFromScreenshots": "إخفاء من لقطات الشاشة",
+  "hideFromScreenshotsMeta": "يظهر فارغًا أيضًا في التطبيقات الأخيرة",
   "reconnectAfterRestart": "إعادة اتصال تلقائية",
   "reconnectAfterRestartMeta": "بعد إعادة التشغيل، إذا كان VPN يعمل",
   "notificationSpeed": "إظهار السرعة",

@@ -14,6 +14,8 @@
   "connectOnLaunchMeta": "При открытии приложения",
   "startAtLogin": "Открывать при включении компьютера",
   "startAtLoginMeta": "Когда вы входите в систему",
+  "hideFromScreenshots": "Скрывать на скриншотах",
+  "hideFromScreenshotsMeta": "И в списке недавних приложений",
   "reconnectAfterRestart": "Автовосстановление",
   "reconnectAfterRestartMeta": "После перезагрузки, если VPN был включён",
   "notificationSpeed": "Показывать скорость",

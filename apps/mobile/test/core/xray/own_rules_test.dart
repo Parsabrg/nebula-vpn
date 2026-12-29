@@ -252,6 +252,28 @@ void main() {
     expect(rules.last['ip'], <String>['::/0']);
   });
 
+  test('any rules are only rules to a running Windows session', () {
+    final Map<String, dynamic> running = windowsXrayTunConfig(
+      _render(const <String>[]),
+    );
+    for (final Map<String, dynamic> next in <Map<String, dynamic>>[
+      _render(_every),
+      _render(const <String>['example.com'], mode: RoutingMode.sanctionedOnly),
+    ]) {
+      final Map<String, dynamic> config = windowsXrayTunConfig(next);
+      expect(windowsOnlyRulesDiffer(running, config), isTrue);
+      expect(windowsOnlyRulesDiffer(config, running), isTrue);
+    }
+    // Another way to the server is not.
+    expect(
+      windowsOnlyRulesDiffer(
+        running,
+        windowsXrayTunConfig(_render(const <String>[], transport: 'grpc')),
+      ),
+      isFalse,
+    );
+  });
+
   // Set NEBULA_XRAY to an Xray binary: a rule it cannot read stops the whole
   // connection, which no look at the JSON shows.
   final String? xray = Platform.environment['NEBULA_XRAY'];
