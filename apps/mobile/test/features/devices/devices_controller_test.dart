@@ -7987,6 +7987,130 @@ void _automaticWarpTests() {
     },
   );
 
+  group('testing one route', () {
+    Map<String, Object?> saved(SharedPreferences p) => <String, Object?>{
+      for (final String key in p.getKeys()) key: p.get(key),
+    };
+
+    test('runs only that route, from Manual too, and saves nothing', () async {
+      final w = await warp(carries: (String carrier) => carrier == 'wg');
+      await w.container
+          .read(advancedSettingsControllerProvider.notifier)
+          .setWarp(
+            WarpSettings.defaults.copyWith(
+              auto: false,
+              protocol: WarpProtocol.masqueInMasque,
+            ),
+          );
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final Map<String, Object?> before = saved(preferences);
+      final DevicesState was = w.container.read(devicesControllerProvider);
+      final WarpSettings warpWas = w.container
+          .read(advancedSettingsControllerProvider)
+          .warp;
+
+      final up = await w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherWireguard,
+        () async =>
+            w.container.read(devicesControllerProvider).tunnelEstablished,
+      );
+      expect((up?.up, up?.measured), (true, true));
+      expect(w.ran, <String>['wg']);
+
+      final failed = await w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherHttp3,
+        () async => true,
+      );
+      expect((failed?.up, failed?.stalled), (false, false));
+      expect(w.ran.toSet(), <String>{'wg', 'h3'});
+
+      final DevicesState now = w.container.read(devicesControllerProvider);
+      expect(now.isConnected, isFalse);
+      expect(
+        (now.selectedServerCode, now.selectedProfileCode, now.autoServer),
+        (was.selectedServerCode, was.selectedProfileCode, was.autoServer),
+      );
+      expect(now.actionErrorMessage, was.actionErrorMessage);
+      expect(now.automaticReport ?? '', was.automaticReport ?? '');
+      expect(
+        w.container.read(advancedSettingsControllerProvider).warp,
+        warpWas,
+      );
+      expect(saved(preferences), before);
+      expect(
+        w.container
+            .read(protocolHistoryStoreProvider)
+            .forServer(kWarpServerCode),
+        isEmpty,
+      );
+    });
+
+    test('WireGuard that fails is not answered for by HTTP/2', () async {
+      final w = await warp(carries: (String carrier) => carrier == 'h2');
+
+      final tried = await w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherWireguard,
+        () async => true,
+      );
+
+      expect(tried?.up, isFalse);
+      expect(w.ran, <String>['wg']);
+    });
+
+    test('answered and lost the data; the working name is reported', () async {
+      final lost = await warp(carries: (_) => true, movesData: (_) => false);
+      final tried = await lost.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherHttp3,
+        () async => true,
+      );
+      expect((tried?.up, tried?.stalled), (false, true));
+
+      final w = await warp(
+        carries: (_) => true,
+        movesData: (String config) => !config.contains('"www.cloudflare.com"'),
+      );
+      final named = await w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherHttp3,
+        () async => true,
+      );
+      expect(named?.up, isTrue);
+      expect(named?.sni, isNot(anyOf(isNull, 'www.cloudflare.com')));
+      expect(
+        w.container.read(advancedSettingsControllerProvider).warp.masqueSni,
+        WarpSettings.defaults.masqueSni,
+      );
+    });
+
+    test('stopped while measuring: off at once, and no result', () async {
+      final w = await warp(carries: (_) => true);
+      final Completer<bool> measuring = Completer<bool>();
+      final Completer<void> started = Completer<void>();
+      final trying = w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherHttp2,
+        () {
+          started.complete();
+          return measuring.future;
+        },
+      );
+      await started.future;
+      await w.notifier.stopWarpTry(freeDeviceId);
+      expect(w.container.read(devicesControllerProvider).isConnected, isFalse);
+      measuring.complete(true);
+      expect(await trying, isNull);
+
+      // The next connect is an ordinary one again.
+      await w.notifier.connect(freeDeviceId);
+      expect(w.container.read(lastWarpRouteProvider).read(''), isNotNull);
+    });
+  });
+
   test('ends after the last route and name', () async {
     // Nothing carries: the three routes, then the four other names over
     // HTTP/2. No try over the API's next route: WARP does not come from it.
