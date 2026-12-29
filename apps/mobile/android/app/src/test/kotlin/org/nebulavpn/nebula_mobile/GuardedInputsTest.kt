@@ -49,6 +49,19 @@ class GuardedInputsTest {
     }
 
     @Test
+    fun otherAppsAreHeardOnlyWhenAllowed() {
+        val connect = "org.nebulavpn.action.CONNECT"
+        val disconnect = "org.nebulavpn.action.DISCONNECT"
+        assertEquals("connect", GuardedInputs.outsideRequest(connect, true))
+        assertEquals("disconnect", GuardedInputs.outsideRequest(disconnect, true))
+        assertNull(GuardedInputs.outsideRequest(connect, false))
+        assertNull(GuardedInputs.outsideRequest(disconnect, false))
+        // The tile's own action still needs its token.
+        assertNull(GuardedInputs.outsideRequest(GuardedInputs.CONNECT_ACTION, true))
+        assertNull(GuardedInputs.outsideRequest(null, true))
+    }
+
+    @Test
     fun onlyAnApkDirectlyInUpdatesIsInstalled() {
         val cache = dir.newFolder("cache")
         val updates = File(cache, "updates").apply { mkdirs() }

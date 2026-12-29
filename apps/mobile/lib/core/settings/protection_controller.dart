@@ -23,6 +23,10 @@ class ProtectionController extends Notifier<ProtectionPreferences> {
     return _write(state.copyWith(notificationSpeed: enabled));
   }
 
+  Future<void> setOtherApps({required bool enabled}) {
+    return _write(state.copyWith(otherApps: enabled));
+  }
+
   Future<void> setReconnectAfterRestart({required bool enabled}) {
     return _write(state.copyWith(reconnectAfterRestart: enabled));
   }
