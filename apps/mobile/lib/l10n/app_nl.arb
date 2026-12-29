@@ -72,7 +72,7 @@
   "killSwitchOpen": "Android-VPN-instellingen openen",
   "killSwitchNotNow": "Niet nu",
   "killSwitchCouldNotOpen": "Kan de VPN-instellingen niet openen. Je vindt ze onder Instellingen > Netwerk en internet > VPN.",
-  "settingsWait": "Een gewijzigde instelling geldt na opnieuw verbinden. Daarbij kan er even verkeer buiten de VPN om gaan.",
+  "settingsWait": "Een gewijzigde instelling geldt na opnieuw verbinden. Tijdens het opnieuw verbinden kan er enkele seconden verkeer buiten de VPN om gaan.",
   "ctaReconnect": "Opnieuw verbinden",
   "connectionLog": "Verbindingslogboek",
   "connectionLogMeta": "Fouten van de verbinding",

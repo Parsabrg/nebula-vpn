@@ -3606,7 +3606,11 @@ void _selectionMemoryTests() {
       DevicesState state() => harness.container.read(devicesControllerProvider);
       // Itself such a change: the running connection has no block yet.
       expect(state().settingsWait, isTrue);
+      // A new session, also where the engine takes new rules as it runs: that
+      // left the kill switch on with nothing blocked.
+      harness.xrayTunnel.swaps = true;
       await notifier.reconnectForSettings();
+      harness.xrayTunnel.swaps = false;
       expect(state().settingsWait, isFalse);
       expect(harness.xrayTunnel.connectCalls, 2);
 

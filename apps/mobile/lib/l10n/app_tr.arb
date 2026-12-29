@@ -72,7 +72,7 @@
   "killSwitchOpen": "Android VPN ayarlarını aç",
   "killSwitchNotNow": "Şimdi değil",
   "killSwitchCouldNotOpen": "VPN ayarları açılamadı. Ayarlar > Ağ ve internet > VPN altında bulabilirsiniz.",
-  "settingsWait": "Değiştirdiğiniz ayar yeniden bağlanınca geçerli olur. Bu sırada trafik kısa süre VPN olmadan çıkabilir.",
+  "settingsWait": "Değiştirdiğiniz ayar yeniden bağlanınca geçerli olur. Yeniden bağlanırken trafik birkaç saniye VPN olmadan çıkabilir.",
   "ctaReconnect": "Yeniden bağlan",
   "connectionLog": "Bağlantı günlüğü",
   "connectionLogMeta": "Bağlantı hataları",

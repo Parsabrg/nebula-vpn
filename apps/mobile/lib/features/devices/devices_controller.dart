@@ -545,7 +545,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// picked another one since, reconnecting would quietly switch servers.
   ///
   /// With the kill switch on, only when [asked]: ending the connection lets
-  /// everything out for a moment.
+  /// everything out for several seconds.
   Future<void> _reconnectForRouting({bool asked = false}) async {
     final String? deviceId = _connectedDeviceId ?? _storedDeviceId();
     if (!ref.mounted ||
@@ -555,7 +555,8 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         state.connectedServerCode != state.selectedServerCode) {
       return;
     }
-    if (await _applyRouting?.call() ?? false) {
+    // Asked, it is always a new session: the kill switch comes with one only.
+    if (!asked && (await _applyRouting?.call() ?? false)) {
       return;
     }
     if (!ref.mounted || !state.isConnected || state.isSubmitting) {
