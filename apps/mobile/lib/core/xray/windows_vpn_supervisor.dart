@@ -42,6 +42,8 @@ $isXrayFlag = ($IsXray -eq 'true' -or $IsXray -eq '$true' -or $IsXray -eq '1')
 $killSwitchFlag = ($KillSwitch -eq 'true')
 $fwGroup = 'Nebula VPN kill switch'
 $blocking = $false
+$held = $false
+$session = $null
 $Out = $null
 # A crash, a blue screen or a power cut ends a session without the cleanup
 # below, and the DNS rule and the kill switch are kept across a restart: the
@@ -66,8 +68,14 @@ function Test-OwnerAlive {
   return $null -ne $owner -and $owner.StartTime -eq $ownerStart
 }
 
+# This session's own block: the one before it holds its own until this one is up.
+function Get-OwnRules {
+  return @(Get-NetFirewallRule -Name "$fwGroup $session *" -ErrorAction SilentlyContinue)
+}
+
 function Test-SessionAlive {
   if (Test-Path -LiteralPath (Join-Path $State 'stop')) { return $false }
+  if (Test-Path -LiteralPath (Join-Path $State 'hold')) { return $false }
   if (-not (Test-OwnerAlive)) { return $false }
   if ($null -eq $child) { return $false }
   $child.Refresh()
@@ -140,13 +148,20 @@ function Update-HostRoutes([string[]]$Prefixes) {
 # switch stay. Before the engine starts: a kill switch left on would keep it
 # from its server.
 function Remove-Leftovers {
+  $live = @()
   foreach ($old in Get-ChildItem -LiteralPath $runRoot -Directory -ErrorAction SilentlyContinue) {
     if (Test-Path -LiteralPath (Join-Path $old.FullName 'stopped')) { continue }
     $ids = foreach ($name in @('supervisor.pid', 'xray.pid')) {
       [int](Get-Content -LiteralPath (Join-Path $old.FullName $name) -ErrorAction SilentlyContinue)
     }
-    # The ids may be another program's by now: only our own names count.
-    if ((Get-Process -Id $ids[0] -ErrorAction SilentlyContinue).ProcessName -eq 'powershell') { continue }
+    # The ids may be another program's by now: only our own names count, and
+    # for a block to stay the same process, not one with its number.
+    $supervisor = Get-Process -Id $ids[0] -ErrorAction SilentlyContinue
+    if ($supervisor.ProcessName -eq 'powershell') {
+      $since = Get-Content -LiteralPath (Join-Path $old.FullName 'supervisor.start') -ErrorAction SilentlyContinue
+      if ("$($supervisor.StartTime.ToUniversalTime().Ticks)" -eq $since) { $live += $old.Name }
+      continue
+    }
     $orphan = Get-Process -Id $ids[1] -ErrorAction SilentlyContinue
     if ($null -ne $orphan -and @('xray', 'hysteria') -contains $orphan.ProcessName) {
       Stop-Process -Id $orphan.Id -Force -ErrorAction SilentlyContinue
@@ -160,7 +175,56 @@ function Remove-Leftovers {
   Get-DnsClientNrptRule -ErrorAction SilentlyContinue |
     Where-Object { $_.Comment -like 'Nebula VPN session *' } |
     ForEach-Object { Remove-DnsClientNrptRule -Name $_.Name -Force -ErrorAction SilentlyContinue }
-  Get-NetFirewallRule -Group $fwGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+  Get-NetFirewallRule -Group $fwGroup -ErrorAction SilentlyContinue |
+    Where-Object { $name = $_.Name; -not ($live | Where-Object { $name.StartsWith("$fwGroup $_ ") }) } |
+    Remove-NetFirewallRule -ErrorAction SilentlyContinue
+}
+
+# Everything of the session but its block. Once: what a hold has undone may
+# since be another session's. Called with a dot, like Start-Tunnel.
+function Undo-Tunnel {
+  if ($null -ne $nrptName) {
+    try { Remove-DnsClientNrptRule -Name $nrptName -Force } catch { $cleanupFailed = $true }
+    $nrptName = $null
+  }
+  if ($isXrayFlag -and $null -ne $adapter) {
+    try { Remove-NetRoute -DestinationPrefix '0.0.0.0/1' -InterfaceIndex $adapter.ifIndex -Confirm:$false -ErrorAction SilentlyContinue } catch {}
+    try { Remove-NetRoute -DestinationPrefix '128.0.0.0/1' -InterfaceIndex $adapter.ifIndex -Confirm:$false -ErrorAction SilentlyContinue } catch {}
+  }
+  if ($null -ne $child) {
+    try {
+      $child.Refresh()
+      if (-not $child.HasExited) {
+        Stop-Process -Id $child.Id -Force
+        if (-not $child.WaitForExit(5000)) { $cleanupFailed = $true }
+      }
+    } catch { $cleanupFailed = $true }
+    $child = $null
+  }
+  if ($dnsConfigured -and $null -ne $adapter) {
+    try {
+      $remainingAdapter = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue |
+        Where-Object { $_.InterfaceGuid -eq $adapter.InterfaceGuid } | Select-Object -First 1
+      if ($null -ne $remainingAdapter) {
+        Set-DnsClientServerAddress -InterfaceIndex $remainingAdapter.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue
+      }
+    } catch { $cleanupFailed = $true }
+  }
+  $adapter = $null
+  # By address, not by the route made at connect: following a network change
+  # replaced it.
+  foreach ($prefix in $hostPrefixes) {
+    try { Remove-NetRoute -DestinationPrefix $prefix -PolicyStore ActiveStore -Confirm:$false -ErrorAction SilentlyContinue } catch { $cleanupFailed = $true }
+  }
+  $hostPrefixes = @()
+  Clear-DnsClientCache -ErrorAction SilentlyContinue
+}
+
+function Test-Ranges($Ranges) {
+  foreach ($range in $Ranges) {
+    if ($range -isnot [string] -or $range -notmatch '^[0-9a-fA-F:.]+-[0-9a-fA-F:.]+$') { return $false }
+  }
+  return $true
 }
 
 try {
@@ -194,6 +258,7 @@ try {
   if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
   New-Item -ItemType Directory -Path $Out | Out-Null
   Set-Content -LiteralPath (Join-Path $Out 'supervisor.pid') -Value $PID -NoNewline
+  Set-Content -LiteralPath (Join-Path $Out 'supervisor.start') -Value (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks -NoNewline
 
   # Empty over Cloudflare WARP: no server is dialled directly, so none is
   # routed around the tunnel.
@@ -460,28 +525,23 @@ try {
     if (@(Get-NetFirewallProfile | Where-Object { -not $_.Enabled }).Count -gt 0) { throw 'firewall off' }
     $parsedBlocked = ConvertFrom-Json -InputObject $BlockedJson
     $blocked = @($parsedBlocked)
-    if ($blocked.Count -eq 0) { throw 'invalid ranges' }
-    foreach ($range in $blocked) {
-      if ($range -isnot [string] -or $range -notmatch '^[0-9a-fA-F:.]+-[0-9a-fA-F:.]+$') { throw 'invalid ranges' }
-    }
+    if ($blocked.Count -eq 0 -or -not (Test-Ranges $blocked)) { throw 'invalid ranges' }
     $physical = @(Get-PhysicalAliases)
     if ($physical.Count -eq 0) { throw 'no network adapter' }
     $blocking = $true
-    New-NetFirewallRule -DisplayName $fwGroup -Group $fwGroup -Direction Outbound -Action Block `
+    New-NetFirewallRule -Name "$fwGroup $session all" -DisplayName $fwGroup -Group $fwGroup -Direction Outbound -Action Block `
       -InterfaceAlias $physical -RemoteAddress $blocked -Profile Any | Out-Null
     # Over the DNS tunnel its resolvers answer on port 53: DNS is blocked to
     # every other address instead of to all of them.
     $parsedDnsBlocked = ConvertFrom-Json -InputObject $BlockedDnsJson
     $dnsBlocked = @($parsedDnsBlocked)
-    foreach ($range in $dnsBlocked) {
-      if ($range -isnot [string] -or $range -notmatch '^[0-9a-fA-F:.]+-[0-9a-fA-F:.]+$') { throw 'invalid ranges' }
-    }
+    if (-not (Test-Ranges $dnsBlocked)) { throw 'invalid ranges' }
     foreach ($protocol in @('UDP', 'TCP')) {
       if ($dnsBlocked.Count -gt 0) {
-        New-NetFirewallRule -DisplayName "$fwGroup (DNS)" -Group $fwGroup -Direction Outbound -Action Block `
+        New-NetFirewallRule -Name "$fwGroup $session $protocol" -DisplayName "$fwGroup (DNS)" -Group $fwGroup -Direction Outbound -Action Block `
           -InterfaceAlias $physical -Protocol $protocol -RemotePort 53 -RemoteAddress $dnsBlocked -Profile Any | Out-Null
       } else {
-        New-NetFirewallRule -DisplayName "$fwGroup (DNS)" -Group $fwGroup -Direction Outbound -Action Block `
+        New-NetFirewallRule -Name "$fwGroup $session $protocol" -DisplayName "$fwGroup (DNS)" -Group $fwGroup -Direction Outbound -Action Block `
           -InterfaceAlias $physical -Protocol $protocol -RemotePort 53 -Profile Any | Out-Null
       }
     }
@@ -525,7 +585,7 @@ try {
       if ($blocking) {
         $covered = @(Get-PhysicalAliases)
         if ($covered.Count -gt 0 -and ($covered -join '|') -ne ($physical -join '|')) {
-          Get-NetFirewallRule -Group $fwGroup | Set-NetFirewallRule -InterfaceAlias $covered
+          Get-OwnRules | Set-NetFirewallRule -InterfaceAlias $covered
           $physical = $covered
         }
       }
@@ -534,19 +594,48 @@ try {
     } catch {}
   }
   $child.Refresh()
-  if ($child.HasExited -and -not (Test-Path -LiteralPath (Join-Path $State 'stop')) -and (Test-OwnerAlive)) {
-    Set-Content -LiteralPath (Join-Path $Out 'runtime.error') `
-      -Value 'Windows VPN process stopped unexpectedly.' -NoNewline
-    $exitCode = 1
-    # With the kill switch the block outlives the tunnel: until the app
-    # reconnects (stopping this session first) or disconnects, or is gone.
+  $asked = Test-Path -LiteralPath (Join-Path $State 'hold')
+  if (($asked -or $child.HasExited) -and -not (Test-Path -LiteralPath (Join-Path $State 'stop')) -and (Test-OwnerAlive)) {
+    if (-not $asked) {
+      Set-Content -LiteralPath (Join-Path $Out 'runtime.error') `
+        -Value 'Windows VPN process stopped unexpectedly.' -NoNewline
+      $exitCode = 1
+    }
+    # With the kill switch the block outlives the tunnel, after an engine that
+    # died and while the app connects anew: until the app asks for the end,
+    # which it does once the next session has a block of its own, or is gone.
     if ($blocking) {
-      # On every adapter now, one plugged in since included: the tunnel's
-      # own, which the rules had to spare, is gone.
-      Get-NetFirewallRule -Group $fwGroup -ErrorAction SilentlyContinue |
-        Set-NetFirewallRule -InterfaceAlias Any -ErrorAction SilentlyContinue
+      # On every adapter now, one plugged in since included, and before the
+      # engine goes: the tunnel's own, which the rules had to spare, is not
+      # needed any more.
+      Get-OwnRules | Set-NetFirewallRule -InterfaceAlias Any -ErrorAction SilentlyContinue
+      $cleanupFailed = $false
+      . Undo-Tunnel
+      $held = $true
+      New-Item -ItemType File -Path (Join-Path $Out 'held') -Force | Out-Null
+      # To connect, the app names in allow-N.json what may stay blocked:
+      # everything but the addresses it has to reach.
+      $asks = 1
       while (-not (Test-Path -LiteralPath (Join-Path $State 'stop')) -and (Test-OwnerAlive)) {
-        Start-Sleep -Milliseconds 250
+        $file = Join-Path $State "allow-$asks.json"
+        if (Test-Path -LiteralPath $file) {
+          try {
+            $item = Get-Item -LiteralPath $file -Force
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -gt 1MB) { throw 'unsafe file' }
+            $want = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($file))
+            $all = @($want.blocked); $dns = @($want.dns)
+            if ($all.Count -eq 0 -or -not (Test-Ranges $all) -or -not (Test-Ranges $dns)) { throw 'invalid ranges' }
+            if ($dns.Count -eq 0) { $dns = @('Any') }
+            Set-NetFirewallRule -Name "$fwGroup $session UDP" -RemoteAddress $dns
+            Set-NetFirewallRule -Name "$fwGroup $session TCP" -RemoteAddress $dns
+            Set-NetFirewallRule -Name "$fwGroup $session all" -RemoteAddress $all
+            New-Item -ItemType File -Path (Join-Path $Out "allowed-$asks") -Force | Out-Null
+          } catch {
+            New-Item -ItemType File -Path (Join-Path $Out "refused-allow-$asks") -Force | Out-Null
+          }
+          $asks++
+        }
+        Start-Sleep -Milliseconds 100
       }
     }
   }
@@ -558,43 +647,14 @@ try {
 } finally {
   $cleanupFailed = $false
   if ($blocking) {
-    try {
-      Get-NetFirewallRule -Group $fwGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    } catch { $cleanupFailed = $true }
+    try { Get-OwnRules | Remove-NetFirewallRule } catch { $cleanupFailed = $true }
   }
-  if ($null -ne $nrptName) {
-    try { Remove-DnsClientNrptRule -Name $nrptName -Force } catch { $cleanupFailed = $true }
-  }
-  if ($isXrayFlag -and $null -ne $adapter) {
-    try { Remove-NetRoute -DestinationPrefix '0.0.0.0/1' -InterfaceIndex $adapter.ifIndex -Confirm:$false -ErrorAction SilentlyContinue } catch {}
-    try { Remove-NetRoute -DestinationPrefix '128.0.0.0/1' -InterfaceIndex $adapter.ifIndex -Confirm:$false -ErrorAction SilentlyContinue } catch {}
-  }
-  if ($null -ne $child) {
-    try {
-      $child.Refresh()
-      if (-not $child.HasExited) {
-        Stop-Process -Id $child.Id -Force
-        if (-not $child.WaitForExit(5000)) { $cleanupFailed = $true }
-      }
-    } catch { $cleanupFailed = $true }
-  }
-  if ($dnsConfigured -and $null -ne $adapter) {
-    try {
-      $remainingAdapter = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue |
-        Where-Object { $_.InterfaceGuid -eq $adapter.InterfaceGuid } | Select-Object -First 1
-      if ($null -ne $remainingAdapter) {
-        Set-DnsClientServerAddress -InterfaceIndex $remainingAdapter.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue
-      }
-    } catch { $cleanupFailed = $true }
-  }
-  # By address, not by the route made at connect: following a network change
-  # replaced it.
-  foreach ($prefix in $hostPrefixes) {
-    try { Remove-NetRoute -DestinationPrefix $prefix -PolicyStore ActiveStore -Confirm:$false -ErrorAction SilentlyContinue } catch { $cleanupFailed = $true }
-  }
-  Clear-DnsClientCache -ErrorAction SilentlyContinue
-  # Kept when cleanup failed, so the next start finishes it.
-  if ($bootTaskSet -and -not $cleanupFailed) {
+  if (-not $held) { . Undo-Tunnel }
+  # Kept when cleanup failed, so the next start finishes it, and while the
+  # session that followed this one needs it.
+  if ($bootTaskSet -and -not $cleanupFailed -and
+      -not (Get-NetFirewallRule -Group $fwGroup -ErrorAction SilentlyContinue) -and
+      -not (Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { $_.Comment -like 'Nebula VPN session *' })) {
     try { Unregister-ScheduledTask -TaskName $bootTask -Confirm:$false } catch {}
   }
   if ($cleanupFailed -and $null -ne $Out) {
