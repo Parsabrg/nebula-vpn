@@ -30,6 +30,7 @@ Future<InMemoryFreeLinkStore> _open(
   WidgetTester tester, [
   List<String> stored = const <String>[_link],
   List<int>? file,
+  List<Subscription> subscribed = const <Subscription>[],
 ]) async {
   tester.view.physicalSize = const Size(400, 1600);
   tester.view.devicePixelRatio = 1;
@@ -44,7 +45,9 @@ Future<InMemoryFreeLinkStore> _open(
       sharedPreferencesProvider.overrideWithValue(preferences),
       storedFreeModeProvider.overrideWithValue(true),
       freeLinkStoreProvider.overrideWithValue(links),
-      subscriptionStoreProvider.overrideWithValue(InMemorySubscriptionStore()),
+      subscriptionStoreProvider.overrideWithValue(
+        InMemorySubscriptionStore(subscribed),
+      ),
       tunnelControllerProvider.overrideWithValue(FakeTunnelController()),
       pickLinkFileProvider.overrideWithValue(
         () async =>
@@ -79,6 +82,56 @@ Finder _field(String label) => find.descendant(
 );
 
 void main() {
+  testWidgets('a subscription is filtered by name, turned off and on', (
+    WidgetTester tester,
+  ) async {
+    await _open(tester, const <String>[], null, <Subscription>[
+      Subscription(
+        url: 'https://s.example.com/list',
+        label: 'Theirs',
+        links: <String>[
+          _link.replaceFirst('Mine', 'Fast 1'),
+          _link
+              .replaceFirst('a.example', 'b.example')
+              .replaceFirst('Mine', '2'),
+        ],
+        checkedAt: DateTime.utc(2026),
+        nextAt: DateTime.utc(2100),
+      ),
+    ]);
+    final ProviderContainer container = ProviderScope.containerOf(
+      tester.element(find.byType(FreeModeScreen)),
+    );
+    List<String> listed() => <String>[
+      for (final FreeProfile p in container.read(freeProfilesProvider).value!)
+        p.name,
+    ];
+    Future<void> choose(String action) async {
+      await tester.tap(find.text('Theirs'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+
+    expect(listed(), <String>['Fast 1', '2']);
+    await choose('Filter by name');
+    await tester.enterText(_field('Filter by name'), 'slow');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('No connection has that in its name.'), findsOneWidget);
+    await tester.enterText(_field('Filter by name'), 'FAST');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(listed(), <String>['Fast 1']);
+    expect(find.textContaining('filter: FAST'), findsOneWidget);
+
+    await choose('Turn off');
+    expect(listed(), isEmpty);
+    expect(find.text('Off'), findsOneWidget);
+    await choose('Turn on');
+    expect(listed(), <String>['Fast 1']);
+  });
+
   testWidgets('a link is changed in place, and the wrong port is said', (
     WidgetTester tester,
   ) async {

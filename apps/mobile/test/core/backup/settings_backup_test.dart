@@ -9,9 +9,9 @@ const String _password = 'correct horse';
 const BackupContents _contents = (
   settings: <String, Object>{'nebula.block_ads': true},
   links: <String>['trojan://secret@a.example.com:443#Mine'],
-  subscriptions: <({String url, String? label})>[
-    (url: 'https://s.example.com/x', label: 'Ours'),
-    (url: 'https://t.example.com/y', label: null),
+  subscriptions: <BackedUpSubscription>[
+    (url: 'https://s.example.com/x', label: 'Ours', filter: 'a', off: true),
+    (url: 'https://t.example.com/y', label: null, filter: null, off: false),
   ],
 );
 
