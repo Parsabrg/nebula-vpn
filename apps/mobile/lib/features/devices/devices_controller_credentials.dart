@@ -72,7 +72,8 @@ mixin _Credentials on _DevicesCore {
   /// After a connect from the saved credential: the request every connect
   /// used to make first. What the server says still counts -- an allowance
   /// used up, access expired, the server in maintenance, the client revoked
-  /// -- and takes the connection down with its reason. Not reaching the
+  /// -- and takes the connection down with its reason, or with the kill switch
+  /// on a computer only says it (see [_staysUp]). Not reaching the
   /// server changes nothing: the tunnel already proved it carries traffic.
   @override
   Future<void> _confirmWithServer({
@@ -119,7 +120,9 @@ mixin _Credentials on _DevicesCore {
           state.activeProfileCode != profileCode) {
         return;
       }
-      await disconnect(deviceId);
+      if (!_staysUp) {
+        await disconnect(deviceId);
+      }
       if (ref.mounted) {
         state = state.copyWith(
           actionErrorMessage: () =>
@@ -281,7 +284,9 @@ mixin _Credentials on _DevicesCore {
         }
         reason = ref.read(appTextProvider).errorAccessEnded;
       }
-      if (reason != null) {
+      if (reason != null && _staysUp) {
+        state = state.copyWith(actionErrorMessage: () => reason);
+      } else if (reason != null) {
         await _endTunnel(reason: reason, revokeOnServer: true);
       }
     } finally {
@@ -357,6 +362,11 @@ mixin _Credentials on _DevicesCore {
       } catch (_) {
         // Asked afresh all the same.
       }
+    }
+    if (_staysUp) {
+      // Goes silent once the server drops the old one, and says so; the
+      // person's next connect asks for a new one.
+      return true;
     }
     await _endTunnel(reason: null, revokeOnServer: false);
     if (ref.mounted) {

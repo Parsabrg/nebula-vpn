@@ -497,6 +497,18 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         }
       },
     );
+    // The block is made with the connection: switched on over a running one,
+    // the switch said "on" and nothing blocked until the next connect.
+    ref.listen<bool>(
+      protectionControllerProvider.select(
+        (ProtectionPreferences p) => p.blockWhenVpnDrops,
+      ),
+      (bool? previous, bool next) {
+        if (previous == false && next && _staysUp) {
+          state = state.copyWith(settingsWait: true);
+        }
+      },
+    );
     return DevicesState.initial;
   }
 
@@ -531,7 +543,10 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   ///
   /// Only when the selection still names the connected server: having
   /// picked another one since, reconnecting would quietly switch servers.
-  Future<void> _reconnectForRouting() async {
+  ///
+  /// With the kill switch on, only when [asked]: ending the connection lets
+  /// everything out for several seconds.
+  Future<void> _reconnectForRouting({bool asked = false}) async {
     final String? deviceId = _connectedDeviceId ?? _storedDeviceId();
     if (!ref.mounted ||
         deviceId == null ||
@@ -540,10 +555,15 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         state.connectedServerCode != state.selectedServerCode) {
       return;
     }
-    if (await _applyRouting?.call() ?? false) {
+    // Asked, it is always a new session: the kill switch comes with one only.
+    if (!asked && (await _applyRouting?.call() ?? false)) {
       return;
     }
     if (!ref.mounted || !state.isConnected || state.isSubmitting) {
+      return;
+    }
+    if (_staysUp && !asked) {
+      state = state.copyWith(settingsWait: true);
       return;
     }
     await disconnect(deviceId);
@@ -552,6 +572,18 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       await connect(deviceId);
     }
   }
+
+  /// The person's answer to [DevicesState.settingsWait].
+  Future<void> reconnectForSettings() => _reconnectForRouting(asked: true);
+
+  /// The kill switch is on, on a computer: this app ends no connection by
+  /// itself then, since its block goes with it. What would have ended one is
+  /// said instead. (Android's own setting blocks whatever the app does.)
+  bool get _staysUp =>
+      defaultTargetPlatform != TargetPlatform.android &&
+      state.tunnelEstablished &&
+      state.localProxy == null &&
+      ref.read(protectionControllerProvider).blockWhenVpnDrops;
 
   /// A new server or protocol was picked: the connection made for the old
   /// choice stops, and nothing connects until the person taps Connect.
@@ -1213,6 +1245,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     required bool revokeOnServer,
   });
   Future<void> unblockInternet();
+  Future<bool> _tunnelAnswers();
   String? _storedDeviceId();
   Future<bool> _serverAnswered(int attempt);
   Future<bool> _tunnelCarriesTraffic(

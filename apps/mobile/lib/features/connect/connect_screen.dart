@@ -920,6 +920,21 @@ class ConnectMessages extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
+        if (state.settingsWait) ...<Widget>[
+          NebulaNotice(text: text.settingsWait),
+          Consumer(
+            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
+                NebulaButton.text(
+                  label: text.ctaReconnect,
+                  onPressed: () => unawaited(
+                    ref
+                        .read(devicesControllerProvider.notifier)
+                        .reconnectForSettings(),
+                  ),
+                ),
+          ),
+          const SizedBox(height: 12),
+        ],
         // Only while that connection is up: after it ended, "Connected with
         // credentials saved on this device" sat under Off.
         if (serverUnreachable ||
