@@ -918,3 +918,7 @@ String? normalizeBypassDomain(String input) {
       ? host
       : null;
 }
+
+/// Whether [text] is an IPv4 address.
+bool isIpv4(String text) =>
+    InternetAddress.tryParse(text)?.type == InternetAddressType.IPv4;

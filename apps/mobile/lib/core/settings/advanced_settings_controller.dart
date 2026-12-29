@@ -15,7 +15,10 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
     return ref.watch(advancedSettingsStoreProvider).read();
   }
 
-  Future<void> setDnsServers(List<String> servers) {
+  /// False, and nothing kept, when one of them is not an IPv4 address: the
+  /// desktop tunnels refuse to start with such a resolver, and IPv6 ones
+  /// cannot be reached through the tunnel.
+  Future<bool> setDnsServers(List<String> servers) async {
     // Cleaned at the edge rather than at every reader: what is stored is
     // what will be written into the config, so a stray blank entry here
     // becomes an empty DNS server the core either rejects or ignores.
@@ -23,7 +26,11 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
         .map((String entry) => entry.trim())
         .where((String entry) => entry.isNotEmpty)
         .toList();
-    return _write(state.copyWith(dnsServers: cleaned));
+    if (!cleaned.every(isIpv4)) {
+      return false;
+    }
+    await _write(state.copyWith(dnsServers: cleaned));
+    return true;
   }
 
   Future<void> setMuxEnabled({required bool enabled}) {

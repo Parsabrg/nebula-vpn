@@ -518,6 +518,7 @@
   "dnsServers": "DNS servers",
   "dnsDefault": "Default · AdGuard",
   "dnsEditHelp": "One or more addresses, separated by commas. Leave empty to use the resolver the profile chooses.",
+  "dnsInvalid": "Only IPv4 addresses work here, such as 9.9.9.9.",
   "save": "Save",
   "streams": "Streams",
   "rangeInvalid": "Use a number or a range, like 100-200",
