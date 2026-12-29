@@ -47,21 +47,24 @@ class _PasswordFieldState extends State<PasswordField> {
       validator: widget.validator,
       onChanged: widget.onChanged,
       decoration: InputDecoration(
-        suffixIcon: Semantics(
-          label: toggleLabel,
-          button: true,
-          child: IconButton(
-            tooltip: toggleLabel,
-            // The icon shows the field's state -- crossed out while the
-            // password is hidden -- and the label says what a tap does. The
-            // other way round read as backwards: a crossed-out eye beside a
-            // password you could read.
-            icon: Icon(
-              _obscured
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
+        // One thing to a screen reader: the name and the button were two.
+        suffixIcon: MergeSemantics(
+          child: Semantics(
+            label: toggleLabel,
+            button: true,
+            child: IconButton(
+              tooltip: toggleLabel,
+              // The icon shows the field's state -- crossed out while the
+              // password is hidden -- and the label says what a tap does. The
+              // other way round read as backwards: a crossed-out eye beside a
+              // password you could read.
+              icon: Icon(
+                _obscured
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+              ),
+              onPressed: () => setState(() => _obscured = !_obscured),
             ),
-            onPressed: () => setState(() => _obscured = !_obscured),
           ),
         ),
       ),

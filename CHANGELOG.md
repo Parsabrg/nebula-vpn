@@ -211,6 +211,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Screen readers name the button that shows a password** as one thing, not two.
 - **Long lists of your own connections can be searched,** and a star keeps the good ones on top.
 - **Connect says when your access is about to end,** from three days before.
 - **Subscriptions can be filtered and turned off.** Tap one under Your links to list only the connections with a word
