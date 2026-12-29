@@ -90,6 +90,11 @@ void main() {
       expect(args, containsAllInOrder(<String>['--ip', 'both']));
       // WireGuard in WireGuard: no MASQUE options.
       expect(args, isNot(contains('--masque-sni')));
+      expect(args, isNot(contains('--startup-secs')));
+      expect(
+        aetherArguments(const WarpSettings(), 20444),
+        containsAllInOrder(<String>['--startup-secs', '12']),
+      );
       expect(args, contains('--disable-extension-permutation'));
       expect(args, contains('--no-quick-reconnect'));
       expect(args, containsAllInOrder(<String>['--config', 'warp-3.toml']));
