@@ -10,6 +10,7 @@ import '../../features/auth/sign_in_screen.dart';
 import '../../features/connect/connect_screen.dart';
 import '../../features/devices/devices_screen.dart';
 import '../../features/free/free_mode_screen.dart';
+import '../../features/history/history_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/pairing/pairing_screen.dart';
 import '../../features/password_reset/password_reset_confirm_screen.dart';
@@ -237,6 +238,11 @@ final routerProvider = Provider<GoRouter>((Ref ref) {
         path: RoutePaths.homeConnectionLog,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             buildNebulaPage(context, state, const ConnectionLogScreen()),
+      ),
+      GoRoute(
+        path: RoutePaths.homeHistory,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            buildNebulaPage(context, state, const HistoryScreen()),
       ),
       GoRoute(
         path: RoutePaths.homeDiagnostics,
