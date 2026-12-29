@@ -211,6 +211,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Subscriptions can be filtered and turned off.** Tap one under Your links to list only the connections with a word
+  in their name, or to turn it off without removing it.
 - **Test WARP on this network:** WARP's settings can now connect each way in turn, show which ones really carry data
   down and up, and use the one you tap. Automatic stays as it was.
 - **Windows:** when the system refuses the VPN adapter its address for a moment, the app tries again instead of failing
