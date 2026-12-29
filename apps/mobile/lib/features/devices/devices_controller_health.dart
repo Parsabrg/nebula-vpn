@@ -862,6 +862,17 @@ mixin _HealthChecks on _DevicesCore {
         }
         final bool moves = await moving;
         _mark('traffic data: ${moves ? 'moved' : 'stalled'}');
+        // WARP itself as the exit: every route leaves through Cloudflare, so
+        // one site that does not answer here answers on no other. Moving on
+        // left a working route for ones that could carry nothing.
+        if (!moves &&
+            state.connectedServerCode == kWarpServerCode &&
+            await ref.read(tunnelMovesBulkDataProvider)(
+              viaProxy ? _tunnelProxy : null,
+            )) {
+          _mark('traffic data: moved, one site did not answer');
+          return true;
+        }
         _lastCheckAnsweredThenStalled = !moves;
         if (!moves &&
             !(_halfPassed[state.connectedServerCode]?.contains(

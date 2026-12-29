@@ -7986,8 +7986,14 @@ void _automaticWarpTests() {
 
     await w.notifier.connect(freeDeviceId);
 
-    // The next route, not the next name on the same one.
-    expect(w.ran.take(2), <String>['h3', 'h2']);
+    // Neither the next name nor the next route: all of them leave through
+    // Cloudflare, and this one carries data.
+    expect(w.ran, <String>['h3']);
+    expect(w.xray.connectCalls, 1);
+    expect(
+      w.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
   });
 
   test(
