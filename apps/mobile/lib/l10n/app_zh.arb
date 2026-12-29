@@ -42,7 +42,7 @@
   "rulePort": "端口 {ports}",
   "ruleMoveUp": "上移",
   "bypassDomainsAdd": "添加",
-  "bypassDomainsInvalid": "请输入网站（如 example.com）、地址或地址段（如 203.0.113.0/24），或端口（如 25 或 6881-6889）。",
+  "bypassDomainsInvalid": "请输入网站（如 example.com）、域名后缀（如 .org）、地址或地址段（如 203.0.113.0/24），或端口（如 25 或 6881-6889）。",
   "bypassDomainsRemove": "移除",
   "bypassDomainsNote": "立即生效，适用于除 WireGuard 外的所有协议；WireGuard 不支持规则：所有流量都走 VPN，也不会阻止任何内容。",
   "readyRules": "现成规则",
