@@ -211,6 +211,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Subscriptions can be filtered and turned off.** Tap one under Your links to list only the connections with a word
+  in their name, or to turn it off without removing it.
 - **DNS servers are checked when you type them.** A typo was kept without a word, and then nothing loaded or, on
   Windows and Linux, nothing connected.
 - **Test WARP on this network:** WARP's settings can now connect each way in turn, show which ones really carry data

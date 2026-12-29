@@ -120,7 +120,7 @@ void main() {
       () => sealBackup((
         settings: <String, Object>{'nebula.block_ads': true},
         links: <String>[_here, _there],
-        subscriptions: const <({String url, String? label})>[],
+        subscriptions: const <BackedUpSubscription>[],
       ), _password),
     ))!;
     await open(tester, file: file);
