@@ -18,10 +18,10 @@ hysteria_hash='365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115'
 cotten_version='v2026.11.04.181141-ac8e86e'
 cotten_hash='4143045e0c6fa76d0a0d90451073802e688da209daa393ec12d26ab0d259a516'
 # The DNS tunnel's other engines, the releases Android ships: StormDNS (MIT)
-# and Nebula's Soar bridge (Apache-2.0, services/soar-bridge).
+# and Nebula's Soar bridge (Apache-2.0, github.com/Parsabrg/soar-bridge).
 storm_version='v2026.05.13.223445-87348df'
 storm_hash='072dc2d5b11e8f83af19edc77541cc641228dfdd374a449cb9f41ab31e764e81'
-soar_version='soar-bridge-v0.2.9'
+soar_version='v0.2.9'
 soar_hash='5787e71cf49925f765f3437c23e0913656703813e05fe8279732718db5db62d8'
 # Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships,
 # its static (musl) build, which runs on any distribution's C library.
@@ -60,7 +60,7 @@ fetch "https://github.com/NullRoute1970/StormDNS/releases/download/$storm_versio
 tar -xzf "$temporary/stormdns.tar.gz" -C "$temporary" "StormDNS_Client_Linux_AMD64_$storm_version"
 mv "$temporary/StormDNS_Client_Linux_AMD64_$storm_version" "$destination/stormdns_client"
 
-fetch "https://github.com/Parsabrg/nebula-vpn/releases/download/$soar_version/nebula-soar-linux-amd64" \
+fetch "https://github.com/Parsabrg/soar-bridge/releases/download/$soar_version/nebula-soar-linux-amd64" \
   "$destination/nebula_soar" "$soar_hash"
 
 fetch "https://github.com/Parsabrg/Aether/releases/download/$aether_version/aether-linux-x86_64-musl.tar.gz"   "$temporary/aether.tar.gz" "$aether_hash"
