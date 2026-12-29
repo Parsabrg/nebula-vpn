@@ -19,6 +19,11 @@ import '../servers/xray_json.dart';
 /// through the same strict reader as one pasted by hand, and a fetch that
 /// fails or comes back unreadable never replaces the last good copy.
 
+/// Raised when the app learns to read links it left out before. A list kept
+/// by an older reader is then asked for whole and at once: told "not
+/// modified", it would stay without them.
+const int _linkReader = 2;
+
 /// What a provider says about a subscription beside its list, in the headers
 /// most of them send: the data used and allowed in bytes, when it ends, a
 /// name for it, and how many hours to leave between refreshes. Null for what
@@ -90,6 +95,7 @@ class Subscription {
   factory Subscription.fromJson(Map<String, dynamic> json) {
     DateTime? at(String key) =>
         json[key] == null ? null : DateTime.tryParse(json[key] as String);
+    final bool current = json['reader'] == _linkReader;
     return Subscription(
       url: json['url'] as String,
       links: (json['links'] as List<Object?>? ?? const <Object?>[])
@@ -101,11 +107,11 @@ class Subscription {
       ),
       fetchedAt: at('fetchedAt'),
       checkedAt: at('checkedAt'),
-      etag: json['etag'] as String?,
-      lastModified: json['lastModified'] as String?,
+      etag: current ? json['etag'] as String? : null,
+      lastModified: current ? json['lastModified'] as String? : null,
       error: json['error'] as String?,
       failures: json['failures'] as int? ?? 0,
-      nextAt: at('nextAt'),
+      nextAt: current ? at('nextAt') : null,
       label: json['label'] as String?,
       off: json['off'] == true,
       filter: json['filter'] as String?,
@@ -219,6 +225,7 @@ class Subscription {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'url': url,
+    'reader': _linkReader,
     'links': links,
     'skipped': skipped,
     if (fetchedAt != null) 'fetchedAt': fetchedAt!.toIso8601String(),

@@ -21,6 +21,23 @@ final Map<String, String> _links = <String, String>{
   'vless ipv6':
       'vless://$_id@[2001:db8::1]:443?security=tls&type=grpc'
       '&serviceName=s&sni=a.example.com',
+  'vless xhttp':
+      'vless://$_id@edge.example.com:443?security=tls&type=xhttp&mode=stream-up'
+      '&sni=a.example.com&host=b.example.com&alpn=h2&fp=firefox'
+      '&extra=%7B%22xPaddingBytes%22%3A%22100-200%22%7D#x',
+  'trojan reality':
+      'trojan://pw@203.0.113.10:443?security=reality&type=grpc&mode=multi'
+      '&serviceName=s&sni=www.example.org&pbk=abc&sid=0a#tr',
+  'vmess xhttp': _json('vmess', <String, Object?>{
+    'ps': 'vx',
+    'add': 'a.example.com',
+    'port': 443,
+    'id': _id,
+    'net': 'xhttp',
+    'type': 'packet-up',
+    'tls': 'tls',
+    'path': '/v',
+  }),
   'trojan': 'trojan://s3cret%40pw%3A%2F@cdn.example.com:443?type=ws&path=%2Ft&peer=cdn.example.com#t',
   'vmess': _json('vmess', <String, Object?>{
     'v': '2',
@@ -81,6 +98,7 @@ List<Object?> _connection(XrayClientResult c) => <Object?>[
   c.portHop,
   c.echConfigList,
   c.finalMask,
+  c.linkExtras,
   c.httpDisguise,
   c.wireGuard,
   c.dnsTunnel,
@@ -173,6 +191,20 @@ void main() {
       ..options['type'] = 'xhttp';
     expect(optionApplies('vless', 'flow', link.options), isFalse);
     expect(parseLink(link.toLink())!.client.flow, isNull);
+  });
+
+  test('a mode is offered under the transport that has it', () {
+    final LinkField mode = linkOptions['vless']!.firstWhere(
+      (LinkField f) => f.key == 'mode',
+    );
+    expect(choicesFor(mode, <String, String>{'type': 'grpc'}), <String>[
+      '',
+      'multi',
+    ]);
+    expect(
+      choicesFor(mode, <String, String>{'type': 'xhttp'}),
+      isNot(contains('multi')),
+    );
   });
 
   test('every kind can be filled in by hand', () {

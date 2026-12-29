@@ -214,6 +214,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Many more added links connect.** The app refused most VMess links from other apps, REALITY over gRPC,
+  VLESS Encryption inside TLS or REALITY, and links whose host name differs from their TLS name. It also reads the
+  fingerprint, ALPN, XHTTP and HTTP header settings a link carries; the link editor shows them for VLESS and Trojan.
 - **Linux:** a routing change while connected (a rule, ad blocking and the like) applies without ending the connection. The kill switch stays on throughout, and no password is asked for.
 - **Changing several rules or switches in a row while connected** no longer restarts the VPN once for each of them.
 - **Your own rules** take an ending such as `.org`: every website under it.

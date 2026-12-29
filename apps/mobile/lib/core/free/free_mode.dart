@@ -163,6 +163,7 @@ String _mannerKey(XrayClientResult c) => <Object?>[
   c.finalMask,
   c.httpDisguise,
   // Only where there is one: every other link keeps the code it had.
+  ?c.linkExtras,
   ?c.wireGuard,
   ?c.dnsTunnel,
 ].join('|');
