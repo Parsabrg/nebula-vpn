@@ -833,7 +833,7 @@ String _hysteriaYaml(XrayClientResult result, LocalProxy localProxy) {
     // starts on one and moves every 30 s, so a block on one port does not
     // end the connection.
     ..writeln(
-      'server: ${_yamlString('${result.serverAddress}:${result.port}'
+      'server: ${_yamlString('${bracketed(result.serverAddress)}:${result.port}'
       '${result.portHop == null ? '' : ',${result.portHop}'}')}',
     )
     // A pasted link's is used as given, one password or user:pass. On a

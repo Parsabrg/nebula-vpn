@@ -111,9 +111,13 @@ function Get-PhysicalAliases {
 # until the person reconnected. Compared with the routes that are there, not
 # with the last gateway. The new one is added before the old one goes.
 function Update-HostRoutes([string[]]$Prefixes) {
-  $all = @(Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore)
+  # One session's are of one kind: the server's address, or IPv4 resolvers.
+  $v6 = $Prefixes[0].Contains(':')
+  $family = if ($v6) { 'IPv6' } else { 'IPv4' }
+  $none = if ($v6) { '::' } else { '0.0.0.0' }
+  $all = @(Get-NetRoute -AddressFamily $family -PolicyStore ActiveStore)
   $way = $all | Where-Object {
-      $_.DestinationPrefix -eq '0.0.0.0/0' -and $_.NextHop -ne '0.0.0.0' -and $_.InterfaceAlias -ne 'Nebula'
+      $_.DestinationPrefix -eq "$none/0" -and $_.NextHop -ne $none -and $_.InterfaceAlias -ne 'Nebula'
     } | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1
   if ($null -eq $way) { return $false }
   foreach ($prefix in $Prefixes) {
@@ -194,11 +198,13 @@ try {
   # Empty over Cloudflare WARP: no server is dialled directly, so none is
   # routed around the tunnel.
   $upstream = $null
-  if ($UpstreamIp -ne '' -and (
-      -not [System.Net.IPAddress]::TryParse($UpstreamIp, [ref]$upstream) -or
-      $upstream.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork)) {
+  if ($UpstreamIp -ne '' -and
+      -not [System.Net.IPAddress]::TryParse($UpstreamIp, [ref]$upstream)) {
     throw 'invalid upstream'
   }
+  $v6 = $UpstreamIp.Contains(':')
+  $family = if ($v6) { 'IPv6' } else { 'IPv4' }
+  $none = if ($v6) { '::' } else { '0.0.0.0' }
   # Assigned first, then wrapped: Windows PowerShell 5.1's ConvertFrom-Json
   # emits a JSON array as one object, so wrapping the call itself in @() is a
   # one-item list holding the whole array, every element check fails, and
@@ -223,14 +229,14 @@ try {
   $physicalRoute = $null
   if ($UpstreamIp -ne '') { $physicalRoute = Get-SelectedRoute $UpstreamIp }
   if ($null -eq $physicalRoute -or $physicalRoute.InterfaceAlias -eq 'Nebula') {
-    $physicalRoute = Get-NetRoute -AddressFamily IPv4 | Where-Object { $_.DestinationPrefix -eq '0.0.0.0/0' -and $_.NextHop -ne '0.0.0.0' } | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1
+    $physicalRoute = Get-NetRoute -AddressFamily $family | Where-Object { $_.DestinationPrefix -eq "$none/0" -and $_.NextHop -ne $none } | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1
   }
   if ($null -eq $physicalRoute) { throw 'no physical gateway found' }
   # Followed to another network only where the way out was the default route:
   # a server reached by a route of the person's own stays on it.
-  $followNetwork = ($physicalRoute.DestinationPrefix -eq '0.0.0.0/0' -and $physicalRoute.NextHop -ne '0.0.0.0')
+  $followNetwork = ($physicalRoute.DestinationPrefix -eq "$none/0" -and $physicalRoute.NextHop -ne $none)
 
-  $prefix = "$UpstreamIp/32"
+  $prefix = if ($v6) { "$UpstreamIp/128" } else { "$UpstreamIp/32" }
   $existingRoute = $null
   if ($UpstreamIp -ne '') {
     $existingRoute = Get-NetRoute -DestinationPrefix $prefix -PolicyStore ActiveStore -ErrorAction SilentlyContinue |

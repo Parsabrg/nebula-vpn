@@ -1,4 +1,5 @@
 import '../../core/servers/server_repository.dart';
+import '../../core/xray/windows_tunnel_config.dart';
 
 /// Shortens a credential for display.
 ///
@@ -29,7 +30,7 @@ String truncateUuid(String uuid) {
 /// exactly the thing the screen deliberately does not display.
 String clientSummary(XrayClientResult client) {
   final StringBuffer buffer = StringBuffer()
-    ..writeln('address: ${client.serverAddress}:${client.port}')
+    ..writeln('address: ${bracketed(client.serverAddress)}:${client.port}')
     ..writeln('sni: ${client.sni}')
     ..writeln('transport: ${client.transport}/${client.transportSecurity}');
   final String? path = client.path;

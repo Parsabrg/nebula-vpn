@@ -205,11 +205,11 @@ void main() {
       _client(transport: 'grpc'),
       CdnDial.ipv6,
     );
-    expect(_hosts(c)['cdn.example.org'], kCloudflareIpv6);
     expect(
-      _proxyStream(c)['sockopt'],
-      containsPair('domainStrategy', 'UseIPv6'),
+      jsonEncode(c['outbounds']),
+      contains('"address":"$kCloudflareIpv6"'),
     );
+    expect(_tls(c)['serverName'], 'cdn.example.org');
     expect(_tls(c)['alpn'], <String>['h2']);
   });
 

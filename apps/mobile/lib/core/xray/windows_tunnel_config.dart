@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
@@ -13,7 +14,7 @@ import 'package:cryptography/cryptography.dart';
 /// routes it as it routes Xray, keeping the pinned server address out.
 String windowsHysteriaFullTunnelConfig(
   String yaml,
-  String upstreamIpv4, {
+  String upstreamIp, {
   String interfaceName = 'Nebula',
   String platform = 'Windows',
   bool route = true,
@@ -21,9 +22,10 @@ String windowsHysteriaFullTunnelConfig(
 }) {
   final String pinned = hysteriaPinnedConfig(
     yaml,
-    upstreamIpv4,
+    upstreamIp,
     platform: platform,
   );
+  final bool v6 = upstreamIp.contains(':');
   return '''$pinned
 tun:
   name: $interfaceName
@@ -34,8 +36,8 @@ tun:
 ${route ? '''  route:
     ipv4: [0.0.0.0/0]
     ipv6: ["::/0"]
-    ipv4Exclude: [${<String>['$upstreamIpv4/32', ...exclude].join(', ')}]
-''' : ''}''';
+    ipv4Exclude: [${<String>[if (!v6) '$upstreamIp/32', ...exclude].join(', ')}]
+${v6 ? '    ipv6Exclude: ["$upstreamIp/128"]\n' : ''}''' : ''}''';
 }
 
 /// The server's host in a Hysteria2 client [yaml], as the renderer writes
@@ -47,7 +49,40 @@ String? hysteriaServerHost(String yaml) {
   }
   final String value = _unquoted(match.group(1)!.trim());
   final int colon = value.lastIndexOf(':');
-  return colon <= 0 ? null : value.substring(0, colon);
+  return colon <= 0
+      ? null
+      : value.substring(0, colon).replaceAll(RegExp(r'[\[\]]'), '');
+}
+
+/// [host] as it stands before a port: an IPv6 address in brackets.
+String bracketed(String host) => host.contains(':') ? '[$host]' : host;
+
+/// The address to dial for [host]: itself when it is one, its IPv4 address,
+/// or its IPv6 one when it has no other. Looked up before the tunnel is up.
+Future<String?> resolveServerAddress(String? host) async {
+  if (host == null || host.isEmpty) {
+    return null;
+  }
+  if (InternetAddress.tryParse(host) != null) {
+    return host;
+  }
+  for (final InternetAddressType type in <InternetAddressType>[
+    InternetAddressType.IPv4,
+    InternetAddressType.IPv6,
+  ]) {
+    try {
+      final List<InternetAddress> found = await InternetAddress.lookup(
+        host,
+        type: type,
+      );
+      if (found.isNotEmpty) {
+        return found.first.address;
+      }
+    } on SocketException {
+      // None of this kind.
+    }
+  }
+  return null;
 }
 
 final RegExp _serverLine = RegExp(r'^server:\s*([^\r\n]+)', multiLine: true);
@@ -57,15 +92,14 @@ String _unquoted(String value) =>
     ? value.substring(1, value.length - 1)
     : value;
 
-/// [yaml] with its server named by [upstreamIpv4], the address the app
+/// [yaml] with its server named by [upstreamIp], the address the app
 /// resolved and keeps outside the tunnel; TLS keeps the name.
 String hysteriaPinnedConfig(
   String yaml,
-  String upstreamIpv4, {
+  String upstreamIp, {
   String platform = 'Windows',
 }) {
-  final InternetAddress? address = InternetAddress.tryParse(upstreamIpv4);
-  if (address == null || address.type != InternetAddressType.IPv4) {
+  if (InternetAddress.tryParse(upstreamIp) == null) {
     throw StateError('$platform could not resolve the VPN server address.');
   }
   final RegExpMatch? match = _serverLine.firstMatch(yaml);
@@ -92,8 +126,11 @@ String hysteriaPinnedConfig(
   }
   return yaml.replaceFirst(
     _serverLine,
-    // Unquoted: an address and digits, and the Linux helper reads this line.
-    'server: $upstreamIpv4:$ports',
+    // An address and digits, and the Linux helper reads this line. YAML
+    // takes an unquoted bracket for a list.
+    upstreamIp.contains(':')
+        ? 'server: "[$upstreamIp]:$ports"'
+        : 'server: $upstreamIp:$ports',
   );
 }
 
@@ -108,13 +145,31 @@ String hysteriaPinnedConfig(
 Map<String, dynamic> windowsXrayPinnedUpstream(
   Map<String, dynamic> config,
   String host,
-  String upstreamIpv4,
+  String upstreamIp,
 ) {
-  if (host == upstreamIpv4) {
+  if (host == upstreamIp) {
     return config;
   }
-  // An IPv6 edge address (CdnDial.ipv6) has to be dialled as one.
-  final bool v6 = upstreamIpv4.contains(':');
+  // An IPv6 address is dialled by itself: with IPv4 answers only
+  // (`queryStrategy`, any resolver that is not the server's own) Xray drops
+  // one named in `hosts` and asks the system instead. The TLS name and the
+  // HTTP host are written out in the config and stay.
+  if (upstreamIp.contains(':')) {
+    return <String, dynamic>{
+      ...config,
+      'outbounds': <dynamic>[
+        for (final dynamic outbound
+            in (config['outbounds'] as List<dynamic>?) ?? <dynamic>[])
+          if (outbound is Map<String, dynamic> && outbound['tag'] == 'proxy')
+            <String, dynamic>{
+              ...outbound,
+              'settings': _dialledAt(outbound['settings'], host, upstreamIp),
+            }
+          else
+            outbound,
+      ],
+    };
+  }
   final Map<String, dynamic> dns =
       (config['dns'] as Map<String, dynamic>?) ?? <String, dynamic>{};
   final List<dynamic> outbounds =
@@ -125,18 +180,38 @@ Map<String, dynamic> windowsXrayPinnedUpstream(
       ...dns,
       'hosts': <String, dynamic>{
         ...((dns['hosts'] as Map<String, dynamic>?) ?? <String, dynamic>{}),
-        host: upstreamIpv4,
+        host: upstreamIp,
       },
     },
     'outbounds': <dynamic>[
       for (final dynamic outbound in outbounds)
         if (outbound is Map<String, dynamic> && outbound['tag'] == 'proxy')
-          _resolvedByXray(outbound, v6 ? 'UseIPv6' : 'UseIPv4')
+          _resolvedByXray(outbound, 'UseIPv4')
         else
           outbound,
     ],
   };
 }
+
+/// An outbound's [settings] with its server, wherever its protocol names it,
+/// being [ip] instead of [host].
+Object? _dialledAt(Object? settings, String host, String ip) =>
+    switch (settings) {
+      final Map<String, dynamic> map => <String, dynamic>{
+        for (final MapEntry<String, dynamic> e in map.entries)
+          e.key: switch (e.value) {
+            final String v when e.key == 'address' && v == host => ip,
+            // WireGuard's: the name and the port in one.
+            final String v when e.key == 'endpoint' && v.startsWith('$host:') =>
+              '[$ip]${v.substring(host.length)}',
+            final Object? v => _dialledAt(v, host, ip),
+          },
+      },
+      final List<dynamic> list => <dynamic>[
+        for (final dynamic item in list) _dialledAt(item, host, ip),
+      ],
+      _ => settings,
+    };
 
 /// Makes the outbound resolve its server through Xray's own DNS -- and so
 /// through the `hosts` entry -- instead of the system's.
@@ -443,11 +518,32 @@ const List<String> kWarpGatewayIpv4 = <String>[
 ];
 
 /// The IPv6 the kill switch blocks: everything but link-local (fe80::/10)
-/// and multicast (ff00::/8), which neighbour discovery needs.
-const List<String> windowsKillSwitchBlockedIpv6 = <String>[
-  '::-fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
-  'fec0::-feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
-];
+/// and multicast (ff00::/8), which neighbour discovery needs, and [server]
+/// when the VPN server is reached over IPv6.
+List<String> windowsKillSwitchBlockedIpv6([String? server]) {
+  const String first = '::';
+  const String last = 'fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff';
+  const String rest = 'fec0::-feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff';
+  final Uint8List? raw = server == null
+      ? null
+      : InternetAddress(server).rawAddress;
+  // A server above fe7f:: is on the local network, and open already.
+  if (raw == null || raw.length != 16 || raw[0] >= 0xfe) {
+    return const <String>['$first-$last', rest];
+  }
+  String beside(int step) {
+    final Uint8List next = Uint8List.fromList(raw);
+    for (int i = 15; i >= 0; i--) {
+      next[i] = (next[i] + step) & 0xff;
+      if (next[i] != (step > 0 ? 0 : 0xff)) {
+        break;
+      }
+    }
+    return InternetAddress.fromRawAddress(next).address;
+  }
+
+  return <String>['$first-${beside(-1)}', '${beside(1)}-$last', rest];
+}
 
 /// Every IPv6 address, for the DNS block over the DNS tunnel: lookups go
 /// to its resolvers only, not to a router over link-local either.

@@ -104,15 +104,19 @@ fi
 for d in ${DNS//,/ }; do
   [[ "$d" =~ ^[0-9a-fA-F:.]+$ ]] || fail "Linux refused a DNS server that is not an address."
 done
+# An IPv4 address or range, or an IPv6 address.
+is_address() {
+  [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$ || "$1" =~ ^[0-9a-fA-F:.]*:[0-9a-fA-F:.]*$ ]]
+}
 bypass_count=0
 for b in ${BYPASS//,/ }; do
-  [[ "$b" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$ ]] || fail "Linux refused a resolver that is not an address."
+  is_address "$b" || fail "Linux refused a resolver that is not an address."
   bypass_count=$((bypass_count + 1))
 done
 [ "$bypass_count" -le 64 ] || fail "Linux refused too many resolvers."
 allow_count=0
 for a in ${ALLOW//,/ }; do
-  [[ "$a" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$ ]] || fail "Linux refused a resolver that is not an address."
+  is_address "$a" || fail "Linux refused a resolver that is not an address."
   allow_count=$((allow_count + 1))
 done
 [ "$allow_count" -le 64 ] || fail "Linux refused too many resolvers."
@@ -148,14 +152,21 @@ drop_interface_rules() {
   done
 }
 
+# Adds or deletes the rule that keeps an address outside the tunnel.
+around() {
+  local family=-4
+  [[ "$2" == *:* ]] && family=-6
+  ip "$family" rule "$1" to "$2" lookup main priority 8999
+}
+
 cleanup() {
   if [ -n "$child" ]; then
     kill "$child" 2>/dev/null
     wait "$child" 2>/dev/null
   fi
   if [ -n "$routed" ]; then
-    [ -n "$server_ip" ] && ip rule del to "$server_ip" lookup main priority 8999 2>/dev/null
-    for b in ${BYPASS//,/ }; do ip rule del to "$b" lookup main priority 8999 2>/dev/null; done
+    [ -n "$server_ip" ] && around del "$server_ip" 2>/dev/null
+    for b in ${BYPASS//,/ }; do around del "$b" 2>/dev/null; done
     for v in -4 -6; do
       ip "$v" rule del priority 9000 2>/dev/null
       ip "$v" rule del priority 9001 2>/dev/null
@@ -247,8 +258,8 @@ else
   if [ "$engine_name" = hysteria ]; then
     # Hysteria cannot mark its socket, so the server's own address -- the
     # one the app pinned on the server line -- is kept out by a rule.
-    server_ip="$(sed -n 's/^server:[[:space:]]*\([0-9.]*\):[0-9,-]*[[:space:]]*$/\1/p' "$run_config" | head -1)"
-    [[ "$server_ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || fail "Linux refused a VPN server that is not an address."
+    server_ip="$(sed -n -e 's/^server:[[:space:]]*\([0-9.]*\):[0-9,-]*[[:space:]]*$/\1/p' -e 's/^server:[[:space:]]*"\[\([0-9a-fA-F:.]*\)\]:[0-9,-]*"[[:space:]]*$/\1/p' "$run_config" | head -1)"
+    is_address "$server_ip" || fail "Linux refused a VPN server that is not an address."
     chown "$owner_uid" "$run_config"
     # Its TUN gives itself its address; the routes are the helper's.
     $as_person "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
@@ -276,10 +287,10 @@ fi
 if [ -n "$routes" ]; then
   routed=1
   if [ -n "$server_ip" ]; then
-    ip rule add to "$server_ip" lookup main priority 8999 || fail "Linux could not configure the VPN routes."
+    around add "$server_ip" || fail "Linux could not configure the VPN routes."
   fi
   for b in ${BYPASS//,/ }; do
-    ip rule add to "$b" lookup main priority 8999 || fail "Linux could not configure the VPN routes."
+    around add "$b" || fail "Linux could not configure the VPN routes."
   done
   v6=""
   for r in $routes; do
@@ -366,10 +377,12 @@ fi
 # address (Hysteria cannot mark its socket), the local network and DHCP.
 if [ "$KILL" = 1 ]; then
   local_v4="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255"
-  server_line=""
-  [ -n "$server_ip" ] && server_line="ip daddr $server_ip accept"
-  allow_line=""
-  [ -n "$ALLOW" ] && allow_line="ip daddr { ${ALLOW//,/, } } accept"
+  allow_lines=""
+  for a in $server_ip ${ALLOW//,/ }; do
+    if [[ "$a" == *:* ]]; then kind=ip6; else kind=ip; fi
+    allow_lines="$allow_lines$kind daddr $a accept
+"
+  done
   nft delete table inet nebula_killswitch 2>/dev/null
   nft -f - <<NFT || fail "Linux could not turn on the kill switch."
 table inet nebula_killswitch {
@@ -381,8 +394,7 @@ table inet nebula_killswitch {
     ip daddr { $local_v4 } accept
     ip6 daddr { fe80::/10, ff00::/8 } accept
     udp dport { 67, 68 } accept
-    $server_line
-    $allow_line
+    $allow_lines
   }
 }
 NFT

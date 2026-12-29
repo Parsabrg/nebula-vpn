@@ -194,7 +194,7 @@ class WindowsXrayRuntime {
         }
       }
 
-      // Always resolve upstream server address to IPv4 first.
+      // Always resolve the server's address first.
       // This is crucial to prevent the routing loop on Windows.
       final String? upstreamAddress = frontYaml != null
           ? hysteriaServerHost(frontYaml)
@@ -206,7 +206,7 @@ class WindowsXrayRuntime {
           : dnsTunnel != null
           ? (bypass.isEmpty ? '127.0.0.1' : bypass.first)
           : pinnedUpstream(source, upstreamAddress) ??
-                await _resolveIpv4(upstreamAddress);
+                await resolveServerAddress(upstreamAddress);
       if (upstreamIp == null) {
         throw StateError('Windows could not resolve the VPN server address.');
       }
@@ -652,20 +652,6 @@ class WindowsXrayRuntime {
     }
   }
 
-  Future<String?> _resolveIpv4(String? host) async {
-    if (host == null || host.isEmpty) return null;
-    if (RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host)) return host;
-    try {
-      final List<InternetAddress> addresses = await InternetAddress.lookup(
-        host,
-        type: InternetAddressType.IPv4,
-      );
-      return addresses.isEmpty ? null : addresses.first.address;
-    } on SocketException {
-      return null;
-    }
-  }
-
   Future<int> _startElevatedSupervisor({
     required String engine,
     required List<String> arguments,
@@ -682,6 +668,7 @@ class WindowsXrayRuntime {
     if (_abandoned) {
       throw StateError('Cancelled before the tunnel started.');
     }
+    final bool v6 = upstreamIp.contains(':');
     final String supervisorArguments = <String>[
       windowsPowerShellLiteral(engine),
       windowsPowerShellLiteral(jsonEncode(arguments)),
@@ -695,11 +682,12 @@ class WindowsXrayRuntime {
         jsonEncode(<String>[
           if (killSwitch)
             ...windowsKillSwitchBlockedIpv4(
-              killSwitchAllows.isEmpty
+              killSwitchAllows.isEmpty && !v6
                   ? <String>[upstreamIp]
                   : killSwitchAllows,
             ),
-          if (killSwitch) ...windowsKillSwitchBlockedIpv6,
+          if (killSwitch)
+            ...windowsKillSwitchBlockedIpv6(v6 ? upstreamIp : null),
         ]),
       ),
       windowsPowerShellLiteral(jsonEncode(bypass)),
