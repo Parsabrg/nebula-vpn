@@ -774,7 +774,9 @@ mixin _HealthChecks on _DevicesCore {
     final Future<bool> Function(LocalProxy?, {bool slow}) carries = ref.read(
       tunnelCarriesTrafficProvider,
     );
-    Future<bool> probe() => carries(viaProxy ? _tunnelProxy : null, slow: slow);
+    Future<bool> ask() => carries(viaProxy ? _tunnelProxy : null, slow: slow);
+    final bool warpExit = state.connectedServerCode == kWarpServerCode;
+    Future<bool> probe() => warpExit ? askedAgain(ask) : ask();
     _lastCheckAnsweredThenStalled = false;
     for (int tried = 0; tried < 3; tried++) {
       if (!ref.mounted || _cancelled(attempt)) {
@@ -824,6 +826,11 @@ mixin _HealthChecks on _DevicesCore {
           onTimeout: () => false,
         );
         _mark('traffic confirm: ${confirmed ? 'answered' : 'no answer'}');
+        // Over WARP the lost request above can be either of the two. Asked
+        // once more: the next route costs 5 s and up, and may carry nothing.
+        if (!confirmed && engineCheckedData && tried == 0) {
+          continue;
+        }
         if (!confirmed || slow) {
           // The DNS tunnel moves 10-100 KB/s: 128 KB is its whole budget.
           return confirmed;
@@ -857,6 +864,17 @@ mixin _HealthChecks on _DevicesCore {
         }
         final bool moves = await moving;
         _mark('traffic data: ${moves ? 'moved' : 'stalled'}');
+        // WARP itself as the exit: every route leaves through Cloudflare, so
+        // one site that does not answer here answers on no other. Moving on
+        // left a working route for ones that could carry nothing.
+        if (!moves &&
+            warpExit &&
+            await ref.read(tunnelMovesBulkDataProvider)(
+              viaProxy ? _tunnelProxy : null,
+            )) {
+          _mark('traffic data: moved, one site did not answer');
+          return true;
+        }
         _lastCheckAnsweredThenStalled = !moves;
         if (!moves &&
             !(_halfPassed[state.connectedServerCode]?.contains(

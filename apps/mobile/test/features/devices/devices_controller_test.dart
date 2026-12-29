@@ -7929,6 +7929,63 @@ void _automaticWarpTests() {
     );
   });
 
+  test('a lost request is not waited out', () async {
+    const Duration step = Duration(milliseconds: 20);
+    int asked = 0;
+    final Completer<bool> lost = Completer<bool>();
+    expect(
+      await askedAgain(
+        () => ++asked == 1 ? lost.future : Future<bool>.value(true),
+        step: step,
+      ),
+      isTrue,
+    );
+    expect(asked, 2);
+
+    // The first answers: nothing else is asked.
+    asked = 0;
+    expect(await askedAgain(() async => ++asked == 1, step: step), isTrue);
+    await Future<void>.delayed(step * 3);
+    expect(asked, 1);
+
+    // Nothing gets through: over when the first is, three requests at most.
+    asked = 0;
+    expect(
+      await askedAgain(() {
+        asked++;
+        return Future<bool>.delayed(step * 5, () => false);
+      }, step: step),
+      isFalse,
+    );
+    expect(asked, 3);
+  });
+
+  test('one lost request does not give up a route that works', () async {
+    int asked = 0;
+    final w = await warp(carries: (_) => ++asked != 2);
+
+    await w.notifier.connect(freeDeviceId);
+
+    expect(w.ran, <String>['h3']);
+    expect(w.xray.connectCalls, 1);
+    expect(
+      w.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+  });
+
+  test('a route that keeps losing the second request is given up', () async {
+    int asked = 0;
+    final w = await warp(
+      carries: (String carrier) => carrier == 'h2' || (++asked).isOdd,
+    );
+
+    await w.notifier.connect(freeDeviceId);
+
+    expect(w.ran, <String>['h3', 'h2']);
+    expect(asked, 4);
+  });
+
   test('answered then stalled: the next name on the same carrier', () async {
     // New installs over mobile data: HTTP/3 with www.cloudflare.com answered
     // two small requests and then stalled on data. Before, that moved on to
@@ -7960,8 +8017,14 @@ void _automaticWarpTests() {
 
     await w.notifier.connect(freeDeviceId);
 
-    // The next route, not the next name on the same one.
-    expect(w.ran.take(2), <String>['h3', 'h2']);
+    // Neither the next name nor the next route: all of them leave through
+    // Cloudflare, and this one carries data.
+    expect(w.ran, <String>['h3']);
+    expect(w.xray.connectCalls, 1);
+    expect(
+      w.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
   });
 
   test(
