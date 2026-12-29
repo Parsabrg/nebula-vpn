@@ -328,7 +328,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             text.sectionDiagnostics,
             text.diagnosticsMeta,
             to(RoutePaths.homeDiagnostics),
-            also: <String>[text.leakTest, text.speedTest, text.packetLoss],
+            also: <String>[
+              text.siteTest,
+              text.leakTest,
+              text.speedTest,
+              text.packetLoss,
+            ],
           ),
           page(
             Icons.receipt_long_outlined,

@@ -1,5 +1,6 @@
 import 'leak_test.dart';
 import 'packet_loss.dart';
+import 'site_test.dart';
 import 'speed_test.dart';
 
 /// The text "Copy report" puts on the clipboard, for asking for help.
@@ -22,6 +23,7 @@ String diagnosticsReport({
   LeakReport? leaks,
   SpeedReport? speed,
   LossReport? loss,
+  Map<String, SiteAnswer>? sites,
 }) {
   final List<String> lines = <String>[
     'Nebula VPN $appVersion · $platform',
@@ -33,6 +35,20 @@ String diagnosticsReport({
     if (handshakeAge != null)
       'WireGuard handshake: ${handshakeAge.inSeconds} s ago',
   ];
+  if (sites != null) {
+    for (final (SiteAnswer answer, String said) in <(SiteAnswer, String)>[
+      (SiteAnswer.opens, 'Opens'),
+      (SiteAnswer.refusesLocation, 'Refuses the location'),
+      (SiteAnswer.closed, 'Does not open'),
+    ]) {
+      final String names = sites.keys
+          .where((String name) => sites[name] == answer)
+          .join(', ');
+      if (names.isNotEmpty) {
+        lines.add('$said: $names');
+      }
+    }
+  }
   if (leaks != null) {
     lines.addAll(<String>[
       'Exit: ${leaks.exitCountry == null ? 'unreachable' : '${leaks.exitCountry} · ${leaks.exitAddress}'}',

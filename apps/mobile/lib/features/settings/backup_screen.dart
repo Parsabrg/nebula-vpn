@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/backup/settings_backup.dart';
 import '../../core/free/free_mode.dart';
+import '../../core/free/kept_on_top.dart';
 import '../../core/free/subscriptions.dart';
 import '../../core/network/error_copy.dart';
 import '../../core/platform/secure_screen.dart';
@@ -181,6 +182,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
     ref
       ..invalidate(subscriptionsProvider)
+      ..invalidate(keptOnTopProvider)
       ..invalidate(advancedSettingsControllerProvider)
       ..invalidate(protectionControllerProvider)
       ..invalidate(splitTunnelControllerProvider)
