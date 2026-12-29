@@ -368,6 +368,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// Puts the sites and names the app found on this network back in use,
   /// where they are its own to choose.
   Future<void> _takeWhatWorkedHere() async {
+    if (_testedWarp != null) {
+      return;
+    }
     try {
       final FoundOnNetwork found = ref.read(foundOnNetworkProvider);
       final AdvancedSettings settings = ref.read(
@@ -395,6 +398,9 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
 
   /// Remembers [value] as what worked on this network.
   Future<void> _found(String what, String value) async {
+    if (_testedWarp != null) {
+      return;
+    }
     try {
       await ref.read(foundOnNetworkProvider).write(_network, what, value);
     } catch (_) {
@@ -410,6 +416,16 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
 
   /// The ways automatic WARP tried in this connect, as warpRouteLabel names them.
   final Set<String> _warpTried = <String>{};
+
+  /// The one WARP route being tested (see [tryWarpRoute]): the connect runs
+  /// it alone, and nothing it finds or ends in is remembered.
+  WarpRoute? _testedWarp;
+
+  /// The server name that test is using, in place of the saved one.
+  String? _testSni;
+
+  /// The person, not the time limit, ended the test's connect.
+  bool _testStopped = false;
 
   /// The last traffic check got answers and then failed on real data: the
   /// route gets through, something after the handshake is cut. For WARP
