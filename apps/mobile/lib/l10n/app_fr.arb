@@ -356,6 +356,7 @@
   "sniffAutoExplain": "Lit le nom d'un site seulement si nécessaire : pour vos règles, le blocage des publicités ou un site ouvert par son adresse IPv6.",
   "sniffAlwaysExplain": "Lit le nom du site à chaque connexion.",
   "sniffNeverExplain": "Ne le lit jamais : le blocage des publicités ne marche plus. Vos propres règles le lisent toujours.",
+  "extraHelpConnect": "Activer l'Aide supplémentaire et se connecter",
   "extraHelp": "Aide supplémentaire",
   "extraHelpMeta": "Pour les réseaux qui ralentissent ou bloquent le VPN. Concerne XHTTP et WireGuard",
   "preferIpv6": "Préférer IPv6",
