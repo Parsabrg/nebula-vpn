@@ -70,8 +70,6 @@ server_ip=""
 run_config=""
 wg_config=""
 dns_mode=""
-saved_link=""
-saved_conf=""
 guarded=""
 blocking=""
 
@@ -159,6 +157,31 @@ around() {
   ip "$family" rule "$1" to "$2" lookup main priority 8999
 }
 
+# While the tunnel's resolv.conf is in place the computer's own waits beside
+# it, on disk: after a power cut the next session still puts it back. The
+# first line tells the two apart, as both can name the same resolver.
+CONF=/etc/resolv.conf
+KEPT=/etc/resolv.conf.before-nebula-vpn
+CONF_MARK='# Nebula VPN, until it disconnects.'
+is_our_conf() {
+  [ ! -L "$CONF" ] && [ "$(head -n 1 "$CONF" 2>/dev/null)" = "$CONF_MARK" ]
+}
+# One written by something else since stays: it is newer than the one kept.
+give_back_resolv_conf() {
+  if is_our_conf; then
+    if [ -L "$KEPT" ]; then
+      mv -fT "$KEPT" "$CONF"
+    elif [ -e "$KEPT" ]; then
+      # Into the file that is there: one mounted from outside, as in a
+      # container, cannot be replaced.
+      cat "$KEPT" > "$CONF"
+    else
+      rm -f "$CONF"
+    fi
+  fi
+  rm -f "$KEPT"
+}
+
 cleanup() {
   if [ -n "$child" ]; then
     kill "$child" 2>/dev/null
@@ -175,13 +198,7 @@ cleanup() {
   fi
   [ -n "$created" ] && ip link del "$DEV" 2>/dev/null
   [ -n "$child" ] && drop_interface_rules
-  if [ "$dns_mode" = resolvconf ]; then
-    if [ -n "$saved_link" ]; then
-      ln -sfn "$saved_link" /etc/resolv.conf
-    else
-      printf '%s\n' "$saved_conf" > /etc/resolv.conf
-    fi
-  fi
+  [ "$dns_mode" = resolvconf ] && give_back_resolv_conf
   [ -n "$guarded" ] && nft delete table inet nebula_vpn 2>/dev/null
   [ -n "$blocking" ] && nft delete table inet nebula_killswitch 2>/dev/null
   rm -f "$run_config" "$wg_config"
@@ -215,6 +232,7 @@ if command -v flock > /dev/null 2>&1; then
   done
   nft delete table inet nebula_vpn 2>/dev/null
   nft delete table inet nebula_killswitch 2>/dev/null
+  give_back_resolv_conf
 else
   drop_interface_rules
 fi
@@ -322,22 +340,19 @@ if command -v resolvectl > /dev/null 2>&1 \
 else
   dns_mode=resolvconf
 fi
-our_conf="$(for d in ${DNS//,/ }; do echo "nameserver $d"; done)"
 # Whatever manages resolv.conf (NetworkManager on a network change, WSL when
 # a session starts -- measured) may write it again mid-session, which would
 # send lookups around the tunnel. Its version becomes the one put back at
 # the end, and the tunnel's goes back in. A symlinked resolv.conf belongs to
 # that manager: the link is set aside and put back, never written through.
 claim_resolv_conf() {
-  if [ -L /etc/resolv.conf ]; then
-    saved_link="$(readlink /etc/resolv.conf)"; saved_conf=""
-    rm -f /etc/resolv.conf
-  elif [ "$(cat /etc/resolv.conf 2>/dev/null)" != "$our_conf" ]; then
-    saved_conf="$(cat /etc/resolv.conf 2>/dev/null)"; saved_link=""
-  else
-    return
+  is_our_conf && return
+  rm -f "$KEPT"
+  if [ -e "$CONF" ] || [ -L "$CONF" ]; then
+    cp -P --preserve=all "$CONF" "$KEPT" || return
+    [ -L "$CONF" ] && rm -f "$CONF"
   fi
-  printf '%s\n' "$our_conf" > /etc/resolv.conf
+  { echo "$CONF_MARK"; for d in ${DNS//,/ }; do echo "nameserver $d"; done; } > "$CONF"
 }
 [ "$dns_mode" = resolvconf ] && claim_resolv_conf
 

@@ -212,6 +212,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 
 ### Apps
 - **Screen readers name the button that shows a password** as one thing, not two.
+- **Linux keeps your own DNS file.** Where `/etc/resolv.conf` is a file of your own, a power cut while connected, or one
+  that already named the VPN's resolver, left it empty after the next disconnect, and no site could be found.
 - **What opens here,** a new test under Connection check: which popular sites answer over your connection, and which refuse
   its location.
 - **Long lists of your own connections can be searched,** and a star keeps the good ones on top.
