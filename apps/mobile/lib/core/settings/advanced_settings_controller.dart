@@ -221,6 +221,30 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
     return true;
   }
 
+  /// Adds [rules] after the person's own, which win over them, and before
+  /// the ready-made ones. A target already listed stays as it is.
+  Future<void> addRules(List<TrafficRule> rules) {
+    final List<TrafficRule> mine = TrafficRule.listOf(state);
+    final Set<String> listed = <String>{
+      for (final TrafficRule r in mine) r.target,
+    };
+    final List<TrafficRule> all = <TrafficRule>[
+      ...mine,
+      for (final TrafficRule r in rules)
+        if (!listed.contains(r.target)) r,
+    ];
+    return _write(
+      state.copyWith(
+        bypassDomains: <String>[
+          for (final TrafficRule r in all)
+            if (!r.isReadyMade) r.entry,
+          for (final TrafficRule r in all)
+            if (r.isReadyMade) r.entry,
+        ],
+      ),
+    );
+  }
+
   /// One place up: the first rule that matches wins.
   Future<void> moveRuleUp(String entry) async {
     final List<String> entries = <String>[...state.bypassDomains];

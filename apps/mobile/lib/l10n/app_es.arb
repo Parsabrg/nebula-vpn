@@ -817,5 +817,10 @@
 
   "warpExitsVia": "sale en {country} · vía Psiphon",
   "warpViaPsiphon": "vía Psiphon",
-  "sectionHelp": "Ayuda"
+  "sectionHelp": "Ayuda",
+  "rulesCopy": "Copiar tus reglas",
+  "rulesPaste": "Pegar reglas",
+  "rulesPasteTitle": "{count, plural, =1{¿Añadir 1 regla?} other{¿Añadir {count} reglas?}}",
+  "rulesPasteUnread": "{count, plural, =1{1 línea no es una regla y se omite.} other{{count} líneas no son reglas y se omiten.}}",
+  "rulesPasteNone": "No hay reglas nuevas en el portapapeles. Escribe una por línea, por ejemplo block:example.com."
 }

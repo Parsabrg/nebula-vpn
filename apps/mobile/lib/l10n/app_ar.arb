@@ -817,5 +817,10 @@
 
   "warpExitsVia": "يخرج في {country} · عبر Psiphon",
   "warpViaPsiphon": "عبر Psiphon",
-  "sectionHelp": "المساعدة"
+  "sectionHelp": "المساعدة",
+  "rulesCopy": "نسخ قواعدك",
+  "rulesPaste": "لصق القواعد",
+  "rulesPasteTitle": "{count, plural, one{إضافة قاعدة واحدة؟} two{إضافة قاعدتين؟} few{إضافة {count} قواعد؟} other{إضافة {count} قاعدة؟}}",
+  "rulesPasteUnread": "{count, plural, one{سطر واحد ليس قاعدة وسيُترك.} two{سطران ليسا قاعدتين وسيُتركان.} few{{count} أسطر ليست قواعد وستُترك.} other{{count} سطرًا ليست قواعد وستُترك.}}",
+  "rulesPasteNone": "لا توجد قواعد جديدة في الحافظة. اكتب قاعدة في كل سطر، مثل block:example.com."
 }

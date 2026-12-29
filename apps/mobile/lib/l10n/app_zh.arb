@@ -817,5 +817,10 @@
 
   "warpExitsVia": "从{country}出口 · 经由 Psiphon",
   "warpViaPsiphon": "经由 Psiphon",
-  "sectionHelp": "帮助"
+  "sectionHelp": "帮助",
+  "rulesCopy": "复制你的规则",
+  "rulesPaste": "粘贴规则",
+  "rulesPasteTitle": "{count, plural, other{添加 {count} 条规则？}}",
+  "rulesPasteUnread": "{count, plural, other{有 {count} 行不是规则，将被略过。}}",
+  "rulesPasteNone": "剪贴板中没有新规则。每行写一条，例如 block:example.com。"
 }

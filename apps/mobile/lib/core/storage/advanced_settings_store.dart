@@ -833,6 +833,46 @@ class TrafficRule {
   static List<TrafficRule> listOf(AdvancedSettings settings) => <TrafficRule>[
     for (final String entry in settings.bypassDomains) ?parse(entry),
   ];
+
+  /// One rule a line, for someone else's app: `direct:example.com`.
+  static String toText(List<TrafficRule> rules) =>
+      rules.map((TrafficRule r) => '${r.action.name}:${r.target}').join('\n');
+
+  /// The most rules taken from one text.
+  static const int maxFromText = 1000;
+
+  /// The rules in [text], and how many lines are none. A line without an
+  /// action (a plain list of websites) gets [bare]. Torrents and QUIC can
+  /// only be blocked, as with their switches: a torrent that skips the VPN
+  /// shows the person's own address.
+  static ({List<TrafficRule> rules, int unread}) fromText(
+    String text, {
+    required RuleAction bare,
+  }) {
+    final Map<String, TrafficRule> rules = <String, TrafficRule>{};
+    int unread = 0;
+    for (final String raw in text.split('\n')) {
+      final String line = raw.trim();
+      if (line.isEmpty || line.startsWith('#')) {
+        continue;
+      }
+      final RuleAction? named = RuleAction.values
+          .where((RuleAction a) => line.startsWith('${a.name}:'))
+          .firstOrNull;
+      final RuleAction action = named ?? bare;
+      final String? target = normalizeRuleTarget(
+        named == null ? line : line.substring(named.name.length + 1),
+      );
+      if (target == null ||
+          rules.length >= maxFromText ||
+          (readyMade.contains(target) && action != RuleAction.block)) {
+        unread++;
+        continue;
+      }
+      rules.putIfAbsent(target, () => TrafficRule(action, target));
+    }
+    return (rules: rules.values.toList(), unread: unread);
+  }
 }
 
 /// What a rule names, as it is stored: a port or a range of them (`25`,

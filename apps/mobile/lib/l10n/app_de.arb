@@ -817,5 +817,10 @@
 
   "warpExitsVia": "Ausgang in {country} · über Psiphon",
   "warpViaPsiphon": "über Psiphon",
-  "sectionHelp": "Hilfe"
+  "sectionHelp": "Hilfe",
+  "rulesCopy": "Regeln kopieren",
+  "rulesPaste": "Regeln einfügen",
+  "rulesPasteTitle": "{count, plural, =1{1 Regel hinzufügen?} other{{count} Regeln hinzufügen?}}",
+  "rulesPasteUnread": "{count, plural, =1{1 Zeile ist keine Regel und wird ausgelassen.} other{{count} Zeilen sind keine Regeln und werden ausgelassen.}}",
+  "rulesPasteNone": "Keine neuen Regeln in der Zwischenablage. Schreibe eine pro Zeile, zum Beispiel block:example.com."
 }

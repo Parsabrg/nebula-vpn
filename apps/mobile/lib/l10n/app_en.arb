@@ -1090,5 +1090,12 @@
   "@warpExitsVia": {"description": "Under 'Cloudflare WARP' on Connect when it leaves outside Iran through Psiphon: the exit country, e.g. 'exits in Finland · via Psiphon'.", "placeholders": {"country": {"type": "String"}}},
   "warpViaPsiphon": "via Psiphon",
   "@warpViaPsiphon": {"description": "Under 'Cloudflare WARP' on Connect when it leaves through Psiphon with the country chosen automatically."},
-  "sectionHelp": "Help"
+  "sectionHelp": "Help",
+  "rulesCopy": "Copy your rules",
+  "rulesPaste": "Paste rules",
+  "rulesPasteTitle": "{count, plural, =1{Add 1 rule?} other{Add {count} rules?}}",
+  "@rulesPasteTitle": {"placeholders": {"count": {"type": "int"}}},
+  "rulesPasteUnread": "{count, plural, =1{1 line is not a rule and is left out.} other{{count} lines are not rules and are left out.}}",
+  "@rulesPasteUnread": {"placeholders": {"count": {"type": "int"}}},
+  "rulesPasteNone": "No new rules in the clipboard. Write one on each line, such as block:example.com."
 }
