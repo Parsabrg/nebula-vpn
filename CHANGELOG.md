@@ -638,7 +638,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   lists stays under Your links.
 - The subscription link dialog shows the link already made instead of making a new one, which
   stopped the old link in every app that used it. New link makes another, after a warning.
-- Devices: each device row names the servers it is set up on as places (Germany, not
+- Devices: each device row names the servers it is set up on as places (the country, not
   the server's code), leaves relays out, and no longer says "peer". Linux registers as Linux.
 - Server flags come from the country the server list sends, and for a relay the country it is
   entered in; the name is read only when there is none.
@@ -666,7 +666,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - New server picker: Fastest at the top picks the best server and protocol when you connect,
   from a quick test of every server and what has worked on this device; it stays on that server
   until you connect again. Every location shows its country's flag and one name in your language
-  (a server called "iran" and one called "Tehran" both read Iran; relays read "Germany, via Iran"),
+  (servers named after a country and after its city both show the country; relays show both ends),
   with signal bars and the round trip. Long lists get a search field; protocols sit under Advanced.
 - Home says Off once, without the amber dot, and shows the place it will connect to in the middle
   of the screen.
@@ -702,7 +702,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Test builds (`NEBULA_DEBUG_LOGS=true`) log every API call, each connect step and all engines
   (Xray, Hysteria2, tun2socks) at their most verbose.
 - The DNS tunnel is offered on every server that has one, not only on one server.
-- Connecting to a server far from the control plane (Tehran) no longer fails with "An Xray
+- Connecting to a server far from the control plane no longer fails with "An Xray
   operation is already in progress": the app's second route got that answer while the first was
   still being served, took it, and dropped the one that worked. It now waits for the first.
 - Connect with no server chosen yet opens the server list; the button looked ready and did
@@ -997,7 +997,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   plain text, forged in Iran): the API hands them the DNS address, Hysteria2 lets it
   through, and the host sends it to the resolver.
 - Hysteria2 looks names up through the server's own resolver where it has one, not plain
-  8.8.8.8: from Tehran that was forged, and Hysteria2 carried nothing.
+  8.8.8.8: on some networks that was forged, and Hysteria2 carried nothing.
 - WireGuard clients of a joined server ask its own resolver (the tunnel's gateway, port
   53 redirected to it, wg0 only) instead of plain 1.1.1.1, which inside Iran is forged.
 - Every server gets its own resolver for the tunnels' DNS: `install.sh --join` sets up
@@ -1057,7 +1057,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   showing; Server health fills each card in when its agent answers, and again every
   30 seconds.
 - Faster control plane: calls to a server's agent reuse one kept-alive connection instead
-  of a new TLS handshake each (about a second each to Tehran), and the panel and API
+  of a new TLS handshake each (about a second each to a distant server), and the panel and API
   are served over HTTP/2. Update the agents before the API (the agent keeps idle
   connections 120 s, the API 60 s).
 - Admin panel: "All 20 protocols" instead of twenty chips, deleted accounts named as such in

@@ -272,7 +272,7 @@ answers "is this server healthy". A transport can be perfectly served and
 completely unusable, and from the server those look identical.
 
 This asks probes inside Iran, via Globalping, which needs no account and has
-five probes in Tehran across four networks.
+five probes across four networks.
 
 ### Read the result correctly
 
