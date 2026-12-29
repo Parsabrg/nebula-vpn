@@ -211,6 +211,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Share your own rules**: copy them as text and paste them on another device. The app says what a pasted list does before adding it.
 - **Screen readers name the button that shows a password** as one thing, not two.
 - **Linux keeps your own DNS file.** Where `/etc/resolv.conf` is a file of your own, a power cut while connected, or one
   that already named the VPN's resolver, left it empty after the next disconnect, and no site could be found.

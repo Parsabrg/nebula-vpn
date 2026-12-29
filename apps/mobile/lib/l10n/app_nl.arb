@@ -817,5 +817,10 @@
 
   "warpExitsVia": "uitgang in {country} · via Psiphon",
   "warpViaPsiphon": "via Psiphon",
-  "sectionHelp": "Hulp"
+  "sectionHelp": "Hulp",
+  "rulesCopy": "Je regels kopiëren",
+  "rulesPaste": "Regels plakken",
+  "rulesPasteTitle": "{count, plural, =1{1 regel toevoegen?} other{{count} regels toevoegen?}}",
+  "rulesPasteUnread": "{count, plural, =1{1 tekstregel is geen regel en wordt overgeslagen.} other{{count} tekstregels zijn geen regels en worden overgeslagen.}}",
+  "rulesPasteNone": "Geen nieuwe regels op het klembord. Zet er één per tekstregel, zoals block:example.com."
 }

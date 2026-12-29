@@ -817,5 +817,10 @@
 
   "warpExitsVia": "{country} çıkışlı · Psiphon üzerinden",
   "warpViaPsiphon": "Psiphon üzerinden",
-  "sectionHelp": "Yardım"
+  "sectionHelp": "Yardım",
+  "rulesCopy": "Kurallarını kopyala",
+  "rulesPaste": "Kuralları yapıştır",
+  "rulesPasteTitle": "{count, plural, =1{1 kural eklensin mi?} other{{count} kural eklensin mi?}}",
+  "rulesPasteUnread": "{count, plural, =1{1 satır kural değil, atlanacak.} other{{count} satır kural değil, atlanacak.}}",
+  "rulesPasteNone": "Panoda yeni kural yok. Her satıra bir kural yaz, örneğin block:example.com."
 }
