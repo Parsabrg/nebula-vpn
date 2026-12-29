@@ -6,9 +6,11 @@ import { TrafficAllowancePanel } from "@/components/traffic-allowance-panel";
 import type { TrafficAllowance } from "@/lib/users";
 
 const grantTrafficQuota = vi.hoisted(() => vi.fn());
+const setTrafficRenewal = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/users-actions", () => ({
   grantTrafficQuota,
+  setTrafficRenewal,
 }));
 
 const GIB = 1024 ** 3;
@@ -22,6 +24,8 @@ function allowance(
     remainingBytes: 60 * GIB,
     exhaustedAt: null,
     lifetimeBytes: 140 * GIB,
+    renewalDay: null,
+    renewsAt: null,
     ...overrides,
   };
 }
@@ -36,6 +40,42 @@ it("never grants zero for an empty amount", async () => {
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Enter an amount");
   expect(grantTrafficQuota).not.toHaveBeenCalled();
+});
+
+it("renews every month on a day the admin picks, and says when in UTC", async () => {
+  setTrafficRenewal.mockResolvedValue({
+    ok: true,
+    data: allowance({ renewalDay: 31, renewsAt: "2027-02-28T00:00:00Z" }),
+  });
+  const user = userEvent.setup();
+  render(<TrafficAllowancePanel userId="u1" initialAllowance={allowance()} />);
+  expect(screen.getByText("Only when you grant a new one")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Renew every month" }));
+  const day = screen.getByLabelText("Day of the month");
+  await user.clear(day);
+  await user.type(day, "31");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(setTrafficRenewal).toHaveBeenCalledWith("u1", 31);
+  expect(
+    (await screen.findByText("2027-02-28 00:00 UTC")).closest("dd"),
+  ).toHaveTextContent("Day 31 of each month, next 2027-02-28 00:00 UTC");
+  expect(screen.getByRole("button", { name: "Stop renewing" })).toBeVisible();
+});
+
+it("offers no renewal where there is nothing to renew", () => {
+  for (const quotaBytes of [null, 0]) {
+    const { unmount } = render(
+      <TrafficAllowancePanel
+        userId="u1"
+        initialAllowance={allowance({ quotaBytes })}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Renew every month" }),
+    ).toBeNull();
+    unmount();
+  }
 });
 
 describe("formatBytes", () => {

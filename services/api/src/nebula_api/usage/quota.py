@@ -167,6 +167,10 @@ async def grant_traffic_quota(
         # revoked on the servers -- but nothing now refuses a new one, so the
         # app re-provisions on the next connect.
         user.quota_exhausted_at = None
+        if not quota_bytes:
+            # No limit, or nothing allowed: there is nothing to renew.
+            user.traffic_renewal_day = None
+            user.traffic_renews_at = None
         await session.commit()
 
         return QuotaChange(

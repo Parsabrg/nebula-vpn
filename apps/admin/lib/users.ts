@@ -78,6 +78,10 @@ export interface TrafficAllowance {
   exhaustedAt: string | null;
   /** Everything ever transferred, across every allowance held. */
   lifetimeBytes: number;
+  /** The day of the month it starts again by itself; null for never. */
+  renewalDay: number | null;
+  /** When that is next, always 00:00 UTC. */
+  renewsAt: string | null;
 }
 
 export interface UserDetail {
@@ -150,6 +154,9 @@ interface TrafficAllowanceBody {
   remaining_bytes: number | null;
   exhausted_at: string | null;
   lifetime_bytes: number;
+  // Left out by an API from before it.
+  renewal_day?: number | null;
+  renews_at?: string | null;
 }
 
 interface UserDetailResponseBody {
@@ -168,6 +175,8 @@ export function toTrafficAllowance(
     remainingBytes: body.remaining_bytes,
     exhaustedAt: body.exhausted_at,
     lifetimeBytes: body.lifetime_bytes,
+    renewalDay: body.renewal_day ?? null,
+    renewsAt: body.renews_at ?? null,
   };
 }
 

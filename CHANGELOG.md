@@ -26,6 +26,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **The panel's Users list says who is online,** when each account was last used, how much traffic it has left
   and when its access ends. One search box finds a name or an email, and quick filters show who is online,
   whose access ends within a week, and who has run out.
+- **A traffic allowance can renew itself every month.** On a user's Traffic page an admin picks the day; on it,
+  at 00:00 UTC, the count starts again with the same allowance. It is off until an admin turns it on.
 - **Plainer words in the panel:** "Key check" for reconciliation, "Export the log" for the hash chain.
 - **Installing, updating and changing protocols takes about a minute less.** The installer hands its
   protocol commands over together instead of one by one.

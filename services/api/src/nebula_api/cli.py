@@ -122,6 +122,7 @@ from nebula_api.usage.counters import CounterKeepingAgentClient
 from nebula_api.usage.enforcement import EnforcementSummary, enforce_traffic_quotas
 from nebula_api.usage.poll import UsagePollSummary, run_usage_poll
 from nebula_api.usage.quota import UserNotFound, parse_quota, set_traffic_quota
+from nebula_api.usage.renewal import renew_traffic_quotas
 from nebula_api.usage.service import UsageLedger, UsageService
 
 
@@ -1415,6 +1416,7 @@ class _UsagePass:
     expiry: ExpirySummary
     cut_off: list[ReconciliationSummary]
     accounts_removed: int = 0
+    allowances_renewed: int = 0
 
     @property
     def had_problems(self) -> bool:
@@ -1423,7 +1425,10 @@ class _UsagePass:
     @property
     def changed_anything(self) -> bool:
         return bool(
-            self.enforcement.accounts_exhausted or self.expiry.credentials_revoked or self.cut_off
+            self.enforcement.accounts_exhausted
+            or self.expiry.credentials_revoked
+            or self.cut_off
+            or self.allowances_renewed
         )
 
 
@@ -1457,6 +1462,11 @@ async def _collect_usage_once(
                 print(f"relay port given: {given}")
         finally:
             await redis_client.aclose()
+    # First, so an account whose allowance starts again now is not cut off for
+    # the one that just ended.
+    renewed = await renew_traffic_quotas(
+        create_session_factory(engine), usage, now=datetime.now(UTC)
+    )
     # Straight after the poll, on the same totals it just wrote. An
     # allowance is only as enforceable as the figures are fresh, and
     # anything between here and the next poll is overshoot nobody can
@@ -1485,7 +1495,7 @@ async def _collect_usage_once(
     accounts_removed = await remove_erased_accounts(
         create_session_factory(engine), now=datetime.now(UTC)
     )
-    return _UsagePass(summary, enforcement, expiry, cut_off, accounts_removed)
+    return _UsagePass(summary, enforcement, expiry, cut_off, accounts_removed, renewed)
 
 
 def _report_usage_pass(outcome: _UsagePass) -> None:
@@ -1499,6 +1509,8 @@ def _report_usage_pass(outcome: _UsagePass) -> None:
         f"Polled {summary.servers_polled} server(s), {summary.servers_failed} unreachable: "
         f"{summary.samples} sample(s), {summary.credentials_active} credential(s) active."
     )
+    if outcome.allowances_renewed:
+        print(f"Renewed the allowance of {outcome.allowances_renewed} account(s).")
     if enforcement.accounts_exhausted:
         print(
             f"Revoked {enforcement.credentials_revoked} credential(s) across "

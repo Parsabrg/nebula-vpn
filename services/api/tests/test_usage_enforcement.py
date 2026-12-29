@@ -27,6 +27,7 @@ class FakeUser:
     def __init__(self, *, quota: int | None, exhausted_at: datetime | None = None) -> None:
         self.id = uuid4()
         self.traffic_quota_bytes = quota
+        self.traffic_baseline_bytes = 0
         self.quota_exhausted_at = exhausted_at
 
 
