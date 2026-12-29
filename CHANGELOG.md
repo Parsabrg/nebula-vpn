@@ -211,6 +211,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Subscriptions show the data left and when they end,** where the provider says so. They also take the
+  provider's name for the list until you name it, and are refreshed as often as it asks.
 - **"Prefer IPv6",** a new setting, off by default: servers are reached over IPv6 where they and your network have it,
   and over IPv4 when that carries nothing.
 - **Servers with only an IPv6 address connect on Windows and Linux,** with the kill switch on too. Hysteria2 links
