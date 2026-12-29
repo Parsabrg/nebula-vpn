@@ -216,12 +216,18 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - **Android, a larger home-screen widget:** 4x2, with the server, the protocol and a connect button; resize it to the
   small one. With app lock on it shows only on or off.
+- **Windows and Linux, kill switch on:** the app no longer ends a connection by itself. A setting that needs a reconnect
+  waits for a "Reconnect" button on the Connect page; ended access is said while the connection stays up.
+  Switching the kill switch on while connected asks for the same reconnect, since it starts with the next connection.
+- **A connection made while the server could not be reached** is kept when it works, where it used to be replaced.
 - **When WireGuard cannot get through,** the message now has a button that turns on "Extra help" and connects again.
 - **Rules work with WireGuard.** Block ads, sites that skip the VPN, sanctioned services only and your own
   rules did nothing on a server's WireGuard. With any of them on, it now runs on a client that follows them;
   `ping` gets no answer there. With none on, nothing changes.
 - **Android, home-screen widget:** shows whether the VPN is on; a tap connects or disconnects. Holding the app's icon
   offers the same.
+- **Android, control from other apps (Settings, off by default):** automation apps can connect and
+  disconnect. The app asks before turning it on.
 - **Android, app lock (Settings):** opening the app asks for a fingerprint or the phone's PIN, again after a minute away.
   The phone checks it; the app stores no PIN. The VPN, its tile and its notification work as before.
 - **Android, share the app (Settings, About):** sends the app's own installer to a phone nearby, over Bluetooth or

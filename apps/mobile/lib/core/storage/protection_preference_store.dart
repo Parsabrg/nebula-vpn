@@ -12,6 +12,7 @@ class ProtectionPreferences {
     required this.notificationSpeed,
     required this.bypassLocalNetwork,
     this.reconnectAfterRestart = false,
+    this.otherApps = false,
     this.blockWhenVpnDrops = false,
     this.hideFromScreenshots = false,
     this.appLock = false,
@@ -48,6 +49,9 @@ class ProtectionPreferences {
   ///. On only as somebody's choice.
   final bool reconnectAfterRestart;
 
+  /// Android: other apps (automation) may connect and disconnect.
+  final bool otherApps;
+
   /// Windows and Linux: while connected, nothing leaves except through the
   /// tunnel, to the VPN server or on the local network -- and if the tunnel
   /// dies, that holds until it reconnects or the person disconnects. Android
@@ -80,6 +84,7 @@ class ProtectionPreferences {
     bool? notificationSpeed,
     bool? bypassLocalNetwork,
     bool? reconnectAfterRestart,
+    bool? otherApps,
     bool? blockWhenVpnDrops,
     bool? hideFromScreenshots,
     bool? appLock,
@@ -90,6 +95,7 @@ class ProtectionPreferences {
       bypassLocalNetwork: bypassLocalNetwork ?? this.bypassLocalNetwork,
       reconnectAfterRestart:
           reconnectAfterRestart ?? this.reconnectAfterRestart,
+      otherApps: otherApps ?? this.otherApps,
       blockWhenVpnDrops: blockWhenVpnDrops ?? this.blockWhenVpnDrops,
       hideFromScreenshots: hideFromScreenshots ?? this.hideFromScreenshots,
       appLock: appLock ?? this.appLock,
@@ -103,6 +109,7 @@ class ProtectionPreferences {
         other.notificationSpeed == notificationSpeed &&
         other.bypassLocalNetwork == bypassLocalNetwork &&
         other.reconnectAfterRestart == reconnectAfterRestart &&
+        other.otherApps == otherApps &&
         other.blockWhenVpnDrops == blockWhenVpnDrops &&
         other.hideFromScreenshots == hideFromScreenshots &&
         other.appLock == appLock;
@@ -114,6 +121,7 @@ class ProtectionPreferences {
     notificationSpeed,
     bypassLocalNetwork,
     reconnectAfterRestart,
+    otherApps,
     blockWhenVpnDrops,
     hideFromScreenshots,
     appLock,
@@ -134,6 +142,8 @@ class SharedPreferencesProtectionStore implements ProtectionPreferenceStore {
   static const String _bypassLocalKey = 'nebula.bypass_local_network';
   // Also read natively by RestartReceiver as `flutter.` + this key.
   static const String _reconnectKey = 'nebula.reconnect_after_restart';
+  // Also read natively by MainActivity, the same way.
+  static const String _otherAppsKey = 'nebula.other_apps';
   static const String _blockWhenVpnDropsKey = 'nebula.block_when_vpn_drops';
   static const String _hideKey = 'nebula.hide_from_screenshots';
   static const String _lockKey = 'nebula.app_lock';
@@ -158,6 +168,7 @@ class SharedPreferencesProtectionStore implements ProtectionPreferenceStore {
       reconnectAfterRestart:
           _preferences.getBool(_reconnectKey) ??
           ProtectionPreferences.defaults.reconnectAfterRestart,
+      otherApps: _preferences.getBool(_otherAppsKey) ?? false,
       blockWhenVpnDrops: _preferences.getBool(_blockWhenVpnDropsKey) ?? false,
       hideFromScreenshots: _preferences.getBool(_hideKey) ?? false,
       appLock: _preferences.getBool(_lockKey) ?? false,
@@ -177,6 +188,7 @@ class SharedPreferencesProtectionStore implements ProtectionPreferenceStore {
       _blockWhenVpnDropsKey,
       preferences.blockWhenVpnDrops,
     );
+    await _preferences.setBool(_otherAppsKey, preferences.otherApps);
     await _preferences.setBool(_hideKey, preferences.hideFromScreenshots);
     await _preferences.setBool(_lockKey, preferences.appLock);
   }
