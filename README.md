@@ -35,6 +35,23 @@ git clone https://github.com/Parsabrg/nebula-vpn nebula && cd nebula && ./instal
 
 More under [Install a server](#install-a-server).
 
+## In pictures
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="site/img/app-servers.webp" width="244" alt="Servers and relays"><br><b>Servers and relays</b><br>Pick a server or let Fastest choose. A relay enters in one country and leaves in another, and Cloudflare WARP works without a server.</td>
+    <td width="33%" valign="top"><img src="site/img/app-protocols.webp" width="244" alt="Every protocol, tested"><br><b>Every protocol, tested</b><br>See the delay and speed of each one on your network, or leave it on Automatic.</td>
+    <td width="33%" valign="top"><img src="site/img/app-dns-tunnel.webp" width="244" alt="DNS tunnel"><br><b>DNS tunnel</b><br>Three engines for networks where only DNS gets through. Slow, and never chosen by itself.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><img src="site/img/app-choose-apps.webp" width="244" alt="Choose your apps"><br><b>Choose your apps</b><br>On Android, apps you tick skip the VPN and use your normal connection.</td>
+    <td width="33%" valign="top"><img src="site/img/app-tests.webp" width="244" alt="Built-in tests"><br><b>Built-in tests</b><br>Check for leaks, measure your speed and count lost packets.</td>
+    <td width="33%" valign="top"><img src="site/img/app-looks.webp" width="244" alt="Your look"><br><b>Your look</b><br>Four designs, light and dark, and any accent colour.</td>
+  </tr>
+</table>
+
+The servers and figures in the pictures are examples.
+
 ## What it does
 
 - **Protocols:** VLESS over WebSocket, gRPC, XHTTP and raw TCP+TLS (Xray),
