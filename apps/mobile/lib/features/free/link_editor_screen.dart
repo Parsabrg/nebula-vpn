@@ -57,6 +57,8 @@ const Map<String, String> _optionNames = <String, String>{
   'obfs': 'Obfuscation',
   'obfs-password': 'Obfuscation password',
   'mport': 'Port hopping',
+  'upmbps': 'Your upload speed (Mbit/s)',
+  'downmbps': 'Your download speed (Mbit/s)',
   'publickey': 'Public key',
   'address': 'Address in the tunnel',
   'presharedkey': 'Preshared key',

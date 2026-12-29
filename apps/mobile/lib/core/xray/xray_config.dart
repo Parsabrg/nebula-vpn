@@ -898,6 +898,18 @@ String _hysteriaYaml(XrayClientResult result, LocalProxy localProxy) {
       ..writeln('  salamander:')
       ..writeln('    password: ${_yamlString(obfsPassword)}');
   }
+  // Given, the client keeps to these speeds instead of finding its own: good
+  // on a line that loses packets, bad when they are more than it has.
+  if (result.linkExtras case final String json) {
+    final Map<String, dynamic> speeds =
+        jsonDecode(json) as Map<String, dynamic>;
+    buffer.writeln('bandwidth:');
+    for (final String way in <String>['up', 'down']) {
+      if (speeds[way] case final int mbps) {
+        buffer.writeln('  $way: $mbps mbps');
+      }
+    }
+  }
   if (result.portHop != null) {
     buffer
       ..writeln('transport:')

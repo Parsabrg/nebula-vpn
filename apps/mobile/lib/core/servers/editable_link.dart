@@ -90,6 +90,8 @@ final Map<String, List<LinkField>> linkOptions = <String, List<LinkField>>{
     (key: 'obfs', choices: const <String>['', 'salamander', 'gecko']),
     _text('obfs-password'),
     _text('mport'),
+    _text('upmbps'),
+    _text('downmbps'),
     _text('fm'),
   ],
   'wireguard': <LinkField>[
@@ -293,7 +295,7 @@ class EditableLink {
           'ss://${_base64Text(parts.first.split('?').first)}'
           '${parts.length > 1 ? '#${parts.sublist(1).join('#')}' : ''}';
     }
-    final Uri uri = Uri.parse(readable);
+    final Uri uri = Uri.parse(withOnePort(readable));
     final Map<String, String> options = <String, String>{
       for (final MapEntry<String, String> e in uri.queryParameters.entries)
         scheme == 'wireguard' ? e.key.toLowerCase() : e.key: e.value,

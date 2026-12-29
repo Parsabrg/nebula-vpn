@@ -56,6 +56,7 @@ final Map<String, String> _links = <String, String>{
   'ss old':
       'ss://${base64.encode(utf8.encode('aes-256-gcm:pw@203.0.113.10:8388'))}#old',
   'hysteria2': 'hy2://pw@203.0.113.10:443?sni=a.example.com&obfs=salamander&obfs-password=x%2By&mport=20000-50000#h',
+  'hysteria2 ports': 'hysteria2://pw@203.0.113.10:443,20000-50000/?sni=a.example.com&upmbps=20#hp',
   'wireguard':
       'wg://${Uri.encodeComponent(_key)}@203.0.113.10:51820?publickey=${Uri.encodeQueryComponent(_key)}'
       '&address=10.0.0.2/32&reserved=1,2,3#w',

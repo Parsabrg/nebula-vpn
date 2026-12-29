@@ -296,7 +296,8 @@ class XrayClientResult {
   final String? finalMask;
 
   /// A link's own transport settings beyond the fields here, as compact JSON:
-  /// `host`, `alpn`, `xhttp`, `multiMode`. Only settings this app knows, each
+  /// `host`, `alpn`, `xhttp`, `multiMode`, or Hysteria2's `up` and `down`
+  /// speeds in Mbit/s. Only settings this app knows, each
   /// checked when the link was read. Null when the link has none.
   final String? linkExtras;
 

@@ -234,6 +234,50 @@ void main() {
       expect(profile.client.realityPublicKey, 'key');
     });
 
+    test('Hysteria2 with its ports in the address', () {
+      for (final MapEntry<String, (int, String?)> ports
+          in <String, (int, String?)>{
+            '443,20000-50000': (443, '443,20000-50000'),
+            '20000-50000': (20000, '20000-50000'),
+            '443': (443, null),
+          }.entries) {
+        for (final String host in <String>['example.com', '[2001:db8::1]']) {
+          for (final String rest in <String>[
+            '',
+            '/#n',
+            '/?sni=a.example.com#n',
+            '?sni=a.example.com',
+          ]) {
+            final XrayClientResult? c = parseLink(
+              'hy2://p%40w@$host:${ports.key}$rest',
+            )?.client;
+            expect(
+              (c?.port, c?.portHop, c?.uuid),
+              (ports.value.$1, ports.value.$2, 'p@w'),
+              reason: '$host:${ports.key}$rest',
+            );
+          }
+        }
+      }
+    });
+
+    test('Hysteria2 speeds and packet sizes reach its config', () {
+      final ImportedProfile profile = parseLink(
+        'hysteria2://a@example.com:443?obfs=gecko&obfs-password=x'
+        '&minPacketSize=600&maxPacketSize=1300&upmbps=20&downmbps=100',
+      )!;
+      final String config = renderXrayClientConfigJson(
+        profile.client,
+        localProxy: const LocalProxy(port: 1, username: 'u', password: 'p'),
+      );
+      expect(config, contains(r'bandwidth:\n  up: 20 mbps\n  down: 100 mbps'));
+      expect(config, contains('minPacketSize: 600'));
+      final XrayClientResult plain = parseLink(
+        'hysteria2://a@example.com:443?obfs=none&upmbps=fast',
+      )!.client;
+      expect((plain.obfsPassword, plain.linkExtras), (null, null));
+    });
+
     test('Hysteria2 with port hopping keeps the range', () {
       final ImportedProfile profile = parseLink(
         'hysteria2://a%3Ab@hy.example.com:8450/?sni=hy.example.com'

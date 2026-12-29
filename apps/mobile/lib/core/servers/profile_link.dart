@@ -658,8 +658,39 @@ ImportedProfile? _parseShadowsocks(String text) {
 /// the link's own parameters or from its `fm` mask as v2rayNG writes it.
 /// Hysteria2 runs on the reference client, so a mask it has no equivalent
 /// for is refused.
+final RegExp _severalPorts = RegExp(
+  r'^([^/?#]*@(?:\[[^\]]*\]|[^:/?#]*)):(\d{1,5})((?:-\d{1,5})?(?:,\d{1,5}(?:-\d{1,5})?)*)(/?)(\?[^#]*)?(#.*)?$',
+);
+
+/// A Hysteria2 link with its ports the official way, several in the address
+/// (`host:443,20000-50000`), as one with a single port there and the rest
+/// under `mport`; any other link as it is.
+String withOnePort(String link) {
+  final int at = link.indexOf('://') + 3;
+  if (!<String>{
+    'hysteria2://',
+    'hy2://',
+  }.contains(link.substring(0, at).toLowerCase())) {
+    return link;
+  }
+  final RegExpMatch? m = _severalPorts.firstMatch(link.substring(at));
+  if (m == null || m[3]!.isEmpty) {
+    return link;
+  }
+  final String query = m[5] ?? '';
+  return '${link.substring(0, at)}${m[1]}:${m[2]}${m[4]}'
+      '${query.isEmpty ? '?' : '$query&'}'
+      'mport=${m[2]}${m[3]}${m[6] ?? ''}';
+}
+
+/// A speed in Mbit/s: whole, and one a line could have.
+int? _mbps(String? text) {
+  final int? speed = int.tryParse((text ?? '').trim());
+  return speed == null || speed < 1 || speed > 100000 ? null : speed;
+}
+
 ImportedProfile? _parseHysteria2(String text) {
-  final Uri? link = Uri.tryParse(text);
+  final Uri? link = Uri.tryParse(withOnePort(text));
   if (link == null) {
     return null;
   }
@@ -667,8 +698,13 @@ ImportedProfile? _parseHysteria2(String text) {
   final int? port = _port(link, text);
   final Map<String, String> query = link.queryParameters;
   String obfs = (query['obfs'] ?? '').toLowerCase();
+  if (obfs == 'none') {
+    obfs = '';
+  }
   String obfsPassword = query['obfs-password'] ?? '';
-  String? packetSize;
+  String? packetSize = obfs != 'gecko'
+      ? null
+      : _range('${query['minPacketSize']}-${query['maxPacketSize']}');
   // Port hopping, as Nebula's own links and v2rayNG write it: "20000-50000"
   // or several, comma-separated.
   String? hop = query['mport'];
@@ -723,6 +759,10 @@ ImportedProfile? _parseHysteria2(String text) {
     return null;
   }
   final String sni = query['sni'] ?? query['peer'] ?? link.host;
+  final Map<String, int> speeds = <String, int>{
+    'up': ?_mbps(query['upmbps']),
+    'down': ?_mbps(query['downmbps']),
+  };
   return (
     name: _nameOf(link, sni),
     client: XrayClientResult(
@@ -738,6 +778,7 @@ ImportedProfile? _parseHysteria2(String text) {
       obfsType: obfs == 'gecko' ? 'gecko' : null,
       obfsPacketSize: packetSize,
       portHop: hop,
+      linkExtras: speeds.isEmpty ? null : jsonEncode(speeds),
     ),
   );
 }
