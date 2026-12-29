@@ -365,6 +365,7 @@
   "dnsServers": "DNS 服务器",
   "dnsDefault": "默认 · AdGuard",
   "dnsEditHelp": "一个或多个地址，用逗号分隔。留空则使用配置选择的解析器。",
+  "dnsInvalid": "此处仅支持 IPv4 地址，例如 9.9.9.9。",
   "save": "保存",
   "streams": "流数",
   "rangeInvalid": "请输入数字或范围，例如 100-200",

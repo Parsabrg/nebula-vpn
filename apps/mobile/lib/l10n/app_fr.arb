@@ -365,6 +365,7 @@
   "dnsServers": "Serveurs DNS",
   "dnsDefault": "Par défaut · AdGuard",
   "dnsEditHelp": "Une ou plusieurs adresses séparées par des virgules. Laissez vide pour utiliser le résolveur choisi par le profil.",
+  "dnsInvalid": "Seules les adresses IPv4 fonctionnent ici, par exemple 9.9.9.9.",
   "save": "Enregistrer",
   "streams": "Flux",
   "rangeInvalid": "Saisissez un nombre ou une plage, par exemple 100-200",

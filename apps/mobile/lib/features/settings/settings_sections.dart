@@ -209,36 +209,52 @@ class DnsServersRow extends StatelessWidget {
     final TextEditingController field = TextEditingController(
       text: servers.join(', '),
     );
-    final String? entered = await showDialog<String>(
+    String? error;
+    await showDialog<void>(
       context: context,
-      builder: (BuildContext context) => NebulaDialog(
-        title: text.dnsServers,
-        body: text.dnsEditHelp,
-        content: NebulaField(
-          label: text.dnsServers,
-          labelVisible: false,
-          controller: field,
-          autofocus: true,
-          mono: true,
-          autocorrect: false,
-          hint: '1.1.1.1, 9.9.9.9',
-        ),
-        actions: <Widget>[
-          NebulaButton.secondary(
-            label: text.cancel,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          NebulaButton(
-            label: text.save,
-            onPressed: () => Navigator.of(context).pop(field.text),
-          ),
-        ],
+      builder: (BuildContext context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setState) {
+          Future<void> save() async {
+            // The Persian and Arabic keyboards' own comma too.
+            final bool taken = await controller.setDnsServers(
+              field.text.split(RegExp(r'[,;\s\u060C\u061B]+')),
+            );
+            if (!context.mounted) {
+              return;
+            }
+            if (taken) {
+              Navigator.of(context).pop();
+            } else {
+              setState(() => error = text.dnsInvalid);
+            }
+          }
+
+          return NebulaDialog(
+            title: text.dnsServers,
+            body: text.dnsEditHelp,
+            content: NebulaField(
+              label: text.dnsServers,
+              labelVisible: false,
+              controller: field,
+              autofocus: true,
+              mono: true,
+              autocorrect: false,
+              hint: '1.1.1.1, 9.9.9.9',
+              errorText: error,
+              onSubmitted: (_) => save(),
+            ),
+            actions: <Widget>[
+              NebulaButton.secondary(
+                label: text.cancel,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              NebulaButton(label: text.save, onPressed: save),
+            ],
+          );
+        },
       ),
     );
-    if (entered != null) {
-      await controller.setDnsServers(entered.split(','));
-    }
-    field.dispose();
+    // field is not disposed: the dialog still draws it while it closes.
   }
 }
 
@@ -311,7 +327,7 @@ class LocalProxyPortRow extends ConsumerWidget {
         );
       },
     );
-    field.dispose();
+    // field is not disposed: the dialog still draws it while it closes.
   }
 }
 

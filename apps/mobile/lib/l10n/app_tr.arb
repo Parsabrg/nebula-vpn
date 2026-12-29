@@ -365,6 +365,7 @@
   "dnsServers": "DNS sunucuları",
   "dnsDefault": "Varsayılan · AdGuard",
   "dnsEditHelp": "Virgülle ayrılmış bir veya daha fazla adres. Profilin seçtiği çözümleyiciyi kullanmak için boş bırakın.",
+  "dnsInvalid": "Burada yalnızca IPv4 adresleri çalışır, örneğin 9.9.9.9.",
   "save": "Kaydet",
   "streams": "Akışlar",
   "rangeInvalid": "Bir sayı veya aralık girin, örneğin 100-200",

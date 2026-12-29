@@ -1287,8 +1287,9 @@ Map<String, dynamic> _resolverModuleFor(
   XrayClientResult result,
   AdvancedSettings settings,
 ) {
+  // Checked when typed; one kept by an older version was not.
   final List<String> chosen = settings.dnsServers
-      .where((String server) => !_isIpv6Literal(server))
+      .where(isIpv4)
       .toList(growable: false);
   if (chosen.isNotEmpty) {
     return _ipv4AnswersOnly(chosen);
