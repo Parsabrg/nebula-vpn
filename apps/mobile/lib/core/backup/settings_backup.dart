@@ -25,6 +25,7 @@ const Set<String> _switches = <String>{
   'nebula.bypass_local_network',
   'nebula.reconnect_after_restart',
   'nebula.block_when_vpn_drops',
+  'nebula.hide_from_screenshots',
   'nebula.check_for_updates',
 };
 const Set<String> _numbers = <String>{

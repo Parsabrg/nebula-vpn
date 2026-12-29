@@ -14,6 +14,8 @@
   "connectOnLaunchMeta": "Uygulama açılınca",
   "startAtLogin": "Bilgisayar açılınca başlat",
   "startAtLoginMeta": "Oturum açtığında",
+  "hideFromScreenshots": "Ekran görüntülerinden gizle",
+  "hideFromScreenshotsMeta": "Son uygulamalarda da boş görünür",
   "reconnectAfterRestart": "Otomatik yeniden bağlan",
   "reconnectAfterRestartMeta": "Yeniden başlatınca, VPN açıksa",
   "notificationSpeed": "Hızı göster",

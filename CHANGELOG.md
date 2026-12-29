@@ -214,6 +214,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Hide from screenshots**, a new choice in Settings on Android, keeps the app out of screenshots, screen recordings and the recent-apps preview. Off by default.
 - **Many more added links connect.** The app refused most VMess links from other apps, REALITY over gRPC,
   VLESS Encryption inside TLS or REALITY, and links whose host name differs from their TLS name. It also reads the
   fingerprint, ALPN, XHTTP and HTTP header settings a link carries; the link editor shows them for VLESS and Trojan.
