@@ -80,6 +80,24 @@ PAGES = [
     Page("fa/install/", "دانلود و نصب نبولا وی‌پی‌ان (Nebula VPN)",
          "چطور نبولا وی‌پی‌ان (Nebula VPN) رو روی اندروید، ویندوز و لینوکس دانلود و نصب کنید.",
          "content/fa/install.html", nav="install/", lang="fa"),
+    Page("ru/", "Скачать Nebula VPN, VPN с открытым кодом",
+         "Nebula VPN: VPN с открытым кодом для Android, Windows и Linux. VLESS REALITY, XHTTP, Hysteria2, WireGuard и DNS-туннель.",
+         "content/ru/home.html", lang="ru"),
+    Page("ru/install/", "Скачать и установить Nebula VPN на Android, Windows, Linux",
+         "Как скачать и установить Nebula VPN на Android, Windows и Linux и проверить, что файл настоящий.",
+         "content/ru/install.html", nav="install/", lang="ru"),
+    Page("zh/", "Nebula VPN 下载：开源 VPN",
+         "Nebula VPN 是开源 VPN，支持 Android、Windows 和 Linux，提供 VLESS REALITY、XHTTP、Hysteria2、WireGuard 和 DNS 隧道。",
+         "content/zh/home.html", lang="zh"),
+    Page("zh/install/", "下载并安装 Nebula VPN（Android、Windows、Linux）",
+         "如何在 Android、Windows 和 Linux 上下载并安装 Nebula VPN，以及怎么检查下载的文件。",
+         "content/zh/install.html", nav="install/", lang="zh"),
+    Page("ar/", "تنزيل Nebula VPN، تطبيق VPN مفتوح المصدر",
+         "تطبيق Nebula VPN مفتوح المصدر ويعمل على أندرويد وويندوز ولينكس، مع VLESS REALITY وXHTTP وHysteria2 وWireGuard ونفق DNS.",
+         "content/ar/home.html", lang="ar"),
+    Page("ar/install/", "تنزيل Nebula VPN وتثبيته على أندرويد وويندوز ولينكس",
+         "كيف تنزّل Nebula VPN وتثبّته على أندرويد وويندوز ولينكس، وكيف تتأكد من الملف.",
+         "content/ar/install.html", nav="install/", lang="ar"),
     Page("404.html", "Page not found", "This page does not exist on the Nebula VPN website.",
          "content/404.html", index=False),
 ]
@@ -104,8 +122,32 @@ TEXT = {
         "changelog": "تغییرات", "security": "امنیت", "legal": "حقوقی", "privacy": "حریم خصوصی",
         "terms": "شرایط استفاده", "license": "مجوز (GPL-3.0)", "language": "زبان",
     },
+    "ru": {
+        "name": "Русский", "install/": "Установка", "server/": "Сервер", "protocols/": "Протоколы",
+        "faq/": "Вопросы", "help/": "Помощь", "skip": "К содержанию", "main": "Главное меню",
+        "download": "Скачать", "about": "VPN с открытым кодом для сетей с блокировками.", "use": "Приложение", "run": "Свой сервер",
+        "project": "Проект", "source": "Исходный код", "releases": "Выпуски", "changelog": "Изменения",
+        "security": "Безопасность", "legal": "Документы", "privacy": "Конфиденциальность", "terms": "Условия использования",
+        "license": "Лицензия (GPL-3.0)", "language": "Язык",
+    },
+    "zh": {
+        "name": "中文", "install/": "安装", "server/": "服务器", "protocols/": "协议",
+        "faq/": "常见问题", "help/": "帮助", "skip": "跳到正文", "main": "主菜单",
+        "download": "下载", "about": "用于受限网络的开源 VPN。", "use": "使用", "run": "搭建服务器",
+        "project": "项目", "source": "源代码", "releases": "版本", "changelog": "更新日志",
+        "security": "安全", "legal": "法律", "privacy": "隐私政策", "terms": "使用条款",
+        "license": "许可证（GPL-3.0）", "language": "语言",
+    },
+    "ar": {
+        "name": "العربية", "install/": "التثبيت", "server/": "الخادم", "protocols/": "البروتوكولات",
+        "faq/": "الأسئلة", "help/": "المساعدة", "skip": "انتقل إلى المحتوى", "main": "القائمة الرئيسية",
+        "download": "تنزيل", "about": "تطبيق VPN مفتوح المصدر للشبكات المحجوبة.", "use": "الاستخدام", "run": "أنشئ خادمك",
+        "project": "المشروع", "source": "الشيفرة المصدرية", "releases": "الإصدارات", "changelog": "التغييرات",
+        "security": "الأمان", "legal": "قانوني", "privacy": "سياسة الخصوصية", "terms": "شروط الاستخدام",
+        "license": "الرخصة (GPL-3.0)", "language": "اللغة",
+    },
 }
-RTL = {"fa"}
+RTL = {"fa", "ar"}
 
 
 def same_page(page: Page) -> list[Page]:

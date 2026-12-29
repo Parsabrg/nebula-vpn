@@ -88,7 +88,7 @@ COTTENDNS_ZIP = (
 )
 
 # StormDNS (MIT) and Soar (Apache-2.0, through Nebula's own build in
-# services/soar-bridge), the DNS tunnel's other engines: executables named
+# github.com/Parsabrg/soar-bridge), the DNS tunnel's other engines: executables named
 # like libraries, run as child processes like CottenDNS. StormDNS's Termux
 # builds are Android executables; for x86 its static Linux ones. Pinned to the
 # releases the server half uses (install.sh).
@@ -114,7 +114,7 @@ STORMDNS_ARCHIVES = {
         "2945f2ed03ce17d38a1c5759aa1f2d1ea4399401e7cb21d91e14d3d4a75613e9",
     ),
 }
-SOAR_RELEASE = "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v0.2.9/"
+SOAR_RELEASE = "https://github.com/Parsabrg/soar-bridge/releases/download/v0.2.9/"
 SOAR_BINARIES = {
     "arm64-v8a": (
         "nebula-soar-linux-arm64",

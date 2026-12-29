@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Скачать и установить Nebula VPN на Android, Windows, Linux</title>
+<meta name="description" content="Как скачать и установить Nebula VPN на Android, Windows и Linux и проверить, что файл настоящий.">
+<link rel="canonical" href="https://parsabrg.github.io/nebula-vpn/ru/install/">
+<link rel="alternate" hreflang="en" href="https://parsabrg.github.io/nebula-vpn/install/">
+<link rel="alternate" hreflang="fa" href="https://parsabrg.github.io/nebula-vpn/fa/install/">
+<link rel="alternate" hreflang="ru" href="https://parsabrg.github.io/nebula-vpn/ru/install/">
+<link rel="alternate" hreflang="zh" href="https://parsabrg.github.io/nebula-vpn/zh/install/">
+<link rel="alternate" hreflang="ar" href="https://parsabrg.github.io/nebula-vpn/ar/install/">
+<link rel="alternate" hreflang="x-default" href="https://parsabrg.github.io/nebula-vpn/install/">
+<meta name="theme-color" content="#050508">
+<link rel="icon" type="image/png" href="/nebula-vpn/favicon.png">
+<link rel="preload" href="/nebula-vpn/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/nebula-vpn/style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nebula VPN">
+<meta property="og:title" content="Скачать и установить Nebula VPN на Android, Windows, Linux">
+<meta property="og:description" content="Как скачать и установить Nebula VPN на Android, Windows и Linux и проверить, что файл настоящий.">
+<meta property="og:url" content="https://parsabrg.github.io/nebula-vpn/ru/install/">
+<meta property="og:image" content="https://parsabrg.github.io/nebula-vpn/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nebula VPN app on a phone, connected">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Nebula VPN","item":"https://parsabrg.github.io/nebula-vpn/ru/"},{"@type":"ListItem","position":2,"name":"Скачать и установить Nebula VPN на Android, Windows, Linux","item":"https://parsabrg.github.io/nebula-vpn/ru/install/"}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+<header class="top">
+  <nav class="bar" aria-label="Главное меню">
+    <a class="brand" href="/nebula-vpn/ru/"><img src="/nebula-vpn/favicon.png" alt="" width="28" height="28">Nebula VPN</a>
+    <div class="menu"><a href="/nebula-vpn/ru/install/" aria-current="page">Установка</a><a href="/nebula-vpn/server/" hreflang="en">Сервер</a><a href="/nebula-vpn/protocols/" hreflang="en">Протоколы</a><a href="/nebula-vpn/faq/" hreflang="en">Вопросы</a><a href="/nebula-vpn/help/" hreflang="en">Помощь</a><a href="https://github.com/Parsabrg/nebula-vpn">GitHub</a></div>
+    <a class="button small primary" href="https://github.com/Parsabrg/nebula-vpn/releases/latest">Скачать</a>
+  </nav>
+</header>
+<main id="main">
+<article class="doc">
+<h1>Скачать и установить Nebula VPN</h1>
+<p class="lede">Nebula VPN есть для Android, Windows и Linux, платить за приложение не нужно. Все файлы лежат на <a href="https://github.com/Parsabrg/nebula-vpn/releases/latest">странице последнего выпуска на GitHub</a>.</p>
+
+<img src="/nebula-vpn/img/app.webp" width="1560" height="1048" loading="lazy" alt="Nebula VPN на Android: подключение, список серверов и протоколы сервера">
+
+<h2>Android</h2>
+<ol>
+  <li>Откройте на телефоне <a href="https://github.com/Parsabrg/nebula-vpn/releases/latest">последний выпуск</a> и скачайте <code dir="ltr">nebula-vpn-…-android-arm64.apk</code>. Он подходит почти ко всем телефонам последних восьми лет. Если не уверены, берите <code>universal</code>: он ставится на любой.</li>
+  <li>Откройте файл. Android спросит, можно ли устанавливать из этого источника. Разрешите.</li>
+  <li>Откройте Nebula VPN. О новых версиях приложение сообщит само.</li>
+</ol>
+
+<h2>Windows</h2>
+<ol>
+  <li>Скачайте <code dir="ltr">nebula-vpn-…-windows-x64-setup.exe</code> и запустите. Если программы ставить нельзя, возьмите <code>.zip</code>: он работает без установки.</li>
+  <li>При первом подключении Windows один раз попросит права администратора, чтобы создать сетевой адаптер VPN.</li>
+  <li>Kill switch, запуск вместе с компьютером и значок в трее находятся в настройках.</li>
+</ol>
+
+<h2>Linux</h2>
+<ol>
+  <li>На Debian и Ubuntu скачайте <code>.deb</code> и выполните <code dir="ltr">sudo apt install ./nebula-vpn-…-linux-x64.deb</code>.</li>
+  <li>На других дистрибутивах запустите <code>.AppImage</code> или распакуйте <code>.tar.gz</code>.</li>
+  <li>При подключении система попросит пароль (polkit). Kill switch работает через nftables.</li>
+</ol>
+
+<h2>Как проверить файл</h2>
+<p>В каждом выпуске есть <code>SHA256SUMS.txt</code> с суммами всех файлов. Он подписан ключом проекта, а сам ключ лежит в репозитории, в <code>docs/release-signers</code>. Файлы для Windows и Linux можно проверить и такой командой: <code dir="ltr">gh attestation verify &lt;file&gt; -R Parsabrg/nebula-vpn</code></p>
+
+<h2>Как подключиться</h2>
+<ul>
+  <li><strong>Сервер есть:</strong> выберите «Подключение к серверу» и вставьте адрес, который показал установщик, или ссылку от администратора. <a href="/nebula-vpn/server/" hreflang="en">Инструкция по серверу (на английском)</a></li>
+  <li><strong>Сервера нет:</strong> в бесплатном режиме уже есть публичная подписка с проверенными серверами. Можно добавить и свои ссылки или подписки vless://, vmess://, trojan://, ss://, hysteria2://. Берите их только у тех, кому доверяете.</li>
+  <li><strong>iPhone, iPad и Mac:</strong> приложения пока нет. Откройте ссылку вашего сервера в браузере: там можно попросить аккаунт, активировать его и получить ссылку подписки для любого приложения с поддержкой Xray. У сервера должен быть домен.</li>
+</ul>
+</article>
+</main>
+<footer class="foot">
+  <div class="cols">
+    <div><b>Nebula VPN</b><p>VPN с открытым кодом для сетей с блокировками.</p></div>
+    <div><b>Приложение</b><a href="/nebula-vpn/ru/install/">Установка</a><a href="/nebula-vpn/server/" hreflang="en">Свой сервер</a><a href="/nebula-vpn/protocols/" hreflang="en">Протоколы</a><a href="/nebula-vpn/faq/" hreflang="en">Вопросы</a><a href="/nebula-vpn/help/" hreflang="en">Помощь</a></div>
+    <div><b>Проект</b><a href="https://github.com/Parsabrg/nebula-vpn">Исходный код</a><a href="https://github.com/Parsabrg/nebula-vpn/releases">Выпуски</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/CHANGELOG.md">Изменения</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/SECURITY.md">Безопасность</a></div>
+    <div><b>Документы</b><a href="/nebula-vpn/privacy.html" hreflang="en">Конфиденциальность</a><a href="/nebula-vpn/terms.html" hreflang="en">Условия использования</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/LICENSE">Лицензия (GPL-3.0)</a></div>
+    <div><b>Язык</b><a href="/nebula-vpn/install/" lang="en" hreflang="en">English</a><a href="/nebula-vpn/fa/install/" lang="fa" hreflang="fa">فارسی</a><a href="/nebula-vpn/zh/install/" lang="zh" hreflang="zh">中文</a><a href="/nebula-vpn/ar/install/" lang="ar" hreflang="ar">العربية</a></div>
+  </div>
+</footer>
+</body>
+</html>

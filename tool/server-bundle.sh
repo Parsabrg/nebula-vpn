@@ -71,7 +71,7 @@ curl -fsSL --retry 3 -o "$payload/StormDNS_Server_Linux_AMD64.tar.gz" \
   "https://github.com/NullRoute1970/StormDNS/releases/download/v$STORMDNS_VERSION/StormDNS_Server_Linux_AMD64.tar.gz"
 echo "$stormdns_sha  $payload/StormDNS_Server_Linux_AMD64.tar.gz" | sha256sum -c --quiet
 curl -fsSL --retry 3 -o "$payload/nebula-soar-linux-amd64" \
-  "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v$SOAR_BRIDGE_VERSION/nebula-soar-linux-amd64"
+  "https://github.com/Parsabrg/soar-bridge/releases/download/v$SOAR_BRIDGE_VERSION/nebula-soar-linux-amd64"
 echo "$soar_sha  $payload/nebula-soar-linux-amd64" | sha256sum -c --quiet
 curl -fsSL --retry 3 -o "$payload/cottenrouter-linux-amd64" \
   "https://github.com/TaJirax/CottenRouter/releases/download/v$COTTENROUTER_VERSION/cottenrouter-linux-amd64"

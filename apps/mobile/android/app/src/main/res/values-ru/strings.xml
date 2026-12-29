@@ -3,4 +3,6 @@
     <string name="widget_on">Включено</string>
     <string name="widget_off">Выключено</string>
     <string name="shortcut_toggle">Подключить или отключить</string>
+    <string name="widget_connect">Подключить</string>
+    <string name="widget_disconnect">Отключить</string>
 </resources>

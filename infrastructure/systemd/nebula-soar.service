@@ -13,7 +13,7 @@ OnFailure=nebula-alert@%n.service
 [Service]
 Type=simple
 # On loopback (127.0.0.1:5312), behind nebula-dnsrouter or whatever else owns
-# port 53 (agent.env NEBULA_SOAR_LISTEN). nebula-soar (services/soar-bridge)
+# port 53 (agent.env NEBULA_SOAR_LISTEN). nebula-soar (github.com/Parsabrg/soar-bridge)
 # dials only SOAR_TARGET, whatever a client asks for.
 EnvironmentFile=/etc/nebula/soar/server.env
 ExecStart=/usr/local/bin/nebula-soar server -zone ${SOAR_ZONE} -key-file /etc/nebula/soar/key -listen ${SOAR_LISTEN} -target ${SOAR_TARGET}

@@ -5,4 +5,6 @@
     <color name="widget_on">#FF6B3FD4</color>
     <color name="widget_icon_on">#FFFFFFFF</color>
     <color name="widget_icon_off">#FF2C2C35</color>
+    <color name="widget_muted">#FF9A9AA6</color>
+    <color name="widget_ok">#FF6FD3A0</color>
 </resources>

@@ -1,0 +1,35 @@
+<h1>تنزيل Nebula VPN وتثبيته</h1>
+<p class="lede">يتوفر Nebula VPN لأندرويد وويندوز ولينكس، والتطبيق نفسه لا يكلّف شيئًا. كل الملفات في <a href="https://github.com/Parsabrg/nebula-vpn/releases/latest">صفحة آخر إصدار على GitHub</a>.</p>
+
+<img src="/nebula-vpn/img/app.webp" width="1560" height="1048" loading="lazy" alt="تطبيق Nebula VPN على أندرويد: متصل، وقائمة الخوادم، وبروتوكولات أحد الخوادم">
+
+<h2>أندرويد</h2>
+<ol>
+  <li>افتح <a href="https://github.com/Parsabrg/nebula-vpn/releases/latest">صفحة آخر إصدار</a> على هاتفك ونزّل <code dir="ltr">nebula-vpn-…-android-arm64.apk</code>. يناسب كل الهواتف تقريبًا من آخر ثماني سنوات. إذا لم تكن متأكدًا، فنزّل <code>universal</code> لأنه يعمل على كل الهواتف.</li>
+  <li>افتح الملف. سيسألك أندرويد هل تسمح بالتثبيت من هذا المصدر، فاسمح بذلك.</li>
+  <li>افتح Nebula VPN. عند صدور نسخة جديدة يخبرك التطبيق.</li>
+</ol>
+
+<h2>ويندوز</h2>
+<ol>
+  <li>نزّل <code dir="ltr">nebula-vpn-…-windows-x64-setup.exe</code> وشغّله. وإذا كنت لا تستطيع تثبيت البرامج، فنزّل ملف <code>zip</code> لأنه لا يحتاج إلى تثبيت.</li>
+  <li>عند أول اتصال يطلب ويندوز إذن المسؤول مرة واحدة لإنشاء محوّل الشبكة الخاص بـ VPN.</li>
+  <li>تجد مفتاح القطع والتشغيل مع الكمبيوتر وأيقونة شريط المهام في الإعدادات.</li>
+</ol>
+
+<h2>لينكس</h2>
+<ol>
+  <li>على Debian وUbuntu نزّل ملف <code>deb</code> ثم شغّل <code dir="ltr">sudo apt install ./nebula-vpn-…-linux-x64.deb</code></li>
+  <li>على التوزيعات الأخرى شغّل <code>AppImage</code> مباشرة أو فك ضغط <code>tar.gz</code>.</li>
+  <li>عند الاتصال يطلب النظام كلمة المرور (polkit). ويعمل مفتاح القطع عبر nftables.</li>
+</ol>
+
+<h2>كيف أتأكد من الملف؟</h2>
+<p>مع كل إصدار ملف <code>SHA256SUMS.txt</code> فيه بصمات كل الملفات. وهو موقّع بمفتاح المشروع، والمفتاح موجود في <code>docs/release-signers</code>. ويمكنك فحص ملفات ويندوز ولينكس بهذا الأمر أيضًا: <code dir="ltr">gh attestation verify &lt;file&gt; -R Parsabrg/nebula-vpn</code></p>
+
+<h2>الاتصال</h2>
+<ul>
+  <li><strong>لديك خادم:</strong> اختر «الاتصال بخادمك» والصق العنوان الذي أظهره المثبّت، أو الرابط الذي أرسله لك المسؤول. <a href="/nebula-vpn/server/" hreflang="en">دليل الخادم (بالإنجليزية)</a></li>
+  <li><strong>ليس لديك خادم:</strong> في الوضع المجاني اشتراك عام فيه خوادم مجرّبة. ويمكنك إضافة روابط أو اشتراكات <bdi>vless://</bdi> و<bdi>vmess://</bdi> و<bdi>trojan://</bdi> و<bdi>ss://</bdi> و<bdi>hysteria2://</bdi>، لكن خذها ممن تثق به فقط.</li>
+  <li><strong>آيفون وآيباد وماك:</strong> لا يوجد تطبيق حتى الآن. افتح رابط خادمك في المتصفح، ومن هناك اطلب حسابًا وفعّله وأنشئ رابط اشتراك لأي تطبيق متوافق مع Xray. يجب أن يكون للخادم اسم نطاق.</li>
+</ul>
