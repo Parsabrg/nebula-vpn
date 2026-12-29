@@ -14,6 +14,8 @@
   "connectOnLaunchMeta": "Als de app opent",
   "startAtLogin": "Openen als de computer start",
   "startAtLoginMeta": "Wanneer je inlogt",
+  "hideFromScreenshots": "Verbergen in screenshots",
+  "hideFromScreenshotsMeta": "Ook leeg bij recente apps",
   "reconnectAfterRestart": "Automatisch opnieuw verbinden",
   "reconnectAfterRestartMeta": "Na een herstart, als de VPN aan stond",
   "notificationSpeed": "Snelheid tonen",

@@ -211,6 +211,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Hide from screenshots**, a new choice in Settings on Android, keeps the app out of screenshots, screen recordings and the recent-apps preview. Off by default.
 - **Rules for a whole service**: choose YouTube, Telegram, Netflix or another from a list, and it skips the VPN, uses it or is blocked.
 - **The chosen option can be seen** on the light Liquid glass look, where it was white on white.
 - **Share your own rules**: copy them as text and paste them on another device. The app says what a pasted list does before adding it.

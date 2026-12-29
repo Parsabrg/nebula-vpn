@@ -14,6 +14,8 @@
   "connectOnLaunchMeta": "打开应用时",
   "startAtLogin": "开机时打开",
   "startAtLoginMeta": "登录电脑时",
+  "hideFromScreenshots": "在截图中隐藏",
+  "hideFromScreenshotsMeta": "最近任务中也显示为空白",
   "reconnectAfterRestart": "自动重连",
   "reconnectAfterRestartMeta": "重启后，如果之前已开启 VPN",
   "notificationSpeed": "显示速度",
