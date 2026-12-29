@@ -1,0 +1,35 @@
+<h1>下载并安装 Nebula VPN</h1>
+<p class="lede">Nebula VPN 有 Android、Windows 和 Linux 版，应用本身不收费。所有文件都在 <a href="https://github.com/Parsabrg/nebula-vpn/releases/latest">GitHub 的最新版本页面</a>。</p>
+
+<img src="/nebula-vpn/img/app.webp" width="1560" height="1048" loading="lazy" alt="Android 上的 Nebula VPN：已连接、服务器列表和一台服务器的协议">
+
+<h2>Android</h2>
+<ol>
+  <li>用手机打开<a href="https://github.com/Parsabrg/nebula-vpn/releases/latest">最新版本页面</a>，下载 <code dir="ltr">nebula-vpn-…-android-arm64.apk</code>。近八年的手机几乎都能用。不确定的话，下载 <code>universal</code>，所有手机都能装。</li>
+  <li>打开文件。Android 会问是否允许安装此来源的应用，选择允许。</li>
+  <li>打开 Nebula VPN。以后有新版本，应用会提醒你。</li>
+</ol>
+
+<h2>Windows</h2>
+<ol>
+  <li>下载 <code dir="ltr">nebula-vpn-…-windows-x64-setup.exe</code> 并运行。如果电脑不能安装程序，就下载免安装的 <code>.zip</code>。</li>
+  <li>第一次连接时，Windows 会要求一次管理员权限，用来创建 VPN 的网络适配器。</li>
+  <li>断网保护、开机启动和托盘图标都在设置里。</li>
+</ol>
+
+<h2>Linux</h2>
+<ol>
+  <li>Debian 和 Ubuntu：下载 <code>.deb</code>，然后运行 <code dir="ltr">sudo apt install ./nebula-vpn-…-linux-x64.deb</code>。</li>
+  <li>其他发行版：直接运行 <code>.AppImage</code>，或解压 <code>.tar.gz</code>。</li>
+  <li>连接时系统会要求输入密码（polkit）。断网保护使用 nftables。</li>
+</ol>
+
+<h2>怎么确认文件没问题</h2>
+<p>每个版本都有 <code>SHA256SUMS.txt</code>，里面是所有文件的校验值。它用项目的密钥签名，公钥在仓库的 <code>docs/release-signers</code> 里。Windows 和 Linux 的文件还可以用这条命令检查：<code dir="ltr">gh attestation verify &lt;file&gt; -R Parsabrg/nebula-vpn</code></p>
+
+<h2>怎么连接</h2>
+<ul>
+  <li><strong>有服务器：</strong>选择“连接到你的服务器”，粘贴安装程序显示的地址，或管理员发给你的链接。<a href="/nebula-vpn/server/" hreflang="en">服务器指南（英文）</a></li>
+  <li><strong>没有服务器：</strong>免费模式自带一个公共订阅，里面是测试过的服务器。你也可以添加 vless://、vmess://、trojan://、ss://、hysteria2:// 链接或订阅，只用你信任的来源。</li>
+  <li><strong>iPhone、iPad 和 Mac：</strong>目前还没有应用。在浏览器里打开服务器的链接，就可以申请账户、激活账户，并生成一个订阅链接，放进任何兼容 Xray 的应用里。服务器需要有域名。</li>
+</ul>
