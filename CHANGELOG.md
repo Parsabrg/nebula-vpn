@@ -214,6 +214,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Windows:** a routing change while connected to a server applies without ending the connection, as on Linux. The kill switch stays on throughout.
 - **Linux:** a routing change while connected (a rule, ad blocking and the like) applies without ending the connection. The kill switch stays on throughout, and no password is asked for.
 - **Changing several rules or switches in a row while connected** no longer restarts the VPN once for each of them.
 - **Your own rules** take an ending such as `.org`: every website under it.
