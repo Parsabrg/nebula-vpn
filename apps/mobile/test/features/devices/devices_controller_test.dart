@@ -3571,6 +3571,44 @@ void _selectionMemoryTests() {
       expect(state.sanctionsOnly, isTrue);
     });
 
+    test('a rule is applied without ending the connection where the engine '
+        'can be swapped, and with a new one where it cannot', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      harness.xrayTunnel.swaps = true;
+      harness.repository.servers = <AvailableServer>[_xrayOnlyServer];
+      await harness.container.read(devicesControllerProvider.notifier).load();
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      notifier.selectServer('ams-2');
+      notifier.selectProfile('vless-xhttp-tls');
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      await notifier.connect(_deviceId);
+      final AdvancedSettingsController settings = harness.container.read(
+        advancedSettingsControllerProvider.notifier,
+      );
+
+      await settings.setRoutingMode(RoutingMode.sanctionedOnly);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(harness.xrayTunnel.swapCalls, 1);
+      expect(harness.xrayTunnel.disconnectCalls, 0);
+      expect(harness.xrayTunnel.connectCalls, 1);
+      expect(harness.xrayTunnel.lastConnectConfig, contains('openai.com'));
+      expect(
+        harness.container.read(devicesControllerProvider).sanctionsOnly,
+        isTrue,
+      );
+
+      // It dials another address: a new connection, never a swap.
+      await settings.setPreferIpv6(enabled: true);
+      for (int i = 0; i < 40 && harness.xrayTunnel.connectCalls < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(harness.xrayTunnel.swapCalls, 1);
+      expect(harness.xrayTunnel.connectCalls, 2);
+    });
+
     test('five rules in a row do not restart the VPN five times', () async {
       final harness = _harness();
       addTearDown(harness.container.dispose);

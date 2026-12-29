@@ -47,6 +47,10 @@ class LinuxXrayTunnelController implements XrayTunnelController {
   void abandonStart() {}
 
   @override
+  Future<bool> swapConfig(String xrayConfigJson) =>
+      _runtime.swap(xrayConfigJson);
+
+  @override
   Future<void> disconnect() => _runtime.stop();
 
   @override
@@ -76,6 +80,13 @@ class LinuxXrayTunnelController implements XrayTunnelController {
       _runtime.measureDownload(config, url: url);
 }
 
+typedef _SwapBase = ({
+  String resolvers,
+  String aether,
+  String? host,
+  String? upstreamIp,
+});
+
 class LinuxXrayRuntime {
   /// [runtimeDirectory] holds xray and its geo files; the app bundle's by
   /// default.
@@ -89,6 +100,13 @@ class LinuxXrayRuntime {
   int? _dnsTunnelPid;
   int? _hysteriaFrontPid;
   Process? _aether;
+
+  /// What the running tunnel was set up around, null while there is none
+  /// whose engine can be swapped. See [swap].
+  _SwapBase? _swapBase;
+  int _swaps = 0;
+  bool _swapping = false;
+
   final List<String> _logs = <String>[];
 
   void _log(String line) {
@@ -222,11 +240,13 @@ class LinuxXrayRuntime {
       }
       final List<String> resolvers = windowsTunnelDnsServers(source);
       final Map<String, dynamic> routed;
+      String? host;
+      String? upstreamIp;
       if (dnsTunnel != null || aether != null || frontIp != null) {
         routed = source;
       } else {
-        final String? host = _upstreamAddress(source);
-        final String? upstreamIp =
+        host = _upstreamAddress(source);
+        upstreamIp =
             pinnedUpstream(source, host) ?? await resolveServerAddress(host);
         if (host == null || upstreamIp == null) {
           throw StateError('Linux could not resolve the VPN server address.');
@@ -236,13 +256,14 @@ class LinuxXrayRuntime {
       final AetherBridge? bridge = aether == null
           ? null
           : AetherBridge((aether['port'] as int) + 1);
-      final Map<String, dynamic> tun = linuxXrayTunConfig(routed, resolvers);
       await configFile.writeAsString(
-        jsonEncode(
-          bridge == null
-              ? tun
-              : withAetherBridge(tun, bridge, mark: linuxTunnelMark),
-        ),
+        jsonEncode(linuxXrayTunConfig(routed, resolvers)),
+      );
+      final File? bridgeFile = bridge == null
+          ? null
+          : File('${state.path}/bridge.json');
+      await bridgeFile?.writeAsString(
+        jsonEncode(aetherBridgeConfig(bridge!, mark: linuxTunnelMark)),
       );
       await startLinuxVpnHelper(
         engine: xray,
@@ -253,6 +274,7 @@ class LinuxXrayRuntime {
         // needs nothing: Aether's traffic is marked.
         killSwitch: killSwitch,
         killSwitchAllows: bypass,
+        bridge: bridgeFile,
         // "Allow local network": private networks keep the normal routes.
         // Only the subnet the machine sits on did before, by its own route.
         bypass: <String>[
@@ -267,6 +289,15 @@ class LinuxXrayRuntime {
           aetherReady,
           _log,
           upstream: bridge!.upstream,
+        );
+      }
+      if (dnsTunnel == null && frontIp == null) {
+        _swaps = 0;
+        _swapBase = (
+          resolvers: resolvers.join(','),
+          aether: jsonEncode(aether),
+          host: host,
+          upstreamIp: upstreamIp,
         );
       }
       _startTrafficMonitoring();
@@ -322,7 +353,55 @@ class LinuxXrayRuntime {
     _startTrafficMonitoring();
   }
 
+  /// Runs the tunnel's xray with [encodedConfig] and leaves the rest up.
+  /// Only where nothing else has to change with it: the same server, the
+  /// same resolvers and the same Aether.
+  Future<bool> swap(String encodedConfig) async {
+    final _SwapBase? base = _swapBase;
+    final Directory? state = _state;
+    if (base == null || state == null || _swapping) {
+      return false;
+    }
+    final Map<String, dynamic> source = jsonDecode(
+      await withOwnResolver(encodedConfig),
+    ) as Map<String, dynamic>;
+    final Object? aether = source.remove('nebulaAether');
+    if (source.containsKey('nebulaHysteriaConfig') ||
+        source.containsKey('nebulaHysteriaFront') ||
+        source.containsKey('nebulaDnsTunnel') ||
+        jsonEncode(aether) != base.aether) {
+      return false;
+    }
+    final List<String> resolvers = windowsTunnelDnsServers(source);
+    if (resolvers.join(',') != base.resolvers ||
+        (aether == null && _upstreamAddress(source) != base.host)) {
+      return false;
+    }
+    _swapping = true;
+    try {
+      return await swapLinuxVpnEngine(
+        state,
+        ++_swaps,
+        jsonEncode(
+          linuxXrayTunConfig(
+            aether == null
+                ? windowsXrayPinnedUpstream(
+                    source,
+                    base.host!,
+                    base.upstreamIp!,
+                  )
+                : source,
+            resolvers,
+          ),
+        ),
+      );
+    } finally {
+      _swapping = false;
+    }
+  }
+
   Future<void> stop() async {
+    _swapBase = null;
     _trafficTimer?.cancel();
     _trafficTimer = null;
     final int? local = _localXrayPid;
@@ -354,7 +433,8 @@ class LinuxXrayRuntime {
 
   Future<bool?> engineRunning() async {
     final Directory? state = _state;
-    if (state == null) {
+    // Between two engines there is none, and nothing is wrong.
+    if (state == null || _swapping) {
       return null;
     }
     final int? enginePid =

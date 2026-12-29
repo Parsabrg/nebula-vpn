@@ -43,6 +43,12 @@ abstract interface class XrayTunnelController {
   /// that says Off. Nothing where a start takes a second or two.
   void abandonStart();
 
+  /// Runs the connected tunnel's engine with [xrayConfigJson] instead: the
+  /// same connection with other routing. The kill switch, and WARP's client,
+  /// stay up all along. False where that is not possible or did not work:
+  /// the caller then connects anew.
+  Future<bool> swapConfig(String xrayConfigJson);
+
   Future<void> disconnect();
 
   /// Whether the desktop kill switch still blocks after its tunnel ended by
@@ -92,6 +98,9 @@ abstract interface class XrayTunnelController {
 }
 
 class AndroidXrayTunnelController implements XrayTunnelController {
+  @override
+  Future<bool> swapConfig(String xrayConfigJson) async => false;
+
   AndroidXrayTunnelController() {
     _v2ray = V2ray(onStatusChanged: _handleStatusChanged);
   }
@@ -328,6 +337,9 @@ class UnsupportedXrayTunnelController implements XrayTunnelController {
       'Establishing a real Xray tunnel is not supported on this platform yet.',
     );
   }
+
+  @override
+  Future<bool> swapConfig(String xrayConfigJson) async => false;
 
   @override
   void abandonStart() {}

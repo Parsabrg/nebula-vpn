@@ -6,6 +6,7 @@
 #   - with the kill switch on, its block stays until the app asks;
 #   - the next session starts over what is left when even that is killed;
 #   - a session refuses to start while another helper still runs;
+#   - an engine swapped mid-session leaves no moment outside the tunnel;
 #   - the engine runs as the person, with one right more, never as root;
 #   - a stop undoes everything.
 # Needs root, python3, iproute2, nftables and /dev/net/tun.
@@ -45,6 +46,7 @@ cat > "$W/engine/xray" <<'PY'
 #!/usr/bin/env python3
 import fcntl, os, struct, sys, time
 open(sys.argv[-1]).read()  # its config, which it must be able to read
+time.sleep(0.4)  # as long as xray takes, for a gap to show
 tun = os.open('/dev/net/tun', os.O_RDWR)
 fcntl.ioctl(tun, 0x400454ca, struct.pack('16sH', b'nebula', 0x0001 | 0x1000))  # TUNSETIFF, IFF_TUN | IFF_NO_PI
 time.sleep(600)
@@ -139,6 +141,52 @@ touch "$W/nebula-tun-b/stop"
 until_stopped b
 [ -z "$(left)" ] || fail "a stop left: $(left)"
 echo "ok: a stop undoes everything"
+
+# A changed setting: the engine is swapped, and nothing else goes, not even
+# for a moment. The namespace has another way out, for traffic to escape by.
+in_ns ip link add way-out type dummy
+in_ns ip link set way-out up
+in_ns ip route add default dev way-out
+launch a 1; ready a
+state=$W/nebula-tun-a; out=/run/nebula-vpn-out/nebula-tun-a
+( while [ ! -e "$W/watched" ]; do
+    in_ns nft list tables | grep -q nebula_killswitch || echo "no kill switch"
+    in_ns nft list tables | grep -q nebula_vpn || echo "no DNS guard"
+    for to in 203.0.113.9 2001:db8::9; do
+      in_ns ip route get "$to" 2> /dev/null | grep -q way-out && echo "$to left outside the tunnel"
+    done
+  done ) > "$W/escaped" 2>&1 &
+watch=$!
+for n in 1 2; do
+  before=$(cat "$out/xray.pid")
+  echo '{"log": {"loglevel": "error"}}' > "$state/next-$n.json"
+  chown "$PERSON" "$state/next-$n.json"
+  touch "$state/swap-$n"
+  for _ in $(seq 1 80); do [ -e "$out/swapped-$n" ] && break; sleep 0.1; done
+  [ -e "$out/swapped-$n" ] || fail "the engine was not swapped: $(cat "$out/runtime.error" 2> /dev/null)"
+  [ "$(cat "$out/xray.pid")" != "$before" ] || fail "the engine is still the old one"
+  kill -0 "$before" 2> /dev/null && fail "the old engine still runs"
+done
+in_ns ip route get 203.0.113.9 | grep -q nebula || fail "no route into the tunnel after a swap"
+touch "$W/watched"; wait "$watch"
+[ -s "$W/escaped" ] && fail "during a swap: $(sort "$W/escaped" | uniq -c)"
+echo "ok: an engine swapped mid-session leaves no moment outside the tunnel"
+
+# A config only root may read, reached through a link: not read, and the
+# engine that was running goes on.
+echo "root only" > "$W/secret"; chmod 600 "$W/secret"
+before=$(cat "$out/xray.pid")
+ln -s "$W/secret" "$state/next-3.json"
+touch "$state/swap-3"; sleep 2
+[ -e "$out/swapped-3" ] && fail "a file of root's was taken for a config"
+kill -0 "$before" 2> /dev/null || fail "a refused config ended the session"
+kill -9 "$(cat "$W/a.pid")"; sleep 1
+in_ns nft list tables | grep -q nebula_killswitch || fail "the kill switch opened when the helper was killed after a swap"
+touch "$state/stop"
+until_stopped a
+[ -z "$(left)" ] || fail "a helper killed after a swap left: $(left)"
+in_ns ip link del way-out
+echo "ok: what a swap cannot read is refused, and a helper killed after one leaves nothing"
 
 # The computer's own resolv.conf, a plain file naming the very resolver the
 # tunnel uses: a stop, and a power cut while connected, must not lose it.

@@ -64,6 +64,16 @@ class AetherBridge {
 const String _bridgeIn = 'aether-up';
 const String _bridgeOut = 'aether-direct';
 
+/// [bridge] as an xray config of its own. Linux runs it beside the tunnel's:
+/// Aether loses its connection with the xray that carries it (15 s and more
+/// to come back, measured), and the tunnel's is swapped when a routing
+/// setting changes.
+Map<String, dynamic> aetherBridgeConfig(AetherBridge bridge, {int? mark}) =>
+    <String, dynamic>{
+      'log': <String, String>{'loglevel': 'warning'},
+      ...withAetherBridge(<String, dynamic>{}, bridge, mark: mark),
+    };
+
 /// [config] (a full-device tunnel's, its inbounds already the TUN's) with
 /// [bridge]'s inbound, a direct outbound for it, and the rule between them
 /// first. [mark] is Linux's tunnel mark, which keeps the outbound out of the
