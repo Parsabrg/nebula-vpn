@@ -1,13 +1,21 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../core/format/bytes.dart';
 import '../../core/free/free_mode.dart';
 import '../../core/free/subscriptions.dart';
-
 import '../../core/network/error_copy.dart';
 import '../../core/platform/secure_screen.dart';
 import '../../core/platform/sensitive_clipboard.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/servers/profile_link.dart';
-
 import '../../core/theme/color_tokens.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
@@ -20,15 +28,7 @@ import '../../core/widgets/qr_code_view.dart';
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../pairing/qr_scan.dart';
-import 'dart:async';
-import 'dart:convert';
-import 'dart:math';
 import 'link_editor_screen.dart';
-import 'package:file_selector/file_selector.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
 
 /// The system's file picker; a provider so that tests can hand in a file.
 final pickLinkFileProvider = Provider<Future<XFile?> Function()>(
