@@ -211,6 +211,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **"Prefer IPv6",** a new setting, off by default: servers are reached over IPv6 where they and your network have it,
+  and over IPv4 when that carries nothing.
 - **Servers with only an IPv6 address connect on Windows and Linux,** with the kill switch on too. Hysteria2 links
   written with an IPv6 address now work on every system. On networks with IPv6, the backup
   route through Cloudflare's IPv6 is really taken now.

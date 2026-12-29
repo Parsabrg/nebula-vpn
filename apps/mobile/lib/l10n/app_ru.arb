@@ -326,6 +326,8 @@
   "sniffNeverExplain": "Никогда не читает, поэтому блокировка рекламы не работает. Ваши правила всё равно его читают.",
   "extraHelp": "Дополнительная помощь",
   "extraHelpMeta": "Для сетей, которые замедляют или блокируют VPN. Касается XHTTP и WireGuard",
+  "preferIpv6": "Предпочитать IPv6",
+  "preferIpv6Meta": "Связь с серверами по IPv6, если он у них есть, иначе по IPv4",
   "sectionGettingThrough": "Обход блокировок",
   "splitTlsHandshake": "Дробить TLS-рукопожатие",
   "fragmentMeta": "{packets} · {length} байт",

@@ -330,6 +330,8 @@
   "sniffNeverExplain": "هرگز نمی‌خواند، پس مسدود کردن تبلیغات کار نمی‌کند. قانون‌های خودتان همچنان آن را می‌خوانند.",
   "extraHelp": "کمک بیشتر",
   "extraHelpMeta": "برای شبکه‌هایی که VPN را کند یا مسدود می‌کنند. روی XHTTP و WireGuard اثر دارد",
+  "preferIpv6": "اولویت با IPv6",
+  "preferIpv6Meta": "اتصال به سرورها با IPv6 اگر داشته باشند، وگرنه با IPv4",
   "sectionGettingThrough": "عبور از فیلتر",
   "splitTlsHandshake": "تکه‌تکه کردن دست‌دادن TLS",
   "fragmentMeta": "{packets} · {length} بایت",

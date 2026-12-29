@@ -326,6 +326,8 @@
   "sniffNeverExplain": "Hiç okumaz, bu yüzden reklam engelleme çalışmaz. Kendi kuralların yine okur.",
   "extraHelp": "Ek yardım",
   "extraHelpMeta": "VPN'i yavaşlatan veya engelleyen ağlar için. XHTTP ve WireGuard'ı etkiler",
+  "preferIpv6": "IPv6’yı tercih et",
+  "preferIpv6Meta": "Sunuculara varsa IPv6 ile, yoksa IPv4 ile ulaşır",
   "sectionGettingThrough": "Engelleri aşma",
   "splitTlsHandshake": "TLS el sıkışmasını böl",
   "fragmentMeta": "{packets} · {length} bayt",

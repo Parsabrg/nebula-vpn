@@ -326,6 +326,8 @@
   "sniffNeverExplain": "Liest ihn nie, der Werbeblocker funktioniert dann nicht. Deine eigenen Regeln lesen ihn weiterhin.",
   "extraHelp": "Zusatzhilfe",
   "extraHelpMeta": "Für Netze, die das VPN bremsen oder sperren. Betrifft XHTTP und WireGuard",
+  "preferIpv6": "IPv6 bevorzugen",
+  "preferIpv6Meta": "Server über IPv6 erreichen, wenn vorhanden, sonst über IPv4",
   "sectionGettingThrough": "Filter umgehen",
   "splitTlsHandshake": "TLS-Handshake aufteilen",
   "fragmentMeta": "{packets} · {length} Bytes",

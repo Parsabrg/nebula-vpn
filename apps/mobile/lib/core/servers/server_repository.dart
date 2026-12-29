@@ -329,15 +329,26 @@ class XrayClientResult {
   /// other way to it.
   XrayClientResult get directly {
     final DirectRoute? own = direct;
-    if (own == null) {
-      return this;
-    }
+    return own == null ? this : _at(own.address, port: own.port, sni: own.sni);
+  }
+
+  /// This tunnel dialled at [ip], one of [serverAddress]'s own addresses.
+  XrayClientResult atAddress(String ip) =>
+      _at(ip, port: port, sni: sni, echConfigList: echConfigList);
+
+  XrayClientResult _at(
+    String address, {
+    required int port,
+    required String sni,
+    String? echConfigList,
+  }) {
     return XrayClientResult(
       clientId: clientId,
       uuid: uuid,
-      serverAddress: own.address,
-      port: own.port,
-      sni: own.sni,
+      serverAddress: address,
+      port: port,
+      sni: sni,
+      echConfigList: echConfigList,
       transport: transport,
       transportSecurity: transportSecurity,
       adBlock: adBlock,

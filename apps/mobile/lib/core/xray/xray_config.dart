@@ -143,9 +143,13 @@ const Map<String, dynamic> _wireGuardOpener = <String, dynamic>{
 String renderHysteriaDelayProbeConfigJson(
   XrayClientResult result, {
   required LocalProxy localProxy,
+  CdnDial cdnDial = CdnDial.asGiven,
 }) {
   return jsonEncode(<String, dynamic>{
-    'nebulaHysteriaConfig': _hysteriaYaml(result, localProxy),
+    'nebulaHysteriaConfig': _hysteriaYaml(
+      dialledAs(result, cdnDial),
+      localProxy,
+    ),
     'nebulaHysteriaPort': localProxy.port,
     'outbounds': <Map<String, dynamic>>[
       <String, dynamic>{
@@ -579,7 +583,9 @@ Map<String, dynamic> _withCdnRoute(
   final String? cleanIp = settings.cleanIpHost == result.serverAddress
       ? settings.cleanIp
       : null;
-  if (cdnDial != CdnDial.asGiven && isCloudflareRoute(result)) {
+  if (cdnDial != CdnDial.asGiven &&
+      cdnDial != CdnDial.serverIpv6 &&
+      isCloudflareRoute(result)) {
     return windowsXrayPinnedUpstream(
       withCdnDial(config, result.transport, cdnDial),
       result.serverAddress,
@@ -592,10 +598,29 @@ Map<String, dynamic> _withCdnRoute(
   return config;
 }
 
-/// What [dial] connects to: the server itself for [CdnDial.direct], else the
-/// address [result] was handed out with.
-XrayClientResult dialledAs(XrayClientResult result, CdnDial dial) =>
-    dial == CdnDial.direct ? result.directly : result;
+/// What [dial] connects to: the server itself for [CdnDial.direct], its IPv6
+/// address for [CdnDial.serverIpv6], else the address [result] was handed out
+/// with.
+XrayClientResult dialledAs(XrayClientResult result, CdnDial dial) {
+  switch (dial) {
+    case CdnDial.direct:
+      return result.directly;
+    case CdnDial.serverIpv6:
+      final XrayClientResult first = firstRouteOf(result);
+      final String? ip = serverIpv6Addresses[first.serverAddress];
+      return ip == null ? first : first.atAddress(ip);
+    case CdnDial.asGiven || CdnDial.plain || CdnDial.ff || CdnDial.ipv6:
+      return result;
+  }
+}
+
+/// [result] by the route its administrator put first.
+XrayClientResult firstRouteOf(XrayClientResult result) =>
+    result.direct?.first ?? false ? result.directly : result;
+
+/// The IPv6 address of each server's name, looked up before a connection or a
+/// test when IPv6 is preferred.
+final Map<String, String> serverIpv6Addresses = <String, String>{};
 
 /// How a server that is also behind a CDN is dialled: at its own address, or
 /// through the CDN in one of several shapes. The firewalls in front of
@@ -628,6 +653,10 @@ enum CdnDial {
   /// list rather than by allow-list on IPv6: Cloudflare's IPv6 edge with a
   /// plain Chrome hello. Only for a device that has IPv6 at all.
   ipv6,
+
+  /// The server's own IPv6 address, whatever kind of server it is: ahead of
+  /// every other one when the person prefers IPv6, and never tried otherwise.
+  serverIpv6,
 }
 
 /// The dials to try, the one that worked last time first.
@@ -654,6 +683,7 @@ List<CdnDial> cdnDialOrder({
         CdnDial.asGiven => true,
         CdnDial.plain || CdnDial.ff => cloudflare,
         CdnDial.ipv6 => cloudflare && hasIpv6,
+        CdnDial.serverIpv6 => false,
       })
         dial,
   ];
@@ -1494,6 +1524,7 @@ bool routingChanged(AdvancedSettings before, AdvancedSettings after) =>
     before.iranDirect != after.iranDirect ||
     before.blockAds != after.blockAds ||
     before.extraHelp != after.extraHelp ||
+    before.preferIpv6 != after.preferIpv6 ||
     !listEquals(before.bypassDomains, after.bypassDomains);
 
 /// A setting that changes how a connection behaves, shown with it.
@@ -1726,6 +1757,7 @@ Object dialSettingsKey(AdvancedSettings s) => (
   s.cleanIp == null ? null : s.cleanIpHost,
   s.warp.throughWarp,
   s.extraHelp,
+  s.preferIpv6,
 );
 
 /// Whether the decoy hello goes ahead of this connection's own: switched on,

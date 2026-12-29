@@ -326,6 +326,8 @@
   "sniffNeverExplain": "Leest hem nooit, dus advertenties blokkeren werkt niet meer. Je eigen regels lezen hem nog wel.",
   "extraHelp": "Extra hulp",
   "extraHelpMeta": "Voor netwerken die de VPN vertragen of blokkeren. Geldt voor XHTTP en WireGuard",
+  "preferIpv6": "Voorkeur voor IPv6",
+  "preferIpv6Meta": "Bereikt servers via IPv6 als ze dat hebben, anders via IPv4",
   "sectionGettingThrough": "Filters omzeilen",
   "splitTlsHandshake": "TLS-handshake opsplitsen",
   "fragmentMeta": "{packets} · {length} bytes",

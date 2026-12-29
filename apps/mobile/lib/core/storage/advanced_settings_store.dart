@@ -37,6 +37,7 @@ class AdvancedSettings {
     this.testConcurrency = defaultTestConcurrency,
     this.decoySni = DecoySniSettings.defaults,
     this.extraHelp = false,
+    this.preferIpv6 = false,
   });
 
   /// Resolvers the tunnel declares. Empty means "whatever the profile
@@ -95,6 +96,10 @@ class AdvancedSettings {
   /// connection is as the engine makes it. Its own row in Settings, so the
   /// Tunnel options' reset leaves it alone.
   final bool extraHelp;
+
+  /// Reaches a server at its IPv6 address first, where the device and the
+  /// server have one; at IPv4 when that carries nothing.
+  final bool preferIpv6;
 
   /// Which traffic goes through the server at all.
   ///
@@ -188,6 +193,7 @@ class AdvancedSettings {
     int? testConcurrency,
     DecoySniSettings? decoySni,
     bool? extraHelp,
+    bool? preferIpv6,
   }) {
     return AdvancedSettings(
       dnsServers: dnsServers ?? this.dnsServers,
@@ -208,6 +214,7 @@ class AdvancedSettings {
       testConcurrency: testConcurrency ?? this.testConcurrency,
       decoySni: decoySni ?? this.decoySni,
       extraHelp: extraHelp ?? this.extraHelp,
+      preferIpv6: preferIpv6 ?? this.preferIpv6,
     );
   }
 
@@ -230,6 +237,7 @@ class AdvancedSettings {
         other.fragment == fragment &&
         other.decoySni == decoySni &&
         other.extraHelp == extraHelp &&
+        other.preferIpv6 == preferIpv6 &&
         other.routingMode == routingMode &&
         other.connectionMode == connectionMode &&
         other.localProxyPort == localProxyPort &&
@@ -261,6 +269,7 @@ class AdvancedSettings {
     testConcurrency,
     decoySni,
     extraHelp,
+    preferIpv6,
   );
 
   static bool _sameList(List<String> a, List<String> b) {
@@ -559,6 +568,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
   static const String _decoyHopsKey = 'nebula.decoy_sni_hops';
   static const String _decoyAutoKey = 'nebula.decoy_sni_auto';
   static const String _extraHelpKey = 'nebula.extra_help';
+  static const String _preferIpv6Key = 'nebula.prefer_ipv6';
 
   final SharedPreferences _preferences;
 
@@ -631,6 +641,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
         auto: _preferences.getBool(_decoyAutoKey) ?? fallback.decoySni.auto,
       ),
       extraHelp: _preferences.getBool(_extraHelpKey) ?? fallback.extraHelp,
+      preferIpv6: _preferences.getBool(_preferIpv6Key) ?? fallback.preferIpv6,
       fragment: FragmentSettings(
         enabled:
             _preferences.getBool(_fragmentKey) ?? fallback.fragment.enabled,
@@ -736,6 +747,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
     await _preferences.setInt(_testConcurrencyKey, settings.testConcurrency);
     await _preferences.setBool(_decoySniKey, settings.decoySni.enabled);
     await _preferences.setBool(_extraHelpKey, settings.extraHelp);
+    await _preferences.setBool(_preferIpv6Key, settings.preferIpv6);
     await _preferences.setString(_decoySiteKey, settings.decoySni.site);
     await _preferences.setInt(_decoyHopsKey, settings.decoySni.hops);
     await _preferences.setBool(_decoyAutoKey, settings.decoySni.auto);

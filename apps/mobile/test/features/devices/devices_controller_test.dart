@@ -2045,6 +2045,115 @@ void main() {
         expect(harness.xrayTunnel.connectCalls, 3);
       });
 
+      group('Prefer IPv6', () {
+        const String ip = '2001:db8::7';
+        Future<
+          ({
+            FakeXrayTunnelController tunnel,
+            ProviderContainer container,
+            DevicesController notifier,
+          })
+        >
+        prefers({
+          bool on = true,
+          bool deviceHas = true,
+          bool carries = true,
+          String? address = ip,
+        }) async {
+          serverIpv6Addresses.clear();
+          late final FakeXrayTunnelController tunnel;
+          final harness = _harness(
+            extra: <Override>[
+              deviceHasIpv6Provider.overrideWithValue(() async => deviceHas),
+              ipv6LookupProvider.overrideWithValue((String _) async => address),
+            ],
+            tunnelCarries: (_, {bool slow = false}) async =>
+                carries || !(tunnel.lastConnectConfig ?? '').contains(ip),
+          );
+          tunnel = harness.xrayTunnel;
+          harness.repository.requestXrayClientResult = twoRoutes();
+          addTearDown(harness.container.dispose);
+          await harness.advanced.write(
+            AdvancedSettings.defaults.copyWith(preferIpv6: on),
+          );
+          return (
+            tunnel: tunnel,
+            container: harness.container,
+            notifier: await setUpXraySelection(harness),
+          );
+        }
+
+        test(
+          'dials the server at its IPv6 address, keeping its TLS name',
+          () async {
+            final h = await prefers();
+            await h.notifier.connect(_deviceId);
+            expect(h.tunnel.connectCalls, 1);
+            expect(h.tunnel.lastConnectConfig, contains('"address":"$ip"'));
+            expect(
+              h.container.read(devicesControllerProvider).tunnelEstablished,
+              isTrue,
+            );
+          },
+        );
+
+        test('an address that carries nothing gives way to IPv4, first the '
+            'next time too', () async {
+          final h = await prefers(carries: false);
+          await h.notifier.connect(_deviceId);
+          expect(h.tunnel.connectCalls, 2);
+          expect(h.tunnel.lastConnectConfig, isNot(contains(ip)));
+          expect(
+            h.container.read(devicesControllerProvider).tunnelEstablished,
+            isTrue,
+          );
+          await h.notifier.disconnect(_deviceId);
+          await h.notifier.connect(_deviceId);
+          expect(h.tunnel.connectCalls, 3);
+          expect(h.tunnel.lastConnectConfig, isNot(contains(ip)));
+        });
+
+        test(
+          'an engine that cannot start over IPv6 starts over IPv4',
+          () async {
+            final h = await prefers();
+            h.tunnel.onConnect = () => h.tunnel.connectError =
+                h.tunnel.connectCalls == 1 ? StateError('stopped') : null;
+            await h.notifier.connect(_deviceId);
+            expect(h.tunnel.connectCalls, 2);
+            expect(h.tunnel.lastConnectConfig, isNot(contains(ip)));
+            expect(
+              h.container.read(devicesControllerProvider).tunnelEstablished,
+              isTrue,
+            );
+          },
+        );
+
+        test(
+          'IPv4 as before: switched off, or no IPv6 on either side',
+          () async {
+            for (final Future<
+                  ({
+                    FakeXrayTunnelController tunnel,
+                    ProviderContainer container,
+                    DevicesController notifier,
+                  })
+                >
+                setting
+                in [
+                  prefers(on: false),
+                  prefers(deviceHas: false),
+                  prefers(address: null),
+                ]) {
+              final h = await setting;
+              await h.notifier.connect(_deviceId);
+              expect(h.tunnel.connectCalls, 1);
+              expect(h.tunnel.lastConnectConfig, isNot(contains(ip)));
+            }
+          },
+        );
+      });
+
       test('a direct route that stalls on real data is left on, and the CDN '
           'comes first next time', () async {
         final LastCdnDial dials = await noDialsYet();

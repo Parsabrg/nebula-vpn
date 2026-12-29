@@ -899,6 +899,9 @@ void main() {
     expect(store.read().extraHelp, isFalse);
     await store.write(store.read().copyWith(extraHelp: true));
     expect(store.read().extraHelp, isTrue);
+    expect(store.read().preferIpv6, isFalse);
+    await store.write(store.read().copyWith(preferIpv6: true));
+    expect(store.read().preferIpv6, isTrue);
     // A running connection takes it up at once, as with the other switches.
     expect(routingChanged(AdvancedSettings.defaults, store.read()), isTrue);
   });
