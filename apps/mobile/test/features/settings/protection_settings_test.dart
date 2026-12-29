@@ -67,7 +67,9 @@ void main() {
   testWidgets('sharing the app says so when Android cannot', (
     WidgetTester tester,
   ) async {
-    const MethodChannel channel = MethodChannel('org.nebulavpn/wireguard_tunnel');
+    const MethodChannel channel = MethodChannel(
+      'org.nebulavpn/wireguard_tunnel',
+    );
     final List<String> calls = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
       MethodCall call,
