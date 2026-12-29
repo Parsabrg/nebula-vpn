@@ -34,7 +34,7 @@
 <main id="main">
 <article class="doc">
 <h1>Privacy policy</h1>
-<p>What a Nebula VPN server stores about the people who use it, for how long, and what the apps (Android, Windows, Linux) send where. Written from the code and checked against the live deployment on 2026-10-17; WARP, free mode and the connection checks added from the code on 2026-11-14. If something here stops being true, it is a bug in the software or in this page.</p>
+<p>What a Nebula VPN server stores about the people who use it, for how long, and what the apps (Android, Windows, Linux) send where. Checked against the code on 2026-11-14. If something here stops being true, it is a bug in the software or in this page.</p>
 <p>Nebula is self-hosted: whoever runs a Nebula server is the one holding this data, and the one to ask about it. The terms of use are in <a href="terms.html">terms.md</a>.</p>
 <h2>Never collected</h2>
 <ul><li>
@@ -62,7 +62,7 @@ Private keys: your WireGuard key never leaves your device.
 </li><li>
 <strong>Through a relay</strong> (a server listed as "&lt;exit&gt; via &lt;relay&gt;"): the relay sees your IP address and how much you send, as any network on the way does, but not your traffic, which stays encrypted from your device to the exit server. It does not log forwarded connections, and the exit server sees the relay's address instead of yours.
 </li><li>
-<strong>Through Cloudflare WARP</strong> (the "Cloudflare WARP" server, or "Reach servers through WARP" in WARP's settings): the app's WARP client registers this device with Cloudflare's WARP service once, with a random key pair it makes on the device and no email, account or name. The keys stay on the device ("Get new WARP keys" replaces them). Cloudflare then carries your traffic: it sees your IP address and the addresses you connect to, and the contents of anything not already encrypted (most sites use HTTPS). Its own privacy policy for WARP applies to what it does with that. Through WARP to one of our servers, Cloudflare sees only that you reach that server, and the server sees a Cloudflare address instead of yours.
+<strong>Through Cloudflare WARP</strong> (the "Cloudflare WARP" server, or "Reach servers through WARP" in WARP's settings): the app's WARP client registers this device with Cloudflare's WARP service once, with a random key pair it makes on the device and no email, account or name. The keys stay on the device ("Get new WARP keys" replaces them). Cloudflare then carries your traffic: it sees your IP address and the addresses you connect to, and the contents of anything not already encrypted (most sites use HTTPS). Its own privacy policy for WARP applies to what it does with that. Through WARP to a Nebula server, Cloudflare sees only that you reach that server, and the server sees a Cloudflare address instead of yours.
 </li><li>
 <strong>Through Psiphon</strong> ("Leave outside Iran", Cloudflare WARP server only): WARP carries you to Psiphon's network and your traffic leaves from a Psiphon server outside Iran. Cloudflare sees only that you reach Psiphon; Psiphon sees where your traffic goes, but not your IP address, which it receives as a Cloudflare one. Psiphon's own privacy policy applies.
 </li><li>
