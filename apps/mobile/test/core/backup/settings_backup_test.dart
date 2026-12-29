@@ -26,7 +26,8 @@ void main() {
     expect(
       keysIn('lib/core/storage/advanced_settings_store.dart')
           .difference(keysIn('lib/core/backup/settings_backup.dart')),
-      isEmpty,
+      // What was chosen last belongs to this device.
+      <String>{'nebula.selected_profile_code'},
     );
   });
 
