@@ -290,6 +290,15 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun noteTunnelRequest(intent: Intent?): Boolean {
+        // Reopened from the recent apps, an old request comes along again.
+        val fresh = intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        val allowed = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            .getBoolean("flutter.nebula.other_apps", false)
+        GuardedInputs.outsideRequest(intent?.action, allowed && fresh)?.let {
+            intent?.action = Intent.ACTION_MAIN
+            tunnelRequest = it
+            return true
+        }
         val request = when (intent?.action) {
             GuardedInputs.DISCONNECT_ACTION -> "disconnect"
             GuardedInputs.CONNECT_ACTION -> "connect"

@@ -62,6 +62,7 @@ const Map<String, String> _optionNames = <String, String>{
   'presharedkey': 'Preshared key',
   'dns': 'DNS',
   'mtu': 'MTU',
+  'keepalive': 'Keepalive (s)',
   'reserved': 'Reserved',
   'encryption_method': 'Encryption method',
   'resolvers': 'Resolvers',

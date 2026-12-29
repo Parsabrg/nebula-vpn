@@ -41,7 +41,7 @@ PAGES = [
          "Free, open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux "
          "with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel.",
          "content/home.html"),
-    Page("install/", "Install the app on Android, Windows and Linux",
+    Page("install/", "Download Nebula VPN for Android, Windows and Linux",
          "How to download and install the Nebula VPN app on Android, Windows and Linux, and check "
          "the download against the signed release.",
          "content/install.html", nav="install/"),
@@ -211,7 +211,7 @@ def body_of(page: Page) -> tuple[str, str]:
 
 def layout(page: Page) -> str:
     heading, body = body_of(page)
-    full_title = page.title if page.path == "" else f"{page.title} – Nebula VPN"
+    full_title = page.title if "Nebula VPN" in page.title else f"{page.title} – Nebula VPN"
     url = SITE + page.path
     menu = "".join(
         f'<a href="{BASE}{path}"{" aria-current=\"page\"" if page.nav == path else ""}>{label}</a>'

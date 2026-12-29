@@ -220,6 +220,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   WARP the first time, a local proxy, WireGuard on Windows) says so there, next to "Unblock the internet".
 - **Windows:** the kill switch works with Cloudflare WARP left on automatic. It stayed off without saying so when WARP
   did not start inside Xray. With it on, WARP uses IPv4 addresses only.
+- **WireGuard connections you add** now have a keepalive setting (All options), read from a config file or a link.
 - **Windows and Linux, kill switch on:** the app no longer ends a connection by itself. A setting that needs a reconnect
   waits for a "Reconnect" button on the Connect page; ended access is said while the connection stays up.
   Switching the kill switch on while connected asks for the same reconnect, since it starts with the next connection.
@@ -230,6 +231,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   `ping` gets no answer there. With none on, nothing changes.
 - **Android, home-screen widget:** shows whether the VPN is on; a tap connects or disconnects. Holding the app's icon
   offers the same.
+- **Android, control from other apps (Settings, off by default):** automation apps can connect and
+  disconnect. The app asks before turning it on.
 - **Android, app lock (Settings):** opening the app asks for a fingerprint or the phone's PIN, again after a minute away.
   The phone checks it; the app stores no PIN. The VPN, its tile and its notification work as before.
 - **Android, share the app (Settings, About):** sends the app's own installer to a phone nearby, over Bluetooth or
