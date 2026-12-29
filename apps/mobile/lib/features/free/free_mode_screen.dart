@@ -313,11 +313,20 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
       return;
     }
     final DevicesController devices = _devices;
+    Set<String> plain() => <String>{
+      for (final FreeProfile p
+          in ref.read(freeProfilesProvider).value ?? const <FreeProfile>[])
+        if (p.sources.isEmpty && p.client.unencrypted) p.code,
+    };
+    final Set<String> before = plain();
     final bool taken = await ref
         .read(freeProfilesProvider.notifier)
         .add(_field.text);
     if (mounted) {
       setState(() => _invalid = !taken);
+      if (plain().difference(before).isNotEmpty) {
+        showNebulaSnackbar(context, AppText.of(context).linkNotEncryptedAdded);
+      }
       if (taken) {
         _field.clear();
       }
@@ -636,7 +645,11 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
             for (final FreeProfile profile in profiles)
               NebulaRow(
                 title: profile.name,
-                subtitle: LocalServerRepository.displayNameOf(profile.client),
+                subtitle: <String>[
+                  LocalServerRepository.displayNameOf(profile.client),
+                  if (profile.client.unencrypted) text.linkNotEncrypted,
+                ].join(' · '),
+                subtitleColor: profile.client.unencrypted ? p.amberText : null,
                 trailing: NebulaRowTrailing.chevron(context),
                 onTap: () => _profileActions(profile),
               ),

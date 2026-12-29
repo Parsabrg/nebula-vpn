@@ -91,8 +91,8 @@ void main() {
       'not a link': 'hello',
       'another protocol':
           'trojan://secret@edge.example.com:443?security=tls&type=ws',
-      'no TLS': '$base?security=none&type=ws',
-      'TLS not stated': '$base?type=ws',
+      'Vision with nothing encrypted':
+          '$base?security=none&type=tcp&flow=xtls-rprx-vision',
       'REALITY on WebSocket':
           '$base?security=reality&type=ws&pbk=abc&sni=www.example.com',
       'REALITY with no key': '$base?security=reality&sni=www.example.com',
@@ -375,6 +375,28 @@ void main() {
       }
       expect(parseLink('vmess://not base64 at all'), isNull);
     });
+  });
+
+  test('a VLESS link that encrypts nothing reads, and says so', () {
+    const String base = 'vless://$_id@edge.example.com:80';
+    for (final String link in <String>[
+      '$base?security=none&type=ws&host=a.example.com&path=%2Fw#Plain',
+      '$base?type=tcp',
+      '$base?encryption=none&type=xhttp',
+    ]) {
+      final XrayClientResult client = parseLink(link)!.client;
+      expect(client.transportSecurity, 'none', reason: link);
+      expect(client.unencrypted, isTrue, reason: link);
+    }
+    for (final String link in <String>[
+      '$base?security=tls&type=ws',
+      '$base?type=tcp&encryption=mlkem768x25519plus.native.0rtt.abc',
+      'ss://YWVzLTI1Ni1nY206cHc@edge.example.com:8388#S',
+      'hysteria2://pw@edge.example.com:443?sni=a.example.com#H',
+    ]) {
+      expect(parseLink(link)!.client.unencrypted, isFalse, reason: link);
+    }
+    expect(warpClient.unencrypted, isFalse);
   });
 
   test('a VLESS Encryption link reads, with no TLS around it', () {
