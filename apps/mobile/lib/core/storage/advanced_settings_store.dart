@@ -803,7 +803,8 @@ class TrafficRule {
   final RuleAction action;
 
   /// A website, an address or range, `port:25` / `port:6881-6889`,
-  /// `service:youtube` (a key of [ruleServices]), or one of [readyMade].
+  /// `service:youtube` (a key of [ruleServices]), an ending (`.org`: every
+  /// website under it), or one of [readyMade].
   final String target;
 
   String get entry => '${action.prefix}$target';
@@ -882,7 +883,7 @@ class TrafficRule {
 }
 
 /// What a rule names, as it is stored: a port or a range of them (`25`,
-/// `6881-6889`), a [TrafficRule.readyMade] one, or whatever
+/// `6881-6889`), an ending (`.org`), a [TrafficRule.readyMade] one, or whatever
 /// [normalizeBypassEntry] takes.
 String? normalizeRuleTarget(String input) {
   if (TrafficRule.readyMade.contains(input)) {
@@ -894,6 +895,13 @@ String? normalizeRuleTarget(String input) {
         )
         ? input
         : null;
+  }
+  // Only with its dot: `org` alone is a website typed halfway.
+  final RegExpMatch? ending = RegExp(
+    r'^\*?(\.(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59}))$',
+  ).firstMatch(input.trim().toLowerCase());
+  if (ending != null) {
+    return ending[1];
   }
   final RegExpMatch? ports = RegExp(r'^(?:port:)?(\d{1,5})(?:-(\d{1,5}))?$')
       .firstMatch(input.trim().toLowerCase().replaceAll(' ', ''));

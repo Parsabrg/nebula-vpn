@@ -45,7 +45,7 @@
   "rulePort": "پورت {ports}",
   "ruleMoveUp": "بالا بردن",
   "bypassDomainsAdd": "افزودن",
-  "bypassDomainsInvalid": "یک سایت مثل example.com، یک آدرس یا محدوده مثل 203.0.113.0/24 یا یک پورت مثل 25 یا 6881-6889 وارد کنید.",
+  "bypassDomainsInvalid": "یک سایت مثل example.com، یک پسوند مثل .org، یک آدرس یا محدوده مثل 203.0.113.0/24 یا یک پورت مثل 25 یا 6881-6889 وارد کنید.",
   "bypassDomainsRemove": "حذف",
   "bypassDomainsNote": "بی‌درنگ اعمال می‌شود، روی همهٔ پروتکل‌ها جز WireGuard که قانون ندارد: آنجا همه‌چیز از VPN می‌رود و چیزی مسدود نمی‌شود.",
   "readyRules": "قانون‌های آماده",

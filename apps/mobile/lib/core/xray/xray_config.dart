@@ -483,7 +483,11 @@ String renderXrayClientConfigJson(
                   'network': 'udp',
                   'port': '443',
                 } else
-                  'domain': <String>['domain:${rule.target}'],
+                  // An ending (`.org`) without its dot: `domain:` matches the
+                  // name and everything under it.
+                  'domain': <String>[
+                    'domain:${rule.target.replaceFirst(RegExp(r'^\.'), '')}',
+                  ],
                 // A pasted DNS tunnel carries no UDP: left to the rule below.
                 if (rule.action == RuleAction.vpn && result.dnsTunnel != null)
                   'network': 'tcp',
