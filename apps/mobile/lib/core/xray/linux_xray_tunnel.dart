@@ -80,12 +80,7 @@ class LinuxXrayTunnelController implements XrayTunnelController {
       _runtime.measureDownload(config, url: url);
 }
 
-typedef _SwapBase = ({
-  String resolvers,
-  String aether,
-  String? host,
-  String? upstreamIp,
-});
+typedef _SwapBase = ({String aether, String? host, String? upstreamIp});
 
 class LinuxXrayRuntime {
   /// [runtimeDirectory] holds xray and its geo files; the app bundle's by
@@ -105,6 +100,9 @@ class LinuxXrayRuntime {
   /// whose engine can be swapped. See [swap].
   _SwapBase? _swapBase;
   int _swaps = 0;
+
+  /// The network's own resolver, asked before the tunnel's replaced it.
+  String? _ownResolver;
   bool _swapping = false;
 
   final List<String> _logs = <String>[];
@@ -135,8 +133,9 @@ class LinuxXrayRuntime {
     List<String>? routes,
   }) async {
     await stop();
+    _ownResolver = await networkResolver();
     final Map<String, dynamic> source = jsonDecode(
-      await withOwnResolver(encodedConfig),
+      await withOwnResolver(encodedConfig, find: () async => _ownResolver),
     ) as Map<String, dynamic>;
     // Hysteria2 with Xray in front of its client (routing to do): the client
     // runs as the person, outside the tunnel, on its own port.
@@ -294,7 +293,6 @@ class LinuxXrayRuntime {
       if (dnsTunnel == null && frontIp == null) {
         _swaps = 0;
         _swapBase = (
-          resolvers: resolvers.join(','),
           aether: jsonEncode(aether),
           host: host,
           upstreamIp: upstreamIp,
@@ -354,8 +352,8 @@ class LinuxXrayRuntime {
   }
 
   /// Runs the tunnel's xray with [encodedConfig] and leaves the rest up.
-  /// Only where nothing else has to change with it: the same server, the
-  /// same resolvers and the same Aether.
+  /// Only where nothing else has to change with it: the same server and the
+  /// same Aether.
   Future<bool> swap(String encodedConfig) async {
     final _SwapBase? base = _swapBase;
     final Directory? state = _state;
@@ -363,7 +361,7 @@ class LinuxXrayRuntime {
       return false;
     }
     final Map<String, dynamic> source = jsonDecode(
-      await withOwnResolver(encodedConfig),
+      await withOwnResolver(encodedConfig, find: () async => _ownResolver),
     ) as Map<String, dynamic>;
     final Object? aether = source.remove('nebulaAether');
     if (source.containsKey('nebulaHysteriaConfig') ||
@@ -373,8 +371,7 @@ class LinuxXrayRuntime {
       return false;
     }
     final List<String> resolvers = windowsTunnelDnsServers(source);
-    if (resolvers.join(',') != base.resolvers ||
-        (aether == null && _upstreamAddress(source) != base.host)) {
+    if (aether == null && _upstreamAddress(source) != base.host) {
       return false;
     }
     _swapping = true;
@@ -394,6 +391,7 @@ class LinuxXrayRuntime {
             resolvers,
           ),
         ),
+        resolvers,
       );
     } finally {
       _swapping = false;

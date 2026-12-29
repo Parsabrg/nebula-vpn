@@ -116,9 +116,10 @@ fi
 if [ "$KILL" = 1 ] && ! command -v nft > /dev/null 2>&1; then
   fail "Linux needs nftables for the kill switch. Install nftables, or turn the kill switch off."
 fi
-for d in ${DNS//,/ }; do
-  [[ "$d" =~ ^[0-9a-fA-F:.]+$ ]] || fail "Linux refused a DNS server that is not an address."
-done
+are_addresses() {
+  for d in ${1//,/ }; do [[ "$d" =~ ^[0-9a-fA-F:.]+$ ]] || return 1; done
+}
+are_addresses "$DNS" || fail "Linux refused a DNS server that is not an address."
 # An IPv4 address or range, or an IPv6 address.
 is_address() {
   [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$ || "$1" =~ ^[0-9a-fA-F:.]*:[0-9a-fA-F:.]*$ ]]
@@ -399,6 +400,9 @@ claim_resolv_conf() {
     cp -P --preserve=all "$CONF" "$KEPT" || return
     [ -L "$CONF" ] && rm -f "$CONF"
   fi
+  write_resolv_conf
+}
+write_resolv_conf() {
   { echo "$CONF_MARK"; for d in ${DNS//,/ }; do echo "nameserver $d"; done; } > "$CONF"
 }
 [ "$dns_mode" = resolvconf ] && claim_resolv_conf
@@ -408,15 +412,16 @@ claim_resolv_conf() {
 # the tunnel is up, DNS may only go to the tunnel's resolvers (and the
 # systemd-resolved stub, which forwards to them); the engines' own marked
 # traffic is theirs. Without nftables this guard is skipped.
-if command -v nft > /dev/null 2>&1; then
-  v4=""; v6=""
+guard_dns() {
+  local v4="" v6="" v6_line="" d
   for d in ${DNS//,/ } ${BYPASS//,/ } 127.0.0.53; do
     if [[ "$d" == *:* ]]; then v6="$v6${v6:+, }$d"; else v4="$v4${v4:+, }$d"; fi
   done
-  v6_line=""
   [ -n "$v6" ] && v6_line="ip6 daddr { $v6 } accept"
-  nft delete table inet nebula_vpn 2>/dev/null
-  if nft -f - <<NFT
+  # In one step, so there is no moment without it when it is replaced.
+  nft -f - <<NFT
+table inet nebula_vpn
+delete table inet nebula_vpn
 table inet nebula_vpn {
   chain output {
     type filter hook output priority 0; policy accept;
@@ -428,10 +433,8 @@ table inet nebula_vpn {
   }
 }
 NFT
-  then
-    guarded=1
-  fi
-fi
+}
+command -v nft > /dev/null 2>&1 && guard_dns && guarded=1
 
 # The kill switch: while the session lasts -- the tunnel up, or gone and
 # waiting for the app to reconnect or disconnect -- nothing leaves except
@@ -507,10 +510,14 @@ outside_address() {
 }
 outside="$(outside_address)"
 
-# Swaps the engine for one with the config next-N.json, the kill switch, the
-# DNS guard and the routing rules left as they are. Read as the person: a
-# link put there would otherwise hand them a file only root may read.
+# Swaps the engine for one with the config next-N.json and the DNS servers
+# in dns-N; the kill switch, the DNS guard and the routing rules stay. Read
+# as the person: a link put there would otherwise hand them a file only root
+# may read.
 swap_engine() {
+  local dns
+  dns="$(timeout 5 $as_person head -c 2000 "$STATE/dns-$1" 2>/dev/null)"
+  [ -n "$dns" ] && are_addresses "$dns" || return
   swapping=1
   if timeout 5 $as_person cat "$STATE/next-$1.json" > "$run_config" 2>/dev/null && [ -s "$run_config" ]; then
     kill "$child" 2>/dev/null
@@ -522,6 +529,11 @@ swap_engine() {
     child=$!
     interface_up
     add_routes
+    if [ "$dns" != "$DNS" ]; then
+      DNS="$dns"
+      [ -n "$guarded" ] && guard_dns
+      [ "$dns_mode" = resolvconf ] && write_resolv_conf
+    fi
     [ "$dns_mode" = resolved ] && resolved_dns
     touch "$OUT/swapped-$1"
   fi
@@ -703,15 +715,17 @@ Future<void> startLinuxVpnHelper({
 }
 
 /// Has the helper of [state] run its xray with [config] instead, for the
-/// [number]th time (from 1). Its kill switch, DNS guard and rules stay all
+/// [number]th time (from 1), and the system ask [dnsServers]. Its kill switch, DNS guard and rules stay all
 /// along. False when it did not: the session is then to be started over.
 Future<bool> swapLinuxVpnEngine(
   Directory state,
   int number,
   String config,
+  List<String> dnsServers,
 ) async {
   final String out = linuxSessionOutputs(state.path);
   await File('${state.path}/next-$number.json').writeAsString(config);
+  await File('${state.path}/dns-$number').writeAsString(dnsServers.join(','));
   await File('${state.path}/swap-$number').create();
   for (int i = 0; i < 100; i++) {
     if (await File('$out/swapped-$number').exists()) {

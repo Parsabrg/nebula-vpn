@@ -160,7 +160,8 @@ watch=$!
 for n in 1 2; do
   before=$(cat "$out/xray.pid")
   echo '{"log": {"loglevel": "error"}}' > "$state/next-$n.json"
-  chown "$PERSON" "$state/next-$n.json"
+  echo -n "192.0.2.6$n,2001:db8::53" > "$state/dns-$n"
+  chown "$PERSON" "$state/next-$n.json" "$state/dns-$n"
   touch "$state/swap-$n"
   for _ in $(seq 1 80); do [ -e "$out/swapped-$n" ] && break; sleep 0.1; done
   [ -e "$out/swapped-$n" ] || fail "the engine was not swapped: $(cat "$out/runtime.error" 2> /dev/null)"
@@ -168,6 +169,7 @@ for n in 1 2; do
   kill -0 "$before" 2> /dev/null && fail "the old engine still runs"
 done
 in_ns ip route get 203.0.113.9 | grep -q nebula || fail "no route into the tunnel after a swap"
+in_ns nft list table inet nebula_vpn | grep -q "192.0.2.62" || fail "the DNS guard still names the old servers"
 touch "$W/watched"; wait "$watch"
 [ -s "$W/escaped" ] && fail "during a swap: $(sort "$W/escaped" | uniq -c)"
 echo "ok: an engine swapped mid-session leaves no moment outside the tunnel"
@@ -177,6 +179,7 @@ echo "ok: an engine swapped mid-session leaves no moment outside the tunnel"
 echo "root only" > "$W/secret"; chmod 600 "$W/secret"
 before=$(cat "$out/xray.pid")
 ln -s "$W/secret" "$state/next-3.json"
+echo -n 192.0.2.53 > "$state/dns-3"; chown "$PERSON" "$state/dns-3"
 touch "$state/swap-3"; sleep 2
 [ -e "$out/swapped-3" ] && fail "a file of root's was taken for a config"
 kill -0 "$before" 2> /dev/null || fail "a refused config ended the session"
