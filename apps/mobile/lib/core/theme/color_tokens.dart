@@ -608,9 +608,6 @@ extension NebulaChrome on NebulaPalette {
   Color get filmStrong =>
       isDark ? const Color(0x29FFFFFF) : const Color(0xF2FFFFFF);
 
-  /// The selected segment of a glass segmented control.
-  Color get filmSelected => isDark ? const Color(0x33FFFFFF) : Colors.white;
-
   /// A solid panel's edge.
   Color get panelEdge =>
       isDark ? const Color(0x1AFFFFFF) : const Color(0xFFDADCE8);

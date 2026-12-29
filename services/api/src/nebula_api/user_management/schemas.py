@@ -85,6 +85,15 @@ class TrafficAllowanceItem(AuthModel):
     # has held. Shown beside the current figure so a top-up does not look like
     # the history vanished.
     lifetime_bytes: int
+    # The day of the month it starts again, and when next. Null: not by itself.
+    renewal_day: int | None = None
+    renews_at: datetime | None = None
+
+
+class SetTrafficRenewalRequest(AuthModel):
+    """The day of the month the allowance starts again; null turns it off."""
+
+    day: int | None = Field(ge=1, le=31)
 
 
 class GrantTrafficQuotaRequest(AuthModel):

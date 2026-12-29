@@ -43,6 +43,12 @@ abstract interface class XrayTunnelController {
   /// that says Off. Nothing where a start takes a second or two.
   void abandonStart();
 
+  /// Runs the connected tunnel's engine with [xrayConfigJson] instead: the
+  /// same connection with other routing. The kill switch, and WARP's client,
+  /// stay up all along. False where that is not possible or did not work:
+  /// the caller then connects anew.
+  Future<bool> swapConfig(String xrayConfigJson);
+
   Future<void> disconnect();
 
   /// Whether the desktop kill switch still blocks after its tunnel ended by
@@ -92,6 +98,9 @@ abstract interface class XrayTunnelController {
 }
 
 class AndroidXrayTunnelController implements XrayTunnelController {
+  @override
+  Future<bool> swapConfig(String xrayConfigJson) async => false;
+
   AndroidXrayTunnelController() {
     _v2ray = V2ray(onStatusChanged: _handleStatusChanged);
   }
@@ -119,6 +128,12 @@ class AndroidXrayTunnelController implements XrayTunnelController {
 
   /// This connect's engine has said that it is starting.
   bool _starting = false;
+
+  /// Whether this connect's engine may search for minutes before it serves.
+  bool _slowStart = false;
+
+  /// Stopping the engine of a connect that was abandoned.
+  Future<void>? _abandoning;
 
   /// Broadcast: the connect screen subscribes and unsubscribes as it is
   /// shown and hidden, and the controller outlives it.
@@ -217,6 +232,9 @@ class AndroidXrayTunnelController implements XrayTunnelController {
     // unhandled error, the wait after it sees it.
     completer.future.ignore();
     _starting = false;
+    _slowStart =
+        xrayConfigJson.contains('"nebulaAether"') ||
+        xrayConfigJson.contains('"nebulaDnsTunnel"');
     _connectCompleter = completer;
     try {
       await _v2ray.startV2Ray(
@@ -248,11 +266,21 @@ class AndroidXrayTunnelController implements XrayTunnelController {
       );
     } finally {
       _connectCompleter = null;
+      // The next connect must not meet this one's engine still stopping.
+      await _abandoning;
+      _abandoning = null;
     }
   }
 
   @override
-  void abandonStart() {}
+  void abandonStart() {
+    final Completer<void>? connecting = _connectCompleter;
+    if (connecting == null || connecting.isCompleted || !_slowStart) {
+      return;
+    }
+    _abandoning = _v2ray.stopV2Ray().catchError((Object _) {});
+    connecting.completeError(const TunnelStartTimeout());
+  }
 
   @override
   Future<void> disconnect() => _v2ray.stopV2Ray();
@@ -328,6 +356,9 @@ class UnsupportedXrayTunnelController implements XrayTunnelController {
       'Establishing a real Xray tunnel is not supported on this platform yet.',
     );
   }
+
+  @override
+  Future<bool> swapConfig(String xrayConfigJson) async => false;
 
   @override
   void abandonStart() {}

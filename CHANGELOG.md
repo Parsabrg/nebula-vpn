@@ -26,6 +26,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **The panel's Users list says who is online,** when each account was last used, how much traffic it has left
   and when its access ends. One search box finds a name or an email, and quick filters show who is online,
   whose access ends within a week, and who has run out.
+- **A traffic allowance can renew itself every month.** On a user's Traffic page an admin picks the day; on it,
+  at 00:00 UTC, the count starts again with the same allowance. It is off until an admin turns it on.
+- **The panel's Overview says how many people are online now,** and can show how much each server carried on
+  each of the last 90 days. The daily totals are off by default (Settings, Traffic per day, or
+  `NEBULA_DAILY_TRAFFIC=on` for the installer), never say whose traffic it was, and are deleted when turned off.
 - **Plainer words in the panel:** "Key check" for reconciliation, "Export the log" for the hash chain.
 - **Installing, updating and changing protocols takes about a minute less.** The installer hands its
   protocol commands over together instead of one by one.
@@ -212,6 +217,51 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **Rules work with WireGuard.** Block ads, sites that skip the VPN, sanctioned services only and your own
   rules did nothing on a server's WireGuard. With any of them on, it now runs on a client that follows them;
   `ping` gets no answer there. With none on, nothing changes.
+- **Android, app lock (Settings):** opening the app asks for a fingerprint or the phone's PIN, again after a minute away.
+  The phone checks it; the app stores no PIN. The VPN, its tile and its notification work as before.
+- **Windows:** a routing change while connected to a server applies without ending the connection, as on Linux. The kill switch stays on throughout.
+- **Cancel stops a WARP or DNS tunnel connect at once.** The search for a way through went on for up to a few minutes,
+  and the next connect waited behind it.
+- **Hide from screenshots**, a new choice in Settings on Android, keeps the app out of screenshots, screen recordings and the recent-apps preview. Off by default.
+- **VLESS links without TLS, REALITY or encryption** can be added. The app marks them "Not encrypted", does not call them
+  protected while connected, and Fastest never picks them.
+- **Many more added links connect.** The app refused most VMess links from other apps, REALITY over gRPC,
+  VLESS Encryption inside TLS or REALITY, and links whose host name differs from their TLS name. It also reads the
+  fingerprint, ALPN, XHTTP and HTTP header settings a link carries; the link editor shows them for VLESS and Trojan.
+- **Linux:** a routing change while connected (a rule, ad blocking and the like) applies without ending the connection. The kill switch stays on throughout, and no password is asked for.
+- **Changing several rules or switches in a row while connected** no longer restarts the VPN once for each of them.
+- **Your own rules** take an ending such as `.org`: every website under it.
+- **WARP** looks for another gateway after 12 seconds instead of 30 when one stops answering while connecting.
+- **Connecting over WARP** no longer drops a route that works because one request was lost or one site did not answer.
+- **Rules for a whole service**: choose YouTube, Telegram, Netflix or another from a list, and it skips the VPN, uses it or is blocked.
+- **The chosen option can be seen** on the light Liquid glass look, where it was white on white.
+- **Share your own rules**: copy them as text and paste them on another device. The app says what a pasted list does before adding it.
+- **Screen readers name the button that shows a password** as one thing, not two.
+- **Linux keeps your own DNS file.** Where `/etc/resolv.conf` is a file of your own, a power cut while connected, or one
+  that already named the VPN's resolver, left it empty after the next disconnect, and no site could be found.
+- **What opens here,** a new test under Connection check: which popular sites answer over your connection, and which refuse
+  its location.
+- **Long lists of your own connections can be searched,** and a star keeps the good ones on top.
+- **Connect says when your access is about to end,** from three days before.
+- **Subscriptions can be filtered and turned off.** Tap one under Your links to list only the connections with a word
+  in their name, or to turn it off without removing it.
+- **DNS servers are checked when you type them.** A typo was kept without a word, and then nothing loaded or, on
+  Windows and Linux, nothing connected.
+- **Test WARP on this network:** WARP's settings can now connect each way in turn, show which ones really carry data
+  down and up, and use the one you tap. Automatic stays as it was.
+- **Windows:** when the system refuses the VPN adapter its address for a moment, the app tries again instead of failing
+  the connect.
+- **Subscriptions show the data left and when they end,** where the provider says so. They also take the
+  provider's name for the list until you name it, and are refreshed as often as it asks.
+- **"Prefer IPv6",** a new setting, off by default: servers are reached over IPv6 where they and your network have it,
+  and over IPv4 when that carries nothing.
+- **Servers with only an IPv6 address connect on Windows and Linux,** with the kill switch on too. Hysteria2 links
+  written with an IPv6 address now work on every system. On networks with IPv6, the backup
+  route through Cloudflare's IPv6 is really taken now.
+- **Hysteria2 links with a single password connect.** The app sent the password twice, as our own servers
+  expect, and other servers refused it.
+- **"Block ads" stops most known phishing sites too, on WARP as well,** and Settings says so. On the other
+  protocols it already did.
 - **Iranian sites that only Iran's DNS knows open with the VPN on.** With "Iranian sites skip the VPN", sites on
   the list are looked up on your own network, and no other site is. Two public resolvers were asked before,
   and they did not always know them.
@@ -624,7 +674,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   lists stays under Your links.
 - The subscription link dialog shows the link already made instead of making a new one, which
   stopped the old link in every app that used it. New link makes another, after a warning.
-- Devices: each device row names the servers it is set up on as places (Germany, not
+- Devices: each device row names the servers it is set up on as places (the country, not
   the server's code), leaves relays out, and no longer says "peer". Linux registers as Linux.
 - Server flags come from the country the server list sends, and for a relay the country it is
   entered in; the name is read only when there is none.
@@ -652,7 +702,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - New server picker: Fastest at the top picks the best server and protocol when you connect,
   from a quick test of every server and what has worked on this device; it stays on that server
   until you connect again. Every location shows its country's flag and one name in your language
-  (a server called "iran" and one called "Tehran" both read Iran; relays read "Germany, via Iran"),
+  (servers named after a country and after its city both show the country; relays show both ends),
   with signal bars and the round trip. Long lists get a search field; protocols sit under Advanced.
 - Home says Off once, without the amber dot, and shows the place it will connect to in the middle
   of the screen.
@@ -688,7 +738,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - Test builds (`NEBULA_DEBUG_LOGS=true`) log every API call, each connect step and all engines
   (Xray, Hysteria2, tun2socks) at their most verbose.
 - The DNS tunnel is offered on every server that has one, not only on one server.
-- Connecting to a server far from the control plane (Tehran) no longer fails with "An Xray
+- Connecting to a server far from the control plane no longer fails with "An Xray
   operation is already in progress": the app's second route got that answer while the first was
   still being served, took it, and dropped the one that worked. It now waits for the first.
 - Connect with no server chosen yet opens the server list; the button looked ready and did
@@ -983,7 +1033,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   plain text, forged in Iran): the API hands them the DNS address, Hysteria2 lets it
   through, and the host sends it to the resolver.
 - Hysteria2 looks names up through the server's own resolver where it has one, not plain
-  8.8.8.8: from Tehran that was forged, and Hysteria2 carried nothing.
+  8.8.8.8: on some networks that was forged, and Hysteria2 carried nothing.
 - WireGuard clients of a joined server ask its own resolver (the tunnel's gateway, port
   53 redirected to it, wg0 only) instead of plain 1.1.1.1, which inside Iran is forged.
 - Every server gets its own resolver for the tunnels' DNS: `install.sh --join` sets up
@@ -1043,7 +1093,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   showing; Server health fills each card in when its agent answers, and again every
   30 seconds.
 - Faster control plane: calls to a server's agent reuse one kept-alive connection instead
-  of a new TLS handshake each (about a second each to Tehran), and the panel and API
+  of a new TLS handshake each (about a second each to a distant server), and the panel and API
   are served over HTTP/2. Update the agents before the API (the agent keeps idle
   connections 120 s, the API 60 s).
 - Admin panel: "All 20 protocols" instead of twenty chips, deleted accounts named as such in

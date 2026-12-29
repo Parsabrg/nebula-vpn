@@ -4,6 +4,7 @@ import 'dart:io' show InternetAddress;
 import 'package:flutter/foundation.dart';
 
 import '../diagnostics/debug_log.dart';
+import '../routing/rule_services.dart';
 import '../routing/sanctioned_domains.dart';
 import '../servers/server_repository.dart';
 import '../servers/wireguard_link.dart';
@@ -143,9 +144,13 @@ const Map<String, dynamic> _wireGuardOpener = <String, dynamic>{
 String renderHysteriaDelayProbeConfigJson(
   XrayClientResult result, {
   required LocalProxy localProxy,
+  CdnDial cdnDial = CdnDial.asGiven,
 }) {
   return jsonEncode(<String, dynamic>{
-    'nebulaHysteriaConfig': _hysteriaYaml(result, localProxy),
+    'nebulaHysteriaConfig': _hysteriaYaml(
+      dialledAs(result, cdnDial),
+      localProxy,
+    ),
     'nebulaHysteriaPort': localProxy.port,
     'outbounds': <Map<String, dynamic>>[
       <String, dynamic>{
@@ -448,28 +453,45 @@ String renderXrayClientConfigJson(
           // that matches wins. After the ad block, so an ad served from a
           // listed site is still dropped; before everything else.
           for (final TrafficRule rule in TrafficRule.listOf(settings))
-            <String, dynamic>{
-              'type': 'field',
-              'outboundTag': switch (rule.action) {
-                RuleAction.direct => 'direct',
-                RuleAction.vpn => 'proxy',
-                RuleAction.block => 'blocked',
+            // A service is up to two rules: Xray wants a match on every field
+            // of one, and it is known by name or by address.
+            for (final bool byAddress in <bool>[
+              false,
+              if (rule.service?.addresses.isNotEmpty ?? false) true,
+            ])
+              <String, dynamic>{
+                'type': 'field',
+                'outboundTag': switch (rule.action) {
+                  RuleAction.direct => 'direct',
+                  RuleAction.vpn => 'proxy',
+                  RuleAction.block => 'blocked',
+                },
+                if (rule.service case final RuleService service)
+                  if (byAddress)
+                    'ip': service.addresses
+                  else
+                    'domain': <String>[
+                      for (final String d in service.domains) 'domain:$d',
+                    ]
+                else if (rule.ports case final String ports)
+                  'port': ports
+                else if (rule.isAddress)
+                  'ip': <String>[rule.target]
+                else if (rule.target == TrafficRule.torrents)
+                  'protocol': <String>['bittorrent']
+                else if (rule.target == TrafficRule.quic) ...<String, dynamic>{
+                  'network': 'udp',
+                  'port': '443',
+                } else
+                  // An ending (`.org`) without its dot: `domain:` matches the
+                  // name and everything under it.
+                  'domain': <String>[
+                    'domain:${rule.target.replaceFirst(RegExp(r'^\.'), '')}',
+                  ],
+                // A pasted DNS tunnel carries no UDP: left to the rule below.
+                if (rule.action == RuleAction.vpn && result.dnsTunnel != null)
+                  'network': 'tcp',
               },
-              if (rule.ports case final String ports)
-                'port': ports
-              else if (rule.isAddress)
-                'ip': <String>[rule.target]
-              else if (rule.target == TrafficRule.torrents)
-                'protocol': <String>['bittorrent']
-              else if (rule.target == TrafficRule.quic) ...<String, dynamic>{
-                'network': 'udp',
-                'port': '443',
-              } else
-                'domain': <String>['domain:${rule.target}'],
-              // A pasted DNS tunnel carries no UDP: left to the rule below.
-              if (rule.action == RuleAction.vpn && result.dnsTunnel != null)
-                'network': 'tcp',
-            },
           if (routesIranDirect(result, settings)) ...<Map<String, dynamic>>[
             <String, dynamic>{
               'type': 'field',
@@ -579,7 +601,9 @@ Map<String, dynamic> _withCdnRoute(
   final String? cleanIp = settings.cleanIpHost == result.serverAddress
       ? settings.cleanIp
       : null;
-  if (cdnDial != CdnDial.asGiven && isCloudflareRoute(result)) {
+  if (cdnDial != CdnDial.asGiven &&
+      cdnDial != CdnDial.serverIpv6 &&
+      isCloudflareRoute(result)) {
     return windowsXrayPinnedUpstream(
       withCdnDial(config, result.transport, cdnDial),
       result.serverAddress,
@@ -592,10 +616,29 @@ Map<String, dynamic> _withCdnRoute(
   return config;
 }
 
-/// What [dial] connects to: the server itself for [CdnDial.direct], else the
-/// address [result] was handed out with.
-XrayClientResult dialledAs(XrayClientResult result, CdnDial dial) =>
-    dial == CdnDial.direct ? result.directly : result;
+/// What [dial] connects to: the server itself for [CdnDial.direct], its IPv6
+/// address for [CdnDial.serverIpv6], else the address [result] was handed out
+/// with.
+XrayClientResult dialledAs(XrayClientResult result, CdnDial dial) {
+  switch (dial) {
+    case CdnDial.direct:
+      return result.directly;
+    case CdnDial.serverIpv6:
+      final XrayClientResult first = firstRouteOf(result);
+      final String? ip = serverIpv6Addresses[first.serverAddress];
+      return ip == null ? first : first.atAddress(ip);
+    case CdnDial.asGiven || CdnDial.plain || CdnDial.ff || CdnDial.ipv6:
+      return result;
+  }
+}
+
+/// [result] by the route its administrator put first.
+XrayClientResult firstRouteOf(XrayClientResult result) =>
+    result.direct?.first ?? false ? result.directly : result;
+
+/// The IPv6 address of each server's name, looked up before a connection or a
+/// test when IPv6 is preferred.
+final Map<String, String> serverIpv6Addresses = <String, String>{};
 
 /// How a server that is also behind a CDN is dialled: at its own address, or
 /// through the CDN in one of several shapes. The firewalls in front of
@@ -628,6 +671,10 @@ enum CdnDial {
   /// list rather than by allow-list on IPv6: Cloudflare's IPv6 edge with a
   /// plain Chrome hello. Only for a device that has IPv6 at all.
   ipv6,
+
+  /// The server's own IPv6 address, whatever kind of server it is: ahead of
+  /// every other one when the person prefers IPv6, and never tried otherwise.
+  serverIpv6,
 }
 
 /// The dials to try, the one that worked last time first.
@@ -654,6 +701,7 @@ List<CdnDial> cdnDialOrder({
         CdnDial.asGiven => true,
         CdnDial.plain || CdnDial.ff => cloudflare,
         CdnDial.ipv6 => cloudflare && hasIpv6,
+        CdnDial.serverIpv6 => false,
       })
         dial,
   ];
@@ -833,14 +881,14 @@ String _hysteriaYaml(XrayClientResult result, LocalProxy localProxy) {
     // starts on one and moves every 30 s, so a block on one port does not
     // end the connection.
     ..writeln(
-      'server: ${_yamlString('${result.serverAddress}:${result.port}'
+      'server: ${_yamlString('${bracketed(result.serverAddress)}:${result.port}'
       '${result.portHop == null ? '' : ',${result.portHop}'}')}',
     )
-    // The client UUID is the whole credential; the server renders it as both
-    // username and password in its own userpass map.
-    // An imported link may already carry user:pass; it is used as given.
+    // A pasted link's is used as given, one password or user:pass. On a
+    // server of ours the client UUID is the whole credential: its userpass
+    // map holds it as both username and password.
     ..writeln(
-      'auth: ${_yamlString(result.uuid.contains(':') ? result.uuid : '${result.uuid}:${result.uuid}')}',
+      'auth: ${_yamlString(result.clientId == 'imported' ? result.uuid : '${result.uuid}:${result.uuid}')}',
     )
     ..writeln('tls:')
     ..writeln('  sni: ${_yamlString(result.sni)}')
@@ -1016,6 +1064,11 @@ Map<String, dynamic> _vlessStreamSettings(
     'network': result.transport,
     'security': result.transportSecurity,
   };
+  // What the link itself says about its transport; checked when it was read.
+  final Map<String, dynamic> own = switch (result.linkExtras) {
+    null => const <String, dynamic>{},
+    final String json => jsonDecode(json) as Map<String, dynamic>,
+  };
   switch (result.transport) {
     case 'xhttp':
       streamSettings['xhttpSettings'] = <String, dynamic>{
@@ -1039,10 +1092,15 @@ Map<String, dynamic> _vlessStreamSettings(
             'hMaxRequestTimes': '600-900',
             'hMaxReusableSecs': '8-12',
           },
+        // Last: the server was set up for these.
+        ...?(own['xhttp'] as Map<String, dynamic>?),
+        'host': ?own['host'],
       };
     case 'grpc':
       streamSettings['grpcSettings'] = <String, dynamic>{
         'serviceName': result.serviceName,
+        'authority': ?own['host'],
+        'multiMode': ?own['multiMode'],
       };
     case 'websocket':
       streamSettings['wsSettings'] = <String, dynamic>{
@@ -1051,7 +1109,9 @@ Map<String, dynamic> _vlessStreamSettings(
         // an imported link reaching a fronted server by its address.
         if (result.transportSecurity == 'none' &&
             result.sni != result.serverAddress)
-          'host': result.sni,
+          'host': result.sni
+        else
+          'host': ?own['host'],
       };
     case 'raw' when result.httpDisguise:
       streamSettings['tcpSettings'] = <String, dynamic>{
@@ -1060,7 +1120,7 @@ Map<String, dynamic> _vlessStreamSettings(
           'request': <String, dynamic>{
             'path': <String>[result.path ?? '/'],
             'headers': <String, dynamic>{
-              'Host': <String>[result.sni],
+              'Host': <String>['${own['host'] ?? result.sni}'],
             },
           },
         },
@@ -1099,6 +1159,7 @@ Map<String, dynamic> _vlessStreamSettings(
       // its own CA, reached by address on a network of its own, where there
       // is nobody to hide from.
       if (ca == null) 'fingerprint': result.fingerprint ?? 'chrome',
+      'alpn': ?own['alpn'],
       if (echConfigListFor(result) case final String ech) 'echConfigList': ech,
       if (ca != null) ...<String, dynamic>{
         'disableSystemRoot': true,
@@ -1257,8 +1318,9 @@ Map<String, dynamic> _resolverModuleFor(
   XrayClientResult result,
   AdvancedSettings settings,
 ) {
+  // Checked when typed; one kept by an older version was not.
   final List<String> chosen = settings.dnsServers
-      .where((String server) => !_isIpv6Literal(server))
+      .where(isIpv4)
       .toList(growable: false);
   if (chosen.isNotEmpty) {
     return _ipv4AnswersOnly(chosen);
@@ -1271,6 +1333,11 @@ Map<String, dynamic> _resolverModuleFor(
   // Through Psiphon the exit is Psiphon's, not Cloudflare's.
   if (result.transport == kWarpTransport &&
       !leavesThroughPsiphon(result, settings)) {
+    // With the ad block on, Cloudflare's own filter: it leaves out most known
+    // phishing sites (67 of 92 tried), as the resolver of other protocols does.
+    if (blocksAds(result, settings)) {
+      return _ipv4AnswersOnly(const <String>['1.1.1.2']);
+    }
     return routesAnythingDirect(result, settings)
         ? _ipv4AnswersOnly(const <String>['1.1.1.1'])
         : _warpDnsModule;
@@ -1500,6 +1567,7 @@ bool routingChanged(AdvancedSettings before, AdvancedSettings after) =>
     before.iranDirect != after.iranDirect ||
     before.blockAds != after.blockAds ||
     before.extraHelp != after.extraHelp ||
+    before.preferIpv6 != after.preferIpv6 ||
     !listEquals(before.bypassDomains, after.bypassDomains);
 
 /// A setting that changes how a connection behaves, shown with it.
@@ -1539,7 +1607,9 @@ Set<ConnectionTrait> connectionTraits(
       !warpMode && reachesServerThroughWarp(result, settings);
   final bool vision = result.flow == 'xtls-rprx-vision';
   final bool encrypted =
-      result.encryption != null && result.encryption != 'none';
+      result.transportSecurity == 'none' &&
+      result.encryption != null &&
+      result.encryption != 'none';
   return <ConnectionTrait>{
     if (throughWarp) ConnectionTrait.warp,
     if (routesIranDirect(result, settings)) ConnectionTrait.iranDirect,
@@ -1732,6 +1802,7 @@ Object dialSettingsKey(AdvancedSettings s) => (
   s.cleanIp == null ? null : s.cleanIpHost,
   s.warp.throughWarp,
   s.extraHelp,
+  s.preferIpv6,
 );
 
 /// Whether the decoy hello goes ahead of this connection's own: switched on,

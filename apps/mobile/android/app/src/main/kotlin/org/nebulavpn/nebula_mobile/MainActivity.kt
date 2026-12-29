@@ -1,5 +1,6 @@
 package org.nebulavpn.nebula_mobile
 
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
@@ -40,6 +41,7 @@ class MainActivity : FlutterActivity() {
     private val channelName = "org.nebulavpn/wireguard_tunnel"
     private val vpnPrepareRequestCode = 8743
     private val saveDocumentRequestCode = 8744
+    private val confirmOwnerRequestCode = 8745
 
     private lateinit var backend: Backend
 
@@ -47,6 +49,7 @@ class MainActivity : FlutterActivity() {
         private var sharedBackend: Backend? = null
     }
     private var pendingPrepareResult: MethodChannel.Result? = null
+    private var pendingOwner: MethodChannel.Result? = null
     private var pendingDocument: Pair<ByteArray, MethodChannel.Result>? = null
     private var tunnelChannel: MethodChannel? = null
 
@@ -123,6 +126,7 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(null)
                     }
+                    "confirmOwner" -> confirmOwner(call.argument<String>("title"), result)
                     "takeTunnelRequest" -> {
                         result.success(tunnelRequest)
                         tunnelRequest = null
@@ -297,10 +301,40 @@ class MainActivity : FlutterActivity() {
         return true
     }
 
+    /**
+     * Asks for this phone's own unlock (fingerprint, PIN, pattern or
+     * password): "yes" or "no", or "none" where the phone has no lock. The
+     * system draws the question and checks the answer; the app never sees it.
+     */
+    private fun confirmOwner(title: String?, result: MethodChannel.Result) {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        // Deprecated for BiometricPrompt, whose fallback to the phone's PIN
+        // needs Android 10 or 11; this one shows the same question on all.
+        @Suppress("DEPRECATION")
+        val ask = keyguard.createConfirmDeviceCredentialIntent(title, null)
+        if (ask == null) {
+            result.success("none")
+            return
+        }
+        pendingOwner?.success("no")
+        pendingOwner = result
+        try {
+            startActivityForResult(ask, confirmOwnerRequestCode)
+        } catch (_: ActivityNotFoundException) {
+            pendingOwner = null
+            result.success("no")
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == vpnPrepareRequestCode) {
             pendingPrepareResult?.success(resultCode == RESULT_OK)
             pendingPrepareResult = null
+            return
+        }
+        if (requestCode == confirmOwnerRequestCode) {
+            pendingOwner?.success(if (resultCode == RESULT_OK) "yes" else "no")
+            pendingOwner = null
             return
         }
         if (requestCode == saveDocumentRequestCode) {

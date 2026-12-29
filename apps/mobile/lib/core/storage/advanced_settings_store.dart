@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../routing/rule_services.dart';
 import '../warp/warp_settings.dart';
 
 /// The core-level knobs other clients expose, as one value.
@@ -37,6 +38,7 @@ class AdvancedSettings {
     this.testConcurrency = defaultTestConcurrency,
     this.decoySni = DecoySniSettings.defaults,
     this.extraHelp = false,
+    this.preferIpv6 = false,
   });
 
   /// Resolvers the tunnel declares. Empty means "whatever the profile
@@ -95,6 +97,10 @@ class AdvancedSettings {
   /// connection is as the engine makes it. Its own row in Settings, so the
   /// Tunnel options' reset leaves it alone.
   final bool extraHelp;
+
+  /// Reaches a server at its IPv6 address first, where the device and the
+  /// server have one; at IPv4 when that carries nothing.
+  final bool preferIpv6;
 
   /// Which traffic goes through the server at all.
   ///
@@ -188,6 +194,7 @@ class AdvancedSettings {
     int? testConcurrency,
     DecoySniSettings? decoySni,
     bool? extraHelp,
+    bool? preferIpv6,
   }) {
     return AdvancedSettings(
       dnsServers: dnsServers ?? this.dnsServers,
@@ -208,6 +215,7 @@ class AdvancedSettings {
       testConcurrency: testConcurrency ?? this.testConcurrency,
       decoySni: decoySni ?? this.decoySni,
       extraHelp: extraHelp ?? this.extraHelp,
+      preferIpv6: preferIpv6 ?? this.preferIpv6,
     );
   }
 
@@ -230,6 +238,7 @@ class AdvancedSettings {
         other.fragment == fragment &&
         other.decoySni == decoySni &&
         other.extraHelp == extraHelp &&
+        other.preferIpv6 == preferIpv6 &&
         other.routingMode == routingMode &&
         other.connectionMode == connectionMode &&
         other.localProxyPort == localProxyPort &&
@@ -261,6 +270,7 @@ class AdvancedSettings {
     testConcurrency,
     decoySni,
     extraHelp,
+    preferIpv6,
   );
 
   static bool _sameList(List<String> a, List<String> b) {
@@ -559,6 +569,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
   static const String _decoyHopsKey = 'nebula.decoy_sni_hops';
   static const String _decoyAutoKey = 'nebula.decoy_sni_auto';
   static const String _extraHelpKey = 'nebula.extra_help';
+  static const String _preferIpv6Key = 'nebula.prefer_ipv6';
 
   final SharedPreferences _preferences;
 
@@ -631,6 +642,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
         auto: _preferences.getBool(_decoyAutoKey) ?? fallback.decoySni.auto,
       ),
       extraHelp: _preferences.getBool(_extraHelpKey) ?? fallback.extraHelp,
+      preferIpv6: _preferences.getBool(_preferIpv6Key) ?? fallback.preferIpv6,
       fragment: FragmentSettings(
         enabled:
             _preferences.getBool(_fragmentKey) ?? fallback.fragment.enabled,
@@ -736,6 +748,7 @@ class SharedPreferencesAdvancedSettingsStore implements AdvancedSettingsStore {
     await _preferences.setInt(_testConcurrencyKey, settings.testConcurrency);
     await _preferences.setBool(_decoySniKey, settings.decoySni.enabled);
     await _preferences.setBool(_extraHelpKey, settings.extraHelp);
+    await _preferences.setBool(_preferIpv6Key, settings.preferIpv6);
     await _preferences.setString(_decoySiteKey, settings.decoySni.site);
     await _preferences.setInt(_decoyHopsKey, settings.decoySni.hops);
     await _preferences.setBool(_decoyAutoKey, settings.decoySni.auto);
@@ -789,14 +802,20 @@ class TrafficRule {
 
   final RuleAction action;
 
-  /// A website, an address or range, `port:25` / `port:6881-6889`, or one of
-  /// [readyMade].
+  /// A website, an address or range, `port:25` / `port:6881-6889`,
+  /// `service:youtube` (a key of [ruleServices]), an ending (`.org`: every
+  /// website under it), or one of [readyMade].
   final String target;
 
   String get entry => '${action.prefix}$target';
 
   /// The ports, as Xray's `port` rule takes them; null for the other kinds.
   String? get ports => target.startsWith('port:') ? target.substring(5) : null;
+
+  RuleService? get service => target.startsWith(servicePrefix)
+      ? ruleServices[target.substring(servicePrefix.length)]
+      : null;
+  static const String servicePrefix = 'service:';
 
   /// The rules offered as switches, always after the person's own: torrents,
   /// told by what they send, and QUIC, UDP to port 443.
@@ -821,14 +840,68 @@ class TrafficRule {
   static List<TrafficRule> listOf(AdvancedSettings settings) => <TrafficRule>[
     for (final String entry in settings.bypassDomains) ?parse(entry),
   ];
+
+  /// One rule a line, for someone else's app: `direct:example.com`.
+  static String toText(List<TrafficRule> rules) =>
+      rules.map((TrafficRule r) => '${r.action.name}:${r.target}').join('\n');
+
+  /// The most rules taken from one text.
+  static const int maxFromText = 1000;
+
+  /// The rules in [text], and how many lines are none. A line without an
+  /// action (a plain list of websites) gets [bare]. Torrents and QUIC can
+  /// only be blocked, as with their switches: a torrent that skips the VPN
+  /// shows the person's own address.
+  static ({List<TrafficRule> rules, int unread}) fromText(
+    String text, {
+    required RuleAction bare,
+  }) {
+    final Map<String, TrafficRule> rules = <String, TrafficRule>{};
+    int unread = 0;
+    for (final String raw in text.split('\n')) {
+      final String line = raw.trim();
+      if (line.isEmpty || line.startsWith('#')) {
+        continue;
+      }
+      final RuleAction? named = RuleAction.values
+          .where((RuleAction a) => line.startsWith('${a.name}:'))
+          .firstOrNull;
+      final RuleAction action = named ?? bare;
+      final String? target = normalizeRuleTarget(
+        named == null ? line : line.substring(named.name.length + 1),
+      );
+      if (target == null ||
+          rules.length >= maxFromText ||
+          (readyMade.contains(target) && action != RuleAction.block)) {
+        unread++;
+        continue;
+      }
+      rules.putIfAbsent(target, () => TrafficRule(action, target));
+    }
+    return (rules: rules.values.toList(), unread: unread);
+  }
 }
 
 /// What a rule names, as it is stored: a port or a range of them (`25`,
-/// `6881-6889`), a [TrafficRule.readyMade] one, or whatever
+/// `6881-6889`), an ending (`.org`), a [TrafficRule.readyMade] one, or whatever
 /// [normalizeBypassEntry] takes.
 String? normalizeRuleTarget(String input) {
   if (TrafficRule.readyMade.contains(input)) {
     return input;
+  }
+  if (input.startsWith(TrafficRule.servicePrefix)) {
+    return ruleServices.containsKey(
+          input.substring(TrafficRule.servicePrefix.length),
+        )
+        ? input
+        : null;
+  }
+  // Only with its dot: `org` alone is a website typed halfway.
+  final RegExpMatch? ending = RegExp(
+    r'^\*?(\.(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59}))$',
+  ).firstMatch(input.trim().toLowerCase());
+  if (ending != null) {
+    return ending[1];
   }
   final RegExpMatch? ports = RegExp(r'^(?:port:)?(\d{1,5})(?:-(\d{1,5}))?$')
       .firstMatch(input.trim().toLowerCase().replaceAll(' ', ''));
@@ -906,3 +979,7 @@ String? normalizeBypassDomain(String input) {
       ? host
       : null;
 }
+
+/// Whether [text] is an IPv4 address.
+bool isIpv4(String text) =>
+    InternetAddress.tryParse(text)?.type == InternetAddressType.IPv4;

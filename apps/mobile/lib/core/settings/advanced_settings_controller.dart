@@ -15,7 +15,10 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
     return ref.watch(advancedSettingsStoreProvider).read();
   }
 
-  Future<void> setDnsServers(List<String> servers) {
+  /// False, and nothing kept, when one of them is not an IPv4 address: the
+  /// desktop tunnels refuse to start with such a resolver, and IPv6 ones
+  /// cannot be reached through the tunnel.
+  Future<bool> setDnsServers(List<String> servers) async {
     // Cleaned at the edge rather than at every reader: what is stored is
     // what will be written into the config, so a stray blank entry here
     // becomes an empty DNS server the core either rejects or ignores.
@@ -23,7 +26,11 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
         .map((String entry) => entry.trim())
         .where((String entry) => entry.isNotEmpty)
         .toList();
-    return _write(state.copyWith(dnsServers: cleaned));
+    if (!cleaned.every(isIpv4)) {
+      return false;
+    }
+    await _write(state.copyWith(dnsServers: cleaned));
+    return true;
   }
 
   Future<void> setMuxEnabled({required bool enabled}) {
@@ -59,6 +66,9 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
   /// Turning it on turns the decoy off: the decoy needs the greeting whole.
   Future<void> setExtraHelp({required bool enabled}) =>
       _write(state.copyWith(extraHelp: enabled));
+
+  Future<void> setPreferIpv6({required bool enabled}) =>
+      _write(state.copyWith(preferIpv6: enabled));
 
   Future<void> setFragmentEnabled({required bool enabled}) {
     return _write(
@@ -209,6 +219,30 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
     }
     await _write(state.copyWith(bypassDomains: entries));
     return true;
+  }
+
+  /// Adds [rules] after the person's own, which win over them, and before
+  /// the ready-made ones. A target already listed stays as it is.
+  Future<void> addRules(List<TrafficRule> rules) {
+    final List<TrafficRule> mine = TrafficRule.listOf(state);
+    final Set<String> listed = <String>{
+      for (final TrafficRule r in mine) r.target,
+    };
+    final List<TrafficRule> all = <TrafficRule>[
+      ...mine,
+      for (final TrafficRule r in rules)
+        if (!listed.contains(r.target)) r,
+    ];
+    return _write(
+      state.copyWith(
+        bypassDomains: <String>[
+          for (final TrafficRule r in all)
+            if (!r.isReadyMade) r.entry,
+          for (final TrafficRule r in all)
+            if (r.isReadyMade) r.entry,
+        ],
+      ),
+    );
   }
 
   /// One place up: the first rule that matches wins.

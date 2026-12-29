@@ -137,7 +137,11 @@ SETTING_INTEGER_KEYS = (
     "auth_log_retention_days",
     "email_retention_days",
 )
-SETTING_BOOLEAN_KEYS = ("account_requests_enabled", "new_server_dns_tunnel")
+SETTING_BOOLEAN_KEYS = (
+    "account_requests_enabled",
+    "new_server_dns_tunnel",
+    "daily_traffic_enabled",
+)
 SETTING_KEYS = SETTING_INTEGER_KEYS + SETTING_BOOLEAN_KEYS
 SETTING_VALUE_TYPES = ("integer", "boolean")
 

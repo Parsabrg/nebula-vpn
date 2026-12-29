@@ -45,7 +45,7 @@ from nebula_api.models.topology import (
     UserServerAssignment,
     VPNServer,
 )
-from nebula_api.models.usage import CredentialUsage
+from nebula_api.models.usage import CredentialUsage, ServerDailyTraffic
 
 __all__ = [
     "AccountRequest",
@@ -73,6 +73,7 @@ __all__ = [
     "ReconciliationRecord",
     "RefreshToken",
     "RelayRoute",
+    "ServerDailyTraffic",
     "ServerHealth",
     "ServerProtocolCapability",
     "Setting",

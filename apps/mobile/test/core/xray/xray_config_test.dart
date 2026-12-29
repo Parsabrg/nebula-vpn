@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nebula_mobile/core/servers/profile_link.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
@@ -608,6 +609,37 @@ void main() {
       // certificate for this name, and accepting any would give up the only
       // thing stopping an interceptor impersonating it.
       expect(yaml, contains('insecure: false'));
+    });
+
+    test('a pasted Hysteria2 link signs in with exactly what it holds', () {
+      // Doubled like our own servers' key, it was refused by every server
+      // with a single password.
+      for (final (String link, String auth) in <(String, String)>[
+        ('one-password', 'one-password'),
+        ('user:pass', 'user:pass'),
+        ('user%3Apass', 'user:pass'),
+      ]) {
+        final XrayClientResult client = parseLink(
+          'hysteria2://$link@hy.example.com:443/?sni=hy.example.com',
+        )!.client;
+        final Map<String, dynamic> config = jsonDecode(
+          renderXrayClientConfigJson(client, localProxy: _localProxy),
+        ) as Map<String, dynamic>;
+        expect(config['nebulaHysteriaConfig'], contains('auth: "$auth"\n'));
+      }
+    });
+
+    test('a server given by its IPv6 address is written in brackets', () {
+      final XrayClientResult client = parseLink(
+        'hysteria2://x@[2001:db8::7]:443/?sni=hy.example.com',
+      )!.client;
+      final Map<String, dynamic> config = jsonDecode(
+        renderXrayClientConfigJson(client, localProxy: _localProxy),
+      ) as Map<String, dynamic>;
+      expect(
+        config['nebulaHysteriaConfig'],
+        startsWith('server: "[2001:db8::7]:443"\n'),
+      );
     });
 
     test('a link field cannot add lines to the Hysteria2 config', () {

@@ -127,6 +127,21 @@ final deviceHasIpv6Provider = Provider<Future<bool> Function()>(
   },
 );
 
+/// The IPv6 address of a name, or null when it has none.
+final ipv6LookupProvider = Provider<Future<String?> Function(String host)>(
+  (Ref ref) => (String host) async {
+    try {
+      final List<InternetAddress> found = await InternetAddress.lookup(
+        host,
+        type: InternetAddressType.IPv6,
+      ).timeout(const Duration(seconds: 2));
+      return found.firstOrNull?.address;
+    } on Exception {
+      return null;
+    }
+  },
+);
+
 /// The WARP route that last carried data, by network, tried first there
 /// when WARP is automatic.
 class LastWarpRoute {

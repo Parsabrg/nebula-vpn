@@ -111,9 +111,13 @@ function Get-PhysicalAliases {
 # until the person reconnected. Compared with the routes that are there, not
 # with the last gateway. The new one is added before the old one goes.
 function Update-HostRoutes([string[]]$Prefixes) {
-  $all = @(Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore)
+  # One session's are of one kind: the server's address, or IPv4 resolvers.
+  $v6 = $Prefixes[0].Contains(':')
+  $family = if ($v6) { 'IPv6' } else { 'IPv4' }
+  $none = if ($v6) { '::' } else { '0.0.0.0' }
+  $all = @(Get-NetRoute -AddressFamily $family -PolicyStore ActiveStore)
   $way = $all | Where-Object {
-      $_.DestinationPrefix -eq '0.0.0.0/0' -and $_.NextHop -ne '0.0.0.0' -and $_.InterfaceAlias -ne 'Nebula'
+      $_.DestinationPrefix -eq "$none/0" -and $_.NextHop -ne $none -and $_.InterfaceAlias -ne 'Nebula'
     } | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1
   if ($null -eq $way) { return $false }
   foreach ($prefix in $Prefixes) {
@@ -194,11 +198,13 @@ try {
   # Empty over Cloudflare WARP: no server is dialled directly, so none is
   # routed around the tunnel.
   $upstream = $null
-  if ($UpstreamIp -ne '' -and (
-      -not [System.Net.IPAddress]::TryParse($UpstreamIp, [ref]$upstream) -or
-      $upstream.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork)) {
+  if ($UpstreamIp -ne '' -and
+      -not [System.Net.IPAddress]::TryParse($UpstreamIp, [ref]$upstream)) {
     throw 'invalid upstream'
   }
+  $v6 = $UpstreamIp.Contains(':')
+  $family = if ($v6) { 'IPv6' } else { 'IPv4' }
+  $none = if ($v6) { '::' } else { '0.0.0.0' }
   # Assigned first, then wrapped: Windows PowerShell 5.1's ConvertFrom-Json
   # emits a JSON array as one object, so wrapping the call itself in @() is a
   # one-item list holding the whole array, every element check fails, and
@@ -223,14 +229,14 @@ try {
   $physicalRoute = $null
   if ($UpstreamIp -ne '') { $physicalRoute = Get-SelectedRoute $UpstreamIp }
   if ($null -eq $physicalRoute -or $physicalRoute.InterfaceAlias -eq 'Nebula') {
-    $physicalRoute = Get-NetRoute -AddressFamily IPv4 | Where-Object { $_.DestinationPrefix -eq '0.0.0.0/0' -and $_.NextHop -ne '0.0.0.0' } | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1
+    $physicalRoute = Get-NetRoute -AddressFamily $family | Where-Object { $_.DestinationPrefix -eq "$none/0" -and $_.NextHop -ne $none } | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1
   }
   if ($null -eq $physicalRoute) { throw 'no physical gateway found' }
   # Followed to another network only where the way out was the default route:
   # a server reached by a route of the person's own stays on it.
-  $followNetwork = ($physicalRoute.DestinationPrefix -eq '0.0.0.0/0' -and $physicalRoute.NextHop -ne '0.0.0.0')
+  $followNetwork = ($physicalRoute.DestinationPrefix -eq "$none/0" -and $physicalRoute.NextHop -ne $none)
 
-  $prefix = "$UpstreamIp/32"
+  $prefix = if ($v6) { "$UpstreamIp/128" } else { "$UpstreamIp/32" }
   $existingRoute = $null
   if ($UpstreamIp -ne '') {
     $existingRoute = Get-NetRoute -DestinationPrefix $prefix -PolicyStore ActiveStore -ErrorAction SilentlyContinue |
@@ -286,74 +292,163 @@ try {
       $copy = Join-Path $Out ([IO.Path]::GetFileName($arg))
       [IO.File]::WriteAllBytes($copy, $config)
       $argsList[$i] = $copy
+      $configCopy = $copy
     }
   }
-  $child = Start-Process -FilePath $Engine `
-    -ArgumentList $argsList `
-    -WorkingDirectory $runtimeDir `
-    -WindowStyle Hidden -PassThru `
-    -RedirectStandardError (Join-Path $Out 'engine.err') `
-    -RedirectStandardOutput (Join-Path $Out 'engine.out')
-  Set-Content -LiteralPath (Join-Path $Out 'xray.pid') -Value $child.Id -NoNewline
-
-  $stage = 'creating the VPN adapter'
-  for ($attempt = 0; $attempt -lt 80; $attempt++) {
-    # An engine that cannot reach its server exits before it makes an
-    # adapter (Hysteria2 to a blocked address does), which read as an
-    # adapter fault.
-    $child.Refresh()
-    if ($child.HasExited) {
-      $stage = 'connecting to the VPN server'
-      throw 'engine exited'
-    }
-    if (-not (Test-SessionAlive)) { throw 'session stopped' }
-    $adapter = Get-NetAdapter -IncludeHidden | Where-Object {
-      $_.Name -eq 'Nebula' -and $_.Status -eq 'Up'
-    } | Select-Object -First 1
-    if ($null -ne $adapter) { break }
-    Start-Sleep -Milliseconds 250
+  $engineOut = Join-Path $Out 'engine.out'
+  function Start-Engine {
+    $started = Start-Process -FilePath $Engine `
+      -ArgumentList $argsList `
+      -WorkingDirectory $runtimeDir `
+      -WindowStyle Hidden -PassThru `
+      -RedirectStandardError (Join-Path $Out 'engine.err') `
+      -RedirectStandardOutput $engineOut
+    Set-Content -LiteralPath (Join-Path $Out 'xray.pid') -Value $started.Id -NoNewline
+    return $started
   }
-  if ($null -eq $adapter) { throw 'adapter unavailable' }
+  # The engine with its adapter, routes and DNS, checked. Called with a dot,
+  # so what it sets is the session's: the app runs this script from memory,
+  # where `$script:` is somewhere else.
+  function Start-Tunnel {
+    $child = Start-Engine
+    $startedAgain = $false
 
-  if ($isXrayFlag) {
-    $stage = 'routing traffic through the VPN adapter'
-    # An adapter whose driver was installed a moment ago refuses routes for a
-    # second or two, and the first connection went without these.
-    foreach ($half in @('0.0.0.0/1', '128.0.0.0/1')) {
-      for ($attempt = 0; $attempt -lt 20; $attempt++) {
-        if (-not (Test-SessionAlive)) { throw 'session stopped' }
-        if ($null -ne (New-NetRoute -DestinationPrefix $half -InterfaceIndex $adapter.ifIndex -NextHop '0.0.0.0' `
-          -RouteMetric 5 -PolicyStore ActiveStore -ErrorAction SilentlyContinue)) { break }
-        Start-Sleep -Milliseconds 250
+    $stage = 'creating the VPN adapter'
+    for ($attempt = 0; $attempt -lt 80; $attempt++) {
+      # An engine that cannot reach its server exits before it makes an
+      # adapter (Hysteria2 to a blocked address does), which read as an
+      # adapter fault.
+      $child.Refresh()
+      if ($child.HasExited) {
+        # Windows can refuse a new adapter its address once ("The object
+        # already exists") and take it a moment later.
+        if (-not $startedAgain -and
+            (Select-String -LiteralPath $engineOut -SimpleMatch 'unable to set ips' -Quiet)) {
+          $startedAgain = $true
+          Start-Sleep -Seconds 1
+          $child = Start-Engine
+          continue
+        }
+        $stage = 'connecting to the VPN server'
+        throw 'engine exited'
+      }
+      if (-not (Test-SessionAlive)) { throw 'session stopped' }
+      $adapter = Get-NetAdapter -IncludeHidden | Where-Object {
+        $_.Name -eq 'Nebula' -and $_.Status -eq 'Up'
+      } | Select-Object -First 1
+      if ($null -ne $adapter) { break }
+      Start-Sleep -Milliseconds 250
+    }
+    if ($null -eq $adapter) { throw 'adapter unavailable' }
+
+    if ($isXrayFlag) {
+      $stage = 'routing traffic through the VPN adapter'
+      # An adapter whose driver was installed a moment ago refuses routes for a
+      # second or two, and the first connection went without these.
+      foreach ($half in @('0.0.0.0/1', '128.0.0.0/1')) {
+        for ($attempt = 0; $attempt -lt 20; $attempt++) {
+          if (-not (Test-SessionAlive)) { throw 'session stopped' }
+          if ($null -ne (New-NetRoute -DestinationPrefix $half -InterfaceIndex $adapter.ifIndex -NextHop '0.0.0.0' `
+            -RouteMetric 5 -PolicyStore ActiveStore -ErrorAction SilentlyContinue)) { break }
+          Start-Sleep -Milliseconds 250
+        }
       }
     }
-  }
 
-  $stage = 'configuring DNS through the VPN'
-  Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ServerAddresses $resolvers -ErrorAction SilentlyContinue
-  $dnsConfigured = $true
-  if (-not (Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { @($_.Namespace) -contains '.' })) {
-    $rule = Add-DnsClientNrptRule -Namespace '.' -NameServers $resolvers `
-      -Comment ('Nebula VPN session ' + [IO.Path]::GetFileName($State)) -PassThru -ErrorAction SilentlyContinue
-    if ($null -ne $rule) { $nrptName = $rule.Name }
+    $stage = 'configuring DNS through the VPN'
+    Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ServerAddresses $resolvers -ErrorAction SilentlyContinue
+    $dnsConfigured = $true
     if ($null -ne $nrptName) {
-      Set-Content -LiteralPath (Join-Path $Out 'nrpt-rule') -Value $nrptName -NoNewline
+      Set-DnsClientNrptRule -Name $nrptName -NameServers $resolvers
+    } elseif (-not (Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { @($_.Namespace) -contains '.' })) {
+      $rule = Add-DnsClientNrptRule -Namespace '.' -NameServers $resolvers `
+        -Comment ('Nebula VPN session ' + [IO.Path]::GetFileName($State)) -PassThru -ErrorAction SilentlyContinue
+      if ($null -ne $rule) { $nrptName = $rule.Name }
+      if ($null -ne $nrptName) {
+        Set-Content -LiteralPath (Join-Path $Out 'nrpt-rule') -Value $nrptName -NoNewline
+      }
     }
-  }
-  Clear-DnsClientCache -ErrorAction SilentlyContinue
+    Clear-DnsClientCache -ErrorAction SilentlyContinue
 
-  $stage = 'verifying full-device VPN routes'
-  $routeChecks = @($resolvers) + @('1.1.1.1', '9.9.9.9')
-  $routesReady = $false
-  for ($attempt = 0; $attempt -lt 80; $attempt++) {
-    if (-not (Test-SessionAlive)) { throw 'session stopped' }
-    if (Test-TunnelRoutes $routeChecks $adapter.ifIndex) {
-      $routesReady = $true
-      break
+    $stage = 'verifying full-device VPN routes'
+    $routeChecks = @($resolvers) + @('1.1.1.1', '9.9.9.9')
+    $routesReady = $false
+    for ($attempt = 0; $attempt -lt 80; $attempt++) {
+      if (-not (Test-SessionAlive)) { throw 'session stopped' }
+      if (Test-TunnelRoutes $routeChecks $adapter.ifIndex) {
+        $routesReady = $true
+        break
+      }
+      Start-Sleep -Milliseconds 250
     }
-    Start-Sleep -Milliseconds 250
+    if (-not $routesReady) { throw 'incomplete routes' }
   }
-  if (-not $routesReady) { throw 'incomplete routes' }
+  . Start-Tunnel
+
+  # The config next-N.json asks for: the running one, which the app vouched
+  # for when permission was given, with other rules. The person's folder is
+  # open to their other programs and the engine is administrator, so nothing
+  # else is taken from it: the rules, DNS, how names are read, and outbounds
+  # that only drop, pass on or send out directly. Null when it asks for more.
+  function Read-Swap([string]$Path) {
+    $file = Get-Item -LiteralPath $Path -Force
+    if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -gt 8MB) { return $null }
+    $next = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($Path))
+    $merged = ConvertFrom-Json -InputObject ([Text.Encoding]::UTF8.GetString($config))
+    $plain = @('blackhole', 'freedom', 'loopback', 'dns')
+    $outbounds = New-Object Collections.ArrayList
+    foreach ($o in $merged.outbounds) { if ($plain -cnotcontains $o.protocol) { [void]$outbounds.Add($o) } }
+    foreach ($o in $next.outbounds) {
+      if ($plain -cnotcontains $o.protocol) { continue }
+      foreach ($name in $o.PSObject.Properties.Name) {
+        if (@('tag', 'protocol', 'settings') -cnotcontains $name) { return $null }
+      }
+      [void]$outbounds.Add($o)
+    }
+    $servers = New-Object Collections.ArrayList
+    $tun = $merged.inbounds | Where-Object { $_.tag -ceq 'tun-in' }
+    $nextTun = $next.inbounds | Where-Object { $_.tag -ceq 'tun-in' }
+    foreach ($server in $nextTun.settings.dns) {
+      $parsed = $null
+      if ($server -isnot [string] -or -not [System.Net.IPAddress]::TryParse($server, [ref]$parsed)) { return $null }
+      [void]$servers.Add($server)
+    }
+    if ($servers.Count -eq 0 -or $servers.Count -gt 8) { return $null }
+    $tun.settings.dns = $servers.ToArray()
+    $tun | Add-Member -NotePropertyName sniffing -NotePropertyValue $nextTun.sniffing -Force
+    $merged.outbounds = $outbounds.ToArray()
+    foreach ($part in @('dns', 'routing')) {
+      $merged | Add-Member -NotePropertyName $part -NotePropertyValue $next.$part -Force
+    }
+    return @{ Config = (ConvertTo-Json -InputObject $merged -Depth 100 -Compress); Dns = $servers.ToArray() }
+  }
+
+  # Other rules without ending the session: the kill switch and the DNS rule
+  # stay while the engine is replaced. One that does not come up is ended,
+  # which the session then reports as an engine that died, block and all.
+  # Called with a dot, like the above.
+  function Switch-Engine([int]$Number) {
+    $swap = $null
+    try { $swap = Read-Swap (Join-Path $State "next-$Number.json") } catch {}
+    if ($null -eq $swap) {
+      New-Item -ItemType File -Path (Join-Path $Out "refused-$Number") -Force | Out-Null
+      return
+    }
+    try {
+      Stop-Process -Id $child.Id -Force
+      $child.WaitForExit(5000) | Out-Null
+      for ($i = 0; $i -lt 40 -and (Get-NetAdapter -IncludeHidden | Where-Object { $_.Name -eq 'Nebula' -and $_.Status -eq 'Up' }); $i++) {
+        Start-Sleep -Milliseconds 100
+      }
+      [IO.File]::WriteAllText($configCopy, $swap.Config)
+      $resolvers = @($swap.Dns)
+      . Start-Tunnel
+      New-Item -ItemType File -Path (Join-Path $Out "swapped-$Number") -Force | Out-Null
+    } catch {
+      $child.Refresh()
+      if (-not $child.HasExited) { Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue }
+    }
+  }
 
   # The kill switch: on the real adapters, nothing leaves but traffic to the
   # VPN server and the local network, and no DNS at all -- so a tunnel that
@@ -410,9 +505,15 @@ try {
   # a drop too short to be seen. Never a reason to end the session.
   $networkMark = $null
   $tick = 0
+  $swaps = 1
   while (Test-SessionAlive) {
     Start-Sleep -Milliseconds 250
     $tick++
+    if ($isXrayFlag -and (Test-Path -LiteralPath (Join-Path $State "swap-$swaps"))) {
+      . Switch-Engine $swaps
+      $swaps++
+      continue
+    }
     if ($tick % 8 -ne 0) { continue }
     try {
       $mark = Get-NetworkMark

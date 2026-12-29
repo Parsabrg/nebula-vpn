@@ -220,7 +220,7 @@ void main() {
               'network': 'tcp',
               'security': 'tls',
               'tcpSettings': <String, dynamic>{
-                'header': <String, dynamic>{'type': 'http'},
+                'header': <String, dynamic>{'type': 'other'},
               },
             }),
           ]),
@@ -228,6 +228,47 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  test('XHTTP settings beside the path, or in a block of their own', () {
+    for (final Map<String, dynamic> xhttp in <Map<String, dynamic>>[
+      <String, dynamic>{
+        'path': '/x',
+        'mode': 'stream-up',
+        'xPaddingBytes': '1-9',
+      },
+      <String, dynamic>{
+        'path': '/x',
+        'mode': 'stream-up',
+        'extra': <String, dynamic>{'xPaddingBytes': '1-9'},
+      },
+    ]) {
+      final List<String> links = linksFromXrayJson(
+        jsonEncode(
+          _config(<Map<String, dynamic>>[
+            _vless(<String, dynamic>{
+              'network': 'xhttp',
+              'security': 'tls',
+              'tlsSettings': <String, dynamic>{
+                'serverName': 'example.org',
+                'alpn': <String>['h3'],
+              },
+              'xhttpSettings': xhttp,
+            }),
+          ]),
+        ),
+      );
+      expect(
+        jsonDecode(parseLink(links.single)!.client.linkExtras!),
+        <String, dynamic>{
+          'xhttp': <String, dynamic>{
+            'mode': 'stream-up',
+            'xPaddingBytes': '1-9',
+          },
+          'alpn': <String>['h3'],
+        },
+      );
+    }
   });
 
   test('not JSON, or no proxy in it: nothing', () {

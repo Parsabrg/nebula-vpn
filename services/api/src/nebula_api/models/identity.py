@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    SmallInteger,
     String,
     UniqueConstraint,
     text,
@@ -62,6 +63,11 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "state != 'active' OR (password_hash IS NOT NULL AND activated_at IS NOT NULL)",
             name="active_requires_password_and_activation",
         ),
+        CheckConstraint("traffic_renewal_day BETWEEN 1 AND 31", name="traffic_renewal_day_range"),
+        CheckConstraint(
+            "(traffic_renewal_day IS NULL) = (traffic_renews_at IS NULL)",
+            name="traffic_renewal_pair",
+        ),
         Index("ix_users_state_expires_at", "state", "expires_at"),
     )
 
@@ -107,6 +113,12 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # that finds an already-exhausted account does not revoke it again every
     # fifteen minutes. Cleared when a new allowance is granted.
     quota_exhausted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # The day of the month the allowance starts again by itself, and when that
+    # is next due. Both NULL: only when an admin grants a new one. See
+    # usage/renewal.py.
+    traffic_renewal_day: Mapped[int | None] = mapped_column(SmallInteger)
+    traffic_renews_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

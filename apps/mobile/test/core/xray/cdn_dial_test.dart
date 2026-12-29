@@ -205,12 +205,25 @@ void main() {
       _client(transport: 'grpc'),
       CdnDial.ipv6,
     );
-    expect(_hosts(c)['cdn.example.org'], kCloudflareIpv6);
     expect(
-      _proxyStream(c)['sockopt'],
-      containsPair('domainStrategy', 'UseIPv6'),
+      jsonEncode(c['outbounds']),
+      contains('"address":"$kCloudflareIpv6"'),
     );
+    expect(_tls(c)['serverName'], 'cdn.example.org');
     expect(_tls(c)['alpn'], <String>['h2']);
+  });
+
+  test("a server's own IPv6 address: only the address changes", () {
+    final XrayClientResult client = _client();
+    serverIpv6Addresses['cdn.example.org'] = '2001:db8::7';
+    addTearDown(serverIpv6Addresses.clear);
+    expect(
+      jsonEncode(_render(client, CdnDial.serverIpv6)),
+      jsonEncode(
+        _render(client, CdnDial.asGiven),
+      ).replaceFirst('"address":"cdn.example.org"', '"address":"2001:db8::7"'),
+    );
+    expect(cdnDialOrder(hasIpv6: true), isNot(contains(CdnDial.serverIpv6)));
   });
 
   test('another CDN (no ECH key) is never redialled', () {

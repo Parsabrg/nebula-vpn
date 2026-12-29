@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # DNS tunnel of its own, the first free tN beside the API's name. The panel's
     # Settings page overrides it once saved (deployment_settings.py).
     new_server_dns_tunnel: bool = True
+    # Whether each server's traffic per day is kept for the Overview's graph.
+    # The panel's Settings page overrides it once saved.
+    daily_traffic: bool = False
     # Which way apps try first to a server that is also behind a CDN: its own
     # address ("direct") or the CDN ("cdn"). The other is the backup.
     route_order: Literal["direct", "cdn"] = "direct"

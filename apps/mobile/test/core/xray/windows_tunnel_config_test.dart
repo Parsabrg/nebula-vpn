@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/routing/tunnel_routes.dart';
@@ -80,6 +81,114 @@ tls:
     );
     expect(routesSkipLocalNetwork(null), isFalse);
   });
+
+  test('a server reached over IPv6 is pinned and kept out by that address', () {
+    final String config = windowsHysteriaFullTunnelConfig(
+      'server: "[2001:db8::7]:8450,20000-50000"\nauth: x\n',
+      '2001:db8::7',
+      exclude: <String>['10.0.0.0/8'],
+    );
+    expect(config, startsWith('server: "[2001:db8::7]:8450,20000-50000"\n'));
+    expect(config, contains('ipv6Exclude: ["2001:db8::7/128"]\n'));
+    expect(config, contains('ipv4Exclude: [10.0.0.0/8]\n'));
+    expect(hysteriaServerHost(config), '2001:db8::7');
+  });
+
+  test("WireGuard's endpoint takes the IPv6 address in brackets", () {
+    final Map<String, dynamic> pinned = windowsXrayPinnedUpstream(
+      <String, dynamic>{
+        'outbounds': <dynamic>[
+          <String, dynamic>{
+            'tag': 'proxy',
+            'settings': <String, dynamic>{
+              'address': <dynamic>['10.0.0.2/32'],
+              'peers': <dynamic>[
+                <String, dynamic>{'endpoint': 'wg.example.org:51820'},
+              ],
+            },
+          },
+        ],
+      },
+      'wg.example.org',
+      '2001:db8::7',
+    );
+    expect(
+      jsonEncode(pinned),
+      allOf(contains('"[2001:db8::7]:51820"'), contains('"10.0.0.2/32"')),
+    );
+  });
+
+  test('Xray dials a server that has only an IPv6 address', () async {
+    final ServerSocket server = await ServerSocket.bind('::1', 0);
+    final ServerSocket free = await ServerSocket.bind('127.0.0.1', 0);
+    final int port = free.port;
+    await free.close();
+    final Directory folder = await Directory.systemTemp.createTemp('v6-');
+    final File file = File('${folder.path}/c.json');
+    await file.writeAsString(
+      jsonEncode(
+        windowsXrayPinnedUpstream(
+          <String, dynamic>{
+            // As the app writes it: IPv4 answers only for what people open.
+            'dns': <String, dynamic>{
+              'servers': <String>['127.0.0.1'],
+              'queryStrategy': 'UseIPv4',
+            },
+            'inbounds': <dynamic>[
+              <String, dynamic>{
+                'port': port,
+                'listen': '127.0.0.1',
+                'protocol': 'dokodemo-door',
+                'settings': <String, dynamic>{
+                  'address': '192.0.2.1',
+                  'port': 80,
+                },
+              },
+            ],
+            'outbounds': <dynamic>[
+              <String, dynamic>{
+                'tag': 'proxy',
+                'protocol': 'trojan',
+                'settings': <String, dynamic>{
+                  'servers': <dynamic>[
+                    <String, dynamic>{
+                      'address': 'only6.example.test',
+                      'port': server.port,
+                      'password': 'x',
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          'only6.example.test',
+          '::1',
+        ),
+      ),
+    );
+    final Process xray = await Process.start(
+      Platform.environment['NEBULA_XRAY']!,
+      <String>['run', '-c', file.path],
+    );
+    try {
+      final Future<Socket> reached = server.first;
+      for (int i = 0; i < 40; i++) {
+        try {
+          final Socket client = await Socket.connect('127.0.0.1', port);
+          client.write('hello');
+          break;
+        } on SocketException {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
+      (await reached.timeout(const Duration(seconds: 5))).destroy();
+    } finally {
+      xray.kill();
+      await xray.exitCode;
+      await server.close();
+      await folder.delete(recursive: true);
+    }
+  }, skip: Platform.environment['NEBULA_XRAY'] == null);
 
   test('missing numeric upstream fails instead of allowing a route loop', () {
     expect(
@@ -334,6 +443,24 @@ void _killSwitchRanges() {
     }
     expect(ranges.first, '1.0.0.0-9.255.255.255');
     expect(ranges.last, '240.0.0.0-255.255.255.254');
+  });
+
+  test('the kill switch leaves a server on IPv6 open, and only it', () {
+    expect(windowsKillSwitchBlockedIpv6('2001:db8::7'), <String>[
+      '::-2001:db8::6',
+      '2001:db8::8-fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
+      'fec0::-feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
+    ]);
+    // Carried over a zero and over a full group.
+    expect(
+      windowsKillSwitchBlockedIpv6('2001:db8::').first,
+      '::-2001:db7:ffff:ffff:ffff:ffff:ffff:ffff',
+    );
+    expect(
+      windowsKillSwitchBlockedIpv6('2001:db8::ffff')[1],
+      startsWith('2001:db8::1:0-'),
+    );
+    expect(windowsKillSwitchBlockedIpv6(), hasLength(2));
   });
 
   test('over WARP the kill switch opens only Cloudflare\'s gateways', () {

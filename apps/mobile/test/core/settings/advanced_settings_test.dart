@@ -211,7 +211,7 @@ void main() {
       const AdvancedSettings d = AdvancedSettings.defaults;
 
       expect(servers(d), <String>['1.1.1.1']);
-      expect(servers(d.copyWith(blockAds: true)), <String>['1.1.1.1']);
+      expect(servers(d.copyWith(blockAds: true)), <String>['1.1.1.2']);
       expect(servers(d.copyWith(dnsServers: <String>['9.9.9.9'])), <String>[
         '9.9.9.9',
       ]);
@@ -299,7 +299,8 @@ void main() {
       // Dropping every entry would leave an empty list, and no resolver does
       // not mean "no DNS" -- it means the network's own.
       final AdvancedSettings ipv6Only = AdvancedSettings.defaults.copyWith(
-        dnsServers: <String>['2606:4700:4700::1111'],
+        // One typed before it was checked is no choice either.
+        dnsServers: <String>['2606:4700:4700::1111', '1.1.1'],
       );
 
       expect(_dnsServers(_config(_client(), settings: ipv6Only)), <String>[
@@ -332,6 +333,21 @@ void main() {
       await container
           .read(advancedSettingsControllerProvider.notifier)
           .setDnsServers(<String>[' ', '1.1.1.1 ', '']);
+      // Nothing of a list with a mistake in it.
+      for (final String wrong in <String>[
+        '1.1.1',
+        '1.1.1.256',
+        'dns.example.com',
+        '2606:4700:4700::1111',
+      ]) {
+        expect(
+          await container
+              .read(advancedSettingsControllerProvider.notifier)
+              .setDnsServers(<String>['9.9.9.9', wrong]),
+          isFalse,
+          reason: wrong,
+        );
+      }
 
       expect(
         container.read(advancedSettingsControllerProvider).dnsServers,
@@ -899,6 +915,9 @@ void main() {
     expect(store.read().extraHelp, isFalse);
     await store.write(store.read().copyWith(extraHelp: true));
     expect(store.read().extraHelp, isTrue);
+    expect(store.read().preferIpv6, isFalse);
+    await store.write(store.read().copyWith(preferIpv6: true));
+    expect(store.read().preferIpv6, isTrue);
     // A running connection takes it up at once, as with the other switches.
     expect(routingChanged(AdvancedSettings.defaults, store.read()), isTrue);
   });

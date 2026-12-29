@@ -48,6 +48,32 @@ List<String> _rank(
 ).map((AvailableServer s) => s.code).toList();
 
 void main() {
+  test('a link that encrypts nothing is never picked, however quick', () {
+    const AvailableProfile plain = AvailableProfile(
+      code: 'free-plain',
+      displayName: 'Plain',
+      protocolId: 'free-plain',
+      protocolCode: 'vless',
+      adBlock: false,
+      unencrypted: true,
+    );
+    expect(
+      automaticMayPick(plain, const ProtocolDelay.measured(10, megabits: 90)),
+      isFalse,
+    );
+    expect(
+      fastestCandidate(
+        const AvailableServer(
+          code: 'free-imported',
+          displayName: 'Added',
+          publicHost: '',
+          profiles: <AvailableProfile>[plain],
+        ),
+      ),
+      isFalse,
+    );
+  });
+
   test('leaves out maintenance and manual-only servers', () {
     expect(
       _rank(<AvailableServer>[

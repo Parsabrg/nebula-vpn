@@ -158,6 +158,9 @@ mixin _Connecting on _DevicesCore {
     String profileCode,
     ProtocolOutcome outcome,
   ) async {
+    if (_testedWarp != null) {
+      return;
+    }
     try {
       await ref
           .read(protocolHistoryStoreProvider)
@@ -202,9 +205,14 @@ mixin _Connecting on _DevicesCore {
     final List<AvailableProfile> pickable = server.profiles
         .where((AvailableProfile p) => automaticMayPick(p, measured[p.code]))
         .toList(growable: false);
-    final List<AvailableProfile> candidates = pickable.isEmpty
-        ? server.profiles
-        : pickable;
+    final List<AvailableProfile> encrypted = server.profiles
+        .where((AvailableProfile p) => !p.unencrypted)
+        .toList(growable: false);
+    final List<AvailableProfile> candidates = pickable.isNotEmpty
+        ? pickable
+        : encrypted.isNotEmpty
+        ? encrypted
+        : server.profiles;
     String? lastWorked;
     try {
       final ConnectionRecord? record = await _records.read();
@@ -1039,6 +1047,7 @@ mixin _Connecting on _DevicesCore {
     if (_liveAttempt == 0) {
       return;
     }
+    _testStopped = true;
     _liveAttempt = 0;
     _xrayTunnel.abandonStart();
     state = state
@@ -1336,7 +1345,11 @@ mixin _Connecting on _DevicesCore {
         _watchTunnel();
         await _recordConnection();
       }
-    } catch (error) {
+    } catch (error, stack) {
+      _mark('connect error: ${error.runtimeType}');
+      if (kDebugLogs) {
+        appLog('$error\n$stack');
+      }
       if (!ref.mounted || _cancelled(attempt)) {
         return;
       }
@@ -1395,7 +1408,58 @@ mixin _Connecting on _DevicesCore {
   /// The dials to try for [result], in order: the one that carried traffic
   /// last first (see [CdnDial]); one only, when there is one way to it.
   @override
-  Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result) async {
+  Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result) async =>
+      <CdnDial>[
+        if (await _ipv6First(result)) CdnDial.serverIpv6,
+        ...await _usualDialsFor(result),
+      ];
+
+  /// Whether [result]'s server is tried at its IPv6 address first: asked for,
+  /// there to be used on both sides, and not known to carry nothing here.
+  Future<bool> _ipv6First(XrayClientResult result) async {
+    final AdvancedSettings settings = ref.read(
+      advancedSettingsControllerProvider,
+    );
+    final String host = firstRouteOf(result).serverAddress;
+    if (!settings.preferIpv6 ||
+        // Nothing checks that a local proxy carries data, so a silent
+        // address would not be left again.
+        settings.connectionMode == ConnectionMode.localProxy ||
+        result.transport == kWarpTransport ||
+        result.dnsTunnel != null ||
+        reachesServerThroughWarp(result, settings) ||
+        (settings.cleanIp != null && settings.cleanIpHost == host) ||
+        InternetAddress.tryParse(host) != null) {
+      return false;
+    }
+    final DateTime? failed = _ipv6CarriedNothing['$_network $host'];
+    if ((failed != null &&
+            DateTime.now().difference(failed) < const Duration(hours: 1)) ||
+        !await ref.read(deviceHasIpv6Provider)()) {
+      return false;
+    }
+    final String? ip =
+        serverIpv6Addresses[host] ?? await ref.read(ipv6LookupProvider)(host);
+    if (ip == null) {
+      return false;
+    }
+    serverIpv6Addresses[host] = ip;
+    return true;
+  }
+
+  /// Where a server's IPv6 address carried nothing, by network and server.
+  /// IPv4 goes first there for an hour, so not every connect waits for it.
+  final Map<String, DateTime> _ipv6CarriedNothing = <String, DateTime>{};
+
+  @override
+  void _ipv6Failed(XrayClientResult result) {
+    final String host = firstRouteOf(result).serverAddress;
+    serverIpv6Addresses.remove(host);
+    _ipv6CarriedNothing['$_network $host'] = DateTime.now();
+    _mark('route: IPv6 carried nothing, IPv4 next');
+  }
+
+  Future<List<CdnDial>> _usualDialsFor(XrayClientResult result) async {
     if (!_hasOtherDials(result)) {
       return const <CdnDial>[CdnDial.asGiven];
     }
@@ -1589,12 +1653,14 @@ mixin _Connecting on _DevicesCore {
         _warpTried.clear();
       }
       String warpNetwork = '';
-      if (settings.warp.auto &&
+      final WarpRoute? tested = _testedWarp;
+      if ((settings.warp.auto || tested != null) &&
           (result.transport == kWarpTransport ||
               reachesServerThroughWarp(result, settings))) {
         warpNetwork = _network;
         routes =
             warpRoutes ??
+            (tested != null ? <WarpRoute>[tested] : null) ??
             warpRouteOrder(
               settings.warp,
               hasKeys:
@@ -1616,12 +1682,7 @@ mixin _Connecting on _DevicesCore {
       );
       // The name it chose, saved: this connect uses it too.
       settings = settings.copyWith(
-        warp: settings.warp.copyWith(
-          masqueSni: ref
-              .read(advancedSettingsControllerProvider)
-              .warp
-              .masqueSni,
-        ),
+        warp: settings.warp.copyWith(masqueSni: _masqueSni),
       );
       // The dials still to try for this credential.
       final List<CdnDial> dials = cdnDials != null && _hasOtherDials(result)
@@ -1629,6 +1690,7 @@ mixin _Connecting on _DevicesCore {
           : await _cdnDialsFor(result);
       final CdnDial dial = dials.first;
       _directRoute = dial == CdnDial.direct ? result.direct : null;
+      _ipv6Route = dial == CdnDial.serverIpv6 ? result : null;
       if (dials.length > 1) {
         _mark('route: ${dial.name}');
       }
@@ -1686,14 +1748,17 @@ mixin _Connecting on _DevicesCore {
               warpIdentity = warpIdentity.preferring(answering);
             }
           }
-          String config = renderXrayClientConfigJson(
-            result,
-            settings: settings,
-            localProxy: localProxy,
-            apiHosts: ref.read(apiHostsProvider),
-            cdnDial: dial,
-            warpIdentity: warpIdentity,
-          );
+          final WarpIdentity? identity = warpIdentity;
+          String render(AdvancedSettings settings) =>
+              renderXrayClientConfigJson(
+                result,
+                settings: settings,
+                localProxy: localProxy,
+                apiHosts: ref.read(apiHostsProvider),
+                cdnDial: dial,
+                warpIdentity: identity,
+              );
+          String config = render(settings);
           aetherCarriesWarp = aetherCarriesWarp && warpIdentity == null;
           if (isDnsTunnelProfile(protocolProfileCode)) {
             config = await _throughDnsTunnel(
@@ -1721,6 +1786,43 @@ mixin _Connecting on _DevicesCore {
           );
           tunnelUp = true;
           _mark('tunnel up');
+          final AdvancedSettings built = settings;
+          final List<String> claimed = _routes;
+          _applyRouting = proxyMode || isDnsTunnelProfile(protocolProfileCode)
+              ? null
+              : () async {
+                  final AdvancedSettings now = ref
+                      .read(advancedSettingsControllerProvider)
+                      .copyWith(warp: built.warp);
+                  // Another address to dial, or other routes to claim: those
+                  // belong to the tunnel, not to its engine.
+                  if (now.preferIpv6 != built.preferIpv6 ||
+                      !listEquals(claimed, _routes)) {
+                    return false;
+                  }
+                  _connectClock
+                    ..reset()
+                    ..start();
+                  final String next = await ref
+                      .read(localSitesProvider.notifier)
+                      .applyTo(render(now));
+                  if (!await _xrayTunnel.swapConfig(next)) {
+                    return false;
+                  }
+                  _mark('routing: applied without reconnecting');
+                  if (ref.mounted && state.isConnected) {
+                    state = state.copyWith(
+                      sanctionsOnly: routesSanctionsOnly(result, now),
+                      traits: ConnectionTraits(
+                        on: connectionTraits(result, now),
+                        bypassSites: bypassRuleCount(now),
+                        bypassApps: _excludedPackages.length,
+                      ),
+                    );
+                    await _recordConnection();
+                  }
+                  return true;
+                };
           runningProxy = proxyMode ? localProxy : null;
         }
       } catch (error) {
@@ -1729,6 +1831,21 @@ mixin _Connecting on _DevicesCore {
       }
 
       if (!ref.mounted) {
+        return;
+      }
+      // Hysteria2 signs in as it starts: no answer over IPv6 ends there.
+      if (engineFailed &&
+          !tunnelUp &&
+          dial == CdnDial.serverIpv6 &&
+          !_endsEveryTry(tunnelError) &&
+          !_cancelled(attempt)) {
+        _ipv6Failed(result);
+        await _connectXray(
+          attempt: attempt,
+          deviceId: deviceId,
+          serverCode: serverCode,
+          protocolProfileCode: protocolProfileCode,
+        );
         return;
       }
       // Automatic WARP: a route whose engine never came up (Aether found no
@@ -1819,10 +1936,7 @@ mixin _Connecting on _DevicesCore {
         }
         // Some MASQUE server names are cut only after the handshake: the
         // check before the connect passed this one, the traffic did not.
-        final String sni = ref
-            .read(advancedSettingsControllerProvider)
-            .warp
-            .masqueSni;
+        final String sni = _masqueSni;
         final Set<String> carriedNothing = <String>{...sniCarriedNothing, sni};
         final bool namesLeft = masqueSniCandidates.any(
           (String n) => !carriedNothing.contains(n),
@@ -1871,14 +1985,16 @@ mixin _Connecting on _DevicesCore {
         // Aether, which also looks for a gateway.
         // WireGuard has no server name, so after it, the names left are
         // tried over HTTP/2 all the same.
+        // Testing one route, HTTP/2 must not answer for another.
         final bool namesApply =
-            sniAuto ||
-            (routes.isNotEmpty &&
-                routes.first == WarpRoute.aetherWireguard &&
-                ref
-                    .read(advancedSettingsControllerProvider)
-                    .warp
-                    .masqueSniAuto);
+            (tested == null || tested == WarpRoute.aetherHttp2) &&
+            (sniAuto ||
+                (routes.isNotEmpty &&
+                    routes.first == WarpRoute.aetherWireguard &&
+                    ref
+                        .read(advancedSettingsControllerProvider)
+                        .warp
+                        .masqueSniAuto));
         if (namesApply &&
             routes.length <= 1 &&
             namesLeft &&
@@ -1918,6 +2034,9 @@ mixin _Connecting on _DevicesCore {
         }
         // The same credential, dialled the next way: at the server itself or
         // through its CDN, where each firewall lets a different shape through.
+        if (dial == CdnDial.serverIpv6) {
+          _ipv6Failed(result);
+        }
         if (dials.length > 1 && !_cancelled(attempt)) {
           await _connectXray(
             attempt: attempt,
@@ -2058,7 +2177,7 @@ mixin _Connecting on _DevicesCore {
         // Only now: a name can pass the handshake and be cut after it.
         await _found(FoundOnNetwork.masqueSni, settings.warp.masqueSni);
       }
-      if (tunnelUp && routes.isNotEmpty) {
+      if (tunnelUp && routes.isNotEmpty && tested == null) {
         try {
           await ref
               .read(lastWarpRouteProvider)
@@ -2078,6 +2197,7 @@ mixin _Connecting on _DevicesCore {
       // Not a direct route that has stalled on real data by now.
       if (tunnelUp &&
           _hasOtherDials(result) &&
+          dial != CdnDial.serverIpv6 &&
           (dial != CdnDial.direct || _directRoute != null)) {
         try {
           await ref
@@ -2142,7 +2262,11 @@ mixin _Connecting on _DevicesCore {
           );
         }
       }
-    } catch (error) {
+    } catch (error, stack) {
+      _mark('connect error: ${error.runtimeType}');
+      if (kDebugLogs) {
+        appLog('$error\n$stack');
+      }
       if (!ref.mounted || _cancelled(attempt)) {
         return;
       }
@@ -2260,6 +2384,7 @@ mixin _Connecting on _DevicesCore {
       ..reset()
       ..start();
     _mark('disconnect: tap');
+    _applyRouting = null;
     state = state.copyWith(isSubmitting: true, actionErrorMessage: () => null);
     if (state.tunnelEstablished) {
       try {
@@ -2329,6 +2454,99 @@ mixin _Connecting on _DevicesCore {
   /// automatic: the name that gets through now (none of [carriedNothing]),
   /// saved, so this connect, the next one and WARP settings all use it.
   /// Nothing passing: left as it is. True when the name is automatic here.
+  String get _masqueSni =>
+      _testSni ?? ref.read(advancedSettingsControllerProvider).warp.masqueSni;
+
+  /// Connects WARP over [route] alone, asks [measure] through it, and
+  /// disconnects: `up` is false when it did not connect, with `stalled` when
+  /// it answered and then lost the data. `sni` is the server name it used.
+  /// Null when there was nothing to try or the person stopped it.
+  ///
+  /// The connect is the real one, so a result means what choosing that route
+  /// gives. The selection and every saved setting stay as they are.
+  Future<({bool up, bool stalled, String? sni, T? measured})?> tryWarpRoute<T>(
+    String deviceId,
+    WarpRoute route,
+    Future<T> Function() measure,
+  ) async {
+    if (!state.servers.any((AvailableServer s) => s.code == kWarpServerCode) ||
+        _testedWarp != null ||
+        state.isConnected ||
+        state.isSubmitting) {
+      return null;
+    }
+    final DevicesState before = state;
+    _testedWarp = route;
+    _testSni = null;
+    _testStopped = false;
+    _lastCheckAnsweredThenStalled = false;
+    state = state.copyWith(
+      autoServer: false,
+      selectedServerCode: () => kWarpServerCode,
+      // As Automatic, which waits until real data has moved.
+      selectedProfileCode: () => automaticProfileCode,
+    );
+    final Timer limit = Timer(ref.read(automaticBudgetProvider), () {
+      final bool stopped = _testStopped;
+      cancelConnect();
+      _testStopped = stopped;
+    });
+    try {
+      await connect(deviceId);
+      limit.cancel();
+      if (!ref.mounted || _testStopped) {
+        return null;
+      }
+      if (!state.tunnelEstablished) {
+        return (
+          up: false,
+          stalled: _lastCheckAnsweredThenStalled,
+          sni: null,
+          measured: null,
+        );
+      }
+      // Its checks reconnect and take notes for a connection meant to stay.
+      _stopWatchingTunnel();
+      final T measured = await measure();
+      return !ref.mounted || !state.tunnelEstablished
+          ? null
+          : (up: true, stalled: false, sni: _testSni, measured: measured);
+    } finally {
+      limit.cancel();
+      if (ref.mounted) {
+        if (state.isConnected) {
+          await disconnect(deviceId);
+        }
+        if (state.selectedServerCode == kWarpServerCode) {
+          state = state.copyWith(
+            autoServer: before.autoServer,
+            selectedServerCode: () => before.selectedServerCode,
+            selectedProfileCode: () => before.selectedProfileCode,
+            // About a test that is over; a tunnel that did not stop says so.
+            actionErrorMessage: state.isConnected
+                ? null
+                : () => before.actionErrorMessage,
+            automaticReport: before.automaticReport ?? '',
+          );
+        }
+      }
+      _testedWarp = null;
+      _testSni = null;
+    }
+  }
+
+  /// Ends [tryWarpRoute], also while it measures.
+  Future<void> stopWarpTry(String deviceId) async {
+    if (_testedWarp == null) {
+      return;
+    }
+    _testStopped = true;
+    cancelConnect();
+    if (state.isConnected) {
+      await disconnect(deviceId);
+    }
+  }
+
   Future<bool> _chooseMasqueSni(
     XrayClientResult result,
     Set<String> carriedNothing,
@@ -2361,6 +2579,10 @@ mixin _Connecting on _DevicesCore {
       // Every name left fails the handshake and this one carried nothing:
       // no next name to try, the usual fallbacks follow.
       return false;
+    }
+    if (_testedWarp != null) {
+      _testSni = sni;
+      return true;
     }
     if (sni != null && sni != warp.masqueSni && ref.mounted) {
       await ref

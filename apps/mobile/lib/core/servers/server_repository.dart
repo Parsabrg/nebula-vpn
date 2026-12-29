@@ -27,6 +27,7 @@ class AvailableProfile {
     this.host,
     this.requiredPort,
     this.requiresUdp = false,
+    this.unencrypted = false,
   });
 
   final String code;
@@ -57,6 +58,10 @@ class AvailableProfile {
   /// reported unmeasured rather than fast.
   final bool requiresUdp;
 
+  /// A link of the device's own that encrypts nothing
+  /// ([XrayClientResult.unencrypted]).
+  final bool unencrypted;
+
   /// The direct, self-encrypted profiles (Shadowsocks-2022, VLESS
   /// Encryption, VMess). They pass a quick check, but some networks cut each
   /// of their connections after a few KB, so a page hangs while the app says
@@ -67,9 +72,10 @@ class AvailableProfile {
       protocolCode == 'vmess' ||
       code.startsWith('vless-enc');
 
-  /// Not Automatic's to pick unasked: a DNS tunnel, and what
-  /// [needsDownloadTest] until it passed one.
-  bool get manualOnly => protocolCode == kOwnDnsTunnel || needsDownloadTest;
+  /// Not Automatic's to pick unasked: a DNS tunnel, one that encrypts
+  /// nothing, and what [needsDownloadTest] until it passed one.
+  bool get manualOnly =>
+      protocolCode == kOwnDnsTunnel || unencrypted || needsDownloadTest;
 }
 
 class AvailableServer {
@@ -193,6 +199,7 @@ class XrayClientResult {
     this.obfsType,
     this.obfsPacketSize,
     this.finalMask,
+    this.linkExtras,
     this.portHop,
     this.relayed = false,
     this.clientDns = const <String>[],
@@ -255,6 +262,14 @@ class XrayClientResult {
   /// a TCP or TLS connection is made applies to it.
   bool get ownDial => wireGuard != null || dnsTunnel != null;
 
+  /// VLESS with neither TLS, REALITY nor its own encryption: networks on the
+  /// way see what it carries, site names included.
+  bool get unencrypted =>
+      protocol == 'vless' &&
+      transportSecurity == 'none' &&
+      (encryption ?? 'none') == 'none' &&
+      const <String>{'raw', 'websocket', 'xhttp', 'grpc'}.contains(transport);
+
   final String clientId;
   final String uuid;
   final String serverAddress;
@@ -294,6 +309,11 @@ class XrayClientResult {
   /// against the mask types the bundled Xray knows when the link was read.
   final String? finalMask;
 
+  /// A link's own transport settings beyond the fields here, as compact JSON:
+  /// `host`, `alpn`, `xhttp`, `multiMode`. Only settings this app knows, each
+  /// checked when the link was read. Null when the link has none.
+  final String? linkExtras;
+
   /// Hysteria2 only: the UDP range ("20000-50000") the server also
   /// answers on; the client moves between its ports.
   final String? portHop;
@@ -329,15 +349,26 @@ class XrayClientResult {
   /// other way to it.
   XrayClientResult get directly {
     final DirectRoute? own = direct;
-    if (own == null) {
-      return this;
-    }
+    return own == null ? this : _at(own.address, port: own.port, sni: own.sni);
+  }
+
+  /// This tunnel dialled at [ip], one of [serverAddress]'s own addresses.
+  XrayClientResult atAddress(String ip) =>
+      _at(ip, port: port, sni: sni, echConfigList: echConfigList);
+
+  XrayClientResult _at(
+    String address, {
+    required int port,
+    required String sni,
+    String? echConfigList,
+  }) {
     return XrayClientResult(
       clientId: clientId,
       uuid: uuid,
-      serverAddress: own.address,
-      port: own.port,
-      sni: own.sni,
+      serverAddress: address,
+      port: port,
+      sni: sni,
+      echConfigList: echConfigList,
       transport: transport,
       transportSecurity: transportSecurity,
       adBlock: adBlock,
@@ -347,6 +378,7 @@ class XrayClientResult {
       obfsType: obfsType,
       obfsPacketSize: obfsPacketSize,
       finalMask: finalMask,
+      linkExtras: linkExtras,
       portHop: portHop,
       relayed: relayed,
       clientDns: clientDns,

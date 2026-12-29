@@ -19,6 +19,60 @@ import '../servers/xray_json.dart';
 /// through the same strict reader as one pasted by hand, and a fetch that
 /// fails or comes back unreadable never replaces the last good copy.
 
+/// Raised when the app learns to read links it left out before. A list kept
+/// by an older reader is then asked for whole and at once: told "not
+/// modified", it would stay without them.
+const int _linkReader = 2;
+
+/// What a provider says about a subscription beside its list, in the headers
+/// most of them send: the data used and allowed in bytes, when it ends, a
+/// name for it, and how many hours to leave between refreshes. Null for what
+/// it does not say, or says without end.
+typedef SubscriptionInfo = ({
+  int? used,
+  int? total,
+  DateTime? ends,
+  String? title,
+  int? hours,
+});
+
+/// Reads those headers through [header], or null when there are none.
+SubscriptionInfo? subscriptionInfo(String? Function(String name) header) {
+  final Map<String, int> numbers = <String, int>{
+    for (final RegExpMatch m in RegExp(
+      r'(\w+)\s*=\s*(\d{1,18})',
+    ).allMatches(header('subscription-userinfo') ?? ''))
+      m[1]!.toLowerCase(): int.parse(m[2]!),
+  };
+  final int? up = numbers['upload'];
+  final int? down = numbers['download'];
+  final int total = numbers['total'] ?? 0;
+  final int ends = numbers['expire'] ?? 0;
+  String title = header('profile-title') ?? '';
+  if (title.startsWith('base64:')) {
+    title = _base64(title.substring(7)) ?? '';
+  }
+  // A stranger's text beside the app's own: one short line of it.
+  title = title.replaceAll(RegExp(r'\p{C}', unicode: true), '').trim();
+  title = String.fromCharCodes(title.runes.take(40));
+  final int? hours = int.tryParse(
+    (header('profile-update-interval') ?? '').trim(),
+  );
+  final SubscriptionInfo info = (
+    used: up == null && down == null ? null : (up ?? 0) + (down ?? 0),
+    total: total == 0 ? null : total,
+    // Past the year 9999 it is a way to say never.
+    ends: ends == 0 || ends > 253402300799
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(ends * 1000, isUtc: true),
+    title: title.isEmpty ? null : title,
+    hours: hours == null || hours < 1 ? null : min(hours, 7 * 24),
+  );
+  return info == (used: null, total: null, ends: null, title: null, hours: null)
+      ? null
+      : info;
+}
+
 /// What one subscription last gave, and how its fetching is going.
 class Subscription {
   const Subscription({
@@ -33,11 +87,15 @@ class Subscription {
     this.failures = 0,
     this.nextAt,
     this.label,
+    this.info,
+    this.off = false,
+    this.filter,
   });
 
   factory Subscription.fromJson(Map<String, dynamic> json) {
     DateTime? at(String key) =>
         json[key] == null ? null : DateTime.tryParse(json[key] as String);
+    final bool current = json['reader'] == _linkReader;
     return Subscription(
       url: json['url'] as String,
       links: (json['links'] as List<Object?>? ?? const <Object?>[])
@@ -49,12 +107,26 @@ class Subscription {
       ),
       fetchedAt: at('fetchedAt'),
       checkedAt: at('checkedAt'),
-      etag: json['etag'] as String?,
-      lastModified: json['lastModified'] as String?,
+      etag: current ? json['etag'] as String? : null,
+      lastModified: current ? json['lastModified'] as String? : null,
       error: json['error'] as String?,
       failures: json['failures'] as int? ?? 0,
-      nextAt: at('nextAt'),
+      nextAt: current ? at('nextAt') : null,
       label: json['label'] as String?,
+      off: json['off'] == true,
+      filter: json['filter'] as String?,
+      info: switch (json['info']) {
+        final Map<String, dynamic> i => (
+          used: i['used'] as int?,
+          total: i['total'] as int?,
+          ends: i['ends'] == null
+              ? null
+              : DateTime.tryParse(i['ends'] as String),
+          title: i['title'] as String?,
+          hours: i['hours'] as int?,
+        ),
+        _ => null,
+      },
     );
   }
 
@@ -63,9 +135,46 @@ class Subscription {
   /// The name the person gave it, or null for the host.
   final String? label;
 
+  /// What its provider last said about it.
+  final SubscriptionInfo? info;
+
+  /// Kept, but neither listed nor fetched.
+  final bool off;
+
+  /// Words a connection's name must have to be listed, separated by commas;
+  /// one with a minus leaves out the names that have it. Null for all.
+  final String? filter;
+
+  /// Whether [filter] lists a connection called [name].
+  bool lists(String name) {
+    final Iterable<String> words = (filter ?? '')
+        .toLowerCase()
+        .split(RegExp('[,;\u060C\u061B\u3001\uFF0C]'))
+        .map((String word) => word.trim())
+        .where((String word) => word.isNotEmpty && word != '-');
+    final String inName = name.toLowerCase();
+    final Iterable<String> wanted = words.where(
+      (String word) => !word.startsWith('-'),
+    );
+    return (wanted.isEmpty || wanted.any(inName.contains)) &&
+        !words.any(
+          (String word) =>
+              word.startsWith('-') && inName.contains(word.substring(1).trim()),
+        );
+  }
+
   /// The same, under [label] -- empty for none.
-  Subscription withLabel(String? label) {
-    final String? trimmed = label?.trim();
+  Subscription withLabel(String? label) =>
+      withChoices(label: label, filter: filter, off: off);
+
+  /// The same list with what the person chose about it; empty text for none.
+  Subscription withChoices({
+    required String? label,
+    required String? filter,
+    required bool off,
+  }) {
+    String? given(String? text) =>
+        text == null || text.trim().isEmpty ? null : text.trim();
     return Subscription(
       url: url,
       links: links,
@@ -77,7 +186,10 @@ class Subscription {
       error: error,
       failures: failures,
       nextAt: nextAt,
-      label: trimmed == null || trimmed.isEmpty ? null : trimmed,
+      label: given(label),
+      info: info,
+      off: off,
+      filter: given(filter),
     );
   }
 
@@ -106,13 +218,14 @@ class Subscription {
   /// Not fetched again on its own before this.
   final DateTime? nextAt;
 
-  /// The host, which is what a person recognises it by.
-  String get name => label ?? Uri.tryParse(url)?.host ?? url;
+  /// What the person called it, else its provider, else the host.
+  String get name => label ?? info?.title ?? Uri.tryParse(url)?.host ?? url;
 
   bool due(DateTime now) => nextAt == null || !now.isBefore(nextAt!);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'url': url,
+    'reader': _linkReader,
     'links': links,
     'skipped': skipped,
     if (fetchedAt != null) 'fetchedAt': fetchedAt!.toIso8601String(),
@@ -123,6 +236,16 @@ class Subscription {
     'failures': failures,
     if (nextAt != null) 'nextAt': nextAt!.toIso8601String(),
     'label': ?label,
+    if (off) 'off': true,
+    'filter': ?filter,
+    if (info case final SubscriptionInfo i)
+      'info': <String, dynamic>{
+        'used': ?i.used,
+        'total': ?i.total,
+        'ends': ?i.ends?.toIso8601String(),
+        'title': ?i.title,
+        'hours': ?i.hours,
+      },
   };
 }
 
@@ -293,12 +416,15 @@ class SubscriptionFetcher {
       }
       // The bodies left unread go with the client, closed below: waiting for
       // one that never ends held up every later refresh.
+      final SubscriptionInfo? info = subscriptionInfo(
+        (String name) => response.headers[name]?.first,
+      );
       if (response.statusCode == HttpStatus.notModified) {
-        return _succeeded(current, now);
+        return _succeeded(current, now, info: info);
       }
       if (response.statusCode == HttpStatus.noContent) {
         // It answered, with nothing in it: empty, not refused.
-        return _failed(current, SubscriptionError.empty, now);
+        return _failed(current, SubscriptionError.empty, now, info: info);
       }
       if (response.statusCode != HttpStatus.ok) {
         return _failed(current, SubscriptionError.refused, now);
@@ -325,6 +451,7 @@ class SubscriptionFetcher {
           SubscriptionError.empty,
           now,
           skipped: sorted.skipped,
+          info: info,
         );
       }
       return _succeeded(
@@ -338,6 +465,7 @@ class SubscriptionFetcher {
           lastModified: response.headers.value(HttpHeaders.lastModifiedHeader),
         ),
         now,
+        info: info,
       );
     } on Object {
       return _failed(current, SubscriptionError.unreachable, now);
@@ -367,7 +495,11 @@ class SubscriptionFetcher {
     return base + Duration(seconds: _random.nextInt(2 * spread + 1) - spread);
   }
 
-  Subscription _succeeded(Subscription s, DateTime now) => Subscription(
+  Subscription _succeeded(
+    Subscription s,
+    DateTime now, {
+    SubscriptionInfo? info,
+  }) => Subscription(
     url: s.url,
     label: s.label,
     links: s.links,
@@ -376,7 +508,14 @@ class SubscriptionFetcher {
     checkedAt: now,
     etag: s.etag,
     lastModified: s.lastModified,
-    nextAt: now.add(_jittered(refreshInterval)),
+    nextAt: now.add(
+      _jittered(switch ((info ?? s.info)?.hours) {
+        null => refreshInterval,
+        final int hours => Duration(hours: hours),
+      }),
+    ),
+    // "Not modified" may come without them.
+    info: info ?? s.info,
   );
 
   Subscription _failed(
@@ -384,6 +523,7 @@ class SubscriptionFetcher {
     SubscriptionError error,
     DateTime now, {
     Map<String, int>? skipped,
+    SubscriptionInfo? info,
   }) {
     final int failures = s.failures + 1;
     // 15 min, 30, 60, ... up to 12 h. The exponent stays small: 2^64 is 0,
@@ -403,6 +543,7 @@ class SubscriptionFetcher {
       error: error.name,
       failures: failures,
       nextAt: now.add(_jittered(wait)),
+      info: info ?? s.info,
     );
   }
 }

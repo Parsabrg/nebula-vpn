@@ -27,7 +27,7 @@ data, and the one to ask about it. The terms of use are in
 |---|---|
 | Email address, optional username | To sign in, and to send the emails you ask for |
 | Password hash (Argon2id) | To check your password |
-| Account state, device limit, data allowance, expiry | The limits your account has |
+| Account state, device limit, data allowance and the day it starts again, expiry | The limits your account has |
 | Each device: the name you see in Devices (at first the phone's maker and model or the computer's name; you can rename it), its platform (Android, Windows, Linux), the app version, and whether it is revoked | So you can tell your devices apart, and revoke them |
 | Sessions: which device, when it expires, when it was last used | To keep you signed in, and to sign a device out when it is revoked |
 | Each device's VPN keys and credentials (WireGuard public key, Xray/Hysteria2 credentials, encrypted) | So the server lets that device connect |
@@ -40,9 +40,16 @@ data, and the one to ask about it. The terms of use are in
 | Sign-in and email events (that a sign-in or email happened, its outcome; no IP address) | 90 days |
 | Administrator actions (audit log) | 365 days |
 | Server health and housekeeping records | 90 days |
+| How much each server carried on each day, in total, if the administrator turned this on | 90 days |
 | Encrypted nightly backups of the database (age-encrypted before they leave the server) | 30 days, then deleted by the nightly backup job |
 
 A weekly job deletes what is older than this.
+
+The daily totals are off unless an administrator turns them on. They hold an
+amount and nothing else: not whose it was, which device or protocol, or where
+it went. On a server that only one or two people use, though, a day's total is
+close to what one person used that day. Turning them off deletes them all;
+backups keep their copy until they expire.
 
 ## What the apps send, and where
 

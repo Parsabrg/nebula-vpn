@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/backup/settings_backup.dart';
@@ -8,13 +9,28 @@ const String _password = 'correct horse';
 const BackupContents _contents = (
   settings: <String, Object>{'nebula.block_ads': true},
   links: <String>['trojan://secret@a.example.com:443#Mine'],
-  subscriptions: <({String url, String? label})>[
-    (url: 'https://s.example.com/x', label: 'Ours'),
-    (url: 'https://t.example.com/y', label: null),
+  subscriptions: <BackedUpSubscription>[
+    (url: 'https://s.example.com/x', label: 'Ours', filter: 'a', off: true),
+    (url: 'https://t.example.com/y', label: null, filter: null, off: false),
   ],
 );
 
 void main() {
+  test('every advanced setting is in the backup', () {
+    Set<String> keysIn(String path) => <String>{
+      for (final RegExpMatch m in RegExp(
+        r"'(nebula\.[a-z_0-9]+)'",
+      ).allMatches(File(path).readAsStringSync()))
+        m[1]!,
+    };
+    expect(
+      keysIn('lib/core/storage/advanced_settings_store.dart')
+          .difference(keysIn('lib/core/backup/settings_backup.dart')),
+      // What was chosen last belongs to this device.
+      <String>{'nebula.selected_profile_code'},
+    );
+  });
+
   test('what was sealed is opened again, and shows nothing', () async {
     final String file = await sealBackup(_contents, _password);
     expect(file, isNot(contains('example.com')));

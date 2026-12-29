@@ -6,6 +6,8 @@ a negative remainder renders as a progress bar past its end. None of it throws.
 """
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
@@ -55,6 +57,16 @@ class ScriptedSession:
 
     async def commit(self) -> None:
         self.commits += 1
+
+    async def flush(self) -> None:
+        return None
+
+    @asynccontextmanager
+    async def begin_nested(self) -> AsyncIterator[None]:
+        yield
+
+    async def scalar(self, _statement: object) -> None:
+        return None
 
 
 class ScriptedFactory:
@@ -369,6 +381,8 @@ def _user(quota: int | None = None, baseline: int = 0) -> SimpleNamespace:
         traffic_quota_bytes=quota,
         traffic_baseline_bytes=baseline,
         quota_exhausted_at=None,
+        traffic_renewal_day=None,
+        traffic_renews_at=None,
     )
 
 

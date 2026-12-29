@@ -677,6 +677,11 @@ List<String> aetherArguments(
       '--masque-sni',
       settings.masqueSni,
       if (settings.transport == WarpTransport.http2) '--h2' else '--h3',
+      // Its own 30 s is far past any handshake that completes (about 1 s,
+      // measured): a lost one was waited out before it looked for another
+      // gateway, which then took 9 s.
+      '--startup-secs',
+      '12',
     ],
     if (settings.fragment) '--fragment',
     if (settings.ech) ...<String>['--ech', 'auto'],

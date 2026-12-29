@@ -80,8 +80,9 @@ ConnectView connectViewOf(DevicesState state) {
 /// Shared by the Connect screen and the tray, so they never disagree.
 ///
 /// "Protected" is not said for a tunnel that is not answering, a local proxy
-/// (only apps pointed at it go through) or sanctioned-services-only
-/// (everything else leaves directly): the word must not overstate it.
+/// (only apps pointed at it go through), sanctioned-services-only
+/// (everything else leaves directly) or a connection that encrypts nothing:
+/// the word must not overstate it.
 String? stateWord(DevicesState state, AppText text) {
   final ConnectView view = connectViewOf(state);
   return switch (view) {
@@ -89,7 +90,8 @@ String? stateWord(DevicesState state, AppText text) {
       text.wordNoNetwork,
     ConnectView.protected when state.stall != null => text.wordReconnecting,
     ConnectView.protected when state.localProxy != null => text.wordProxyOn,
-    ConnectView.protected when state.sanctionsOnly => text.wordOn,
+    ConnectView.protected when state.sanctionsOnly || state.unencrypted =>
+      text.wordOn,
     ConnectView.off when state.internetBlocked => text.wordBlocked,
     _ => view.word(text),
   };

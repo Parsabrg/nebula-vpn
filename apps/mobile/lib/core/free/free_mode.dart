@@ -163,6 +163,7 @@ String _mannerKey(XrayClientResult c) => <Object?>[
   c.finalMask,
   c.httpDisguise,
   // Only where there is one: every other link keeps the code it had.
+  ?c.linkExtras,
   ?c.wireGuard,
   ?c.dnsTunnel,
 ].join('|');
@@ -185,10 +186,11 @@ List<FreeProfile> freeProfilesFrom({
   final Map<String, int> byKey = <String, int>{};
   final Set<String> coded = <String>{};
   final List<FreeProfile> profiles = <FreeProfile>[];
-  void take(String raw, {String? source}) {
+  void take(String raw, {Subscription? from}) {
     final String link = raw.trim();
+    final String? source = from?.url;
     final ImportedProfile? profile = parseLink(link);
-    if (profile == null) {
+    if (profile == null || from?.lists(profile.name) == false) {
       return;
     }
     final String connection = _connectionKey(profile.client);
@@ -232,8 +234,11 @@ List<FreeProfile> freeProfilesFrom({
     take(link);
   }
   for (final Subscription subscription in subscribed) {
+    if (subscription.off) {
+      continue;
+    }
     for (final String link in subscription.links) {
-      take(link, source: subscription.url);
+      take(link, from: subscription);
     }
   }
   return profiles;
@@ -520,6 +525,7 @@ class LocalServerRepository implements ServerRepository {
       requiredPort: profile.client.port,
       requiresUdp:
           profile.client.ownDial || profile.client.transport == 'hysteria',
+      unencrypted: profile.client.unencrypted,
     );
     final List<FreeProfile> byHand = <FreeProfile>[
       for (final FreeProfile p in profiles)
@@ -574,6 +580,7 @@ class LocalServerRepository implements ServerRepository {
                     : profile.client.protocol,
                 adBlock: false,
                 requiredPort: profile.client.port,
+                unencrypted: profile.client.unencrypted,
               ),
             ],
           ),
@@ -758,11 +765,31 @@ class SubscriptionsNotifier extends AsyncNotifier<List<Subscription>> {
   }
 
   /// Names a subscription; an empty [label] goes back to its host.
-  Future<void> rename(String url, String label) async {
+  Future<void> rename(String url, String label) =>
+      _change(url, (Subscription s) => s.withLabel(label));
+
+  /// Lists only the connections whose names [Subscription.filter] lets in.
+  Future<void> setFilter(String url, String filter) => _change(
+    url,
+    (Subscription s) =>
+        s.withChoices(label: s.label, filter: filter, off: s.off),
+  );
+
+  /// Leaves its connections out, or lists them again, without removing it.
+  Future<void> setOff(String url, {required bool off}) => _change(
+    url,
+    (Subscription s) =>
+        s.withChoices(label: s.label, filter: s.filter, off: off),
+  );
+
+  Future<void> _change(
+    String url,
+    Subscription Function(Subscription) change,
+  ) async {
     final SubscriptionStore store = ref.read(subscriptionStoreProvider);
     await store.write(<Subscription>[
       for (final Subscription s in await store.read())
-        s.url == url ? s.withLabel(label) : s,
+        s.url == url ? change(s) : s,
     ]);
     ref.invalidateSelf();
     await future;
@@ -794,7 +821,9 @@ class SubscriptionsNotifier extends AsyncNotifier<List<Subscription>> {
     final DateTime now = DateTime.now().toUtc();
     final Map<String, Subscription> fetched = <String, Subscription>{};
     for (final Subscription s in current) {
-      final bool wanted = only == null ? (force || s.due(now)) : s.url == only;
+      final bool wanted = only == null
+          ? !s.off && (force || s.due(now))
+          : s.url == only;
       if (wanted) {
         fetched[s.url] = await fetcher.refresh(s, now);
       }
@@ -807,7 +836,12 @@ class SubscriptionsNotifier extends AsyncNotifier<List<Subscription>> {
     // new name.
     await store.write(<Subscription>[
       for (final Subscription s in await store.read())
-        fetched[s.url]?.withLabel(s.label) ?? s,
+        fetched[s.url]?.withChoices(
+              label: s.label,
+              filter: s.filter,
+              off: s.off,
+            ) ??
+            s,
     ]);
     ref.invalidateSelf();
     await future;

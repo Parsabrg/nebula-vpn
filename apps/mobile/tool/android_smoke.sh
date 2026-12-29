@@ -46,7 +46,19 @@ fail() {
   echo "::error::Android API $api: $1"
   shot failed
   adb logcat -d > "$OUT/api$api-logcat.txt" 2>/dev/null || true
+  # Why, in the job's own output: the app may have been killed, or the
+  # system under it have died, and neither is a crash of the app.
+  adb logcat -d -b all 2>/dev/null |
+    grep -E "am_(proc_died|kill|crash|anr|low_memory)|lowmemorykiller|Fatal signal|FATAL EXCEPTION|OutOfMemory|Killing [0-9]+:|$PKG.* died" |
+    tail -40 || true
   exit 1
+}
+
+# With a limit: on an emulator that draws nothing, `am start -W` waits for a
+# first frame that never comes, and took the job's half hour with it.
+open_app() {
+  timeout 90 adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+  [ $? -ne 124 ] || fail "the app's screen did not come up in 90 seconds"
 }
 
 adb logcat -c
@@ -62,7 +74,7 @@ for _ in 1 2 3; do
   sleep 10
 done
 [ -n "$installed" ] || fail "the APK did not install"
-adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+open_app
 sleep 20
 shot started
 crashed && fail "the app crashed on start: $(head -3 "$OUT/api$api-crash.txt" | tr '\n' ' ')"
@@ -82,7 +94,7 @@ adb shell dumpsys connectivity | grep -qE "VPN.*$PKG|VPN CONNECTED" && echo "a V
 # Leave and come back, as a person switching apps would.
 adb shell input keyevent KEYCODE_HOME
 sleep 3
-adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+open_app
 sleep 6
 shot resumed
 crashed && fail "the app crashed on resume: $(head -3 "$OUT/api$api-crash.txt" | tr '\n' ' ')"

@@ -33,6 +33,8 @@ def test_migration_history_is_linear_and_matches_runtime_head() -> None:
 
     assert scripts.get_heads() == [SCHEMA_HEAD]
     assert [revision.revision for revision in scripts.walk_revisions()] == [
+        "20261229_0043",
+        "20261228_0042",
         "20261228_0041",
         "20261228_0040",
         "20261222_0039",

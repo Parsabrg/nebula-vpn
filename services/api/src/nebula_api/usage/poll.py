@@ -44,10 +44,16 @@ class UsagePollSummary:
     # What is taken on each server that reported it: its listening ports and
     # the ranges redirected elsewhere (see relays.ServerPorts).
     busy: dict[str, tuple[frozenset[int], tuple[str, ...]]] = field(default_factory=dict)
+    # Running servers whose counters were read.
+    read: set[str] = field(default_factory=set)
 
     @property
     def had_problems(self) -> bool:
         return bool(self.servers_failed or self.sources_failed)
+
+
+# The sources that count traffic; an agent also answers for its relay and DNS.
+_COUNTERS = frozenset({"wireguard", "xray", "hysteria2"})
 
 
 async def run_usage_poll(
@@ -77,6 +83,8 @@ async def run_usage_poll(
     polled = 0
     failed = 0
     collected: list[UsageSample] = []
+    read: set[str] = set()
+    read_at: dict[str, datetime] = {}
     sources_failed: list[str] = []
     relay_checked: set[str] = set()
     resolver_checked: set[str] = set()
@@ -108,6 +116,9 @@ async def run_usage_poll(
             continue
         sources_failed.extend(f"{server.code}:{name}" for name in reading.sources_failed)
         collected.extend(reading.samples)
+        if reading.sources_read & _COUNTERS:
+            read.add(server.code)
+            read_at[server.agent_host] = reading.collected_at
         if reading.served_profiles:
             served[server.id] = reading.served_profiles
         if "relay" in reading.sources_read:
@@ -115,7 +126,7 @@ async def run_usage_poll(
         if "dns" in reading.sources_read:
             resolver_checked.add(server.code)
 
-    active = await usage.record(collected)
+    active = await usage.record(collected, read=read_at)
     if served:
         await offer_served_profiles(session_factory, served)
     return UsagePollSummary(
@@ -127,6 +138,7 @@ async def run_usage_poll(
         relay_checked=relay_checked,
         resolver_checked=resolver_checked,
         busy=busy,
+        read=read,
     )
 
 

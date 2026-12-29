@@ -45,8 +45,8 @@ const Map<String, String> _ssMethods = <String, String>{
 ImportedProfile? parseLink(String text) {
   // Control characters, literal or percent-encoded, have no place in a
   // share link and were a way into the configs built from it.
-  // The `fm` value is JSON and is decoded and encoded again before it is
-  // used, so its line breaks (v2rayNG keeps a mask as typed) are let through.
+  // The `fm` and `extra` values are JSON, decoded and encoded again before
+  // use, so their line breaks (v2rayNG keeps them as typed) are let through.
   if (RegExp(r'[\x00-\x1f\x7f]|%(0[0-9a-fA-F]|1[0-9a-fA-F]|7[fF])')
       .hasMatch(text.trim().replaceAll(_maskParam, r'$1'))) {
     return null;
@@ -80,8 +80,11 @@ ImportedProfile? parseLink(String text) {
   }
 }
 
-/// A link's `fm` parameter, as v2rayNG writes Xray's `finalmask`.
-final RegExp _maskParam = RegExp(r'([?&])(fm|finalmask|finalMask)=[^&#]*');
+/// A link's JSON parameters: `fm`, as v2rayNG writes Xray's `finalmask`, and
+/// XHTTP's `extra`.
+final RegExp _maskParam = RegExp(
+  r'([?&])(fm|finalmask|finalMask|extra)=[^&#]*',
+);
 
 /// The mask types the bundled Xray-core (v26.11.9) builds, per direction.
 const Set<String> _tcpMasks = <String>{
@@ -171,6 +174,15 @@ String? _ech(Map<String, String> query) {
   return value.isEmpty ? null : value;
 }
 
+bool _isBase64(String text) {
+  try {
+    base64.decode(text);
+    return true;
+  } on FormatException {
+    return false;
+  }
+}
+
 bool _insecure(Map<String, String> query) =>
     <String>['insecure', 'allowInsecure', 'allow_insecure'].any(
       (String key) => <String>{'1', 'true'}.contains(query[key]?.toLowerCase()),
@@ -196,22 +208,293 @@ int? _port(Uri link, String text, {int fallback = 443}) {
   return port > 0 && port <= 65535 ? port : null;
 }
 
-/// The TLS name and the `Host` a TLS link connects with, or null when they
-/// differ -- the config this app writes sends one name for both.
-String? _sniFor(Map<String, String> query, String address) {
-  final String host = query['host'] ?? '';
-  final String sni = switch (query['sni'] ?? query['peer'] ?? '') {
-    '' => host.isEmpty ? address : host,
-    final String named => named,
-  };
-  if (host.isNotEmpty && host.toLowerCase() != sni.toLowerCase()) {
-    return null;
+/// The TLS fingerprints the bundled Xray knows by the names links use.
+/// `unsafe` (none at all) is for TLS only.
+const Set<String> _fingerprints = <String>{
+  'chrome',
+  'firefox',
+  'safari',
+  'ios',
+  'android',
+  'edge',
+  '360',
+  'qq',
+  'random',
+  'randomized',
+  'randomizednoalpn',
+};
+
+final RegExp _hostName = RegExp(r'^[A-Za-z0-9._:\[\]-]+$');
+final RegExp _token = RegExp(r'^[A-Za-z0-9_.-]{1,128}$');
+final RegExp _span = RegExp(r'^\d{1,9}(-\d{1,9})?$');
+
+const Set<String> _places = <String>{'path', 'cookie', 'header', 'query'};
+
+/// The XHTTP client settings a link's `extra` may hold: a set of the values
+/// the engine takes, or what kind of value it is. The two about the look of
+/// session names are left to the engine, which has rules between them.
+const Map<String, Object> _xhttpExtras = <String, Object>{
+  'xPaddingBytes': 'range',
+  'xPaddingObfsMode': 'bool',
+  'xPaddingKey': 'token',
+  'xPaddingHeader': 'token',
+  'xPaddingPlacement': <String>{'cookie', 'header', 'query', 'queryInHeader'},
+  'xPaddingMethod': <String>{'repeat-x', 'tokenish'},
+  'uplinkHTTPMethod': 'token',
+  'sessionIDPlacement': _places,
+  'sessionIDKey': 'token',
+  'seqPlacement': _places,
+  'seqKey': 'token',
+  'uplinkDataPlacement': <String>{'auto', 'body', 'cookie', 'header'},
+  'uplinkDataKey': 'token',
+  'uplinkChunkSize': 'range',
+  'noGRPCHeader': 'bool',
+  'scMaxEachPostBytes': 'range',
+  'scMinPostsIntervalMs': 'range',
+};
+const Set<String> _xmuxRanges = <String>{
+  'maxConcurrency',
+  'maxConnections',
+  'cMaxReuseTimes',
+  'hMaxRequestTimes',
+  'hMaxReusableSecs',
+};
+
+bool _isRange(Object? v) =>
+    (v is int && v >= 0) || (v is String && _span.hasMatch(v));
+
+/// The settings in XHTTP's `extra` that a client uses under [mode].
+///
+/// By name and never as given: a link is a stranger's text, and `extra` can
+/// hold settings that reach further than the transport. `downloadSettings`
+/// is one: a second server, which nothing around the tunnel knows about; the
+/// link's own carries both ways without it. Left out too is a value the
+/// engine would not start with, and a name it skips itself.
+Map<String, dynamic> _xhttpExtra(String text, String mode) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(text.isEmpty ? '{}' : text);
+  } on FormatException {
+    return const <String, dynamic>{};
   }
-  return sni;
+  if (decoded is! Map<String, dynamic>) {
+    return const <String, dynamic>{};
+  }
+  // In pieces, each its own request, is the only mode these work in.
+  bool fits(String key, Object value) =>
+      mode == 'packet-up' ||
+      !(key == 'uplinkHTTPMethod' && '$value'.toUpperCase() == 'GET' ||
+          key == 'uplinkDataPlacement' &&
+              <String>{'cookie', 'header'}.contains(value));
+  final Map<String, dynamic> kept = <String, dynamic>{
+    for (final MapEntry<String, Object> known in _xhttpExtras.entries)
+      if (decoded[known.key] case final Object value
+          when fits(known.key, value) &&
+              switch (known.value) {
+                final Set<String> values => values.contains(value),
+                'range' =>
+                  _isRange(value) &&
+                      // The engine wants some padding.
+                      (known.key != 'xPaddingBytes' ||
+                          !'$value'
+                              .split('-')
+                              .any((String n) => int.parse(n) == 0)),
+                'bool' => value is bool,
+                _ => value is String && _token.hasMatch(value),
+              })
+        known.key: value,
+  };
+  if (decoded['headers'] case final Map<String, dynamic> headers) {
+    final Map<String, dynamic> good = <String, dynamic>{
+      for (final MapEntry<String, dynamic> h in headers.entries)
+        if (h.value case final String value
+            when _token.hasMatch(h.key) &&
+                h.key.toLowerCase() != 'host' &&
+                !RegExp(r'[\x00-\x1f\x7f]').hasMatch(value))
+          h.key: value,
+    };
+    if (good.isNotEmpty) {
+      kept['headers'] = good;
+    }
+  }
+  if (decoded['xmux'] case final Map<String, dynamic> given) {
+    final Map<String, dynamic> xmux = <String, dynamic>{
+      for (final String key in _xmuxRanges)
+        if (_isRange(given[key])) key: given[key],
+      if (given['hKeepAlivePeriod'] case final int seconds)
+        'hKeepAlivePeriod': seconds,
+    };
+    bool limits(String key) =>
+        !<Object?>{null, 0, '0', '0-0'}.contains(xmux[key]);
+    // One or the other, says the engine.
+    if (xmux.isNotEmpty &&
+        !(limits('maxConcurrency') && limits('maxConnections'))) {
+      kept['xmux'] = xmux;
+    }
+  }
+  return kept;
 }
 
-/// Reads a `vless://` link: WebSocket, XHTTP or gRPC inside TLS, raw TCP
-/// inside TLS, or raw TCP inside REALITY (with or without the Vision flow).
+/// How a VLESS, Trojan or VMess link reaches its server.
+typedef _Stream = ({
+  String transport,
+  String security,
+  String sni,
+  String? path,
+  String? serviceName,
+  String? fingerprint,
+  bool httpDisguise,
+  String? ech,
+  String? publicKey,
+  String? shortId,
+  String? mask,
+  String? extras,
+});
+
+/// Reads [query], under the names a VLESS link uses, or null for what this
+/// app cannot connect with. Raw TCP, WebSocket, XHTTP or gRPC; REALITY runs
+/// under all but WebSocket. The caller says whether [security] may be none.
+_Stream? _streamOf(Map<String, String> query, String address, String security) {
+  final String? transport = _transports[(query['type'] ?? 'tcp').toLowerCase()];
+  final ({bool ok, Map<String, dynamic>? mask}) mask = _finalMask(query);
+  final String? ech = security == 'tls' ? _ech(query) : null;
+  if (transport == null ||
+      !mask.ok ||
+      _insecure(query) ||
+      // A lookup (`name+udp://...`) or the keys in Base64; the engine does not
+      // start with anything else, a name alone among it.
+      (ech != null && !ech.contains('://') && !_isBase64(ech))) {
+    return null;
+  }
+  final bool reality = security == 'reality';
+  final bool disguised =
+      transport == 'raw' && (query['headerType'] ?? '').toLowerCase() == 'http';
+  final String named = (query['sni'] ?? query['peer'] ?? '').trim();
+  final String publicKey = query['pbk'] ?? '';
+  // REALITY borrows another site's name; without both it has nothing to
+  // present and nothing to check.
+  if (reality &&
+      (transport == 'websocket' || publicKey.isEmpty || named.isEmpty)) {
+    return null;
+  }
+  // A disguise may name several; any of them will do.
+  final String host = disguised
+      ? (query['host'] ?? '').split(',').first.trim()
+      : (query['host'] ?? '').trim();
+  final String sni = security != 'none' && named.isNotEmpty
+      ? named
+      : (host.isEmpty ? address : host);
+  final Map<String, dynamic> extras = <String, dynamic>{};
+  // Raw TCP has no Host to send. Without TLS, WebSocket and the disguise send
+  // the name above.
+  final bool sendsHost =
+      transport != 'raw' && transport != 'websocket' ||
+      security != 'none' && (transport == 'websocket' || disguised);
+  if (sendsHost &&
+      host.isNotEmpty &&
+      host.toLowerCase() !=
+          (security == 'none' ? address : sni).toLowerCase()) {
+    if (_hostName.hasMatch(host)) {
+      extras['host'] = host;
+    } else if (!reality) {
+      return null;
+    }
+  }
+  if (transport == 'xhttp') {
+    final String mode = (query['mode'] ?? '').toLowerCase();
+    final Map<String, dynamic> xhttp = <String, dynamic>{
+      // `auto` is what the engine does when nothing is said.
+      if (<String>{'packet-up', 'stream-up', 'stream-one'}.contains(mode))
+        'mode': mode,
+      ..._xhttpExtra(query['extra'] ?? '', mode),
+    };
+    if (xhttp.isNotEmpty) {
+      extras['xhttp'] = xhttp;
+    }
+    // Only here: the engine sets it itself for the other transports.
+    final List<String> alpn = <String>[
+      if (security == 'tls')
+        for (final String p in (query['alpn'] ?? '').split(','))
+          if (<String>{'h3', 'h2', 'http/1.1'}.contains(p.trim())) p.trim(),
+    ];
+    if (alpn.isNotEmpty) {
+      extras['alpn'] = alpn;
+    }
+  }
+  if (transport == 'grpc' && (query['mode'] ?? '').toLowerCase() == 'multi') {
+    extras['multiMode'] = true;
+  }
+  final String path = query['path'] ?? '';
+  final String fingerprint = (query['fp'] ?? '').trim().toLowerCase();
+  return (
+    transport: transport,
+    security: security,
+    sni: sni,
+    path: transport == 'grpc' || (transport == 'raw' && !disguised)
+        ? null
+        : (path.isEmpty ? '/' : path),
+    serviceName: transport == 'grpc' ? (query['serviceName'] ?? '') : null,
+    fingerprint:
+        _fingerprints.contains(fingerprint) ||
+            (fingerprint == 'unsafe' && !reality)
+        ? fingerprint
+        : null,
+    httpDisguise: disguised,
+    ech: ech,
+    publicKey: reality ? publicKey : null,
+    shortId: reality ? (query['sid'] ?? '') : null,
+    mask: _maskJson(mask.mask),
+    extras: extras.isEmpty ? null : jsonEncode(extras),
+  );
+}
+
+ImportedProfile _profileOver(
+  _Stream stream, {
+  required String protocol,
+  required String name,
+  required String address,
+  required int port,
+  String uuid = '',
+  String? password,
+  String? flow,
+  String? encryption,
+}) => (
+  name: name,
+  client: XrayClientResult(
+    // Nothing on a server answers to this; it only has to be stable.
+    clientId: 'imported',
+    uuid: uuid.toLowerCase(),
+    protocol: protocol,
+    password: password,
+    serverAddress: address,
+    port: port,
+    sni: stream.sni,
+    transport: stream.transport,
+    transportSecurity: stream.security,
+    adBlock: false,
+    flow: flow,
+    encryption: encryption,
+    path: stream.path,
+    serviceName: stream.serviceName,
+    fingerprint: stream.fingerprint,
+    httpDisguise: stream.httpDisguise,
+    echConfigList: stream.ech,
+    realityPublicKey: stream.publicKey,
+    realityShortId: stream.shortId,
+    finalMask: stream.mask,
+    linkExtras: stream.extras,
+  ),
+);
+
+/// VLESS Encryption's client string: how it looks, how it resumes, its keys.
+final RegExp _vlessEncryption = RegExp(
+  r'^mlkem768x25519plus\.(native|xorpub|random)\.(0rtt|1rtt)\.[A-Za-z0-9._-]+$',
+);
+
+/// Reads a `vless://` link: inside TLS or REALITY, encrypting on its own
+/// (VLESS Encryption), or with neither. The last hides nothing on the way
+/// (see [XrayClientResult.unencrypted]): the app says so wherever it shows
+/// one, and Fastest and Automatic leave it alone.
 ImportedProfile? parseVlessLink(String text) {
   final Uri? link = Uri.tryParse(text.trim());
   if (link == null || link.scheme.toLowerCase() != 'vless') {
@@ -224,123 +507,42 @@ ImportedProfile? parseVlessLink(String text) {
     return null;
   }
   final Map<String, String> query = link.queryParameters;
-  final ({bool ok, Map<String, dynamic>? mask}) mask = _finalMask(query);
-  if (!mask.ok) {
-    return null;
-  }
-  final String? transport = _transports[(query['type'] ?? 'tcp').toLowerCase()];
-  final String security = (query['security'] ?? '').toLowerCase();
+  final String security = switch ((query['security'] ?? '').toLowerCase()) {
+    '' => 'none',
+    final String given => given,
+  };
+  final String encryption = switch (query['encryption'] ?? '') {
+    '' => 'none',
+    final String given => given,
+  };
+  final bool encrypted = encryption != 'none';
   final String flow = query['flow'] ?? '';
-  final String encryption = query['encryption'] ?? 'none';
-  if (encryption != 'none') {
-    // VLESS Encryption (`mlkem768x25519plus...`): VLESS encrypting on its
-    // own, with no TLS around it, as Nebula's own vless-enc profile.
-    return _vlessEncryption(link, text, id, address, port, query, encryption);
-  }
-  if (transport == null ||
-      _insecure(query) ||
-      !<String>{'tls', 'reality'}.contains(security) ||
-      // Vision runs on raw TCP only; any other flow is refused.
-      (flow.isNotEmpty && (flow != 'xtls-rprx-vision' || transport != 'raw'))) {
+  if (!<String>{'tls', 'reality', 'none'}.contains(security) ||
+      (encrypted && !_vlessEncryption.hasMatch(encryption))) {
     return null;
   }
-  final String path = query['path'] ?? '';
-  if (security == 'reality') {
-    final String publicKey = query['pbk'] ?? '';
-    final String sni = query['sni'] ?? '';
-    // REALITY borrows another site's name; without both it has nothing to
-    // present and nothing to check.
-    // Raw TCP (with or without Vision) or XHTTP, as Nebula's own
-    // vless-reality-xhttp profile and its subscription links are.
-    if (!<String>{'raw', 'xhttp'}.contains(transport) ||
-        publicKey.isEmpty ||
-        sni.isEmpty) {
-      return null;
-    }
-    return (
-      name: _nameOf(link, address),
-      client: XrayClientResult(
-        clientId: 'imported',
-        uuid: id.toLowerCase(),
-        serverAddress: address,
-        port: port,
-        sni: sni,
-        transport: transport,
-        path: transport == 'xhttp' ? (path.isEmpty ? '/' : path) : null,
-        transportSecurity: 'reality',
-        adBlock: false,
-        flow: flow.isEmpty ? null : flow,
-        realityPublicKey: publicKey,
-        realityShortId: query['sid'] ?? '',
-        fingerprint: query['fp'],
-        finalMask: _maskJson(mask.mask),
-      ),
-    );
-  }
-  final String? sni = _sniFor(query, address);
-  if (sni == null) {
+  final _Stream? stream = _streamOf(query, address, security);
+  if (stream == null ||
+      // Vision runs on raw TCP only, over some encryption; any other flow is
+      // refused.
+      (flow.isNotEmpty && security == 'none' && !encrypted) ||
+      (flow.isNotEmpty &&
+          (flow != 'xtls-rprx-vision' || stream.transport != 'raw'))) {
     return null;
   }
-  return (
-    name: _nameOf(link, sni),
-    client: XrayClientResult(
-      // Nothing on a server answers to this; it only has to be stable.
-      clientId: 'imported',
-      uuid: id.toLowerCase(),
-      serverAddress: address,
-      port: port,
-      sni: sni,
-      transport: transport,
-      transportSecurity: 'tls',
-      adBlock: false,
-      flow: flow.isEmpty ? null : flow,
-      path: switch (transport) {
-        'grpc' || 'raw' => null,
-        _ => path.isEmpty ? '/' : path,
-      },
-      serviceName: transport == 'grpc' ? (query['serviceName'] ?? '') : null,
-      echConfigList: _ech(query),
-      finalMask: _maskJson(mask.mask),
-    ),
+  return _profileOver(
+    stream,
+    protocol: 'vless',
+    name: _nameOf(link, security == 'tls' ? stream.sni : address),
+    address: address,
+    port: port,
+    uuid: id,
+    flow: flow.isEmpty ? null : flow,
+    encryption: encrypted ? encryption : null,
   );
 }
 
-ImportedProfile? _vlessEncryption(
-  Uri link,
-  String text,
-  String id,
-  String address,
-  int port,
-  Map<String, String> query,
-  String encryption,
-) {
-  final String? transport = _transports[(query['type'] ?? 'tcp').toLowerCase()];
-  final String flow = query['flow'] ?? '';
-  if (transport != 'raw' ||
-      !<String>{'', 'none'}.contains((query['security'] ?? '').toLowerCase()) ||
-      !encryption.startsWith('mlkem768x25519plus.') ||
-      (flow.isNotEmpty && flow != 'xtls-rprx-vision')) {
-    return null;
-  }
-  return (
-    name: _nameOf(link, address),
-    client: XrayClientResult(
-      clientId: 'imported',
-      uuid: id.toLowerCase(),
-      serverAddress: address,
-      port: port,
-      sni: address,
-      transport: 'raw',
-      transportSecurity: 'none',
-      adBlock: false,
-      encryption: encryption,
-      flow: flow.isEmpty ? null : flow,
-      finalMask: _maskJson(_finalMask(query).mask),
-    ),
-  );
-}
-
-/// `trojan://password@host:port?type=ws&sni=...#name`: always TLS.
+/// `trojan://password@host:port?type=ws&sni=...#name`: always TLS or REALITY.
 ImportedProfile? _parseTrojan(String text) {
   final Uri? link = Uri.tryParse(text);
   if (link == null) {
@@ -350,45 +552,24 @@ ImportedProfile? _parseTrojan(String text) {
   final String address = link.host;
   final int? port = _port(link, text);
   final Map<String, String> query = link.queryParameters;
-  final String? transport = _transports[(query['type'] ?? 'tcp').toLowerCase()];
   final String security = (query['security'] ?? 'tls').toLowerCase();
-  final ({bool ok, Map<String, dynamic>? mask}) mask = _finalMask(query);
-  if (!mask.ok ||
-      password.isEmpty ||
+  if (password.isEmpty ||
       address.isEmpty ||
       port == null ||
-      transport == null ||
-      security != 'tls' ||
-      _insecure(query)) {
+      !<String>{'tls', 'reality'}.contains(security)) {
     return null;
   }
-  final String? sni = _sniFor(query, address);
-  if (sni == null) {
-    return null;
-  }
-  final String path = query['path'] ?? '';
-  return (
-    name: _nameOf(link, sni),
-    client: XrayClientResult(
-      clientId: 'imported',
-      uuid: '',
-      protocol: 'trojan',
-      password: password,
-      serverAddress: address,
-      port: port,
-      sni: sni,
-      transport: transport,
-      transportSecurity: 'tls',
-      adBlock: false,
-      path: switch (transport) {
-        'grpc' || 'raw' => null,
-        _ => path.isEmpty ? '/' : path,
-      },
-      serviceName: transport == 'grpc' ? (query['serviceName'] ?? '') : null,
-      echConfigList: _ech(query),
-      finalMask: _maskJson(mask.mask),
-    ),
-  );
+  final _Stream? stream = _streamOf(query, address, security);
+  return stream == null
+      ? null
+      : _profileOver(
+          stream,
+          protocol: 'trojan',
+          name: _nameOf(link, stream.sni),
+          address: address,
+          port: port,
+          password: password,
+        );
 }
 
 String? _base64Text(String text) {
@@ -595,13 +776,16 @@ final RegExp _portRanges = RegExp(
 /// `host`, `path`, ...). WebSocket, XHTTP, gRPC or raw TCP, with TLS or
 /// without (VMess encrypts on its own).
 ///
-/// Raw TCP may wear Xray's HTTP header disguise (`type: http`).
+/// Raw TCP may wear Xray's HTTP header disguise (`type: http`). The cipher
+/// (`scy`) is the client's to choose and a server takes any, so this app uses
+/// its own choice, a safe one, whatever the link names.
 ///
 /// Refused: a non-zero `aid` (the old MD5 handshake Xray no longer speaks),
-/// a cipher other than auto, a header type other than none or http, skipping the
-/// certificate check, and a TLS name that differs from the `Host`.
+/// another header disguise, and skipping the certificate check.
 ImportedProfile? _parseVmess(String text) {
-  final String? json = _base64Text(text.substring('vmess://'.length).trim());
+  final String? json = _base64Text(
+    text.substring('vmess://'.length).split('#').first.trim(),
+  );
   if (json == null) {
     return null;
   }
@@ -615,69 +799,64 @@ ImportedProfile? _parseVmess(String text) {
     return null;
   }
   final Map<String, dynamic> fields = decoded;
-  String field(String key) => '${fields[key] ?? ''}'.trim();
+  String field(String key) => switch (fields[key]) {
+    null => '',
+    final Map<dynamic, dynamic> map => jsonEncode(map),
+    final Object value => '$value'.trim(),
+  };
   final String id = field('id');
   final String address = field('add');
   final int? port = int.tryParse(field('port'));
-  final String? transport =
-      _transports[(field('net').isEmpty ? 'tcp' : field('net')).toLowerCase()];
-  final String security = field('tls').toLowerCase();
-  final String cipher = field('scy').toLowerCase();
-  final String header = field('type').toLowerCase();
+  final String net = field('net').isEmpty ? 'tcp' : field('net').toLowerCase();
+  final String security = field('tls').isEmpty
+      ? 'none'
+      : field('tls').toLowerCase();
+  // The header disguise on raw TCP; on the others, the mode if anything.
+  final String type = field('type').toLowerCase();
+  final bool raw = _transports[net] == 'raw';
   if (!_uuid.hasMatch(id) ||
       address.isEmpty ||
       port == null ||
       port <= 0 ||
       port > 65535 ||
-      transport == null ||
       !<String>{'', '0'}.contains(field('aid')) ||
-      !<String>{'', 'auto'}.contains(cipher) ||
-      (transport == 'raw' && !<String>{'', 'none', 'http'}.contains(header)) ||
-      (transport != 'raw' && !<String>{'', 'none'}.contains(header)) ||
-      !<String>{'', 'none', 'tls'}.contains(security) ||
-      <String>{'1', 'true'}.contains(field('allowInsecure').toLowerCase())) {
+      (raw && !<String>{'', 'none', '---', 'http'}.contains(type)) ||
+      !<String>{'none', 'tls'}.contains(security)) {
     return null;
   }
-  final ({bool ok, Map<String, dynamic>? mask}) mask = _finalMask(
+  final _Stream? stream = _streamOf(
     <String, String>{
-      'fm': fields['fm'] is Map ? jsonEncode(fields['fm']) : field('fm'),
+      'type': net,
+      if (raw) 'headerType': type else 'mode': type,
+      if (net == 'grpc')
+        'serviceName': field('path')
+      else
+        'path': field('path'),
+      for (final String key in <String>[
+        'host',
+        'sni',
+        'fp',
+        'alpn',
+        'ech',
+        'extra',
+        'fm',
+        'allowInsecure',
+      ])
+        key: field(key),
     },
+    address,
+    security,
   );
-  if (!mask.ok) {
+  if (stream == null) {
     return null;
   }
-  final String host = field('host');
-  final bool tls = security == 'tls';
-  final String? sni = tls
-      ? _sniFor(<String, String>{'host': host, 'sni': field('sni')}, address)
-      : (host.isEmpty ? address : host);
-  if (sni == null) {
-    return null;
-  }
-  final String path = field('path');
   final String name = field('ps');
-  return (
-    name: name.isEmpty ? sni : name,
-    client: XrayClientResult(
-      clientId: 'imported',
-      uuid: id.toLowerCase(),
-      protocol: 'vmess',
-      serverAddress: address,
-      port: port,
-      // Without TLS this is the WebSocket's Host, sent as given.
-      sni: sni,
-      transport: transport,
-      transportSecurity: tls ? 'tls' : 'none',
-      adBlock: false,
-      path: switch (transport) {
-        'raw' when header == 'http' => path.isEmpty ? '/' : path,
-        'grpc' || 'raw' => null,
-        _ => path.isEmpty ? '/' : path,
-      },
-      serviceName: transport == 'grpc' ? path : null,
-      fingerprint: field('fp').isEmpty ? null : field('fp'),
-      httpDisguise: transport == 'raw' && header == 'http',
-      finalMask: _maskJson(mask.mask),
-    ),
+  return _profileOver(
+    stream,
+    protocol: 'vmess',
+    name: name.isEmpty ? stream.sni : name,
+    address: address,
+    port: port,
+    uuid: id,
   );
 }

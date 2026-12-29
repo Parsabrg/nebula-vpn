@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { grantTrafficQuota } from "@/lib/users-actions";
+import { grantTrafficQuota, setTrafficRenewal } from "@/lib/users-actions";
 import { formatBytes } from "@/lib/format-bytes";
 import type { TrafficAllowance } from "@/lib/users";
+import { Field, useFieldErrors } from "./field";
 import { MutationButton } from "./mutation-button";
-import { LocalTime } from "@/components/local-time";
+import { formatUtc, LocalTime } from "@/components/local-time";
 
 const KIB = 1024;
 
@@ -41,6 +42,15 @@ export function TrafficAllowancePanel({
   const [allowance, setAllowance] = useState(initialAllowance);
   const [amount, setAmount] = useState("100");
   const [unitLabel, setUnitLabel] = useState("GB");
+  const [draftDay, setDraftDay] = useState(
+    String(initialAllowance.renewalDay ?? 1),
+  );
+  const day = Number(draftDay);
+  const dayError =
+    Number.isInteger(day) && day >= 1 && day <= 31
+      ? null
+      : "Enter a day from 1 to 31.";
+  const { shown, leave } = useFieldErrors();
 
   const unit =
     UNITS.find((candidate) => candidate.label === unitLabel) ?? DEFAULT_UNIT;
@@ -51,6 +61,7 @@ export function TrafficAllowancePanel({
 
   const isMetered = allowance.quotaBytes !== null;
   const isCutOff = allowance.exhaustedAt !== null;
+  const renews = allowance.renewalDay !== null;
 
   return (
     <>
@@ -77,6 +88,23 @@ export function TrafficAllowancePanel({
               : formatBytes(allowance.remainingBytes)}
           </dd>
         </div>
+        {isMetered ? (
+          <div>
+            <dt>Starts again</dt>
+            <dd>
+              {allowance.renewsAt === null ? (
+                "Only when you grant a new one"
+              ) : (
+                <>
+                  Day {allowance.renewalDay} of each month, next{" "}
+                  <time dateTime={allowance.renewsAt} className="nowrap">
+                    {formatUtc(new Date(allowance.renewsAt))}
+                  </time>
+                </>
+              )}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>Transferred in total</dt>
           {/* Survives a grant, so a top-up does not look like the history
@@ -89,8 +117,10 @@ export function TrafficAllowancePanel({
         <p role="status">
           This account ran out on{" "}
           {<LocalTime value={allowance.exhaustedAt as string} />} and its VPN
-          credentials were revoked. Granting a new allowance lets it connect
-          again.
+          credentials were revoked.{" "}
+          {renews
+            ? "It can connect again when the allowance starts again, or when you grant a new one."
+            : "Granting a new allowance lets it connect again."}
         </p>
       ) : null}
 
@@ -145,6 +175,69 @@ export function TrafficAllowancePanel({
           onSuccess={(updated) => setAllowance(updated)}
         />
 
+        {allowance.quotaBytes ? (
+          <MutationButton
+            triggerLabel={renews ? "Change renewal day" : "Renew every month"}
+            triggerClassName="button"
+            confirmTitle="Renew the allowance every month"
+            confirmLabel="Save"
+            confirmBody={
+              <>
+                <Field
+                  label="Day of the month"
+                  hint="From 1 to 31. A shorter month uses its last day."
+                  error={shown("day", dayError)}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="number"
+                      min="1"
+                      max="31"
+                      step="1"
+                      value={draftDay}
+                      onBlur={leave("day")}
+                      onChange={(event) => setDraftDay(event.target.value)}
+                    />
+                  )}
+                </Field>
+                <p>
+                  On that day, at 00:00 UTC, the count starts again at zero with
+                  the same {formatBytes(allowance.quotaBytes)}. Nothing changes
+                  before then, and the date their access ends stays the same.
+                </p>
+              </>
+            }
+            action={() =>
+              dayError === null
+                ? setTrafficRenewal(userId, day)
+                : Promise.resolve({
+                    ok: false as const,
+                    code: "unknown" as const,
+                    message: dayError,
+                  })
+            }
+            onSuccess={(updated) => setAllowance(updated)}
+          />
+        ) : null}
+
+        {renews ? (
+          <MutationButton
+            triggerLabel="Stop renewing"
+            triggerClassName="button"
+            confirmTitle="Stop renewing every month"
+            confirmLabel="Stop renewing"
+            confirmBody={
+              <p>
+                They keep what is left of the current allowance. After that,
+                only a new one from you lets them connect.
+              </p>
+            }
+            action={() => setTrafficRenewal(userId, null)}
+            onSuccess={(updated) => setAllowance(updated)}
+          />
+        ) : null}
+
         {isMetered ? (
           <MutationButton
             triggerLabel="Remove the limit"
@@ -156,6 +249,7 @@ export function TrafficAllowancePanel({
                 This account will have no traffic limit at all. Its usage is
                 still measured, and nothing will revoke its credentials for
                 transferring too much.
+                {renews ? " It also stops renewing every month." : ""}
               </p>
             }
             action={() => grantTrafficQuota(userId, null)}

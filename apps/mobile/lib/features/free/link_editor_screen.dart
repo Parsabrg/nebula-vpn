@@ -42,6 +42,10 @@ const Map<String, String> _optionNames = <String, String>{
   'host': 'Host',
   'path': 'Path',
   'serviceName': 'gRPC service name',
+  'mode': 'Mode',
+  'headerType': 'Header',
+  'alpn': 'ALPN',
+  'extra': 'XHTTP extra (JSON)',
   'flow': 'Flow',
   'pbk': 'REALITY public key',
   'sid': 'REALITY short ID',
@@ -225,7 +229,8 @@ class _LinkEditorScreenState extends ConsumerState<LinkEditorScreen> {
       return;
     }
     final String link = _link();
-    if (parseLink(link) == null) {
+    final ImportedProfile? read = parseLink(link);
+    if (read == null) {
       setState(() => _all = true);
       showNebulaSnackbar(context, text.linkCannotConnect);
       return;
@@ -264,6 +269,8 @@ class _LinkEditorScreenState extends ConsumerState<LinkEditorScreen> {
       if (mounted) {
         if (oldCode != null && before.activeProfileCode == oldCode) {
           showNebulaSnackbar(context, text.linkNextConnect);
+        } else if (read.client.unencrypted) {
+          showNebulaSnackbar(context, text.linkNotEncryptedAdded);
         }
         Navigator.of(context).pop(true);
       }
@@ -320,7 +327,10 @@ class _LinkEditorScreenState extends ConsumerState<LinkEditorScreen> {
                 context,
                 title: name,
                 options: <(String, String)>[
-                  for (final String c in <String>{...field.choices, value.text})
+                  for (final String c in <String>{
+                    ...choicesFor(field, _chosen),
+                    value.text,
+                  })
                     (c, shown(c)),
                 ],
                 selected: value.text,
