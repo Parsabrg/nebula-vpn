@@ -159,7 +159,7 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
         ],
       ),
     );
-    field.dispose();
+    // field is not disposed: the dialog still draws it while it closes.
     if (name == null || !mounted) {
       return;
     }

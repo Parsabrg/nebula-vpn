@@ -365,6 +365,7 @@
   "dnsServers": "Servidores DNS",
   "dnsDefault": "Predeterminado · AdGuard",
   "dnsEditHelp": "Una o varias direcciones separadas por comas. Déjalo vacío para usar el resolvedor que elige el perfil.",
+  "dnsInvalid": "Aquí solo funcionan direcciones IPv4, por ejemplo 9.9.9.9.",
   "save": "Guardar",
   "streams": "Flujos",
   "rangeInvalid": "Usa un número o un rango, como 100-200",

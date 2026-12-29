@@ -365,6 +365,7 @@
   "dnsServers": "DNS-Server",
   "dnsDefault": "Standard · AdGuard",
   "dnsEditHelp": "Eine oder mehrere Adressen, durch Kommas getrennt. Leer lassen, um den Resolver des Profils zu verwenden.",
+  "dnsInvalid": "Hier funktionieren nur IPv4-Adressen, zum Beispiel 9.9.9.9.",
   "save": "Speichern",
   "streams": "Streams",
   "rangeInvalid": "Eine Zahl oder ein Bereich, z. B. 100-200",

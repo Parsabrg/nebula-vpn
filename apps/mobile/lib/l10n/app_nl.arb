@@ -365,6 +365,7 @@
   "dnsServers": "DNS-servers",
   "dnsDefault": "Standaard · AdGuard",
   "dnsEditHelp": "Eén of meer adressen, gescheiden door komma's. Laat leeg om de resolver van het profiel te gebruiken.",
+  "dnsInvalid": "Hier werken alleen IPv4-adressen, bijvoorbeeld 9.9.9.9.",
   "save": "Opslaan",
   "streams": "Streams",
   "rangeInvalid": "Gebruik een getal of een bereik, zoals 100-200",
