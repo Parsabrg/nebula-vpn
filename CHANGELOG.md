@@ -214,6 +214,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Windows and Linux, kill switch on:** the app no longer ends a connection by itself. A setting that needs a reconnect
+  waits for a "Reconnect" button on the Connect page; ended access is said while the connection stays up.
+  Switching the kill switch on while connected asks for the same reconnect, since it starts with the next connection.
+- **A connection made while the server could not be reached** is kept when it works, where it used to be replaced.
 - **When WireGuard cannot get through,** the message now has a button that turns on "Extra help" and connects again.
 - **Rules work with WireGuard.** Block ads, sites that skip the VPN, sanctioned services only and your own
   rules did nothing on a server's WireGuard. With any of them on, it now runs on a client that follows them;

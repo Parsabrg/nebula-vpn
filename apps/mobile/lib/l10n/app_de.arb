@@ -76,6 +76,8 @@
   "killSwitchOpen": "Android-VPN-Einstellungen öffnen",
   "killSwitchNotNow": "Nicht jetzt",
   "killSwitchCouldNotOpen": "Die VPN-Einstellungen konnten nicht geöffnet werden. Sie finden sie unter Einstellungen > Netzwerk & Internet > VPN.",
+  "settingsWait": "Eine geänderte Einstellung gilt nach dem erneuten Verbinden. Währenddessen kann einige Sekunden lang Datenverkehr ohne VPN hinausgehen.",
+  "ctaReconnect": "Neu verbinden",
   "history": "Verbindungsverlauf",
   "historyKeep": "Verlauf speichern",
   "historyKeepMeta": "Nur auf diesem Gerät. Keine Websites oder Adressen",

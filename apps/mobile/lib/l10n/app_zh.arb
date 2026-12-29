@@ -76,6 +76,8 @@
   "killSwitchOpen": "打开 Android VPN 设置",
   "killSwitchNotNow": "以后再说",
   "killSwitchCouldNotOpen": "无法打开 VPN 设置。可在 设置 > 网络和互联网 > VPN 中找到。",
+  "settingsWait": "您更改的设置将在重新连接后生效。重新连接期间，流量可能有几秒钟不经过 VPN。",
+  "ctaReconnect": "重新连接",
   "history": "连接历史",
   "historyKeep": "保留历史",
   "historyKeepMeta": "仅保存在此设备上，不含网站或地址",
