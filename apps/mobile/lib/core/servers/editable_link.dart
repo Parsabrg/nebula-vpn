@@ -98,6 +98,7 @@ final Map<String, List<LinkField>> linkOptions = <String, List<LinkField>>{
     _text('presharedkey'),
     _text('dns'),
     _text('mtu'),
+    _text('keepalive'),
     _text('reserved'),
   ],
   'cottendns': _dnsTunnel,
