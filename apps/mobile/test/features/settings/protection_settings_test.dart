@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,39 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets('sharing the app says so when Android cannot', (
+    WidgetTester tester,
+  ) async {
+    const MethodChannel channel = MethodChannel(
+      'org.nebulavpn/wireguard_tunnel',
+    );
+    final List<String> calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      MethodCall call,
+    ) async {
+      calls.add(call.method);
+      if (call.method == 'shareApp') {
+        throw PlatformException(code: 'share_failed');
+      }
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    final ProviderContainer container = await _container();
+    addTearDown(container.dispose);
+    await _pump(tester, container);
+
+    await tester.tap(find.text('Share the app'));
+    await tester.pumpAndSettle();
+
+    expect(calls, contains('shareApp'));
+    expect(find.textContaining('could not be shared'), findsOneWidget);
+  });
+
   group('protection preferences', () {
     test('an unset preference reads as the default, not as off', () {
       // getBool returns null for a key never written. Treating that as false

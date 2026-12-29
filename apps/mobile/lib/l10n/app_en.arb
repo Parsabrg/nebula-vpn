@@ -148,6 +148,9 @@
       }
     }
   },
+  "shareApp": "Share the app",
+  "shareAppMeta": "Sends the installer to a phone nearby, without internet",
+  "shareAppFailed": "The app could not be shared. Is the storage full?",
   "connectionLog": "Connection log",
   "connectionLogMeta": "Errors from the connection",
   "diagnosticsMeta": "What opens, leaks, speed and packet loss",

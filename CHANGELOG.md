@@ -222,6 +222,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   offers the same.
 - **Android, app lock (Settings):** opening the app asks for a fingerprint or the phone's PIN, again after a minute away.
   The phone checks it; the app stores no PIN. The VPN, its tile and its notification work as before.
+- **Android, share the app (Settings, About):** sends the app's own installer to a phone nearby, over Bluetooth or
+  nearby sharing, without internet.
 - **Windows:** a routing change while connected to a server applies without ending the connection, as on Linux. The kill switch stays on throughout.
 - **Cancel stops a WARP or DNS tunnel connect at once.** The search for a way through went on for up to a few minutes,
   and the next connect waited behind it.
