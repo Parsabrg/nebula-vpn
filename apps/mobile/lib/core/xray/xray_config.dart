@@ -1546,6 +1546,17 @@ bool routesAnythingDirect(XrayClientResult result, AdvancedSettings settings) {
 bool _routes(XrayClientResult result, AdvancedSettings settings) =>
     routesAnythingDirect(result, settings) || settings.bypassDomains.isNotEmpty;
 
+/// Whether a server's own WireGuard runs on Xray's client instead of the
+/// system's: only there can it get through a network that blocks it, and only
+/// there do rules, the ad block and sites that skip the VPN apply. With none
+/// of those on, the system's client does less work.
+bool wireGuardOnXray(AdvancedSettings settings) =>
+    settings.extraHelp ||
+    settings.blockAds ||
+    settings.iranDirect ||
+    settings.routingMode == RoutingMode.sanctionedOnly ||
+    settings.bypassDomains.isNotEmpty;
+
 bool _hasRule(AdvancedSettings settings, RuleAction action) =>
     TrafficRule.listOf(settings).any((TrafficRule r) => r.action == action);
 
