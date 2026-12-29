@@ -306,12 +306,14 @@ try {
     Set-Content -LiteralPath (Join-Path $Out 'xray.pid') -Value $started.Id -NoNewline
     return $started
   }
-  # The engine with its adapter, routes and DNS, checked.
+  # The engine with its adapter, routes and DNS, checked. Called with a dot,
+  # so what it sets is the session's: the app runs this script from memory,
+  # where `$script:` is somewhere else.
   function Start-Tunnel {
-    $script:child = Start-Engine
+    $child = Start-Engine
     $startedAgain = $false
 
-    $script:stage = 'creating the VPN adapter'
+    $stage = 'creating the VPN adapter'
     for ($attempt = 0; $attempt -lt 80; $attempt++) {
       # An engine that cannot reach its server exits before it makes an
       # adapter (Hysteria2 to a blocked address does), which read as an
@@ -324,14 +326,14 @@ try {
             (Select-String -LiteralPath $engineOut -SimpleMatch 'unable to set ips' -Quiet)) {
           $startedAgain = $true
           Start-Sleep -Seconds 1
-          $script:child = Start-Engine
+          $child = Start-Engine
           continue
         }
-        $script:stage = 'connecting to the VPN server'
+        $stage = 'connecting to the VPN server'
         throw 'engine exited'
       }
       if (-not (Test-SessionAlive)) { throw 'session stopped' }
-      $script:adapter = Get-NetAdapter -IncludeHidden | Where-Object {
+      $adapter = Get-NetAdapter -IncludeHidden | Where-Object {
         $_.Name -eq 'Nebula' -and $_.Status -eq 'Up'
       } | Select-Object -First 1
       if ($null -ne $adapter) { break }
@@ -340,7 +342,7 @@ try {
     if ($null -eq $adapter) { throw 'adapter unavailable' }
 
     if ($isXrayFlag) {
-      $script:stage = 'routing traffic through the VPN adapter'
+      $stage = 'routing traffic through the VPN adapter'
       # An adapter whose driver was installed a moment ago refuses routes for a
       # second or two, and the first connection went without these.
       foreach ($half in @('0.0.0.0/1', '128.0.0.0/1')) {
@@ -353,22 +355,22 @@ try {
       }
     }
 
-    $script:stage = 'configuring DNS through the VPN'
+    $stage = 'configuring DNS through the VPN'
     Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ServerAddresses $resolvers -ErrorAction SilentlyContinue
-    $script:dnsConfigured = $true
+    $dnsConfigured = $true
     if ($null -ne $nrptName) {
       Set-DnsClientNrptRule -Name $nrptName -NameServers $resolvers
     } elseif (-not (Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { @($_.Namespace) -contains '.' })) {
       $rule = Add-DnsClientNrptRule -Namespace '.' -NameServers $resolvers `
         -Comment ('Nebula VPN session ' + [IO.Path]::GetFileName($State)) -PassThru -ErrorAction SilentlyContinue
-      if ($null -ne $rule) { $script:nrptName = $rule.Name }
+      if ($null -ne $rule) { $nrptName = $rule.Name }
       if ($null -ne $nrptName) {
         Set-Content -LiteralPath (Join-Path $Out 'nrpt-rule') -Value $nrptName -NoNewline
       }
     }
     Clear-DnsClientCache -ErrorAction SilentlyContinue
 
-    $script:stage = 'verifying full-device VPN routes'
+    $stage = 'verifying full-device VPN routes'
     $routeChecks = @($resolvers) + @('1.1.1.1', '9.9.9.9')
     $routesReady = $false
     for ($attempt = 0; $attempt -lt 80; $attempt++) {
@@ -381,7 +383,7 @@ try {
     }
     if (-not $routesReady) { throw 'incomplete routes' }
   }
-  Start-Tunnel
+  . Start-Tunnel
 
   # The config next-N.json asks for: the running one, which the app vouched
   # for when permission was given, with other rules. The person's folder is
@@ -424,6 +426,7 @@ try {
   # Other rules without ending the session: the kill switch and the DNS rule
   # stay while the engine is replaced. One that does not come up is ended,
   # which the session then reports as an engine that died, block and all.
+  # Called with a dot, like the above.
   function Switch-Engine([int]$Number) {
     $swap = $null
     try { $swap = Read-Swap (Join-Path $State "next-$Number.json") } catch {}
@@ -438,8 +441,8 @@ try {
         Start-Sleep -Milliseconds 100
       }
       [IO.File]::WriteAllText($configCopy, $swap.Config)
-      $script:resolvers = @($swap.Dns)
-      Start-Tunnel
+      $resolvers = @($swap.Dns)
+      . Start-Tunnel
       New-Item -ItemType File -Path (Join-Path $Out "swapped-$Number") -Force | Out-Null
     } catch {
       $child.Refresh()
@@ -507,7 +510,7 @@ try {
     Start-Sleep -Milliseconds 250
     $tick++
     if ($isXrayFlag -and (Test-Path -LiteralPath (Join-Path $State "swap-$swaps"))) {
-      Switch-Engine $swaps
+      . Switch-Engine $swaps
       $swaps++
       continue
     }

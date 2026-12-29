@@ -62,7 +62,8 @@ function Start-Session([string]$Name, [switch]$Swapped, [string]$Program = $engi
   $sha256 = (Get-FileHash $config -Algorithm SHA256).Hash
   if ($Swapped) { [IO.File]::AppendAllText($config, ' ') }
   # Only 1.1.1.1 and all DNS are blocked, so the machine keeps its own link.
-  $supervisor = Launch ("& $(Literal $script) $(Literal $Program) $(Literal (ConvertTo-Json -Compress @('run', '-c', $config))) $(Literal $state) " +
+  # From memory, as the app does once it has checked the file.
+  $supervisor = Launch ("& ([scriptblock]::Create([IO.File]::ReadAllText($(Literal $script)))) $(Literal $Program) $(Literal (ConvertTo-Json -Compress @('run', '-c', $config))) $(Literal $state) " +
     "'192.0.2.10' '[""1.1.1.1""]' $($owner.Id) 'true' 'true' '[""1.1.1.1-1.1.1.1""]' -ConfigSha256 $sha256")
   $out = Join-Path $runs $Name
   if ($Swapped -or $Program -like '*.cmd') {
