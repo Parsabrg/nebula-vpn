@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../tunnel/kill_switch_block.dart';
 import '../tunnel/tunnel_traffic.dart';
 import '../xray/windows_network_monitor.dart';
 import 'linux_wireguard_tunnel.dart';
@@ -178,7 +179,14 @@ class WindowsTunnelController implements TunnelController {
     String configText, {
     List<String> excludedPackages = const <String>[],
     bool killSwitch = false,
-  }) => _tunnel.connect(configText);
+  }) async {
+    // Its own service, which no block of ours outlives: whether this connect
+    // works out or not, it would end with everything open.
+    if (killSwitchBlock.standing) {
+      throw const BlockedByKillSwitch();
+    }
+    await _tunnel.connect(configText);
+  }
 
   @override
   Future<void> disconnect() => _tunnel.disconnect();

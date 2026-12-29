@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../diagnostics/debug_log.dart';
+import '../tunnel/kill_switch_block.dart';
 import '../tunnel/tunnel_traffic.dart';
 import 'linux_tunnel_config.dart';
 
@@ -823,6 +824,58 @@ Future<bool> linuxHelperBlocking(Directory? state) async {
   final String out = linuxSessionOutputs(state.path);
   return await File('$out/routes-ready').exists() &&
       !await File('$out/stopped').exists();
+}
+
+/// Ends the session of [state], and with [KillSwitchBlock.keep] all of it but
+/// the block it has up.
+Future<void> endLinuxVpnSession(
+  Directory state, {
+  required bool killSwitch,
+}) async {
+  if (killSwitch && killSwitchBlock.keep && await linuxHelperBlocking(state)) {
+    final String out = linuxSessionOutputs(state.path);
+    await File('${state.path}/hold').create();
+    for (int i = 0; i < 60; i++) {
+      if (await File('$out/held').exists()) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    // Held or not yet: as long as it has not stopped, it blocks.
+    if (await linuxHelperBlocking(state)) {
+      await killSwitchBlock.hand(_LinuxHeldSession(state));
+      return;
+    }
+  }
+  await stopLinuxVpnHelper(state);
+}
+
+class _LinuxHeldSession implements HeldSession {
+  _LinuxHeldSession(this._state);
+
+  final Directory _state;
+  int _asked = 0;
+
+  @override
+  // Lookups go to an allowed address with everything else.
+  Future<void> allow(List<String> addresses, {bool dns = false}) async {
+    final String name = 'allow-${++_asked}';
+    final File ask = File('${_state.path}/$name.new');
+    await ask.writeAsString(addresses.join(','), flush: true);
+    await ask.rename('${_state.path}/$name');
+    final File done = File(
+      '${linuxSessionOutputs(_state.path)}/allowed-$_asked',
+    );
+    for (int i = 0; i < 50 && !await done.exists(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
+  @override
+  Future<bool> end() async {
+    await stopLinuxVpnHelper(_state);
+    return !await linuxHelperBlocking(_state);
+  }
 }
 
 /// Asks the helper of [state] to undo everything, waits for it, and

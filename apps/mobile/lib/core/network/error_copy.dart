@@ -1,4 +1,5 @@
 import '../../l10n/app_localizations.dart';
+import '../tunnel/kill_switch_block.dart';
 import '../wireguard/windows_wireguard_tunnel.dart';
 import '../xray/xray_tunnel_controller.dart';
 import 'api_exception.dart';
@@ -24,6 +25,9 @@ String userFacingErrorMessage(Object error, AppText text) {
   }
   if (error is WireGuardNoAnswer) {
     return text.errorWireguardNoHandshake;
+  }
+  if (error is BlockedByKillSwitch) {
+    return text.errorBlockedNeedsNetwork;
   }
   if (error is TunnelStartTimeout) {
     return text.errorTunnelNoTraffic;

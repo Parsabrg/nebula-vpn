@@ -72,7 +72,7 @@
   "killSwitchOpen": "打开 Android VPN 设置",
   "killSwitchNotNow": "以后再说",
   "killSwitchCouldNotOpen": "无法打开 VPN 设置。可在 设置 > 网络和互联网 > VPN 中找到。",
-  "settingsWait": "您更改的设置将在重新连接后生效。重新连接期间，流量可能有几秒钟不经过 VPN。",
+  "settingsWait": "您更改的设置将在重新连接后生效。如果连接时断网保护处于关闭状态，在重新连接之前，流量可能不经过 VPN。",
   "ctaReconnect": "重新连接",
   "history": "连接历史",
   "historyKeep": "保留历史",
@@ -225,6 +225,7 @@
   "hidePassword": "隐藏密码",
 
   "errorOffline": "你已离线。请检查网络连接后重试。",
+  "errorBlockedNeedsNetwork": "断网保护正在阻止上网，而此连接需要先联网。请先解除阻止，然后再连接。",
   "errorRateLimited": "尝试次数过多。请稍后再试。",
   "errorQuotaExhausted": "流量已用完。请联系管理员增加流量。",
   "errorDeviceLimitReached": "此账户登录的设备数已达上限。请在不再使用的设备上退出登录，或请管理员提高上限。",

@@ -169,13 +169,16 @@ try {
   Check 'a stop then lifts it' ((Left) -eq '' -and (Reaches))
 
   $f = Start-Session 'nebula-tun-f'
-  $watch = Start-Job { param($fw, $done) $open = 0; $tries = 0
+  # Through a tunnel the engine answers by itself, whatever gets out: only a
+  # connection from another address than the tunnel's has left.
+  $watch = Start-Job { param($fw, $done) $open = 0; $bare = 0; $tries = 0
     while (-not (Test-Path $done)) {
-      if (@(Get-NetFirewallRule -Group $fw -ErrorAction SilentlyContinue).Count -lt 3) { $open++ }
+      if (@(Get-NetFirewallRule -Group $fw -ErrorAction SilentlyContinue).Count -lt 3) { $bare++ }
       $client = New-Object Net.Sockets.TcpClient
-      try { if ($client.ConnectAsync('1.1.1.1', 443).Wait(400) -and $client.Connected) { $open++ } } catch {} finally { $client.Close() }
+      try { if ($client.ConnectAsync('1.1.1.1', 443).Wait(400) -and $client.Connected -and
+        $client.Client.LocalEndPoint.Address.MapToIPv4().ToString() -notlike '172.19.*') { $open++ } } catch {} finally { $client.Close() }
       $tries++
-    }; "$open of $tries" } -ArgumentList $fw, "$work\followed"
+    }; "$open of $tries, rules missing in $bare" } -ArgumentList $fw, "$work\followed"
   Start-Sleep -Seconds 3
   New-Item -ItemType File "$($f.State)\hold" | Out-Null
   Check 'a session asked to hold lets go of its tunnel' ((Until { Test-Path "$($f.Out)\held" } 30) -and (Left) -eq 'kill switch, boot task')
@@ -192,7 +195,7 @@ try {
   New-Item -ItemType File "$work\followed" | Out-Null
   $seen = $watch | Wait-Job | Receive-Job
   "    open in $seen tries"
-  Check 'and nothing got out meanwhile' ($seen -match '^0 of [1-9]\d')
+  Check 'and nothing got out meanwhile' ($seen -match '^0 of [1-9]\d+, rules missing in 0$')
 
   New-Item -ItemType File "$($g.State)\hold" | Out-Null
   Until { Test-Path "$($g.Out)\held" } 30 | Out-Null

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import '../platform/owned_process.dart';
+import '../tunnel/kill_switch_block.dart';
 import '../tunnel/windows_process.dart';
 import 'warp_settings.dart';
 
@@ -193,11 +194,14 @@ Future<void> registerAether(
               ready = ready || line.contains('identities ready');
             })
             .catchError((Object _) {}),
-    ]).timeout(const Duration(seconds: 60));
+    ]).timeout(Duration(seconds: killSwitchBlock.standing ? 5 : 60));
   } on TimeoutException {
     process.kill();
   } finally {
     cancel.cancel();
+  }
+  if (!ready && !abandoned() && killSwitchBlock.standing) {
+    throw const BlockedByKillSwitch();
   }
   if (!ready || abandoned()) {
     throw StateError('Cloudflare WARP could not register this device.');

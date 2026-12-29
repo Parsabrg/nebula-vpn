@@ -31,6 +31,7 @@ import 'package:nebula_mobile/core/storage/tunnel_restore_store.dart';
 import 'package:nebula_mobile/core/storage/wireguard_key_store.dart';
 import 'package:nebula_mobile/core/storage/wireguard_peer_store.dart';
 import 'package:nebula_mobile/core/storage/xray_credential_store.dart';
+import 'package:nebula_mobile/core/tunnel/kill_switch_block.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
 import 'package:nebula_mobile/core/warp/warp_settings.dart';
 import 'package:nebula_mobile/core/warp/warp_xray.dart';
@@ -308,6 +309,10 @@ _Harness _harness({
       tunnelControllerProvider.overrideWithValue(tunnel),
       xrayTunnelControllerProvider.overrideWithValue(xrayTunnel),
       echServerRefreshProvider.overrideWithValue((String? _) async {}),
+      killSwitchBlockProvider.overrideWithValue(KillSwitchBlock()),
+      serverAddressLookupProvider.overrideWithValue(
+        (String? host) async => host,
+      ),
       selectionStoreProvider.overrideWithValue(selectionStore),
       // Each protocol's record, which Automatic orders by; preferences
       // otherwise.
@@ -4607,14 +4612,17 @@ void _tunnelHonestyTests() {
       expect(state.actionErrorMessage, isNull);
     });
 
-    test('lifts the block before connecting again: the connect needs the '
-        'network', () async {
+    test('connects again from behind the block', () async {
       final (:harness, :notifier) = await dropped();
+      final KillSwitchBlock block = harness.container.read(
+        killSwitchBlockProvider,
+      );
+      harness.xrayTunnel.block = block;
       bool? blockedAtConnect;
-      harness.xrayTunnel.onConnect = () =>
-          blockedAtConnect = harness.xrayTunnel.blocking;
+      harness.xrayTunnel.onConnect = () => blockedAtConnect = block.standing;
       await notifier.connect(_deviceId);
-      expect(blockedAtConnect, isFalse);
+      expect(blockedAtConnect, isTrue);
+      expect(block.standing, isFalse);
       final DevicesState state = harness.container.read(
         devicesControllerProvider,
       );
@@ -4630,6 +4638,152 @@ void _tunnelHonestyTests() {
         harness.container.read(devicesControllerProvider).internetBlocked,
         isFalse,
       );
+    });
+  });
+
+  group('the kill switch between two connections, on a computer', () {
+    bool carries = true;
+
+    /// Connected with the kill switch on, sessions handing their block over.
+    Future<
+      ({
+        _Harness harness,
+        DevicesController notifier,
+        KillSwitchBlock block,
+        DevicesState Function() state,
+      })
+    >
+    connected() async {
+      carries = true;
+      final harness = _harness(
+        tunnelCarries: (LocalProxy? _, {bool slow = false}) async => carries,
+      );
+      addTearDown(harness.container.dispose);
+      await _killSwitchOnAComputer(harness.container);
+      final KillSwitchBlock block = harness.container.read(
+        killSwitchBlockProvider,
+      );
+      harness.xrayTunnel.block = block;
+      harness.repository
+        ..servers = <AvailableServer>[_manyXrayServer]
+        ..requestXrayClientResult = _xrayClientResult();
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      await notifier.load();
+      notifier.selectServer('ams-5');
+      notifier.selectProfile('vless-a-tls');
+      await notifier.connect(_deviceId);
+      DevicesState state() => harness.container.read(devicesControllerProvider);
+      expect(state().tunnelEstablished, isTrue);
+      expect(harness.xrayTunnel.blocking, isTrue);
+      return (harness: harness, notifier: notifier, block: block, state: state);
+    }
+
+    test('Reconnect: the block stands until the next has its own', () async {
+      final (:harness, :notifier, :block, :state) = await connected();
+      final List<bool> standing = <bool>[];
+      harness.xrayTunnel.onConnect = () => standing.add(block.standing);
+      await notifier.reconnectForSettings();
+      expect(standing, <bool>[true]);
+      expect(state().tunnelEstablished, isTrue);
+      expect(harness.xrayTunnel.blocking, isTrue);
+      expect(harness.xrayTunnel.heldEnded, 1);
+      expect(block.standing, isFalse);
+      expect(block.keep, isFalse);
+    });
+
+    test('a connect that fails leaves it, and says Blocked', () async {
+      final (:harness, :notifier, :block, :state) = await connected();
+      harness.xrayTunnel.connectError = StateError('Linux could not');
+      await notifier.reconnectForSettings();
+      expect(state().tunnelEstablished, isFalse);
+      expect(state().internetBlocked, isTrue);
+      expect(state().actionErrorMessage, 'Linux could not');
+      expect(block.standing, isTrue);
+      await notifier.unblockInternet();
+      expect(state().internetBlocked, isFalse);
+      expect(block.standing, isFalse);
+    });
+
+    test('so does one whose tunnel carries nothing', () async {
+      final (:harness, :notifier, :block, :state) = await connected();
+      carries = false;
+      await notifier.reconnectForSettings();
+      expect(state().tunnelEstablished, isFalse);
+      expect(state().internetBlocked, isTrue);
+      expect(block.standing, isTrue);
+      expect(harness.xrayTunnel.connectCalls, greaterThan(1));
+    });
+
+    test('and one cancelled', () async {
+      final (:harness, :notifier, :block, :state) = await connected();
+      harness.xrayTunnel.onConnect = notifier.cancelConnect;
+      await notifier.reconnectForSettings();
+      expect(state().tunnelEstablished, isFalse);
+      expect(state().internetBlocked, isTrue);
+      expect(state().isSubmitting, isFalse);
+      expect(block.standing, isTrue);
+    });
+
+    test('another choice is asked for through the old connection', () async {
+      final (:harness, :notifier, :block, :state) = await connected();
+      final String other = state().selectedServer!.profiles
+          .firstWhere(
+            (AvailableProfile p) =>
+                p.code != state().activeProfileCode &&
+                p.protocolCode != 'wireguard',
+          )
+          .code;
+      final int asked = harness.repository.requestXrayClientCalls;
+      notifier.choose(state().selectedServerCode!, other);
+      for (int i = 0; i < 40 && !state().internetBlocked; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(state().internetBlocked, isTrue);
+      expect(harness.repository.requestXrayClientCalls, asked + 1);
+      bool? standing;
+      harness.xrayTunnel.onConnect = () => standing = block.standing;
+      await notifier.connect(_deviceId);
+      expect(standing, isTrue);
+      expect(state().activeProfileCode, other);
+      expect(state().tunnelEstablished, isTrue);
+      expect(block.standing, isFalse);
+    });
+
+    test('what needs the network first stays blocked and says why', () async {
+      final (:harness, :notifier, :block, :state) = await connected();
+      harness.xrayTunnel.connectError = StateError('Linux could not');
+      await notifier.reconnectForSettings();
+      harness.xrayTunnel.connectError = null;
+      final int asked = harness.repository.requestXrayClientCalls;
+      final int connects = harness.xrayTunnel.connectCalls;
+      notifier.selectProfile(
+        state().selectedServer!.profiles
+            .firstWhere(
+              (AvailableProfile p) =>
+                  p.code != state().selectedProfileCode &&
+                  p.protocolCode != 'wireguard',
+            )
+            .code,
+      );
+      await notifier.connect(_deviceId);
+      expect(harness.repository.requestXrayClientCalls, asked);
+      expect(harness.xrayTunnel.connectCalls, connects);
+      expect(state().internetBlocked, isTrue);
+      expect(block.standing, isTrue);
+      expect(
+        state().actionErrorMessage,
+        harness.container.read(appTextProvider).errorBlockedNeedsNetwork,
+      );
+    });
+
+    test('Disconnect lifts it', () async {
+      final (:harness, :notifier, :block, :state) = await connected();
+      await notifier.disconnect(_deviceId);
+      expect(harness.xrayTunnel.blocking, isFalse);
+      expect(block.standing, isFalse);
+      expect(state().internetBlocked, isFalse);
     });
   });
 

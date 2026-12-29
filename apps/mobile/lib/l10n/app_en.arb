@@ -125,7 +125,7 @@
   "killSwitchNotNow": "Not now",
   "killSwitchCouldNotOpen": "Could not open VPN settings. Find them under Settings > Network & internet > VPN.",
 
-  "settingsWait": "A setting you changed applies after you reconnect. While it reconnects, traffic can leave without the VPN for several seconds.",
+  "settingsWait": "A setting you changed applies after you reconnect. If the kill switch was off when you connected, traffic can leave without the VPN until you are connected again.",
   "ctaReconnect": "Reconnect",
   "history": "Connection history",
   "historyKeep": "Keep history",
@@ -322,6 +322,7 @@
   "showPassword": "Show password",
   "hidePassword": "Hide password",
   "errorOffline": "You're offline. Check your connection and try again.",
+  "errorBlockedNeedsNetwork": "The kill switch is blocking the internet, and this connection needs it open first. Unblock the internet, then connect.",
   "errorRateLimited": "Too many attempts. Please wait and try again.",
   "errorQuotaExhausted": "Data limit reached. Ask your administrator for more data.",
   "@errorQuotaExhausted": {"description": "Worded for the person who cannot connect. Retrying will not help; asking the administrator will."},

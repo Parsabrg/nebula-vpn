@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nebula_mobile/core/tunnel/kill_switch_block.dart';
 import 'package:nebula_mobile/core/tunnel/tunnel_traffic.dart';
 import 'package:nebula_mobile/core/wireguard/tunnel_controller.dart';
 import 'package:nebula_mobile/core/xray/xray_tunnel_controller.dart';
@@ -68,7 +69,16 @@ class FakeXrayTunnelController implements XrayTunnelController {
       engineAlive = alive;
     }
     sharedVpn?.vpnOwner = VpnOwner.own;
+    if (block case final KillSwitchBlock block) {
+      blocking = killSwitch;
+      await block.release();
+    }
   }
+
+  /// Set, this engine's sessions hand their block over as the desktop ones
+  /// do, and [heldEnded] counts the ones given up since.
+  KillSwitchBlock? block;
+  int heldEnded = 0;
 
   /// The WireGuard fake whose VPN this engine's connect raises, when a test
   /// needs the two to agree -- on a device both run in the same VpnService.
@@ -101,6 +111,9 @@ class FakeXrayTunnelController implements XrayTunnelController {
   Future<void> disconnect() async {
     disconnectCalls++;
     await disconnectGate?.future;
+    if (blocking && (block?.keep ?? false)) {
+      await block!.hand(_FakeHeldSession(this));
+    }
     blocking = false;
   }
 
@@ -197,4 +210,19 @@ class FakeXrayTunnelController implements XrayTunnelController {
 
   @override
   Future<bool?> engineRunning() async => engineAlive;
+}
+
+class _FakeHeldSession implements HeldSession {
+  _FakeHeldSession(this._of);
+
+  final FakeXrayTunnelController _of;
+
+  @override
+  Future<void> allow(List<String> addresses, {bool dns = false}) async {}
+
+  @override
+  Future<bool> end() async {
+    _of.heldEnded++;
+    return true;
+  }
 }

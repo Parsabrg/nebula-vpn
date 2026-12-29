@@ -240,7 +240,7 @@ mixin _HealthChecks on _DevicesCore {
   /// directly, unasked. The screen says so, and only the person ends it --
   /// by connecting again, or [unblockInternet]. False when nothing blocks.
   Future<bool> _keptBlocking(String reason) async {
-    if (!await _xrayTunnel.stillBlocking() && !await _tunnel.stillBlocking()) {
+    if (!await _blocking()) {
       return false;
     }
     await _forgetConnection();
@@ -252,12 +252,8 @@ mixin _HealthChecks on _DevicesCore {
     return true;
   }
 
-  /// Lifts the kill switch's block left by a tunnel that ended by itself.
   @override
-  Future<void> unblockInternet() async {
-    if (!state.internetBlocked) {
-      return;
-    }
+  Future<void> _stopEngines() async {
     for (final Future<void> Function() stop in <Future<void> Function()>[
       _xrayTunnel.disconnect,
       _tunnel.disconnect,
@@ -268,9 +264,29 @@ mixin _HealthChecks on _DevicesCore {
         // The other engine may be the one that was running.
       }
     }
-    final bool stuck =
-        await _xrayTunnel.stillBlocking() || await _tunnel.stillBlocking();
-    if (ref.mounted && !stuck) {
+  }
+
+  @override
+  Future<bool> _blocking() async =>
+      _block.standing ||
+      await _xrayTunnel.stillBlocking() ||
+      await _tunnel.stillBlocking();
+
+  /// Lifts the kill switch's block left by a tunnel that ended by itself.
+  @override
+  Future<void> unblockInternet() async {
+    if (!state.internetBlocked) {
+      return;
+    }
+    _block.keep = false;
+    // A cancelled connect may still be starting what it then undoes.
+    await _attemptRun;
+    if (!ref.mounted || state.isSubmitting) {
+      return;
+    }
+    await _stopEngines();
+    await _block.release();
+    if (!await _blocking() && ref.mounted) {
       state = state.copyWith(
         internetBlocked: false,
         actionErrorMessage: () => null,
@@ -282,6 +298,10 @@ mixin _HealthChecks on _DevicesCore {
   /// tell the server. Leaving the tunnel up would keep a credential live for
   /// an account nobody is signed in to on this device.
   Future<void> disconnectBeforeSignOut() async {
+    if (_block.keep) {
+      // One under way would end behind the block, with nobody to lift it.
+      cancelConnect();
+    }
     await unblockInternet();
     if (!state.isConnected && !state.tunnelEstablished) {
       return;
