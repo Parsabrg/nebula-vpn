@@ -54,6 +54,7 @@ const Set<String> _texts = <String>{
 const Set<String> _lists = <String>{
   'nebula.dns_servers',
   'nebula.bypass_domains',
+  'nebula.kept_on_top',
   'nebula.split_tunnel_excluded_packages',
 };
 
