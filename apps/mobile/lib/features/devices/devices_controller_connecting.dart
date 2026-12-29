@@ -124,6 +124,10 @@ mixin _Connecting on _DevicesCore {
     if (!await _blocking() || !ref.mounted || state.tunnelEstablished) {
       return;
     }
+    await _block.allow(const <String>[]);
+    if (!ref.mounted) {
+      return;
+    }
     final AppText text = ref.read(appTextProvider);
     state = state.copyWith(
       internetBlocked: true,
@@ -162,7 +166,9 @@ mixin _Connecting on _DevicesCore {
     }
     if (state.tunnelEstablished) {
       await _recordProtocol(serverCode, profileCode, ProtocolOutcome.success);
-    } else if (_aboutTheProtocol(state.actionErrorMessage)) {
+    } else if (!_block.standing &&
+        // Behind the block the server and the network could not be asked.
+        _aboutTheProtocol(state.actionErrorMessage)) {
       await _recordProtocol(serverCode, profileCode, ProtocolOutcome.failure);
     }
   }
@@ -2572,6 +2578,8 @@ mixin _Connecting on _DevicesCore {
     );
     if (keepBlock && await _blocking() && ref.mounted) {
       state = state.copyWith(internetBlocked: true);
+    } else if (!_block.keep) {
+      await _block.release();
     }
     _mark('disconnect: off');
     if (askWhy) {

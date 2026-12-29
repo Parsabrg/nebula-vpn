@@ -609,6 +609,10 @@ try {
       # engine goes: the tunnel's own, which the rules had to spare, is not
       # needed any more.
       Get-OwnRules | Set-NetFirewallRule -InterfaceAlias Any -ErrorAction SilentlyContinue
+      # Nor the DNS tunnel's resolvers: no lookup gets out from here on.
+      foreach ($protocol in @('UDP', 'TCP')) {
+        Set-NetFirewallRule -Name "$fwGroup $session $protocol" -RemoteAddress Any -ErrorAction SilentlyContinue
+      }
       $cleanupFailed = $false
       . Undo-Tunnel
       $held = $true

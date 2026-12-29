@@ -4695,8 +4695,12 @@ void _tunnelHonestyTests() {
 
     test('a connect that fails leaves it, and says Blocked', () async {
       final (:harness, :notifier, :block, :state) = await connected();
-      harness.xrayTunnel.connectError = StateError('Linux could not');
+      harness.xrayTunnel
+        ..connectError = StateError('Linux could not')
+        ..onConnect = () => unawaited(block.allow(<String>['192.0.2.1']));
       await notifier.reconnectForSettings();
+      // The server it was let out to is closed again.
+      expect(harness.xrayTunnel.allowed, isEmpty);
       expect(state().tunnelEstablished, isFalse);
       expect(state().internetBlocked, isTrue);
       expect(state().actionErrorMessage, 'Linux could not');
@@ -4714,6 +4718,15 @@ void _tunnelHonestyTests() {
       expect(state().internetBlocked, isTrue);
       expect(block.standing, isTrue);
       expect(harness.xrayTunnel.connectCalls, greaterThan(1));
+      // Nothing could be asked, so nothing is held against the protocol.
+      expect(
+        harness.container
+            .read(protocolHistoryStoreProvider)
+            .forServer('ams-5')
+            .values
+            .where((ProtocolHistory h) => h.failures > 0),
+        isEmpty,
+      );
     });
 
     test('and one cancelled', () async {

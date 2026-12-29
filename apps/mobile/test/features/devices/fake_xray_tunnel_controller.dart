@@ -80,6 +80,9 @@ class FakeXrayTunnelController implements XrayTunnelController {
   KillSwitchBlock? block;
   int heldEnded = 0;
 
+  /// What the held block lets out now.
+  List<String> allowed = const <String>[];
+
   /// The WireGuard fake whose VPN this engine's connect raises, when a test
   /// needs the two to agree -- on a device both run in the same VpnService.
   FakeTunnelController? sharedVpn;
@@ -218,7 +221,8 @@ class _FakeHeldSession implements HeldSession {
   final FakeXrayTunnelController _of;
 
   @override
-  Future<void> allow(List<String> addresses, {bool dns = false}) async {}
+  Future<void> allow(List<String> addresses, {bool dns = false}) async =>
+      _of.allowed = addresses;
 
   @override
   Future<bool> end() async {

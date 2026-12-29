@@ -140,6 +140,10 @@ class WindowsXrayRuntime {
     bool localNetworkDirect = false,
   }) async {
     _abandoned = false;
+    if (killSwitch && proxyOnly && killSwitchBlock.standing) {
+      // A local proxy has no block: this would open everything.
+      throw const BlockedByKillSwitch();
+    }
     await stop();
     final Directory state = await Directory.systemTemp.createTemp(
       'nebula-tun-',
@@ -1105,12 +1109,15 @@ class _WindowsHeldSession implements HeldSession {
     await ask.rename('${_state.path}\\$name');
     final String out = windowsSessionOutputs(_state.path);
     for (int i = 0; i < 100; i++) {
-      if (await File('$out\\allowed-$_asked').exists() ||
-          await File('$out\\refused-allow-$_asked').exists()) {
+      if (await File('$out\\allowed-$_asked').exists()) {
         return;
+      }
+      if (await File('$out\\refused-allow-$_asked').exists()) {
+        break;
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
+    appLog('kill switch: the held block did not take what to let out');
   }
 
   @override

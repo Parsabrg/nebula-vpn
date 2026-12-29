@@ -140,6 +140,10 @@ class LinuxXrayRuntime {
     List<String>? routes,
   }) async {
     _abandoned = false;
+    if (killSwitch && proxyOnly && killSwitchBlock.standing) {
+      // A local proxy has no block: this would open everything.
+      throw const BlockedByKillSwitch();
+    }
     await stop();
     _ownResolver = await networkResolver();
     final Map<String, dynamic> source = jsonDecode(

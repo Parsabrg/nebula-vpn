@@ -28,10 +28,13 @@ class KillSwitchBlock {
   Future<void> hand(HeldSession session) async {
     final HeldSession? before = _held;
     _held = session;
+    // What its own connection had to reach is not let out any more.
+    await session.allow(const <String>[]);
     await before?.end();
   }
 
-  /// Lets out what the next session has to reach before its own block is up.
+  /// Lets out what the next session has to reach before its own block is up,
+  /// and nothing else: none of what an earlier call named.
   Future<void> allow(List<String> addresses, {bool dns = false}) async {
     await _held?.allow(addresses, dns: dns);
   }

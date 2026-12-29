@@ -596,6 +596,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// needs is fetched first, through the tunnel there is.
   Future<void> _makeWay(String deviceId) async {
     final bool keepBlock = _staysUp;
+    final DateTime? since = state.tunnelEstablishedAt;
     if (keepBlock) {
       (String?, String?, bool) choice() => (
         state.selectedServerCode,
@@ -609,7 +610,10 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         await _fetchForNext(deviceId);
       }
     }
-    if (!ref.mounted || !state.isConnected) {
+    // Disconnected by hand meanwhile, and perhaps connected again.
+    if (!ref.mounted ||
+        !state.isConnected ||
+        state.tunnelEstablishedAt != since) {
       return;
     }
     await disconnect(deviceId, keepBlock: keepBlock);
