@@ -17,6 +17,18 @@ object GuardedInputs {
     const val TOGGLE_ACTION = "org.nebulavpn.TOGGLE"
     const val TOKEN_EXTRA = "NEBULA_DISCONNECT_TOKEN"
 
+    /**
+     * What a request from another app asks for, or null: the two public
+     * actions, and only while the person allows them (off by default). They
+     * carry no token, so any app can send them then.
+     */
+    fun outsideRequest(action: String?, allowed: Boolean): String? = when {
+        !allowed -> null
+        action == "org.nebulavpn.action.CONNECT" -> "connect"
+        action == "org.nebulavpn.action.DISCONNECT" -> "disconnect"
+        else -> null
+    }
+
     /** Where the token lives (V2rayCoreManager.disconnectToken writes it too). */
     const val DISCONNECT_TOKEN_FILE = "disconnect_token"
 

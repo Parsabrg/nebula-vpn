@@ -220,6 +220,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   `ping` gets no answer there. With none on, nothing changes.
 - **Android, home-screen widget:** shows whether the VPN is on; a tap connects or disconnects. Holding the app's icon
   offers the same.
+- **Android, control from other apps (Settings, off by default):** automation apps can connect and
+  disconnect. The app asks before turning it on.
 - **Android, app lock (Settings):** opening the app asks for a fingerprint or the phone's PIN, again after a minute away.
   The phone checks it; the app stores no PIN. The VPN, its tile and its notification work as before.
 - **Android, share the app (Settings, About):** sends the app's own installer to a phone nearby, over Bluetooth or

@@ -189,6 +189,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               },
             ),
           if (android)
+            toggle(
+              Icons.smart_toy_outlined,
+              text.otherApps,
+              text.otherAppsMeta,
+              also: const <String>['automation'],
+              value: protection.otherApps,
+              onChanged: (bool on) async {
+                // Asked first: the choice opens the VPN to every app.
+                if (on &&
+                    !await showNebulaConfirm(
+                      context,
+                      title: text.otherApps,
+                      body:
+                          '${text.otherAppsAsk}\n\n'
+                          'org.nebulavpn.action.CONNECT\n'
+                          'org.nebulavpn.action.DISCONNECT',
+                      action: text.otherAppsAllow,
+                      cancel: text.cancel,
+                      destructive: true,
+                    )) {
+                  return;
+                }
+                await protect.setOtherApps(enabled: on);
+              },
+            ),
+          if (android)
             (
               <String>[text.killSwitch, 'kill switch', 'always-on'],
               AndroidKillSwitchRow(onTap: () => openKillSwitch(context)),
