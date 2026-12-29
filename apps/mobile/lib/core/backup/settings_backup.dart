@@ -54,14 +54,22 @@ const Set<String> _texts = <String>{
 const Set<String> _lists = <String>{
   'nebula.dns_servers',
   'nebula.bypass_domains',
+  'nebula.kept_on_top',
   'nebula.split_tunnel_excluded_packages',
 };
+
+typedef BackedUpSubscription = ({
+  String url,
+  String? label,
+  String? filter,
+  bool off,
+});
 
 /// What a backup file holds.
 typedef BackupContents = ({
   Map<String, Object> settings,
   List<String> links,
-  List<({String url, String? label})> subscriptions,
+  List<BackedUpSubscription> subscriptions,
 });
 
 /// The settings of this device that a backup holds; one never set is left
@@ -149,9 +157,14 @@ Future<String> _seal((BackupContents, String) job) async {
       jsonEncode(<String, Object>{
         'settings': contents.settings,
         'links': contents.links,
-        'subscriptions': <Map<String, String>>[
-          for (final (:String url, :String? label) in contents.subscriptions)
-            <String, String>{'url': url, 'label': ?label},
+        'subscriptions': <Map<String, Object>>[
+          for (final BackedUpSubscription s in contents.subscriptions)
+            <String, Object>{
+              'url': s.url,
+              'label': ?s.label,
+              'filter': ?s.filter,
+              if (s.off) 'off': true,
+            },
         ],
       }),
     ),
@@ -214,11 +227,16 @@ Future<BackupContents> _open((String, String) job) async {
           if (e.value case final Object value) e.key: value,
       },
       links: (held['links'] as List<Object?>).whereType<String>().toList(),
-      subscriptions: <({String url, String? label})>[
+      subscriptions: <BackedUpSubscription>[
         for (final Map<String, dynamic> s
             in (held['subscriptions'] as List<Object?>)
                 .whereType<Map<String, dynamic>>())
-          (url: s['url'] as String, label: s['label'] as String?),
+          (
+            url: s['url'] as String,
+            label: s['label'] as String?,
+            filter: s['filter'] as String?,
+            off: s['off'] == true,
+          ),
       ],
     );
   } on Object {

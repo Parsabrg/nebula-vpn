@@ -100,9 +100,11 @@ class RecordingUsageService:
     def __init__(self, moved: int = 0) -> None:
         self.recorded: list[UsageSample] = []
         self.moved = moved
+        self.read: dict[str, datetime] = {}
 
-    async def record(self, samples: list[UsageSample]) -> int:
+    async def record(self, samples: list[UsageSample], *, read: dict[str, datetime]) -> int:
         self.recorded.extend(samples)
+        self.read = read
         return self.moved
 
 
@@ -414,3 +416,18 @@ def test_a_served_protocol_without_a_row_is_offered_and_an_existing_row_is_left(
     assert added == 1
     assert [row.protocol_profile_id for row in session.added] == [reality.id]
     assert session.added[0].state == "enabled"
+
+
+def test_a_server_that_counts_nobody_is_read_and_one_that_failed_is_not() -> None:
+    usage = RecordingUsageService()
+    summary = _run(
+        [FakeServer("quiet"), FakeServer("broken"), FakeServer("away")],
+        {
+            "quiet": FakeAgentClient(_response(read=["xray"])),
+            "broken": FakeAgentClient(_response(read=["dns"], failed=["xray"])),
+            "away": FakeAgentClient(AgentClientError("no answer")),
+        },
+        usage,
+    )
+    assert summary.read == {"quiet"}
+    assert set(usage.read) == {"quiet.internal"}

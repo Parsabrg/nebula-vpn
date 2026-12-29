@@ -88,6 +88,8 @@ class Subscription {
     this.nextAt,
     this.label,
     this.info,
+    this.off = false,
+    this.filter,
   });
 
   factory Subscription.fromJson(Map<String, dynamic> json) {
@@ -111,6 +113,8 @@ class Subscription {
       failures: json['failures'] as int? ?? 0,
       nextAt: current ? at('nextAt') : null,
       label: json['label'] as String?,
+      off: json['off'] == true,
+      filter: json['filter'] as String?,
       info: switch (json['info']) {
         final Map<String, dynamic> i => (
           used: i['used'] as int?,
@@ -134,9 +138,43 @@ class Subscription {
   /// What its provider last said about it.
   final SubscriptionInfo? info;
 
+  /// Kept, but neither listed nor fetched.
+  final bool off;
+
+  /// Words a connection's name must have to be listed, separated by commas;
+  /// one with a minus leaves out the names that have it. Null for all.
+  final String? filter;
+
+  /// Whether [filter] lists a connection called [name].
+  bool lists(String name) {
+    final Iterable<String> words = (filter ?? '')
+        .toLowerCase()
+        .split(RegExp('[,;\u060C\u061B\u3001\uFF0C]'))
+        .map((String word) => word.trim())
+        .where((String word) => word.isNotEmpty && word != '-');
+    final String inName = name.toLowerCase();
+    final Iterable<String> wanted = words.where(
+      (String word) => !word.startsWith('-'),
+    );
+    return (wanted.isEmpty || wanted.any(inName.contains)) &&
+        !words.any(
+          (String word) =>
+              word.startsWith('-') && inName.contains(word.substring(1).trim()),
+        );
+  }
+
   /// The same, under [label] -- empty for none.
-  Subscription withLabel(String? label) {
-    final String? trimmed = label?.trim();
+  Subscription withLabel(String? label) =>
+      withChoices(label: label, filter: filter, off: off);
+
+  /// The same list with what the person chose about it; empty text for none.
+  Subscription withChoices({
+    required String? label,
+    required String? filter,
+    required bool off,
+  }) {
+    String? given(String? text) =>
+        text == null || text.trim().isEmpty ? null : text.trim();
     return Subscription(
       url: url,
       links: links,
@@ -148,8 +186,10 @@ class Subscription {
       error: error,
       failures: failures,
       nextAt: nextAt,
-      label: trimmed == null || trimmed.isEmpty ? null : trimmed,
+      label: given(label),
       info: info,
+      off: off,
+      filter: given(filter),
     );
   }
 
@@ -196,6 +236,8 @@ class Subscription {
     'failures': failures,
     if (nextAt != null) 'nextAt': nextAt!.toIso8601String(),
     'label': ?label,
+    if (off) 'off': true,
+    'filter': ?filter,
     if (info case final SubscriptionInfo i)
       'info': <String, dynamic>{
         'used': ?i.used,

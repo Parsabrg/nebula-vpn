@@ -177,7 +177,7 @@ class _DnsTunnelResolversScreenState
         ],
       ),
     );
-    name.dispose();
+    // name is not disposed: the dialog still draws it while it closes.
     if (chosen == null || chosen.isEmpty) {
       return;
     }

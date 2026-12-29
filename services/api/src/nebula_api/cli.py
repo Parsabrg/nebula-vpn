@@ -86,6 +86,7 @@ from nebula_api.provisioning.revocation import credentials_awaiting_removal
 from nebula_api.relays import (
     RelayHealth,
     ServerPorts,
+    ServerReads,
     fill_relay_ports,
     load_panel_relays,
     report_base,
@@ -873,7 +874,7 @@ def _agents_keeping_counters(settings: Settings, engine: AsyncEngine) -> AgentCl
     other, so it records the server's traffic counters around itself the way
     the API's own changes do -- see usage/counters.py."""
 
-    ledger = UsageLedger(create_session_factory(engine))
+    ledger = UsageLedger(create_session_factory(engine), daily_traffic=settings.daily_traffic)
 
     def build(agent_host: str, agent_port: int) -> AgentClient:
         return CounterKeepingAgentClient(
@@ -1435,7 +1436,7 @@ class _UsagePass:
 async def _collect_usage_once(
     settings: Settings, keys: AuthKeyMaterial, engine: AsyncEngine
 ) -> _UsagePass:
-    usage = UsageService(create_session_factory(engine), keys)
+    usage = UsageService(create_session_factory(engine), keys, daily_traffic=settings.daily_traffic)
     # The settings' relays and those added in the admin panel.
     async with create_session_factory(engine)() as session:
         panel = await load_panel_relays(session)
@@ -1450,11 +1451,12 @@ async def _collect_usage_once(
         usage,
         relay_vias=frozenset(relay.via for relay in relays),
     )
-    if relays or settings.xray_client_dns or summary.busy:
+    if relays or settings.xray_client_dns or summary.busy or summary.read:
         redis_client = Redis.from_url(settings.redis_url.get_secret_value())
         try:
             await RelayHealth(cast(Any, redis_client)).record(relays, summary.relay_checked)
             await ResolverHealth(cast(Any, redis_client)).record(summary.resolver_checked)
+            await ServerReads(cast(Any, redis_client)).record(summary.read)
             server_ports = ServerPorts(cast(Any, redis_client))
             await server_ports.record(summary.busy)
             # New relays, and exits that gained a protocol, get free ports.

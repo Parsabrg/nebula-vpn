@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nebula_mobile/core/free/free_mode.dart';
+import 'package:nebula_mobile/core/free/kept_on_top.dart';
 import 'package:nebula_mobile/core/free/subscriptions.dart';
 import 'package:nebula_mobile/core/servers/server_latency.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
@@ -178,6 +179,47 @@ void main() {
     expect(testsGoDirect(up('wireguard'), TargetPlatform.android), isFalse);
     expect(testsGoDirect(up('vless'), TargetPlatform.windows), isFalse);
     expect(testsGoDirect(up('vless'), TargetPlatform.linux), isFalse);
+  });
+
+  testWidgets('own connections are searched, and kept on top', (
+    WidgetTester tester,
+  ) async {
+    final AvailableServer list = AvailableServer(
+      code: 'free-list',
+      displayName: 'Theirs',
+      publicHost: '',
+      profiles: <AvailableProfile>[
+        for (int i = 1; i < 9; i++) _profile('free-$i', 'vless'),
+      ],
+    );
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
+    await _pump(
+      tester,
+      <AvailableServer>[list, _frankfurt],
+      screen: const ServersScreen.protocols(),
+      selected: 'free-list',
+    );
+    expect(top('free-7'), greaterThan(top('free-1')));
+    await tester.tap(find.byIcon(Icons.star_border).at(6));
+    await tester.pump();
+    expect(top('free-7'), lessThan(top('free-1')));
+    expect(_container(tester).read(keptOnTopProvider), <String>{'free-7'});
+
+    await tester.enterText(find.byType(EditableText), 'FREE-3');
+    await tester.pump();
+    expect(find.text('free-3'), findsOneWidget);
+    expect(find.text('free-7'), findsNothing);
+    await tester.enterText(find.byType(EditableText), 'x');
+    await tester.pump();
+    expect(find.text('No connection matches that name'), findsOneWidget);
+
+    // A server's own protocols are few: neither is there.
+    _container(tester)
+        .read(devicesControllerProvider.notifier)
+        .choose('de-fra-1', automaticProfileCode);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byIcon(Icons.star_border), findsNothing);
+    expect(find.byType(EditableText), findsNothing);
   });
 
   group('orderedProfiles', () {

@@ -46,7 +46,7 @@ function Until([scriptblock]$Test, [int]$Seconds) {
   while ((Get-Date) -lt $end) { if (& $Test) { return $true }; Start-Sleep -Milliseconds 250 }
   return $false
 }
-function Start-Session([string]$Name, [switch]$Swapped) {
+function Start-Session([string]$Name, [switch]$Swapped, [string]$Program = $engine) {
   $state = Join-Path $work $Name
   New-Item -ItemType Directory $state | Out-Null
   $config = Join-Path $state 'xray.json'
@@ -60,10 +60,10 @@ function Start-Session([string]$Name, [switch]$Swapped) {
   $sha256 = (Get-FileHash $config -Algorithm SHA256).Hash
   if ($Swapped) { [IO.File]::AppendAllText($config, ' ') }
   # Only 1.1.1.1 and all DNS are blocked, so the machine keeps its own link.
-  $supervisor = Launch ("& $(Literal $script) $(Literal $engine) $(Literal (ConvertTo-Json -Compress @('run', '-c', $config))) $(Literal $state) " +
+  $supervisor = Launch ("& $(Literal $script) $(Literal $Program) $(Literal (ConvertTo-Json -Compress @('run', '-c', $config))) $(Literal $state) " +
     "'192.0.2.10' '[""1.1.1.1""]' $($owner.Id) 'true' 'true' '[""1.1.1.1-1.1.1.1""]' -ConfigSha256 $sha256")
   $out = Join-Path $runs $Name
-  if ($Swapped) {
+  if ($Swapped -or $Program -like '*.cmd') {
     Until { Test-Path "$out\stopped" } 60 | Out-Null
     return @{ State = $state; Out = $out; Supervisor = $supervisor }
   }
@@ -106,6 +106,13 @@ try {
   $s = Start-Session 'nebula-tun-swapped' -Swapped
   Check 'a config changed after the app wrote it is refused' ((Test-Path "$($s.Out)\startup.error") -and
     -not (Test-Path "$($s.Out)\xray.pid") -and -not (Test-Path "$($s.Out)\xray.json") -and (Left) -eq '')
+
+  # An engine refused its adapter's address every time.
+  $refused = Join-Path $work 'refused.cmd'
+  Set-Content $refused "@echo run>>`"$work\refused.txt`"`r`n@echo unable to set ips`r`n@exit /b 1"
+  $s = Start-Session 'nebula-tun-refused' -Program $refused
+  Check 'an engine refused its address is started once more, and then reported' (
+    @(Get-Content "$work\refused.txt").Count -eq 2 -and (Test-Path "$($s.Out)\startup.error") -and (Left) -eq '')
 
   $s = Start-Session 'nebula-tun-a'
   Check 'a session sets up its block and DNS rule' ((Rules).Count -eq 3 -and (Left) -match 'DNS rule' -and (Left) -match 'host route')

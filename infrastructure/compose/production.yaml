@@ -168,6 +168,9 @@ services:
       # Whether a new server gets a DNS tunnel of its own (install.sh
       # NEBULA_DNS_TUNNEL); the panel's Settings page overrides it once saved.
       NEBULA_NEW_SERVER_DNS_TUNNEL: ${NEBULA_NEW_SERVER_DNS_TUNNEL:-true}
+      # Whether each server's traffic per day is kept (install.sh
+      # NEBULA_DAILY_TRAFFIC); the panel's Settings page overrides it once saved.
+      NEBULA_DAILY_TRAFFIC: ${NEBULA_DAILY_TRAFFIC:-off}
       NEBULA_ALLOWED_ORIGINS: ${NEBULA_ALLOWED_ORIGINS:?NEBULA_ALLOWED_ORIGINS must be set}
       # The CDN routes clients fall back to when this server's own address is
       # blocked. These are defaults: the panel's CDN page (Server health ->

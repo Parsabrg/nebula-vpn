@@ -28,6 +28,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   whose access ends within a week, and who has run out.
 - **A traffic allowance can renew itself every month.** On a user's Traffic page an admin picks the day; on it,
   at 00:00 UTC, the count starts again with the same allowance. It is off until an admin turns it on.
+- **The panel's Overview says how many people are online now,** and can show how much each server carried on
+  each of the last 90 days. The daily totals are off by default (Settings, Traffic per day, or
+  `NEBULA_DAILY_TRAFFIC=on` for the installer), never say whose traffic it was, and are deleted when turned off.
 - **Plainer words in the panel:** "Key check" for reconciliation, "Export the log" for the hash chain.
 - **Installing, updating and changing protocols takes about a minute less.** The installer hands its
   protocol commands over together instead of one by one.
@@ -214,6 +217,28 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **Many more added links connect.** The app refused most VMess links from other apps, REALITY over gRPC,
   VLESS Encryption inside TLS or REALITY, and links whose host name differs from their TLS name. It also reads the
   fingerprint, ALPN, XHTTP and HTTP header settings a link carries; the link editor shows them for VLESS and Trojan.
+- **Changing several rules or switches in a row while connected** no longer restarts the VPN once for each of them.
+- **Your own rules** take an ending such as `.org`: every website under it.
+- **WARP** looks for another gateway after 12 seconds instead of 30 when one stops answering while connecting.
+- **Connecting over WARP** no longer drops a route that works because one request was lost or one site did not answer.
+- **Rules for a whole service**: choose YouTube, Telegram, Netflix or another from a list, and it skips the VPN, uses it or is blocked.
+- **The chosen option can be seen** on the light Liquid glass look, where it was white on white.
+- **Share your own rules**: copy them as text and paste them on another device. The app says what a pasted list does before adding it.
+- **Screen readers name the button that shows a password** as one thing, not two.
+- **Linux keeps your own DNS file.** Where `/etc/resolv.conf` is a file of your own, a power cut while connected, or one
+  that already named the VPN's resolver, left it empty after the next disconnect, and no site could be found.
+- **What opens here,** a new test under Connection check: which popular sites answer over your connection, and which refuse
+  its location.
+- **Long lists of your own connections can be searched,** and a star keeps the good ones on top.
+- **Connect says when your access is about to end,** from three days before.
+- **Subscriptions can be filtered and turned off.** Tap one under Your links to list only the connections with a word
+  in their name, or to turn it off without removing it.
+- **DNS servers are checked when you type them.** A typo was kept without a word, and then nothing loaded or, on
+  Windows and Linux, nothing connected.
+- **Test WARP on this network:** WARP's settings can now connect each way in turn, show which ones really carry data
+  down and up, and use the one you tap. Automatic stays as it was.
+- **Windows:** when the system refuses the VPN adapter its address for a moment, the app tries again instead of failing
+  the connect.
 - **Subscriptions show the data left and when they end,** where the provider says so. They also take the
   provider's name for the list until you name it, and are refreshed as often as it asks.
 - **"Prefer IPv6",** a new setting, off by default: servers are reached over IPv6 where they and your network have it,

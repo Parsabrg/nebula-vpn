@@ -24,6 +24,7 @@ from nebula_api.db.engine import SessionFactory
 from nebula_api.models.operations import Setting
 from nebula_api.models.types import AdminRole
 from nebula_api.settings import Settings
+from nebula_api.usage.daily import DAILY_TRAFFIC_KEY, forget_all
 
 REQUESTS_KEY = "account_requests_enabled"
 DEVICE_LIMIT_KEY = "default_device_limit"
@@ -35,6 +36,7 @@ class DeploymentSettings:
     account_requests_enabled: bool
     default_device_limit: int
     new_server_dns_tunnel: bool
+    daily_traffic: bool
 
 
 async def read(session: AsyncSession, settings: Settings) -> DeploymentSettings:
@@ -43,7 +45,9 @@ async def read(session: AsyncSession, settings: Settings) -> DeploymentSettings:
         for row in (
             await session.scalars(
                 select(Setting).where(
-                    Setting.key.in_((REQUESTS_KEY, DEVICE_LIMIT_KEY, DNS_TUNNEL_KEY))
+                    Setting.key.in_(
+                        (REQUESTS_KEY, DEVICE_LIMIT_KEY, DNS_TUNNEL_KEY, DAILY_TRAFFIC_KEY)
+                    )
                 )
             )
         ).all()
@@ -51,6 +55,7 @@ async def read(session: AsyncSession, settings: Settings) -> DeploymentSettings:
     requests = rows.get(REQUESTS_KEY)
     limit = rows.get(DEVICE_LIMIT_KEY)
     tunnel = rows.get(DNS_TUNNEL_KEY)
+    daily = rows.get(DAILY_TRAFFIC_KEY)
     return DeploymentSettings(
         account_requests_enabled=(
             requests.boolean_value
@@ -67,6 +72,11 @@ async def read(session: AsyncSession, settings: Settings) -> DeploymentSettings:
             if tunnel is not None and tunnel.boolean_value is not None
             else settings.new_server_dns_tunnel
         ),
+        daily_traffic=(
+            daily.boolean_value
+            if daily is not None and daily.boolean_value is not None
+            else settings.daily_traffic
+        ),
     )
 
 
@@ -79,6 +89,9 @@ class SettingsBody(BaseModel):
     default_device_limit: int = Field(ge=1, le=100)
     # Left out (a panel from before it): unchanged.
     new_server_dns_tunnel: bool | None = None
+    # Left out: unchanged. The panel sends it only from its own switch, because
+    # turning it off deletes what was kept.
+    daily_traffic: bool | None = None
 
 
 def _sessions(request: Request) -> SessionFactory:
@@ -93,6 +106,7 @@ def _body(current: DeploymentSettings) -> SettingsBody:
         account_requests_enabled=current.account_requests_enabled,
         default_device_limit=current.default_device_limit,
         new_server_dns_tunnel=current.new_server_dns_tunnel,
+        daily_traffic=current.daily_traffic,
     )
 
 
@@ -130,6 +144,8 @@ async def save_settings(
                 current.new_server_dns_tunnel,
                 payload.new_server_dns_tunnel,
             )
+        if payload.daily_traffic is not None:
+            wanted[DAILY_TRAFFIC_KEY] = (current.daily_traffic, payload.daily_traffic)
         for key, (was, now) in wanted.items():
             if was == now:
                 continue
@@ -154,6 +170,8 @@ async def save_settings(
                 request_id=uuid4(),
                 reason_code=key,
             )
+            if key == DAILY_TRAFFIC_KEY and not now:
+                await forget_all(session)
         await session.commit()
         saved = await read(session, settings)
     apply_auth_response_headers(response)
