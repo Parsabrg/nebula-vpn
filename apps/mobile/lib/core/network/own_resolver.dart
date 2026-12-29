@@ -10,7 +10,7 @@ import '../xray/windows_tunnel_config.dart';
 /// it starts the engine, so the address follows the phone's network.
 Future<String> withOwnResolver(
   String config, {
-  Future<String?> Function() find = _networkResolver,
+  Future<String?> Function() find = networkResolver,
 }) async => config.contains(ownResolver)
     ? config.replaceAll(
         ownResolver,
@@ -20,7 +20,9 @@ Future<String> withOwnResolver(
       )
     : config;
 
-Future<String?> _networkResolver() async {
+/// The resolver of the network this computer is on. Asked before a tunnel is
+/// up: with one, the files below name the tunnel's.
+Future<String?> networkResolver() async {
   try {
     if (Platform.isWindows) {
       return firstResolver(_windowsResolvers());

@@ -1750,14 +1750,17 @@ mixin _Connecting on _DevicesCore {
               warpIdentity = warpIdentity.preferring(answering);
             }
           }
-          String config = renderXrayClientConfigJson(
-            result,
-            settings: settings,
-            localProxy: localProxy,
-            apiHosts: ref.read(apiHostsProvider),
-            cdnDial: dial,
-            warpIdentity: warpIdentity,
-          );
+          final WarpIdentity? identity = warpIdentity;
+          String render(AdvancedSettings settings) =>
+              renderXrayClientConfigJson(
+                result,
+                settings: settings,
+                localProxy: localProxy,
+                apiHosts: ref.read(apiHostsProvider),
+                cdnDial: dial,
+                warpIdentity: identity,
+              );
+          String config = render(settings);
           aetherCarriesWarp = aetherCarriesWarp && warpIdentity == null;
           if (isDnsTunnelProfile(protocolProfileCode)) {
             config = await _throughDnsTunnel(
@@ -1785,6 +1788,43 @@ mixin _Connecting on _DevicesCore {
           );
           tunnelUp = true;
           _mark('tunnel up');
+          final AdvancedSettings built = settings;
+          final List<String> claimed = _routes;
+          _applyRouting = proxyMode || isDnsTunnelProfile(protocolProfileCode)
+              ? null
+              : () async {
+                  final AdvancedSettings now = ref
+                      .read(advancedSettingsControllerProvider)
+                      .copyWith(warp: built.warp);
+                  // Another address to dial, or other routes to claim: those
+                  // belong to the tunnel, not to its engine.
+                  if (now.preferIpv6 != built.preferIpv6 ||
+                      !listEquals(claimed, _routes)) {
+                    return false;
+                  }
+                  _connectClock
+                    ..reset()
+                    ..start();
+                  final String next = await ref
+                      .read(localSitesProvider.notifier)
+                      .applyTo(render(now));
+                  if (!await _xrayTunnel.swapConfig(next)) {
+                    return false;
+                  }
+                  _mark('routing: applied without reconnecting');
+                  if (ref.mounted && state.isConnected) {
+                    state = state.copyWith(
+                      sanctionsOnly: routesSanctionsOnly(result, now),
+                      traits: ConnectionTraits(
+                        on: connectionTraits(result, now),
+                        bypassSites: bypassRuleCount(now),
+                        bypassApps: _excludedPackages.length,
+                      ),
+                    );
+                    await _recordConnection();
+                  }
+                  return true;
+                };
           runningProxy = proxyMode ? localProxy : null;
         }
       } catch (error) {
@@ -2346,6 +2386,7 @@ mixin _Connecting on _DevicesCore {
       ..reset()
       ..start();
     _mark('disconnect: tap');
+    _applyRouting = null;
     state = state.copyWith(isSubmitting: true, actionErrorMessage: () => null);
     if (state.tunnelEstablished) {
       try {

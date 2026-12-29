@@ -540,6 +540,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         state.connectedServerCode != state.selectedServerCode) {
       return;
     }
+    if (await _applyRouting?.call() ?? false) {
+      return;
+    }
+    if (!ref.mounted || !state.isConnected || state.isSubmitting) {
+      return;
+    }
     await disconnect(deviceId);
     if (ref.mounted) {
       _keepServer = true;
@@ -1209,6 +1215,10 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     CdnDial cdnDial,
   );
   Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result);
+
+  /// Applies the routing settings to the running connection without ending
+  /// it; false when they need a new one. Null while nothing runs.
+  Future<bool> Function()? _applyRouting;
 
   /// The server's own address while the connection goes straight to it and has
   /// a CDN to fall back on; null otherwise, and once that route has stalled.

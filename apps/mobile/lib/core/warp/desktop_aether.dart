@@ -64,6 +64,16 @@ class AetherBridge {
 const String _bridgeIn = 'aether-up';
 const String _bridgeOut = 'aether-direct';
 
+/// [bridge] as an xray config of its own. Linux runs it beside the tunnel's:
+/// Aether loses its connection with the xray that carries it (15 s and more
+/// to come back, measured), and the tunnel's is swapped when a routing
+/// setting changes.
+Map<String, dynamic> aetherBridgeConfig(AetherBridge bridge, {int? mark}) =>
+    <String, dynamic>{
+      'log': <String, String>{'loglevel': 'warning'},
+      ...withAetherBridge(<String, dynamic>{}, bridge, mark: mark),
+    };
+
 /// [config] (a full-device tunnel's, its inbounds already the TUN's) with
 /// [bridge]'s inbound, a direct outbound for it, and the rule between them
 /// first. [mark] is Linux's tunnel mark, which keeps the outbound out of the
@@ -147,8 +157,9 @@ Map<String, dynamic> withAetherBridge(
 Future<void> registerAether(
   String engine,
   List<String> args,
-  void Function(String line) log,
-) async {
+  void Function(String line) log, {
+  required bool Function() abandoned,
+}) async {
   final (List<String> plain, Map<String, String> environment) =
       aetherSecretsToEnvironment(args);
   final (String command, List<String> arguments) = ownedCommand(
@@ -162,6 +173,11 @@ Future<void> registerAether(
     workingDirectory: aetherHome().path,
     mode: ProcessStartMode.detachedWithStdio,
   );
+  final Timer cancel = Timer.periodic(const Duration(milliseconds: 200), (_) {
+    if (abandoned()) {
+      process.kill();
+    }
+  });
   bool ready = false;
   try {
     await Future.wait(<Future<void>>[
@@ -180,8 +196,10 @@ Future<void> registerAether(
     ]).timeout(const Duration(seconds: 60));
   } on TimeoutException {
     process.kill();
+  } finally {
+    cancel.cancel();
   }
-  if (!ready) {
+  if (!ready || abandoned()) {
     throw StateError('Cloudflare WARP could not register this device.');
   }
 }
@@ -189,12 +207,14 @@ Future<void> registerAether(
 /// Starts Aether and returns it once it serves SOCKS5, which it does only
 /// after its scan and data check (typically 20-25 s); its port
 /// accepts connections before that, so the port is no sign. [upstream] is
-/// the bridge, in a full-device tunnel.
+/// the bridge, in a full-device tunnel. Once [abandoned] says so it is
+/// stopped instead, however long its scan still had.
 Future<Process> startAether(
   String engine,
   List<String> args,
   String readyLine,
   void Function(String line) log, {
+  required bool Function() abandoned,
   String? upstream,
 }) async {
   final (
@@ -248,10 +268,16 @@ Future<Process> startAether(
         .transform(const LineSplitter())
         .listen(onLine, onDone: onDone, onError: (Object _) {});
   }
+  final Timer cancel = Timer.periodic(const Duration(milliseconds: 200), (_) {
+    if (abandoned() && !serving.isCompleted) {
+      serving.complete(false);
+    }
+  });
   final bool ok = await serving.future.timeout(
     aetherReadyWithin(args),
     onTimeout: () => false,
   );
+  cancel.cancel();
   if (!ok) {
     process.kill();
     throw StateError('Cloudflare WARP found no way through this network.');
@@ -294,6 +320,7 @@ Future<int> startAetherHidden(
   List<String> args,
   String readyLine,
   void Function(String line) log, {
+  required bool Function() abandoned,
   String? upstream,
 }) async {
   // Start-Process passes PowerShell's environment on to Aether.
@@ -344,7 +371,7 @@ Future<int> startAetherHidden(
   }
   final Map<File, int> read = <File, int>{out: 0, err: 0};
   final DateTime deadline = DateTime.now().add(aetherReadyWithin(args));
-  while (DateTime.now().isBefore(deadline)) {
+  while (!abandoned() && DateTime.now().isBefore(deadline)) {
     for (final File file in read.keys.toList()) {
       try {
         final String text = await file.readAsString();

@@ -14,6 +14,8 @@
   "connectOnLaunchMeta": "Al abrir la app",
   "startAtLogin": "Abrir al encender el ordenador",
   "startAtLoginMeta": "Cuando inicias sesión",
+  "hideFromScreenshots": "Ocultar en capturas",
+  "hideFromScreenshotsMeta": "También en blanco en apps recientes",
   "reconnectAfterRestart": "Reconexión automática",
   "reconnectAfterRestartMeta": "Tras reiniciar, si la VPN estaba activa",
   "notificationSpeed": "Mostrar velocidad",

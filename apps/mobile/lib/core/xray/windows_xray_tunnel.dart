@@ -52,6 +52,10 @@ class WindowsXrayTunnelController implements XrayTunnelController {
   );
 
   @override
+  Future<bool> swapConfig(String xrayConfigJson) =>
+      _runtime.swap(xrayConfigJson);
+
+  @override
   void abandonStart() => _runtime.abandonStart();
 
   @override
@@ -100,6 +104,13 @@ class WindowsXrayRuntime {
   int? _hysteriaPid;
   int? _dnsTunnelPid;
   int? _aetherPid;
+
+  /// Renders another config for the running tunnel and what it runs now;
+  /// null while there is none whose rules can be swapped. See [swap].
+  ({Map<String, dynamic> running, Map<String, dynamic> Function(String) next})?
+  _swapBase;
+  int _swaps = 0;
+  bool _swapping = false;
   final List<String> _logs = <String>[];
 
   void _log(String line) {
@@ -135,8 +146,9 @@ class WindowsXrayRuntime {
     _stateDirectory = state;
     _killSwitch = killSwitch;
     try {
+      final String? resolver = await networkResolver();
       final Map<String, dynamic> source = jsonDecode(
-        await withOwnResolver(encodedConfig),
+        await withOwnResolver(encodedConfig, find: () async => resolver),
       ) as Map<String, dynamic>;
       // Hysteria2 with Xray in front of its client (routing to do): the
       // client is started outside the tunnel on its own port and Xray's
@@ -183,13 +195,19 @@ class WindowsXrayRuntime {
           ? null
           : AetherBridge((aether['port'] as int) + 1);
       if (aetherEngine != null) {
-        await registerAether(aetherEngine, aetherArgs, _log);
+        await registerAether(
+          aetherEngine,
+          aetherArgs,
+          _log,
+          abandoned: () => _abandoned,
+        );
         if (proxyOnly) {
           _aetherPid = await startAetherHidden(
             aetherEngine,
             aetherArgs,
             aetherReady,
             _log,
+            abandoned: () => _abandoned,
           );
         }
       }
@@ -355,13 +373,73 @@ class WindowsXrayRuntime {
           aetherArgs,
           aetherReady,
           _log,
+          abandoned: () => _abandoned,
           upstream: bridge!.upstream,
+        );
+      } else if (dnsTunnel == null && frontYaml == null) {
+        // Not over WARP: its client dials through the tunnel's engine and
+        // does not get over losing it.
+        _swaps = 0;
+        _swapBase = (
+          running: config,
+          next: (String encoded) => windowsXrayPinnedUpstream(
+            _xrayTunConfig(
+              jsonDecode(
+                encoded.replaceAll(
+                  ownResolver,
+                  resolver ?? iranFallbackResolvers.first,
+                ),
+              ) as Map<String, dynamic>,
+              proxyOnly,
+              localNetworkDirect,
+            ),
+            upstreamAddress!,
+            upstreamIp,
+          ),
         );
       }
       _startTrafficMonitoring();
     } catch (_) {
       await stop();
       rethrow;
+    }
+  }
+
+  /// Runs the tunnel's engine with [encodedConfig]'s rules and leaves the
+  /// session up. False, with nothing touched, where more than the rules
+  /// would have to change: the supervisor takes no more than those.
+  Future<bool> swap(String encodedConfig) async {
+    final Directory? state = _stateDirectory;
+    final base = _swapBase;
+    if (base == null || state == null || _swapping) {
+      return false;
+    }
+    final Map<String, dynamic> next = base.next(encodedConfig);
+    if (!windowsOnlyRulesDiffer(base.running, next)) {
+      return false;
+    }
+    _swapping = true;
+    try {
+      final int number = ++_swaps;
+      final String out = windowsSessionOutputs(state.path);
+      await File('${state.path}\\next-$number.json')
+          .writeAsString(jsonEncode(next), flush: true);
+      await File('${state.path}\\swap-$number').create();
+      final DateTime end = DateTime.now().add(const Duration(seconds: 60));
+      while (DateTime.now().isBefore(end)) {
+        if (await File('$out\\swapped-$number').exists()) {
+          return true;
+        }
+        if (await File('$out\\refused-$number').exists() ||
+            await File('$out\\runtime.error').exists() ||
+            await File('$out\\stopped').exists()) {
+          return false;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      return false;
+    } finally {
+      _swapping = false;
     }
   }
 
@@ -383,6 +461,7 @@ class WindowsXrayRuntime {
   }
 
   Future<void> stop() async {
+    _swapBase = null;
     _trafficTimer?.cancel();
     _trafficTimer = null;
 

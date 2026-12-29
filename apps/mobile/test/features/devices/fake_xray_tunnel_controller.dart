@@ -81,6 +81,19 @@ class FakeXrayTunnelController implements XrayTunnelController {
   /// Holds [disconnect] until completed: an engine slow to stop.
   Completer<void>? disconnectGate;
 
+  /// Whether this engine takes another config while it runs.
+  bool swaps = false;
+  int swapCalls = 0;
+
+  @override
+  Future<bool> swapConfig(String xrayConfigJson) async {
+    swapCalls++;
+    if (swaps) {
+      lastConnectConfig = xrayConfigJson;
+    }
+    return swaps;
+  }
+
   @override
   void abandonStart() => abandonCalls++;
 
