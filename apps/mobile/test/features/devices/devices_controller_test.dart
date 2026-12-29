@@ -248,6 +248,8 @@ Future<DevicesController> _selectDnsTunnel(_Harness harness) async {
 Future<void> _killSwitchOnAComputer(ProviderContainer container) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.linux;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  // Before that: a check still running would find itself on Android again.
+  addTearDown(container.dispose);
   await container
       .read(protectionControllerProvider.notifier)
       .setBlockWhenVpnDrops(enabled: true);
