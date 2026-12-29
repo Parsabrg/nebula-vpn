@@ -1,5 +1,5 @@
 Soar (github.com/getlantern/soar v0.2.6), Apache License 2.0, run through
-Nebula's own bridge (services/soar-bridge, GPL-3.0 like the rest of Nebula).
+Nebula's own bridge (github.com/Parsabrg/soar-bridge, GPL-3.0 like the rest of Nebula).
 The binary also bundles golang.org/x/crypto (BSD-3-Clause), licence below.
 
 
