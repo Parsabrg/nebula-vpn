@@ -1,7 +1,7 @@
 # Nebula VPN
 
-**Free, open-source VPN for networks that filter and throttle.** Apps for Android, Windows and Linux, and a server you
-run yourself with one command.
+Nebula VPN is an open-source VPN for filtered networks. The apps for Android, Windows and Linux cost nothing. To connect
+you need a server: run your own, use one that somebody gives you access to, or try public servers in Free mode.
 
 **[Download](https://github.com/Parsabrg/nebula-vpn/releases/latest)** · **[Install guide](https://parsabrg.github.io/nebula-vpn/install/)** · **[Run a server](https://parsabrg.github.io/nebula-vpn/server/)** ·
 **[Help](https://parsabrg.github.io/nebula-vpn/help/)**
@@ -39,13 +39,13 @@ More under [Install a server](#install-a-server).
 
 <table>
   <tr>
-    <td width="33%" valign="top"><img src="site/img/app-servers.webp" width="244" alt="Servers and relays"><br><b>Servers and relays</b><br>Pick a server or let Fastest choose. A relay enters in one country and leaves in another, and Cloudflare WARP works without a server.</td>
+    <td width="33%" valign="top"><img src="site/img/app-servers.webp" width="244" alt="Servers and relays"><br><b>Servers and relays</b><br>Pick a server or let Fastest choose. With a relay you enter in one country and leave in another. Cloudflare WARP works without a server.</td>
     <td width="33%" valign="top"><img src="site/img/app-protocols.webp" width="244" alt="Every protocol, tested"><br><b>Every protocol, tested</b><br>See the delay and speed of each one on your network, or leave it on Automatic.</td>
-    <td width="33%" valign="top"><img src="site/img/app-dns-tunnel.webp" width="244" alt="DNS tunnel"><br><b>DNS tunnel</b><br>Three engines for networks where only DNS gets through. Slow, and never chosen by itself.</td>
+    <td width="33%" valign="top"><img src="site/img/app-dns-tunnel.webp" width="244" alt="DNS tunnel"><br><b>DNS tunnel</b><br>There are three engines. They are slow, so the app only uses one if you pick it.</td>
   </tr>
   <tr>
     <td width="33%" valign="top"><img src="site/img/app-choose-apps.webp" width="244" alt="Choose your apps"><br><b>Choose your apps</b><br>On Android, apps you tick skip the VPN and use your normal connection.</td>
-    <td width="33%" valign="top"><img src="site/img/app-tests.webp" width="244" alt="Built-in tests"><br><b>Built-in tests</b><br>Check for leaks, measure your speed and count lost packets.</td>
+    <td width="33%" valign="top"><img src="site/img/app-tests.webp" width="244" alt="Built-in tests"><br><b>Built-in tests</b><br>Measure your speed and lost packets, and see if anything leaks around the VPN.</td>
     <td width="33%" valign="top"><img src="site/img/app-looks.webp" width="244" alt="Your look"><br><b>Your look</b><br>Four designs, light and dark, and any accent colour.</td>
   </tr>
 </table>
@@ -55,25 +55,26 @@ The servers and figures in the pictures are examples.
 ## What it does
 
 - **Protocols:** VLESS over WebSocket, gRPC, XHTTP and raw TCP+TLS (Xray),
-  Hysteria2, and WireGuard. *Automatic* tests them on the network the phone
-  is on and keeps a score per protocol and server.
-- **Getting past blocks:** the app reaches its API directly, through a
-  Cloudflare route with ECH, races a
-  stalled request down the next route, and learns new routes from the
-  server without a new build. Tunnels cross the CDN when one is configured;
-  a scan finds the cleanest Cloudflare address from the device.
+  Hysteria2, and WireGuard. *Automatic* tests them on your network and
+  remembers which ones worked for each server.
+- **Blocked addresses:** the app reaches its server directly or through
+  Cloudflare with ECH. When one route stalls it tries the next, and it gets
+  new routes from the server without an update. Connections can use a CDN if
+  you set one up, and a scan finds a Cloudflare address that works well on
+  your network.
 - **Free mode:** without a server or an account, the app starts with the
   [free_sub](https://github.com/Parsabrg/free_sub) subscription (public
   configurations verified through Xray), plus any links and subscriptions the
   person adds (VLESS, REALITY, VMess, Trojan, Shadowsocks, Hysteria2).
 - **Routing:** sanctioned services (sites that block your country) through the VPN
   and everything else direct, your own rules, local network direct.
-  Switches apply to a live connection at once.
+  Changes apply while you are connected.
 - **Protection:** kill switch on Windows and Linux, Android's always-on VPN,
   continuous tunnel health checks with reconnect, DNS through the tunnel.
-- **Accounts:** no public sign-up. People request access, an administrator
-  approves, the person sets a password from a single-use link. Device limits,
-  account expiry and per-device revocation.
+- **Accounts:** people ask for an account, an administrator approves it, and
+  they set a password from a link that works once. There is no public
+  sign-up. Administrators can limit devices, set an end date and remove a
+  device.
 - **Admin panel:** users and requests, devices and their online status,
   server controls (active, maintenance, disabled), usage, and a security
   dashboard.
@@ -142,11 +143,10 @@ git clone https://github.com/Parsabrg/nebula-vpn nebula && cd nebula && sudo ./i
 ```
 
 It asks for a domain, the administrator's email, how to send email, and
-finally the administrator's password; everything else (Docker, keys, the
-certificate, nginx, the firewall, Xray, Hysteria2, WireGuard, the VPN agent,
-the protocols, daily encrypted backups) is done for you, in about 15
-minutes. Before it asks for the certificate it tells you the two DNS records
-to create. Rerun it at any time to change the answers; it keeps everything
+finally the administrator's password. It does the rest itself in about 15
+minutes: Docker, keys, the certificate, nginx, the firewall, Xray, Hysteria2,
+WireGuard, the VPN agent and daily encrypted backups. Before it asks for the certificate it tells you the two DNS records
+to create. Run it again to change the answers. It keeps what is
 already set up. To update, `sudo ./install.sh --update` moves the checkout to
 the newest release tag (never backwards, never over local changes), lists what
 changed, and reruns from it; `--update v0.1.34` picks a release.

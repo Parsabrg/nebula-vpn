@@ -3,7 +3,8 @@
     python site/build.py           # write the pages
     python site/build.py --check   # fail if a page is out of date
 
-Bodies are in site/content/<name>.html. The privacy policy and terms are
+Bodies are in site/content/<name>.html, translations in site/content/<language>/.
+A translated page needs its entry in PAGES and its words in TEXT. The privacy policy and terms are
 rendered from docs/privacy.md and docs/terms.md, so the website says what
 the repository and the app say. Only the markdown those two files use:
 `#`/`##` headings, paragraphs, `-` lists nested by indent, tables, and bold,
@@ -27,18 +28,25 @@ LINKS = {"privacy.md": "privacy.html", "terms.md": "terms.html"}
 
 
 class Page:
-    def __init__(self, path: str, title: str, description: str, source: str, *, nav: str = "", index: bool = True):
+    def __init__(self, path: str, title: str, description: str, source: str, *, nav: str = "", index: bool = True,
+                 lang: str = "en"):
         self.path = path  # URL path under the site, "" for the home page
         self.title = title
         self.description = description
         self.source = source  # content/<name>.html or a docs/*.md file
         self.nav = nav  # the menu entry this page belongs to
         self.index = index
+        self.lang = lang
+
+    @property
+    def key(self) -> str:
+        """The page this is, whatever its language: its English path."""
+        return self.path if self.lang == "en" else self.path.removeprefix(f"{self.lang}/")
 
 
 PAGES = [
-    Page("", "Nebula VPN – free, open-source VPN for censored networks",
-         "Free, open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux "
+    Page("", "Nebula VPN – open-source VPN for censored networks",
+         "Open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux "
          "with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel.",
          "content/home.html"),
     Page("install/", "Download Nebula VPN for Android, Windows and Linux",
@@ -54,7 +62,7 @@ PAGES = [
          "WebSocket, Hysteria2, Shadowsocks-2022, WireGuard and a DNS tunnel.",
          "content/protocols.html", nav="protocols/"),
     Page("faq/", "Questions about Nebula VPN",
-         "Answers about Nebula VPN: is it free, does it work on filtered networks, iPhone support, logs, "
+         "Answers about Nebula VPN: what it costs, does it work on filtered networks, iPhone support, logs, "
          "Free mode and running your own server.",
          "content/faq.html", nav="faq/"),
     Page("help/", "VPN connected but no internet, or not connecting",
@@ -65,11 +73,51 @@ PAGES = [
          "What Nebula VPN stores, for how long, and what its apps send where.", "docs/privacy.md"),
     Page("terms.html", "Terms of use",
          "Terms for using the Nebula VPN apps and the servers they reach.", "docs/terms.md"),
+    Page("fa/", "دانلود نبولا وی‌پی‌ان (Nebula VPN)، وی‌پی‌ان متن‌باز",
+         "نبولا وی‌پی‌ان (Nebula VPN) یک وی‌پی‌ان متن‌بازه و روی اندروید، ویندوز و لینوکس کار می‌کنه. VLESS REALITY، XHTTP، "
+         "Hysteria2، WireGuard و تونل DNS داره.",
+         "content/fa/home.html", lang="fa"),
+    Page("fa/install/", "دانلود و نصب نبولا وی‌پی‌ان (Nebula VPN)",
+         "چطور نبولا وی‌پی‌ان (Nebula VPN) رو روی اندروید، ویندوز و لینوکس دانلود و نصب کنید.",
+         "content/fa/install.html", nav="install/", lang="fa"),
     Page("404.html", "Page not found", "This page does not exist on the Nebula VPN website.",
          "content/404.html", index=False),
 ]
 
-MENU = [("install/", "Install"), ("server/", "Server"), ("protocols/", "Protocols"), ("faq/", "FAQ"), ("help/", "Help")]
+MENU = ["install/", "server/", "protocols/", "faq/", "help/"]
+
+# The words around a page's body.
+TEXT = {
+    "en": {
+        "name": "English", "install/": "Install", "server/": "Server", "protocols/": "Protocols", "faq/": "FAQ",
+        "help/": "Help", "skip": "Skip to content", "main": "Main", "download": "Download",
+        "about": "An open-source VPN for filtered networks.", "use": "Use it",
+        "run": "Run a server", "project": "Project", "source": "Source code", "releases": "Releases",
+        "changelog": "Changelog", "security": "Security", "legal": "Legal", "privacy": "Privacy policy",
+        "terms": "Terms of use", "license": "License (GPL-3.0)", "language": "Language",
+    },
+    "fa": {
+        "name": "فارسی", "install/": "نصب", "server/": "سرور", "protocols/": "پروتکل‌ها", "faq/": "سؤال‌ها",
+        "help/": "راهنما", "skip": "رفتن به متن", "main": "اصلی", "download": "دانلود",
+        "about": "وی‌پی‌ان متن‌باز برای اینترنت فیلترشده.", "use": "استفاده",
+        "run": "ساخت سرور", "project": "پروژه", "source": "کد منبع", "releases": "نسخه‌ها",
+        "changelog": "تغییرات", "security": "امنیت", "legal": "حقوقی", "privacy": "حریم خصوصی",
+        "terms": "شرایط استفاده", "license": "مجوز (GPL-3.0)", "language": "زبان",
+    },
+}
+RTL = {"fa"}
+
+
+def same_page(page: Page) -> list[Page]:
+    """This page in every language it is in, English first."""
+    return [p for p in PAGES if p.key == page.key and p.index]
+
+
+def link(key: str, lang: str) -> str:
+    """Attributes of a link to a page, in the language when it is translated."""
+    if any(p.lang == lang and p.key == key for p in PAGES):
+        return f'href="{BASE}{"" if lang == "en" else lang + "/"}{key}"'
+    return f'href="{BASE}{key}" hreflang="en"'
 
 
 def inline(text: str) -> str:
@@ -164,7 +212,7 @@ def render(markdown: str) -> tuple[str, str]:
 
 
 def structured_data(page: Page, heading: str) -> list[dict[str, object]]:
-    if page.path == "":
+    if page.key == "":
         return [{
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
@@ -173,7 +221,8 @@ def structured_data(page: Page, heading: str) -> list[dict[str, object]]:
             "operatingSystem": "Android, Windows, Linux",
             "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
             "license": f"{REPO}/blob/main/LICENSE",
-            "url": SITE,
+            "url": SITE + page.path,
+            "inLanguage": page.lang,
             "downloadUrl": RELEASES,
             "codeRepository": REPO,
             "image": f"{SITE}og.png",
@@ -182,7 +231,8 @@ def structured_data(page: Page, heading: str) -> list[dict[str, object]]:
         }]
     if not page.index:
         return []
-    items = [{"@type": "ListItem", "position": 1, "name": "Nebula VPN", "item": SITE},
+    items = [{"@type": "ListItem", "position": 1, "name": "Nebula VPN",
+              "item": SITE if page.lang == "en" else f"{SITE}{page.lang}/"},
              {"@type": "ListItem", "position": 2, "name": heading, "item": SITE + page.path}]
     data: list[dict[str, object]] = [
         {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items}
@@ -204,7 +254,7 @@ def body_of(page: Page) -> tuple[str, str]:
         source = f'<p class="source">Also in the repository: <a href="{REPO}/blob/main/{page.source}">{page.source}</a>.</p>'
         return heading, f'<article class="doc">\n<h1>{html.escape(heading)}</h1>\n{body}\n{source}\n</article>'
     text = text.replace("\r\n", "\n").rstrip("\n")
-    if page.path in ("", "404.html"):
+    if page.key in ("", "404.html"):
         return page.title, text
     return page.title, f'<article class="doc">\n{text}\n</article>'
 
@@ -213,10 +263,23 @@ def layout(page: Page) -> str:
     heading, body = body_of(page)
     full_title = page.title if "Nebula VPN" in page.title else f"{page.title} – Nebula VPN"
     url = SITE + page.path
+    t = TEXT[page.lang]
     menu = "".join(
-        f'<a href="{BASE}{path}"{" aria-current=\"page\"" if page.nav == path else ""}>{label}</a>'
-        for path, label in MENU
+        f'<a {link(path, page.lang)}{" aria-current=\"page\"" if page.nav == path else ""}>{t[path]}</a>'
+        for path in MENU
     )
+    versions = same_page(page)
+    alternates = "" if len(versions) < 2 else "".join(
+        f'\n<link rel="alternate" hreflang="{lang}" href="{SITE}{path}">'
+        for lang, path in [(p.lang, p.path) for p in versions] + [("x-default", page.key)]
+    )
+    # Every page leads to the other languages, at least to their home page.
+    languages = "".join(
+        f'<a href="{BASE}{next((p.path for p in versions if p.lang == lang), "" if lang == "en" else lang + "/")}" '
+        f'lang="{lang}" hreflang="{lang}">{TEXT[lang]["name"]}</a>'
+        for lang in TEXT if lang != page.lang
+    )
+    direction = ' dir="rtl"' if page.lang in RTL else ""
     ld = "".join(
         f'\n<script type="application/ld+json">{json.dumps(d, ensure_ascii=False, separators=(",", ":"))}</script>'
         for d in structured_data(page, heading)
@@ -228,12 +291,12 @@ def layout(page: Page) -> str:
         if page.path == "" else ""
     )
     return f"""<!doctype html>
-<html lang="en">
+<html lang="{page.lang}"{direction}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(full_title)}</title>
-<meta name="description" content="{html.escape(page.description)}">{canonical}{robots}{verify}
+<meta name="description" content="{html.escape(page.description)}">{canonical}{alternates}{robots}{verify}
 <meta name="theme-color" content="#050508">
 <link rel="icon" type="image/png" href="{BASE}favicon.png">
 <link rel="preload" href="{BASE}fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -250,12 +313,12 @@ def layout(page: Page) -> str:
 <meta name="twitter:card" content="summary_large_image">{ld}
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">{t["skip"]}</a>
 <header class="top">
-  <nav class="bar" aria-label="Main">
-    <a class="brand" href="{BASE}"><img src="{BASE}favicon.png" alt="" width="28" height="28">Nebula VPN</a>
+  <nav class="bar" aria-label="{t["main"]}">
+    <a class="brand" {link("", page.lang)}><img src="{BASE}favicon.png" alt="" width="28" height="28">Nebula VPN</a>
     <div class="menu">{menu}<a href="{REPO}">GitHub</a></div>
-    <a class="button small primary" href="{RELEASES}">Download</a>
+    <a class="button small primary" href="{RELEASES}">{t["download"]}</a>
   </nav>
 </header>
 <main id="main">
@@ -263,10 +326,11 @@ def layout(page: Page) -> str:
 </main>
 <footer class="foot">
   <div class="cols">
-    <div><b>Nebula VPN</b><p>A free, open-source VPN for networks that filter and throttle.</p></div>
-    <div><b>Use it</b><a href="{BASE}install/">Install</a><a href="{BASE}server/">Run a server</a><a href="{BASE}protocols/">Protocols</a><a href="{BASE}faq/">FAQ</a><a href="{BASE}help/">Help</a></div>
-    <div><b>Project</b><a href="{REPO}">Source code</a><a href="{REPO}/releases">Releases</a><a href="{REPO}/blob/main/CHANGELOG.md">Changelog</a><a href="{REPO}/blob/main/SECURITY.md">Security</a></div>
-    <div><b>Legal</b><a href="{BASE}privacy.html">Privacy policy</a><a href="{BASE}terms.html">Terms of use</a><a href="{REPO}/blob/main/LICENSE">License (GPL-3.0)</a></div>
+    <div><b>Nebula VPN</b><p>{t["about"]}</p></div>
+    <div><b>{t["use"]}</b><a {link("install/", page.lang)}>{t["install/"]}</a><a {link("server/", page.lang)}>{t["run"]}</a><a {link("protocols/", page.lang)}>{t["protocols/"]}</a><a {link("faq/", page.lang)}>{t["faq/"]}</a><a {link("help/", page.lang)}>{t["help/"]}</a></div>
+    <div><b>{t["project"]}</b><a href="{REPO}">{t["source"]}</a><a href="{REPO}/releases">{t["releases"]}</a><a href="{REPO}/blob/main/CHANGELOG.md">{t["changelog"]}</a><a href="{REPO}/blob/main/SECURITY.md">{t["security"]}</a></div>
+    <div><b>{t["legal"]}</b><a {link("privacy.html", page.lang)}>{t["privacy"]}</a><a {link("terms.html", page.lang)}>{t["terms"]}</a><a href="{REPO}/blob/main/LICENSE">{t["license"]}</a></div>
+    <div><b>{t["language"]}</b>{languages}</div>
   </div>
 </footer>
 </body>
