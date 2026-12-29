@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../routing/rule_services.dart';
 import '../warp/warp_settings.dart';
 
 /// The core-level knobs other clients expose, as one value.
@@ -801,14 +802,19 @@ class TrafficRule {
 
   final RuleAction action;
 
-  /// A website, an address or range, `port:25` / `port:6881-6889`, or one of
-  /// [readyMade].
+  /// A website, an address or range, `port:25` / `port:6881-6889`,
+  /// `service:youtube` (a key of [ruleServices]), or one of [readyMade].
   final String target;
 
   String get entry => '${action.prefix}$target';
 
   /// The ports, as Xray's `port` rule takes them; null for the other kinds.
   String? get ports => target.startsWith('port:') ? target.substring(5) : null;
+
+  RuleService? get service => target.startsWith(servicePrefix)
+      ? ruleServices[target.substring(servicePrefix.length)]
+      : null;
+  static const String servicePrefix = 'service:';
 
   /// The rules offered as switches, always after the person's own: torrents,
   /// told by what they send, and QUIC, UDP to port 443.
@@ -881,6 +887,13 @@ class TrafficRule {
 String? normalizeRuleTarget(String input) {
   if (TrafficRule.readyMade.contains(input)) {
     return input;
+  }
+  if (input.startsWith(TrafficRule.servicePrefix)) {
+    return ruleServices.containsKey(
+          input.substring(TrafficRule.servicePrefix.length),
+        )
+        ? input
+        : null;
   }
   final RegExpMatch? ports = RegExp(r'^(?:port:)?(\d{1,5})(?:-(\d{1,5}))?$')
       .firstMatch(input.trim().toLowerCase().replaceAll(' ', ''));

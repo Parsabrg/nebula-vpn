@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/routing/rule_services.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/settings/protection_controller.dart';
 import '../../core/storage/advanced_settings_store.dart';
@@ -51,6 +52,26 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
     setState(() => _invalid = !taken);
     if (taken) {
       _field.clear();
+    }
+  }
+
+  /// A service takes the action chosen above, as a typed website does.
+  Future<void> _addService() async {
+    final AppText text = AppText.of(context);
+    final String? id = await showNebulaChoice<String?>(
+      context,
+      title: text.ruleAddService,
+      subtitle: _label(text, _action),
+      selected: null,
+      options: <(String?, String)>[
+        for (final MapEntry<String, RuleService> s in ruleServices.entries)
+          (s.key, s.value.name),
+      ],
+    );
+    if (id != null && mounted) {
+      await ref
+          .read(advancedSettingsControllerProvider.notifier)
+          .addBypassDomain('${TrafficRule.servicePrefix}$id', action: _action);
     }
   }
 
@@ -197,15 +218,29 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
           addLabel: text.bypassDomainsAdd,
           onAdd: _add,
         ),
+        const SizedBox(height: 12),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaRow(
+              icon: Icons.apps_outlined,
+              title: text.ruleAddService,
+              subtitle: text.ruleAddServiceMeta,
+              trailing: Icon(Icons.add, color: palette.textMuted),
+              onTap: _addService,
+            ),
+          ],
+        ),
         if (rules.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
           NebulaRowGroup(
             children: <Widget>[
               for (final (int i, TrafficRule rule) in rules.indexed)
                 NebulaRow(
-                  title: rule.ports == null
-                      ? rule.target
-                      : text.rulePort(rule.ports!),
+                  title:
+                      rule.service?.name ??
+                      (rule.ports == null
+                          ? rule.target
+                          : text.rulePort(rule.ports!)),
                   subtitle: label(rule.action),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,

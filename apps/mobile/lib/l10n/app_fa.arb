@@ -826,5 +826,7 @@
   "rulesPaste": "چسباندن قوانین",
   "rulesPasteTitle": "{count, plural, other{{count} قانون اضافه شود؟}}",
   "rulesPasteUnread": "{count, plural, other{{count} خط قانون نیست و کنار گذاشته می‌شود.}}",
-  "rulesPasteNone": "قانون تازه‌ای در کلیپ‌بورد نیست. در هر خط یکی بنویسید، مثلاً block:example.com."
+  "rulesPasteNone": "قانون تازه‌ای در کلیپ‌بورد نیست. در هر خط یکی بنویسید، مثلاً block:example.com.",
+  "ruleAddService": "افزودن سرویس",
+  "ruleAddServiceMeta": "یوتیوب، تلگرام، نتفلیکس و بیشتر"
 }

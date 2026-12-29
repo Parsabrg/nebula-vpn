@@ -4,6 +4,7 @@ import 'dart:io' show InternetAddress;
 import 'package:flutter/foundation.dart';
 
 import '../diagnostics/debug_log.dart';
+import '../routing/rule_services.dart';
 import '../routing/sanctioned_domains.dart';
 import '../servers/server_repository.dart';
 import '../servers/wireguard_link.dart';
@@ -452,28 +453,41 @@ String renderXrayClientConfigJson(
           // that matches wins. After the ad block, so an ad served from a
           // listed site is still dropped; before everything else.
           for (final TrafficRule rule in TrafficRule.listOf(settings))
-            <String, dynamic>{
-              'type': 'field',
-              'outboundTag': switch (rule.action) {
-                RuleAction.direct => 'direct',
-                RuleAction.vpn => 'proxy',
-                RuleAction.block => 'blocked',
+            // A service is up to two rules: Xray wants a match on every field
+            // of one, and it is known by name or by address.
+            for (final bool byAddress in <bool>[
+              false,
+              if (rule.service?.addresses.isNotEmpty ?? false) true,
+            ])
+              <String, dynamic>{
+                'type': 'field',
+                'outboundTag': switch (rule.action) {
+                  RuleAction.direct => 'direct',
+                  RuleAction.vpn => 'proxy',
+                  RuleAction.block => 'blocked',
+                },
+                if (rule.service case final RuleService service)
+                  if (byAddress)
+                    'ip': service.addresses
+                  else
+                    'domain': <String>[
+                      for (final String d in service.domains) 'domain:$d',
+                    ]
+                else if (rule.ports case final String ports)
+                  'port': ports
+                else if (rule.isAddress)
+                  'ip': <String>[rule.target]
+                else if (rule.target == TrafficRule.torrents)
+                  'protocol': <String>['bittorrent']
+                else if (rule.target == TrafficRule.quic) ...<String, dynamic>{
+                  'network': 'udp',
+                  'port': '443',
+                } else
+                  'domain': <String>['domain:${rule.target}'],
+                // A pasted DNS tunnel carries no UDP: left to the rule below.
+                if (rule.action == RuleAction.vpn && result.dnsTunnel != null)
+                  'network': 'tcp',
               },
-              if (rule.ports case final String ports)
-                'port': ports
-              else if (rule.isAddress)
-                'ip': <String>[rule.target]
-              else if (rule.target == TrafficRule.torrents)
-                'protocol': <String>['bittorrent']
-              else if (rule.target == TrafficRule.quic) ...<String, dynamic>{
-                'network': 'udp',
-                'port': '443',
-              } else
-                'domain': <String>['domain:${rule.target}'],
-              // A pasted DNS tunnel carries no UDP: left to the rule below.
-              if (rule.action == RuleAction.vpn && result.dnsTunnel != null)
-                'network': 'tcp',
-            },
           if (routesIranDirect(result, settings)) ...<Map<String, dynamic>>[
             <String, dynamic>{
               'type': 'field',
