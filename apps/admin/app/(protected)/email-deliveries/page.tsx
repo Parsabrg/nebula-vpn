@@ -88,7 +88,7 @@ export default async function EmailDeliveriesPage({
         aria-labelledby="email-deliveries-title"
       >
         <h1 id="email-deliveries-title">Email deliveries</h1>
-        <p>Delivery status for account-request and user emails.</p>
+        <p>Every email Nebula sent, and whether it went out.</p>
       </section>
 
       <FilterBar fields={FILTER_FIELDS} values={filterValues} />

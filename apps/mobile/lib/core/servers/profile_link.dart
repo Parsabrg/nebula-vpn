@@ -167,8 +167,7 @@ String? _maskJson(Map<String, dynamic>? mask) =>
 
 /// The link's Encrypted Client Hello setting (Xray's `echConfigList`), as
 /// v2rayN and v2rayNG write it: `ech=cloudflare-ech.com+udp://1.1.1.1`.
-/// Dropped, a Cloudflare link carried nothing from Iran where the same link
-/// worked in v2rayN.
+/// Without it, a Cloudflare link carries nothing on networks that filter by name.
 String? _ech(Map<String, String> query) {
   final String value = (query['ech'] ?? '').trim();
   return value.isEmpty ? null : value;

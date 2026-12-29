@@ -83,9 +83,7 @@ export function DeviceRow({
             triggerClassName="button button--danger"
             confirmTitle={`Revoke ${current.name}`}
             confirmLabel="Revoke"
-            confirmBody={
-              <p>This immediately revokes every session on this device.</p>
-            }
+            confirmBody={<p>This signs the device out at once.</p>}
             action={() => revokeDevice(userId, current.id)}
             onSuccess={setCurrent}
           />

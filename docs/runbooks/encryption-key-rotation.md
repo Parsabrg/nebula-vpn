@@ -1,26 +1,15 @@
 # Rotating an encryption key
 
-Four secrets encrypt or sign something that is stored and read back later. All
-four can be replaced, and replacing any of them carelessly destroys data with
-no error at the time.
+Four secrets encrypt or sign something that is stored and read back later. You
+can replace all four, but a wrong step makes stored data unreadable, and nothing
+reports an error when it happens.
 
-That is not hypothetical. On 30 August 2026 the Xray encryption key was
-regenerated during setup, reusing version `1`, with no previous-keys directory
-configured:
+The usual mistake is to generate a new key under the same version number, with
+no previous-keys directory. Everything written under the old key is then lost
+for good. With a previous-keys directory, the old key moves into it and nothing
+is lost.
 
-| | |
-| --- | --- |
-| 20:08:29 – 20:28:31 | 14 credentials written under the first key |
-| **20:45:39** | `/etc/nebula/secrets/xray_encryption_key` created |
-| 20:48:36 onward | every later credential written under the second key |
-
-Those 14 credentials are permanently unreadable. Nothing failed at the time,
-nothing recorded that a key had changed, and establishing the cause weeks
-later took a byte-level audit and a file birth timestamp. Had a previous-keys
-directory existed, the old key would have moved into it and nothing would have
-been lost.
-
-## How rotation is supposed to work
+## How rotation works
 
 Every encrypted row records the **version number** of the key that encrypted
 it. It is never re-encrypted afterwards. So the old key must remain available
@@ -53,7 +42,7 @@ The MFA key is the most dangerous of the four. There is no re-encryption
 sweep: an admin's seed stays under its original version until they re-enrol,
 which may be never.
 
-## Two traps specific to this host
+## Two things to watch for
 
 **The secrets directory is mounted read-only into the containers.** Generating
 a key with `nebula-api generate-symmetric-key --out /etc/nebula/secrets/...`

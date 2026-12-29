@@ -302,7 +302,7 @@ EOF
       return
     fi
   fi
-  warn "the backup key is in $ETC/backup-key.txt; copy it off this server, then rerun ./install.sh to delete it"
+  warn "the backup key is in $ETC/backup-key.txt. Copy it off this server, then run ./install.sh again to delete it"
 }
 
 compose() { docker compose -p "$PROJECT" --env-file "$ETC/compose.env" -f "$COMPOSE_FILE" "$@"; }
@@ -512,7 +512,7 @@ if [ "${1:-}" = --uninstall ]; then
     step "Backing up first"
     systemctl start nebula-backup.service || die "the backup failed: nothing removed"
     ls -t /var/backups/nebula/nebula-backup-*.age 2>/dev/null | head -1
-    step "Removing the control plane"
+    step "Removing the main server's services"
     docker compose -p nebula-production --env-file $ETC/compose.env \
       -f "$REPO/infrastructure/compose/production.yaml" down -v --remove-orphans || true
   fi
@@ -579,7 +579,7 @@ if [ "${1:-}" = --new-backup-key ]; then
   sed -i '/^NEBULA_BACKUP_AGE_RECIPIENT=/d' $ETC/backup.env
   printf 'NEBULA_BACKUP_AGE_RECIPIENT=%s\n' "$(age-keygen -y "$key")" >> $ETC/backup.env
   systemctl start nebula-backup.service || warn "the backup failed: journalctl -u nebula-backup.service"
-  ok "backups from now on open only with the new key; older ones with the key they were made with"
+  ok "new backups open only with the new key. Older ones open with the key they were made with"
   hand_over_key "$key"
   exit 0
 fi
@@ -616,7 +616,7 @@ if [ "${1:-}" = --restore ]; then
   getent group nebula-secrets >/dev/null || groupadd --gid 9443 nebula-secrets
   install -d -o root -g nebula-secrets -m 0750 $SECRETS
   cp -a "$RESTORE_DIR/secrets/." $SECRETS/
-  ok "configuration and keys restored; the database follows once it is running"
+  ok "configuration and keys restored. The database follows once it is running"
 fi
 
 CONFIGURE=""
@@ -769,7 +769,7 @@ remember NEBULA_EMAIL_MODE "$NEBULA_EMAIL_MODE"; remember NEBULA_EMAIL_FROM "$NE
 
 step "Backups off this server"
 if [ -z "${NEBULA_BACKUP_OFFSITE:-}" ] && [ -t 0 ]; then
-  echo "Backups are encrypted and kept on this server; a copy elsewhere survives losing it."
+  echo "Backups are encrypted and kept on this server. A copy elsewhere is safe if you lose this server."
   echo "  1) Backblaze B2 (or any S3-compatible bucket)"
   echo "  2) Keep them on this server only"
   ask NEBULA_BACKUP_OFFSITE "Choose 1 or 2" 1
@@ -829,7 +829,7 @@ ssh_key_only() {
     ok "SSH takes keys only (passwords are off)"
   else
     rm -f /etc/ssh/sshd_config.d/01-nebula-key-only.conf
-    warn "sshd rejected the key-only setting; SSH is unchanged"
+    warn "sshd rejected the key-only setting. SSH is unchanged"
   fi
 }
 # A new key for root: installed, shown once, its private half then deleted.
@@ -855,7 +855,7 @@ EOF
 }
 if ssh_passwords_on; then
   if [ -z "${NEBULA_SSH_KEY_ONLY:-}" ] && [ -t 0 ]; then
-    echo "SSH on this server accepts passwords. Key-only login is safer; you keep a key file instead."
+    echo "SSH on this server accepts passwords. Key-only login is safer. You keep a key file instead."
     read -rp "Turn SSH password login off? [y/N]: " ssh_answer
     [[ $ssh_answer =~ ^[Yy] ]] && NEBULA_SSH_KEY_ONLY=yes || NEBULA_SSH_KEY_ONLY=no
   fi
@@ -1095,7 +1095,7 @@ if [ -n "$RESTORE_DIR" ]; then
   ok "database and installation identity restored"
 fi
 
-step "Starting the control plane"
+step "Starting the panel and the API"
 # The tunnels' resolver (infrastructure/adguard/README.md). Once written the
 # config is this server's own: AdGuard Home rewrites it.
 ADGUARD_NEW=""
@@ -1117,7 +1117,7 @@ compose up -d --no-build --wait --wait-timeout 300 >$WORK/nebula-up.log 2>&1 || 
     # Some Docker versions keep such a container without its port, and the
     # next run then started it like that: healthy, and reached by nobody.
     compose rm -sf api admin dns >/dev/null 2>&1
-    die "another program uses a port Nebula needs (named above); stop it, then run ./install.sh again"
+    die "another program uses a port Nebula needs (named above). Stop it, then run ./install.sh again"
   fi
   die "the stack did not become healthy"; }
 [ -z "$ADGUARD_NEW" ] || compose restart dns >/dev/null 2>&1
@@ -1162,7 +1162,7 @@ if [ -n "$JOIN_URL" ] && [ -n "$JOIN_TOKEN" ] && ! dns_ok >/dev/null; then
     "$JOIN_TOKEN" "$NEBULA_DOMAIN")
   if fetch --retry 0 -m 60 -H 'content-type: application/json' --data-binary @- \
       "$JOIN_URL/v1/nodes/dns-record" <<<"$body" >/dev/null 2>&1; then
-    ok "the control plane made $NEBULA_DOMAIN -> $PUBLIC_IP"
+    ok "the main server made $NEBULA_DOMAIN -> $PUBLIC_IP"
     for _ in $(seq 1 12); do dns_ok >/dev/null && break; sleep 5; done
   fi
 fi
@@ -1175,7 +1175,7 @@ EOF
   # Only a new certificate needs every name; a server that has one (a rerun,
   # a restore, names behind a CDN) goes on and says what is missing.
   if [ -f "$CERT/fullchain.pem" ] && [ ! -t 0 ]; then
-    warn "not every name points here; keeping the certificate this server already has"
+    warn "not every name points here. Keeping the certificate this server already has"
     break
   fi
   [ -t 0 ] || die "DNS is not ready"
@@ -1955,13 +1955,13 @@ if [ -n "$CONFIGURE" ] && [ -z "$JOIN_URL" ]; then
       echo "-disable-server-capability --server-code $server --protocol-profile-code $code-adblock"
     done
   } | api batch >/dev/null
-  ok "the control plane offers what $server serves"
+  ok "the main server offers what $server serves"
 elif [ -n "$CONFIGURE" ]; then
   # The control plane reads what this server serves at its next usage poll
   # and offers what is new; one turned off here, turn off in the panel too.
-  [ ${#ENABLE_CODES[@]} -eq 0 ] || ok "the control plane offers the new protocols within a minute"
+  [ ${#ENABLE_CODES[@]} -eq 0 ] || ok "the main server offers the new protocols within a minute"
   if [ ${#DISABLE_CODES[@]} -gt 0 ]; then
-    warn "on the control plane (in its API container), turn the removed protocols off:"
+    warn "on the main server (in its API container), turn the removed protocols off:"
     for code in "${DISABLE_CODES[@]}"; do echo "    nebula-api disable-server-capability --server-code ${NEBULA_SERVER_CODE:-<this server>} --protocol-profile-code $code"; done
   fi
 fi
@@ -1982,7 +1982,7 @@ if [ -n "$COTTENDNS_DOMAIN" ]; then
       sed -i '/^NEBULA_COTTENDNS_DOMAINS=/d' "$STATE" $ETC/agent.env
       rm -f $SECRETS/cottendns_key
     else
-      warn "the DNS tunnel was not saved; set it in the admin panel: Servers, DNS tunnel"
+      warn "the DNS tunnel was not saved. Set it in the admin panel: Servers, DNS tunnel"
     fi
   else
     warn "set this server's DNS tunnel ($COTTENDNS_DOMAIN) in the admin panel: Servers, DNS tunnel"
@@ -2130,7 +2130,7 @@ elif [ -t 0 ]; then
   echo "Choose the password for $NEBULA_ADMIN_EMAIL (at least 12 characters):"
   for _ in 1 2 3; do compose exec api nebula-api seed-admin --email "$NEBULA_ADMIN_EMAIL" && break; done
 else
-  warn "no terminal; create the administrator with:"
+  warn "no terminal. Create the administrator with:"
   echo "  docker compose -p $PROJECT --env-file $ETC/compose.env -f $COMPOSE_FILE exec api nebula-api seed-admin --email $NEBULA_ADMIN_EMAIL"
 fi
 
@@ -2144,7 +2144,7 @@ if [ "$NEBULA_EMAIL_MODE" != skip ] && [ -t 0 ]; then
     if compose exec -T worker python -m nebula_worker.send_test "$NEBULA_ADMIN_EMAIL"; then
       ok "sent; check the inbox (and spam) of $NEBULA_ADMIN_EMAIL"
     else
-      warn "not sent; fix it in the admin panel (Settings > Email), or rerun sudo ./install.sh and answer y to 'Change it?' under Email delivery"
+      warn "not sent. Fix it in the admin panel (Settings > Email), or rerun sudo ./install.sh and answer y to 'Change it?' under Email delivery"
     fi
   fi
 fi

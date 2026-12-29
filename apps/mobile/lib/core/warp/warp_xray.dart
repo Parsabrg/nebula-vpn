@@ -12,10 +12,10 @@ import 'warp_settings.dart';
 /// registers the device; Xray connects with that identity.
 ///
 /// Only over HTTP/2: Cloudflare refuses Xray's HTTP/3 handshake (a TLS
-/// handshake failure, also from outside Iran). The name in the TLS handshake
+/// handshake failure). The name in the TLS handshake
 /// is the WARP settings' MASQUE SNI (www.cloudflare.com by default), as
-/// Aether sends it; Xray's own default, cloudflareaccess.com, does not get
-/// through from Iran.
+/// Aether sends it; Xray's own default, cloudflareaccess.com, is
+/// blocked on some networks.
 
 /// The key Cloudflare's MASQUE endpoints present, the same for every device
 /// (the `peers[0].public_key` of a MASQUE-enrolled registration). Xray

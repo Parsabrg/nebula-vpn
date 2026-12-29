@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     default: "Nebula Administration",
     template: "%s | Nebula Administration",
   },
-  description: "Nebula VPN administration console",
+  description: "Nebula VPN admin panel",
 };
 
 export default async function RootLayout({

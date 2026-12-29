@@ -92,7 +92,7 @@ export function AlertsControl({ initial }: { initial: AlertSettings }) {
                   ? `Alerts go to ${email.trim()}`
                   : "Alerts are not emailed"}
                 {gb === 0
-                  ? "; the traffic alert is off, so a server used by strangers goes unnoticed."
+                  ? ". The traffic alert is off, so you won't hear about a server used by strangers."
                   : `; a server above ${gb} GB a day is reported.`}
               </p>
             }

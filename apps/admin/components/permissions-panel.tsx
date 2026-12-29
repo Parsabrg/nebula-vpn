@@ -88,9 +88,7 @@ export function PermissionsPanel({
                         confirmTitle={`Revoke ${permission.profileDisplayName}`}
                         confirmLabel="Revoke"
                         confirmBody={
-                          <p>
-                            This user will lose access to this protocol profile.
-                          </p>
+                          <p>This user will lose access to this protocol.</p>
                         }
                         action={() =>
                           revokePermission(userId, permission.protocolProfileId)

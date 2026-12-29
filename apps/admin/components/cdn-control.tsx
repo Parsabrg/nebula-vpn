@@ -108,14 +108,14 @@ export function CdnControl({
       </fieldset>
       <NamesField
         label="Cloudflare names"
-        hint="Proxied through Cloudflare. With a Cloudflare token the DNS records page makes them and their rules; Cloudflare's ECH below applies to these only."
+        hint="Proxied through Cloudflare. With a Cloudflare token the DNS records page makes them and their rules. Cloudflare's ECH below applies to these only."
         value={cloudflare}
         onChange={setCloudflare}
         source={sources.cdn_hosts}
       />
       <NamesField
         label="Other CDN names"
-        hint="Any other CDN, set up by you to send its requests to the origin below. WebSocket, XHTTP and gRPC are offered through them; the app tries each."
+        hint="Any other CDN, set up by you to send its requests to the origin below. WebSocket, XHTTP and gRPC are offered through them, and the app tries each."
         value={other}
         onChange={setOther}
         source={sources.other_cdn_hosts}
@@ -126,7 +126,7 @@ export function CdnControl({
         </label>
         <p className="field__hint" id={`${echId}-hint`}>
           Hides the name from the network. Cloudflare&apos;s is
-          cloudflare-ech.com+udp://1.1.1.1; empty turns it off.
+          cloudflare-ech.com+udp://1.1.1.1. Leave it empty to turn it off.
         </p>
         <input
           id={echId}
@@ -174,7 +174,7 @@ export function CdnControl({
                 ? "No CDN: apps reach this server only by its own address."
                 : `Apps get ${total} route${total === 1 ? "" : "s"} besides this server's own address, from their next request.`}{" "}
               A name that does not forward to the origin leaves the apps that
-              try it with nothing; check it first.
+              try it with no connection. Check it first.
             </p>
           }
           action={() => saveCdnSettings(draft)}

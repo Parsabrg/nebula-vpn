@@ -19,7 +19,7 @@ export default async function CdnPage() {
         <p>
           A second way to reach this server, through another company&apos;s
           network, for when one of the two is blocked. Each name forwards to the
-          origin below; the app learns every name here on its next request.
+          origin below. The app learns every name here on its next request.
         </p>
       </section>
 

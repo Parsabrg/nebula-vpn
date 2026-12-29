@@ -45,7 +45,7 @@ export function ReconcileNowControl({ targetId }: { targetId?: string }) {
             {targetId
               ? "Asks its server about this one key now. "
               : "Asks every running server about every key in use now. "}
-            What is safe to repair is repaired; anything unclear is only noted,
+            What is safe to repair is repaired. Anything unclear is only noted,
             as in the automatic check every 15 minutes. The new checks show
             under &ldquo;Past key checks&rdquo;.
           </p>

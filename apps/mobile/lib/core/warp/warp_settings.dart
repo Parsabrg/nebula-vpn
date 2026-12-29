@@ -13,8 +13,8 @@ import '../xray/local_proxy.dart';
 ///   and its limits stay ours. Where the server's own address is
 ///   throttled, this has carried 2.6-2.9 MB/s.
 ///
-/// MASQUE over HTTP/2 is the default because it gets through in Iran where
-/// WireGuard and HTTP/3 do not;
+/// MASQUE over HTTP/2 is the default because it gets through many networks
+/// that block WireGuard and HTTP/3.
 /// Aether's own default is HTTP/3.
 
 enum WarpProtocol {
@@ -300,9 +300,8 @@ class WarpSettings {
   final bool throughWarp;
 
   /// WARP mode leaves through Psiphon, carried by WARP: every WARP exit for
-  /// someone in Iran is placed in Iran (seven tries over three protocols,
-  /// 2026-11-14), so sites refusing Iran refuse plain WARP; Psiphon's exit
-  /// came out in Poland. For free users, who have no server of ours to go
+  /// someone in Iran is placed in Iran, so sites refusing Iran refuse plain WARP. Psiphon's
+  /// exits are elsewhere. For free users, who have no server of ours to go
   /// through instead.
   final bool leaveOutsideIran;
 
