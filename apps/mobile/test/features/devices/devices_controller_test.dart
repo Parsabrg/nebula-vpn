@@ -1323,6 +1323,45 @@ void main() {
       );
     });
 
+    test('rules apply to the WireGuard of a server', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      await harness.advanced.write(
+        AdvancedSettings.defaults.copyWith(iranDirect: true),
+      );
+      harness.repository
+        ..servers = <AvailableServer>[_wireGuardOnlyServer]
+        ..requestPeerResult = _peerResult();
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      await notifier.load();
+      notifier.selectServer('ams-1');
+      notifier.selectProfile('wg-default');
+
+      await notifier.connect(_deviceId);
+
+      expect(harness.tunnel.connectCalls, 0);
+      final String config = harness.xrayTunnel.lastConnectConfig!;
+      expect(config, contains('geoip:ir'));
+      // Only extra help changes how the connection itself looks.
+      expect(config, isNot(contains('"noise"')));
+    });
+
+    test('the system client runs WireGuard only where no rule is on', () {
+      const AdvancedSettings off = AdvancedSettings.defaults;
+      expect(wireGuardOnXray(off), isFalse);
+      for (final AdvancedSettings on in <AdvancedSettings>[
+        off.copyWith(extraHelp: true),
+        off.copyWith(blockAds: true),
+        off.copyWith(iranDirect: true),
+        off.copyWith(routingMode: RoutingMode.sanctionedOnly),
+        off.copyWith(bypassDomains: <String>['example.com']),
+      ]) {
+        expect(wireGuardOnXray(on), isTrue);
+      }
+    });
+
     test(
       'sends a freshly generated public key and stores the peer result',
       () async {

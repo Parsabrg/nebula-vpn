@@ -116,10 +116,8 @@ mixin _Connecting on _DevicesCore {
     required String serverCode,
     required String profileCode,
   }) async {
-    // With extra help on, the server's WireGuard runs on Xray's client, which
-    // can get it through; the system's own cannot.
     if (_protocolCodeFor(profileCode) != wireguardProtocolCode ||
-        ref.read(advancedSettingsControllerProvider).extraHelp) {
+        wireGuardOnXray(ref.read(advancedSettingsControllerProvider))) {
       await _connectXray(
         attempt: attempt,
         deviceId: deviceId,
