@@ -228,22 +228,24 @@ final RegExp _hostName = RegExp(r'^[A-Za-z0-9._:\[\]-]+$');
 final RegExp _token = RegExp(r'^[A-Za-z0-9_.-]{1,128}$');
 final RegExp _span = RegExp(r'^\d{1,9}(-\d{1,9})?$');
 
-/// The XHTTP client settings a link's `extra` may hold, with what each takes.
-const Map<String, String> _xhttpExtras = <String, String>{
+const Set<String> _places = <String>{'path', 'cookie', 'header', 'query'};
+
+/// The XHTTP client settings a link's `extra` may hold: a set of the values
+/// the engine takes, or what kind of value it is. The two about the look of
+/// session names are left to the engine, which has rules between them.
+const Map<String, Object> _xhttpExtras = <String, Object>{
   'xPaddingBytes': 'range',
   'xPaddingObfsMode': 'bool',
   'xPaddingKey': 'token',
   'xPaddingHeader': 'token',
-  'xPaddingPlacement': 'token',
-  'xPaddingMethod': 'token',
+  'xPaddingPlacement': <String>{'cookie', 'header', 'query', 'queryInHeader'},
+  'xPaddingMethod': <String>{'repeat-x', 'tokenish'},
   'uplinkHTTPMethod': 'token',
-  'sessionIDPlacement': 'token',
+  'sessionIDPlacement': _places,
   'sessionIDKey': 'token',
-  'sessionIDTable': 'token',
-  'sessionIDLength': 'range',
-  'seqPlacement': 'token',
+  'seqPlacement': _places,
   'seqKey': 'token',
-  'uplinkDataPlacement': 'token',
+  'uplinkDataPlacement': <String>{'auto', 'body', 'cookie', 'header'},
   'uplinkDataKey': 'token',
   'uplinkChunkSize': 'range',
   'noGRPCHeader': 'bool',
@@ -261,15 +263,14 @@ const Set<String> _xmuxRanges = <String>{
 bool _isRange(Object? v) =>
     (v is int && v >= 0) || (v is String && _span.hasMatch(v));
 
-/// The settings in XHTTP's `extra` that a client uses, or null for a link
-/// this app has to refuse: one with a value the engine would not start with,
-/// or `downloadSettings`, a second server that nothing around the tunnel
-/// knows about.
+/// The settings in XHTTP's `extra` that a client uses under [mode].
 ///
 /// By name and never as given: a link is a stranger's text, and `extra` can
-/// hold settings that reach further than the transport. Names not listed are
-/// the server's, or unknown to the engine, which skips them as well.
-Map<String, dynamic>? _xhttpExtra(String text) {
+/// hold settings that reach further than the transport. `downloadSettings`
+/// is one: a second server, which nothing around the tunnel knows about; the
+/// link's own carries both ways without it. Left out too is a value the
+/// engine would not start with, and a name it skips itself.
+Map<String, dynamic> _xhttpExtra(String text, String mode) {
   final Object? decoded;
   try {
     decoded = jsonDecode(text.isEmpty ? '{}' : text);
@@ -279,51 +280,55 @@ Map<String, dynamic>? _xhttpExtra(String text) {
   if (decoded is! Map<String, dynamic>) {
     return const <String, dynamic>{};
   }
-  if (decoded['downloadSettings'] != null) {
-    return null;
-  }
-  final Map<String, dynamic> kept = <String, dynamic>{};
-  for (final MapEntry<String, String> known in _xhttpExtras.entries) {
-    final Object? value = decoded[known.key];
-    if (value == null || value == '') {
-      continue;
-    }
-    final bool good = switch (known.value) {
-      'range' => _isRange(value),
-      'bool' => value is bool,
-      _ => value is String && _token.hasMatch(value),
+  // In pieces, each its own request, is the only mode these work in.
+  bool fits(String key, Object value) =>
+      mode == 'packet-up' ||
+      !(key == 'uplinkHTTPMethod' && '$value'.toUpperCase() == 'GET' ||
+          key == 'uplinkDataPlacement' &&
+              <String>{'cookie', 'header'}.contains(value));
+  final Map<String, dynamic> kept = <String, dynamic>{
+    for (final MapEntry<String, Object> known in _xhttpExtras.entries)
+      if (decoded[known.key] case final Object value
+          when fits(known.key, value) &&
+              switch (known.value) {
+                final Set<String> values => values.contains(value),
+                'range' =>
+                  _isRange(value) &&
+                      // The engine wants some padding.
+                      (known.key != 'xPaddingBytes' ||
+                          !'$value'
+                              .split('-')
+                              .any((String n) => int.parse(n) == 0)),
+                'bool' => value is bool,
+                _ => value is String && _token.hasMatch(value),
+              })
+        known.key: value,
+  };
+  if (decoded['headers'] case final Map<String, dynamic> headers) {
+    final Map<String, dynamic> good = <String, dynamic>{
+      for (final MapEntry<String, dynamic> h in headers.entries)
+        if (h.value case final String value
+            when _token.hasMatch(h.key) &&
+                h.key.toLowerCase() != 'host' &&
+                !RegExp(r'[\x00-\x1f\x7f]').hasMatch(value))
+          h.key: value,
     };
-    if (!good) {
-      return null;
+    if (good.isNotEmpty) {
+      kept['headers'] = good;
     }
-    kept[known.key] = value;
-  }
-  if (decoded['headers'] case final Map<String, dynamic> headers
-      when headers.isNotEmpty) {
-    for (final MapEntry<String, dynamic> h in headers.entries) {
-      if (!_token.hasMatch(h.key) ||
-          h.key.toLowerCase() == 'host' ||
-          h.value is! String ||
-          RegExp(r'[\x00-\x1f\x7f]').hasMatch(h.value as String)) {
-        return null;
-      }
-    }
-    kept['headers'] = headers;
   }
   if (decoded['xmux'] case final Map<String, dynamic> given) {
     final Map<String, dynamic> xmux = <String, dynamic>{
       for (final String key in _xmuxRanges)
-        if (given[key] != null && given[key] != '') key: given[key],
+        if (_isRange(given[key])) key: given[key],
+      if (given['hKeepAlivePeriod'] case final int seconds)
+        'hKeepAlivePeriod': seconds,
     };
-    bool limits(String key) => !<Object?>{null, 0, '0'}.contains(xmux[key]);
-    if (!xmux.values.every(_isRange) ||
-        limits('maxConcurrency') && limits('maxConnections')) {
-      return null;
-    }
-    if (given['hKeepAlivePeriod'] case final int seconds) {
-      xmux['hKeepAlivePeriod'] = seconds;
-    }
-    if (xmux.isNotEmpty) {
+    bool limits(String key) =>
+        !<Object?>{null, 0, '0', '0-0'}.contains(xmux[key]);
+    // One or the other, says the engine.
+    if (xmux.isNotEmpty &&
+        !(limits('maxConcurrency') && limits('maxConnections'))) {
       kept['xmux'] = xmux;
     }
   }
@@ -389,22 +394,19 @@ _Stream? _streamOf(Map<String, String> query, String address, String security) {
       host.isNotEmpty &&
       host.toLowerCase() !=
           (security == 'none' ? address : sni).toLowerCase()) {
-    if (!_hostName.hasMatch(host)) {
+    if (_hostName.hasMatch(host)) {
+      extras['host'] = host;
+    } else if (!reality) {
       return null;
     }
-    extras['host'] = host;
   }
   if (transport == 'xhttp') {
-    final Map<String, dynamic>? extra = _xhttpExtra(query['extra'] ?? '');
-    if (extra == null) {
-      return null;
-    }
     final String mode = (query['mode'] ?? '').toLowerCase();
     final Map<String, dynamic> xhttp = <String, dynamic>{
       // `auto` is what the engine does when nothing is said.
       if (<String>{'packet-up', 'stream-up', 'stream-one'}.contains(mode))
         'mode': mode,
-      ...extra,
+      ..._xhttpExtra(query['extra'] ?? '', mode),
     };
     if (xhttp.isNotEmpty) {
       extras['xhttp'] = xhttp;
@@ -777,7 +779,9 @@ final RegExp _portRanges = RegExp(
 /// Refused: a non-zero `aid` (the old MD5 handshake Xray no longer speaks),
 /// another header disguise, and skipping the certificate check.
 ImportedProfile? _parseVmess(String text) {
-  final String? json = _base64Text(text.substring('vmess://'.length).trim());
+  final String? json = _base64Text(
+    text.substring('vmess://'.length).split('#').first.trim(),
+  );
   if (json == null) {
     return null;
   }
@@ -832,7 +836,6 @@ ImportedProfile? _parseVmess(String text) {
         'ech',
         'extra',
         'fm',
-        'insecure',
         'allowInsecure',
       ])
         key: field(key),

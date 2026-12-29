@@ -324,7 +324,10 @@ class _LinkEditorScreenState extends ConsumerState<LinkEditorScreen> {
                 context,
                 title: name,
                 options: <(String, String)>[
-                  for (final String c in <String>{...field.choices, value.text})
+                  for (final String c in <String>{
+                    ...choicesFor(field, _chosen),
+                    value.text,
+                  })
                     (c, shown(c)),
                 ],
                 selected: value.text,

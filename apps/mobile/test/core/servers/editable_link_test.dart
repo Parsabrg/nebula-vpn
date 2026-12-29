@@ -193,6 +193,20 @@ void main() {
     expect(parseLink(link.toLink())!.client.flow, isNull);
   });
 
+  test('a mode is offered under the transport that has it', () {
+    final LinkField mode = linkOptions['vless']!.firstWhere(
+      (LinkField f) => f.key == 'mode',
+    );
+    expect(choicesFor(mode, <String, String>{'type': 'grpc'}), <String>[
+      '',
+      'multi',
+    ]);
+    expect(
+      choicesFor(mode, <String, String>{'type': 'xhttp'}),
+      isNot(contains('multi')),
+    );
+  });
+
   test('every kind can be filled in by hand', () {
     for (final String scheme in linkOptions.keys) {
       final EditableLink link = EditableLink.blank(scheme)

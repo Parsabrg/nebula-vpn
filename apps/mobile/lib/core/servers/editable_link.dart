@@ -113,6 +113,16 @@ final List<LinkField> _dnsTunnel = <LinkField>[
   _text('resolvers'),
 ];
 
+/// What [field] can be set to beside the other [options] chosen.
+List<String> choicesFor(LinkField field, Map<String, String> options) =>
+    field.key != 'mode'
+    ? field.choices
+    : <String>[
+        for (final String mode in field.choices)
+          if (mode.isEmpty || (mode == 'multi') == (options['type'] == 'grpc'))
+            mode,
+      ];
+
 /// Whether [key] means anything beside the other [options] chosen: REALITY's
 /// key without REALITY would look set and do nothing.
 bool optionApplies(String scheme, String key, Map<String, String> options) {

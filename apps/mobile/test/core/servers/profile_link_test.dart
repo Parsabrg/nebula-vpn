@@ -105,12 +105,6 @@ void main() {
           '$base?security=tls&type=ws&ech=cloudflare-ech.com',
       'a Host that is no name':
           '$base?security=tls&type=ws&sni=a.example.com&host=b%20c',
-      'XHTTP with a second server':
-          '$base?security=tls&type=xhttp'
-          '&extra=%7B%22downloadSettings%22%3A%7B%22address%22%3A%22x%22%7D%7D',
-      'XHTTP with a value the engine would not start with':
-          '$base?security=tls&type=xhttp'
-          '&extra=%7B%22xPaddingBytes%22%3A%22lots%22%7D',
       'not a UUID':
           'vless://password@edge.example.com:443?security=tls&type=ws',
       'no address': 'vless://$_id@:443?security=tls&type=ws',
@@ -496,6 +490,31 @@ void main() {
       }
     });
 
+    test('what the engine would not start with is left out', () {
+      String extras(String mode, Map<String, Object> extra) =>
+          parseLink(
+            '${base}tls&type=xhttp&mode=$mode'
+            '&extra=${Uri.encodeQueryComponent(jsonEncode(extra))}',
+          )!.client.linkExtras ??
+          '';
+      final Map<String, Object> odd = <String, Object>{
+        'downloadSettings': <String, Object>{'address': 'other.example.com'},
+        'xPaddingBytes': '0-100',
+        'xPaddingMethod': 'none-such',
+        'uplinkHTTPMethod': 'GET',
+        'scMaxEachPostBytes': 'lots',
+        'headers': <String, Object>{'Host': 'x', 'A': 1},
+        'xmux': <String, Object>{'maxConcurrency': 1, 'maxConnections': 2},
+      };
+      expect(extras('auto', odd), isEmpty);
+      expect(jsonDecode(extras('packet-up', odd)), <String, dynamic>{
+        'xhttp': <String, dynamic>{
+          'mode': 'packet-up',
+          'uplinkHTTPMethod': 'GET',
+        },
+      });
+    });
+
     test('a fingerprint the engine does not know leaves the usual one', () {
       expect(
         parseLink('${base}tls&type=ws&fp=netscape')?.client.fingerprint,
@@ -527,7 +546,7 @@ void main() {
       )!.client;
       expect(client.linkExtras, contains('stream-up'));
       expect(client.linkExtras, contains('b.example.com'));
-      expect(client.directly.linkExtras, client.linkExtras);
+      expect(client.atAddress('2001:db8::1').linkExtras, client.linkExtras);
     });
 
     test('a VMess link names its mode and any cipher', () {
