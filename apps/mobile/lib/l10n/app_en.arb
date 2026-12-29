@@ -65,7 +65,7 @@
     }
   },
   "blockAds": "Block ads",
-  "blockAdsMeta": "Also blocks trackers",
+  "blockAdsMeta": "Also trackers and most known phishing sites",
   "bypassDomains": "Your own rules",
   "bypassDomainsNone": "None",
   "bypassDomainsCount": "{count, plural, =1{1 rule} other{{count} rules}}",

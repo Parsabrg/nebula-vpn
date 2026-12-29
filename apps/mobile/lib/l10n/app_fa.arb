@@ -34,7 +34,7 @@
   "localSitesNewest": "تاریخ فهرست: {date}، تازه‌ترین",
   "localSitesFailed": "به‌روز نشد. فهرست {date} می‌ماند",
   "blockAds": "مسدود کردن تبلیغات",
-  "blockAdsMeta": "ردیاب‌ها را هم مسدود می‌کند",
+  "blockAdsMeta": "ردیاب‌ها و بیشتر سایت‌های شناخته‌شدهٔ فیشینگ را هم",
   "bypassDomains": "قوانین خودتان",
   "bypassDomainsNone": "هیچ",
   "bypassDomainsCount": "{count, plural, =1{۱ قانون} other{{count} قانون}}",

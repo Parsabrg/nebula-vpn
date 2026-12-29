@@ -31,7 +31,7 @@
   "localSitesNewest": "Van {date}, de nieuwste",
   "localSitesFailed": "Niet bijgewerkt. De lijst van {date} blijft",
   "blockAds": "Advertenties blokkeren",
-  "blockAdsMeta": "Blokkeert ook trackers",
+  "blockAdsMeta": "Ook trackers en de meeste bekende phishingsites",
   "bypassDomains": "Je eigen regels",
   "bypassDomainsNone": "Geen",
   "bypassDomainsCount": "{count, plural, =1{1 regel} other{{count} regels}}",
