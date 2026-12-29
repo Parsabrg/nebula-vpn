@@ -133,6 +133,15 @@ void main() {
     );
     // The helper reads the pinned server from this line to keep it out.
     expect(config, startsWith('server: 203.0.113.4:443\n'));
+    expect(
+      windowsHysteriaFullTunnelConfig(
+        'server: vpn.example.org:443\nauth: x\n',
+        '2001:db8::7',
+        platform: 'Linux',
+        route: false,
+      ),
+      startsWith('server: "[2001:db8::7]:443"\n'),
+    );
     expect(config, contains('name: $linuxTunnelInterface\n'));
     expect(config, isNot(contains('route:')));
     expect(

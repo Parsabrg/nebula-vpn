@@ -211,6 +211,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Servers with only an IPv6 address connect on Windows and Linux,** with the kill switch on too. Hysteria2 links
+  written with an IPv6 address now work on every system. On networks with IPv6, the backup
+  route through Cloudflare's IPv6 is really taken now.
 - **Hysteria2 links with a single password connect.** The app sent the password twice, as our own servers
   expect, and other servers refused it.
 - **"Block ads" stops most known phishing sites too, on WARP as well,** and Settings says so. On the other

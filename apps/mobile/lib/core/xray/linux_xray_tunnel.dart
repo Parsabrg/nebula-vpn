@@ -133,7 +133,7 @@ class LinuxXrayRuntime {
     try {
       String? frontIp;
       if (frontYaml != null) {
-        frontIp = await _resolveIpv4(hysteriaServerHost(frontYaml));
+        frontIp = await resolveServerAddress(hysteriaServerHost(frontYaml));
         if (frontIp == null) {
           throw StateError('Linux could not resolve the VPN server address.');
         }
@@ -227,7 +227,7 @@ class LinuxXrayRuntime {
       } else {
         final String? host = _upstreamAddress(source);
         final String? upstreamIp =
-            pinnedUpstream(source, host) ?? await _resolveIpv4(host);
+            pinnedUpstream(source, host) ?? await resolveServerAddress(host);
         if (host == null || upstreamIp == null) {
           throw StateError('Linux could not resolve the VPN server address.');
         }
@@ -297,7 +297,9 @@ class LinuxXrayRuntime {
       ]);
       return;
     }
-    final String? upstreamIp = await _resolveIpv4(_upstreamAddress(source));
+    final String? upstreamIp = await resolveServerAddress(
+      _upstreamAddress(source),
+    );
     if (upstreamIp == null) {
       throw StateError('Linux could not resolve the VPN server address.');
     }
@@ -612,20 +614,6 @@ class LinuxXrayRuntime {
               as Map<String, dynamic>)['address']
           as String?;
     } on Object {
-      return null;
-    }
-  }
-
-  static Future<String?> _resolveIpv4(String? host) async {
-    if (host == null || host.isEmpty) return null;
-    if (RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host)) return host;
-    try {
-      final List<InternetAddress> addresses = await InternetAddress.lookup(
-        host,
-        type: InternetAddressType.IPv4,
-      );
-      return addresses.isEmpty ? null : addresses.first.address;
-    } on SocketException {
       return null;
     }
   }

@@ -135,7 +135,10 @@ void main() {
     group('following a network change', () {
       /// Runs the script's own functions over a made-up route table; prints
       /// what they returned, then the table.
-      Future<List<String>> follow(List<String> routes) async {
+      Future<List<String>> follow(
+        List<String> routes, [
+        String kept = "'198.51.100.7/32', '203.0.113.9/32'",
+      ]) async {
         final String functions = windowsVpnSupervisorScript.substring(
           windowsVpnSupervisorScript.indexOf('function Get-NetworkMark'),
           windowsVpnSupervisorScript.indexOf('# A supervisor ended outright'),
@@ -155,8 +158,8 @@ function Remove-NetRoute { [CmdletBinding(SupportsShouldProcess)] param([Paramet
 $functions
 if ((Get-NetworkMark) -ne (Get-NetworkMark)) { throw 'the mark changes by itself' }
 ${routes.map((String r) => 'Add-Fake $r').join('\n')}
-Update-HostRoutes @('198.51.100.7/32', '203.0.113.9/32')
-\$script:table | Where-Object { \$_.DestinationPrefix -like '*/32' } | ForEach-Object { "\$(\$_.DestinationPrefix) \$(\$_.InterfaceIndex) \$(\$_.NextHop)" }
+Update-HostRoutes @($kept)
+\$script:table | Where-Object { \$_.DestinationPrefix -match '/(32|128)\$' } | ForEach-Object { "\$(\$_.DestinationPrefix) \$(\$_.InterfaceIndex) \$(\$_.NextHop)" }
 ''');
         final ProcessResult result = await Process.run(
           'powershell.exe',
@@ -188,6 +191,17 @@ Update-HostRoutes @('198.51.100.7/32', '203.0.113.9/32')
             '198.51.100.7/32 4 192.168.43.1',
             '203.0.113.9/32 4 192.168.43.1',
           ],
+        );
+      });
+
+      test('a server on IPv6 follows the IPv6 gateway', () async {
+        expect(
+          await follow(<String>[
+            "'0.0.0.0/0' 4 '192.168.1.1' 35 'Wi-Fi'",
+            "'::/0' 4 'fe80::2' 35 'Wi-Fi'",
+            "'2001:db8::7/128' 4 'fe80::1' 1 'Wi-Fi'",
+          ], "'2001:db8::7/128'"),
+          <String>['True', '2001:db8::7/128 4 fe80::2'],
         );
       });
 

@@ -629,6 +629,19 @@ void main() {
       }
     });
 
+    test('a server given by its IPv6 address is written in brackets', () {
+      final XrayClientResult client = parseLink(
+        'hysteria2://x@[2001:db8::7]:443/?sni=hy.example.com',
+      )!.client;
+      final Map<String, dynamic> config = jsonDecode(
+        renderXrayClientConfigJson(client, localProxy: _localProxy),
+      ) as Map<String, dynamic>;
+      expect(
+        config['nebulaHysteriaConfig'],
+        startsWith('server: "[2001:db8::7]:443"\n'),
+      );
+    });
+
     test('a link field cannot add lines to the Hysteria2 config', () {
       // A newline in the SNI added `insecure: true` before.
       const XrayClientResult result = XrayClientResult(
