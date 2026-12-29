@@ -2,15 +2,15 @@
 <!-- Half an hour is the shortest Android allows; the app refreshes it at once
      when the VPN comes up or goes away. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:initialLayout="@layout/tunnel_widget"
-    android:previewLayout="@layout/tunnel_widget"
+    android:initialLayout="@layout/tunnel_widget_large"
+    android:previewLayout="@layout/tunnel_widget_large"
     android:previewImage="@mipmap/ic_launcher"
-    android:minWidth="110dp"
-    android:minHeight="40dp"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
     android:minResizeWidth="110dp"
     android:minResizeHeight="40dp"
-    android:targetCellWidth="2"
-    android:targetCellHeight="1"
-    android:resizeMode="horizontal"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"/>

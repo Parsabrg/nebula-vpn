@@ -3,4 +3,6 @@
     <string name="widget_on">An</string>
     <string name="widget_off">Aus</string>
     <string name="shortcut_toggle">Verbinden oder trennen</string>
+    <string name="widget_connect">Verbinden</string>
+    <string name="widget_disconnect">Trennen</string>
 </resources>

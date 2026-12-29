@@ -3,4 +3,6 @@
     <string name="widget_on">On</string>
     <string name="widget_off">Off</string>
     <string name="shortcut_toggle">Connect or disconnect</string>
+    <string name="widget_connect">Connect</string>
+    <string name="widget_disconnect">Disconnect</string>
 </resources>
