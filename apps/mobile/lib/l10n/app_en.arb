@@ -461,7 +461,7 @@
   "extraHelpMeta": "For networks that slow or block the VPN. Affects XHTTP and WireGuard",
   "preferIpv6": "Prefer IPv6",
   "@preferIpv6": {"description": "Settings switch: the app dials a VPN server at its IPv6 address first. About reaching the server, not about websites."},
-  "preferIpv6Meta": "Reach servers over IPv6 when they have it, else IPv4",
+  "preferIpv6Meta": "To reach servers, with IPv4 as backup",
   "sectionGettingThrough": "Getting through",
   "splitTlsHandshake": "Split the TLS handshake",
   "fragmentMeta": "{packets} · {length} bytes",

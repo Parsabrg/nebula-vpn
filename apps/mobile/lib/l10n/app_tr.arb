@@ -327,7 +327,7 @@
   "extraHelp": "Ek yardım",
   "extraHelpMeta": "VPN'i yavaşlatan veya engelleyen ağlar için. XHTTP ve WireGuard'ı etkiler",
   "preferIpv6": "IPv6’yı tercih et",
-  "preferIpv6Meta": "Sunuculara varsa IPv6 ile, yoksa IPv4 ile ulaşır",
+  "preferIpv6Meta": "Sunuculara ulaşmak için, IPv4 yedekte",
   "sectionGettingThrough": "Engelleri aşma",
   "splitTlsHandshake": "TLS el sıkışmasını böl",
   "fragmentMeta": "{packets} · {length} bayt",

@@ -327,7 +327,7 @@
   "extraHelp": "Aide supplémentaire",
   "extraHelpMeta": "Pour les réseaux qui ralentissent ou bloquent le VPN. Concerne XHTTP et WireGuard",
   "preferIpv6": "Préférer IPv6",
-  "preferIpv6Meta": "Joint les serveurs en IPv6 s’ils en ont, sinon en IPv4",
+  "preferIpv6Meta": "Pour joindre les serveurs, IPv4 en secours",
   "sectionGettingThrough": "Passer les filtres",
   "splitTlsHandshake": "Fragmenter la négociation TLS",
   "fragmentMeta": "{packets} · {length} octets",

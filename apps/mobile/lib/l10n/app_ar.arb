@@ -327,7 +327,7 @@
   "extraHelp": "مساعدة إضافية",
   "extraHelpMeta": "للشبكات التي تبطئ VPN أو تحجبه. تؤثر في XHTTP وWireGuard",
   "preferIpv6": "تفضيل IPv6",
-  "preferIpv6Meta": "الوصول إلى الخوادم عبر IPv6 إن وُجد، وإلا عبر IPv4",
+  "preferIpv6Meta": "للوصول إلى الخوادم، مع IPv4 احتياطيًا",
   "sectionGettingThrough": "تجاوز الحجب",
   "splitTlsHandshake": "تجزئة مصافحة TLS",
   "fragmentMeta": "{packets} · {length} بايت",

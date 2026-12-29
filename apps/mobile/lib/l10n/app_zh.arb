@@ -327,7 +327,7 @@
   "extraHelp": "额外帮助",
   "extraHelpMeta": "适用于拖慢或封锁 VPN 的网络。影响 XHTTP 和 WireGuard",
   "preferIpv6": "优先使用 IPv6",
-  "preferIpv6Meta": "服务器支持 IPv6 时优先使用，否则使用 IPv4",
+  "preferIpv6Meta": "用于连接服务器，IPv4 备用",
   "sectionGettingThrough": "突破封锁",
   "splitTlsHandshake": "分片 TLS 握手",
   "fragmentMeta": "{packets} · {length} 字节",
