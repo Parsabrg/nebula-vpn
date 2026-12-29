@@ -836,11 +836,11 @@ String _hysteriaYaml(XrayClientResult result, LocalProxy localProxy) {
       'server: ${_yamlString('${result.serverAddress}:${result.port}'
       '${result.portHop == null ? '' : ',${result.portHop}'}')}',
     )
-    // The client UUID is the whole credential; the server renders it as both
-    // username and password in its own userpass map.
-    // An imported link may already carry user:pass; it is used as given.
+    // A pasted link's is used as given, one password or user:pass. On a
+    // server of ours the client UUID is the whole credential: its userpass
+    // map holds it as both username and password.
     ..writeln(
-      'auth: ${_yamlString(result.uuid.contains(':') ? result.uuid : '${result.uuid}:${result.uuid}')}',
+      'auth: ${_yamlString(result.clientId == 'imported' ? result.uuid : '${result.uuid}:${result.uuid}')}',
     )
     ..writeln('tls:')
     ..writeln('  sni: ${_yamlString(result.sni)}')
