@@ -78,6 +78,22 @@ class _Storage extends Fake implements FlutterSecureStorage {
 }
 
 void main() {
+  test('a list kept by an older reader is asked for whole, and at once', () {
+    final DateTime later = DateTime(2100);
+    final Map<String, dynamic> kept = Subscription(
+      url: 'https://a.example.com',
+      links: const <String>['x'],
+      etag: 'e',
+      lastModified: 'm',
+      nextAt: later,
+    ).toJson();
+    expect(Subscription.fromJson(kept).etag, 'e');
+    expect(Subscription.fromJson(kept).nextAt, later);
+    final Subscription old = Subscription.fromJson(kept..remove('reader'));
+    expect((old.etag, old.lastModified, old.nextAt), (null, null, null));
+    expect(old.links, <String>['x']);
+  });
+
   group('decoding', () {
     test('plain lines', () {
       expect(decodeSubscription('$_a\n\n$_b\n'), <String>[_a, _b]);
