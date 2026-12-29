@@ -93,6 +93,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            const SizedBox(height: 8),
             if (qrScanAvailable) ...<Widget>[
               PanelCta(
                 label: text.pairScan,
