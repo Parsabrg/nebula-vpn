@@ -554,7 +554,9 @@ def test_a_usage_pass_records_busy_ports_and_gives_relay_ports(
             __aenter__=AsyncMock(return_value=session), __aexit__=AsyncMock(return_value=None)
         )
     )
-    summary = MagicMock(busy={"nl": ([443], [])}, relay_checked={}, resolver_checked={})
+    summary = MagicMock(
+        busy={"nl": ([443], [])}, relay_checked={}, resolver_checked={}, read={"nl"}
+    )
     redis = AsyncMock()
     recorded: list[object] = []
 
@@ -566,7 +568,7 @@ def test_a_usage_pass_records_busy_ports_and_gives_relay_ports(
             recorded.append(busy)
 
     monkeypatch.setattr(cli_module, "create_session_factory", lambda _engine: factory)
-    monkeypatch.setattr(cli_module, "UsageService", lambda *_: MagicMock())
+    monkeypatch.setattr(cli_module, "UsageService", lambda *_, **_kw: MagicMock())
     monkeypatch.setattr(cli_module, "load_panel_relays", AsyncMock(return_value=()))
     monkeypatch.setattr(cli_module, "run_usage_poll", AsyncMock(return_value=summary))
     monkeypatch.setattr(Redis, "from_url", staticmethod(lambda _url: redis))
@@ -583,6 +585,7 @@ def test_a_usage_pass_records_busy_ports_and_gives_relay_ports(
     asyncio.run(cli_module._collect_usage_once(settings, MagicMock(), MagicMock()))
 
     assert recorded == [summary.busy]
+    redis.set.assert_awaited_once_with("nebula:server-read:nl", "1", ex=120)
     assert "relay port given: thr 2053" in capsys.readouterr().out
     redis.aclose.assert_awaited_once_with()
 

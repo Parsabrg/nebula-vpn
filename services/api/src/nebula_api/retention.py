@@ -48,6 +48,8 @@ from nebula_api.models.operations import (
     ReconciliationRecord,
     ServerHealth,
 )
+from nebula_api.models.usage import ServerDailyTraffic
+from nebula_api.usage.daily import first_kept_day
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -152,6 +154,11 @@ async def prune_history(
             ),
         ),
         (
+            # Its own fixed period, whatever this run was asked to keep.
+            ServerDailyTraffic.__tablename__,
+            select(ServerDailyTraffic.id).where(ServerDailyTraffic.day < first_kept_day(moment)),
+        ),
+        (
             AuditLog.__tablename__,
             select(AuditLog.id).where(AuditLog.recorded_at < audit_cutoff),
         ),
@@ -243,7 +250,14 @@ async def _delete_in_batches(
 
 _MODELS = {
     model.__tablename__: model
-    for model in (AgentOperation, AuditLog, EmailDelivery, ReconciliationRecord, ServerHealth)
+    for model in (
+        AgentOperation,
+        AuditLog,
+        EmailDelivery,
+        ReconciliationRecord,
+        ServerDailyTraffic,
+        ServerHealth,
+    )
 }
 
 

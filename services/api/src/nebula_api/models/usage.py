@@ -13,9 +13,19 @@ is the control plane's job and is done at read time, so a credential the
 control plane has forgotten still has its bytes recorded rather than dropped.
 """
 
-from datetime import datetime
+from datetime import date, datetime
+from uuid import UUID
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from nebula_api.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -73,3 +83,23 @@ class CredentialUsage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # when this row was last written: a poll that finds no change still
     # updates updated_at.
     last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ServerDailyTraffic(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """What one server carried on one UTC day (see usage/daily.py). Never whose
+    it was, and written only while an administrator has it turned on."""
+
+    __tablename__ = "server_daily_traffic"
+    __table_args__ = (
+        UniqueConstraint("day", "server_id", name="one_row_per_day_and_server"),
+        CheckConstraint("received_bytes >= 0 AND sent_bytes >= 0", name="totals_are_not_negative"),
+    )
+
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    server_id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("vpn_servers.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    received_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sent_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)

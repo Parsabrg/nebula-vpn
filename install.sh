@@ -34,6 +34,9 @@
 # NEBULA_DNS_TUNNEL (whether each new server, this one included, gets a DNS
 # tunnel of its own, the first free tN.<zone>: "on" by default, or "off"; the panel's
 # Settings page changes it later, and Servers, DNS tunnel each server's),
+# NEBULA_DAILY_TRAFFIC (whether each server's total traffic per day is kept, for
+# 90 days, for the panel's Overview: "off" by default, or "on"; once changed on
+# the panel's Settings page, that choice holds),
 # NEBULA_DNS_UPSTREAMS (a joined server's resolver upstreams, as dnsproxy -u
 # options: DNS over HTTPS and over TCP to 1.1.1.1/8.8.8.8 by default; the
 # admin panel changes them later, on the server's Protocols page),
@@ -980,6 +983,12 @@ NEBULA_DNS_TUNNEL=${NEBULA_DNS_TUNNEL:-on}
 case "$NEBULA_DNS_TUNNEL" in on|off) ;; *) die "NEBULA_DNS_TUNNEL is on or off, not '$NEBULA_DNS_TUNNEL'" ;; esac
 remember NEBULA_DNS_TUNNEL "$NEBULA_DNS_TUNNEL"
 setenv NEBULA_NEW_SERVER_DNS_TUNNEL "$([ "$NEBULA_DNS_TUNNEL" = on ] && echo true || echo false)"
+# Whether each server's traffic per day is kept (NEBULA_DAILY_TRAFFIC).
+NEBULA_DAILY_TRAFFIC=${NEBULA_DAILY_TRAFFIC:-$(sed -n 's/^NEBULA_DAILY_TRAFFIC=//p' "$STATE" 2>/dev/null | tail -1 || true)}
+NEBULA_DAILY_TRAFFIC=${NEBULA_DAILY_TRAFFIC:-off}
+case "$NEBULA_DAILY_TRAFFIC" in on|off) ;; *) die "NEBULA_DAILY_TRAFFIC is on or off, not '$NEBULA_DAILY_TRAFFIC'" ;; esac
+remember NEBULA_DAILY_TRAFFIC "$NEBULA_DAILY_TRAFFIC"
+setenv NEBULA_DAILY_TRAFFIC "$NEBULA_DAILY_TRAFFIC"
 # What relay servers report in with (docs/runbooks/relay.md): made once and
 # kept, so relays already reporting keep working. Each relay's agent is given
 # it when the control plane sets the relay up.

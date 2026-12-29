@@ -22,6 +22,7 @@ const SECTIONS = [
   ["requests", "Account requests"],
   ["devices", "Devices"],
   ["dns-tunnel", "DNS tunnel"],
+  ["daily-traffic", "Traffic per day"],
   ["email", "Email"],
   ["alerts", "Alerts"],
   ["backups", "Backups"],

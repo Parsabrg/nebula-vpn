@@ -40,9 +40,16 @@ data, and the one to ask about it. The terms of use are in
 | Sign-in and email events (that a sign-in or email happened, its outcome; no IP address) | 90 days |
 | Administrator actions (audit log) | 365 days |
 | Server health and housekeeping records | 90 days |
+| How much each server carried on each day, in total, if the administrator turned this on | 90 days |
 | Encrypted nightly backups of the database (age-encrypted before they leave the server) | 30 days, then deleted by the nightly backup job |
 
 A weekly job deletes what is older than this.
+
+The daily totals are off unless an administrator turns them on. They hold an
+amount and nothing else: not whose it was, which device or protocol, or where
+it went. On a server that only one or two people use, though, a day's total is
+close to what one person used that day. Turning them off deletes them all;
+backups keep their copy until they expire.
 
 ## What the apps send, and where
 

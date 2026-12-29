@@ -15,7 +15,11 @@ vi.mock("@/lib/topology", () => ({
 }));
 vi.mock("@/lib/users", () => ({ listUsers: async () => ({ total: 0 }) }));
 
-import { loadAttention } from "@/app/(protected)/page";
+const getOnlineNow = vi.hoisted(() => vi.fn());
+const getDailyTraffic = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/traffic", () => ({ getOnlineNow, getDailyTraffic }));
+
+import { loadAttention, OnlineTile, TrafficCard } from "@/app/(protected)/page";
 import { attentionItems } from "@/lib/attention";
 
 it("says that a check failed, not that nothing needs attention", async () => {
@@ -24,4 +28,27 @@ it("says that a check failed, not that nothing needs attention", async () => {
   const items = await loadAttention();
   render(<p>{items?.map((item) => item.text).join()}</p>);
   expect(screen.getByText("Security could not be checked")).toBeVisible();
+});
+
+it("names a server nobody could read beside the number online", async () => {
+  getOnlineNow.mockResolvedValueOnce({ online: 4, unreadServers: ["Beta"] });
+  render(await OnlineTile());
+  expect(screen.getByRole("link")).toHaveTextContent(
+    "4Online nowWithout Beta: not read lately",
+  );
+});
+
+it("does not say nobody is online when it could not ask", async () => {
+  getOnlineNow.mockRejectedValueOnce(new Error("503"));
+  render(await OnlineTile());
+  expect(screen.getByRole("link")).toHaveTextContent("?Online now");
+});
+
+it("links to the switch while daily traffic is off", async () => {
+  getDailyTraffic.mockResolvedValueOnce({ enabled: false, items: [] });
+  render(await TrafficCard());
+  expect(screen.getByRole("link")).toHaveAttribute(
+    "href",
+    "/settings#daily-traffic",
+  );
 });

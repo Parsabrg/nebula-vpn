@@ -143,7 +143,8 @@ Allowed operational metadata is limited to actor/subject IDs, event type, coarse
 network information when necessary for abuse defense, request/operation IDs,
 timestamps, outcomes, error classes, server health, and aggregate peer handshakes.
 Default retention is 365 days for administrator audit events and 90 days for auth
-and email operational events, subject to legal and operator review.
+and email operational events and for each server's daily traffic totals (off by
+default), subject to legal and operator review.
 
 ## Agent hardening
 

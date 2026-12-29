@@ -134,6 +134,7 @@ def test_the_passes_run_in_the_order_the_foreign_keys_require() -> None:
         "server_health",
         "email_deliveries",
         "agent_operations",
+        "server_daily_traffic",
         "audit_logs",
     }
 

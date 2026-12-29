@@ -32,6 +32,7 @@ just before a restart and was recorded just after would count it twice.
 import hashlib
 import logging
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import batched, groupby
@@ -62,6 +63,7 @@ from nebula_api.provisioning.xray_credentials import (
     EncryptedXrayCredential,
     decrypt_xray_credential,
 )
+from nebula_api.usage.daily import DailyTraffic
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -174,27 +176,54 @@ class UsageLedger:
     work out whose a credential is -- which is why the agent client that
     records around a change can be handed one before any key is loaded."""
 
-    def __init__(self, session_factory: SessionFactory) -> None:
-        self._session_factory = session_factory
+    def __init__(self, session_factory: SessionFactory, *, daily_traffic: bool = False) -> None:
+        """[daily_traffic]: whether to keep daily totals per server while no
+        administrator has said (`Settings.daily_traffic`)."""
 
-    async def record(self, samples: list[UsageSample]) -> int:
+        self._session_factory = session_factory
+        self._daily_traffic = daily_traffic
+
+    async def record(
+        self, samples: list[UsageSample], *, read: Mapping[str, datetime] | None = None
+    ) -> int:
         """Fold a poll's samples into the running totals.
 
         Returns the number of credentials whose totals moved, which is what a
         caller wants for a log line: "polled 12, 3 active" says more than a
         count of rows written.
+
+        [read]: when each server that answered was asked, by agent address. One
+        whose counters list nobody has no samples to say so.
         """
 
-        if not samples:
+        if not samples and not read:
             return 0
 
         moved = 0
+        daily = DailyTraffic()
+        daily.seen(read or {})
         async with self._session_factory() as session:
             rows = await _locked_rows(session, {sample.key for sample in samples}, create=True)
             for sample in samples:
                 row = rows.get(sample.key)
-                if row is not None and _fold(row, sample):
-                    moved += 1
+                if row is None:
+                    continue
+                # A counter never read before may hold weeks of traffic, and
+                # none of it can be said to be today's.
+                first = row.last_collected_at is None
+                before = (row.rx_bytes, row.tx_bytes)
+                if not _fold(row, sample):
+                    continue
+                moved += 1
+                if not first:
+                    daily.add(
+                        sample.agent_host,
+                        sample.collected_at,
+                        row.rx_bytes - before[0],
+                        row.tx_bytes - before[1],
+                    )
+            await session.flush()
+            await daily.save(session, default_on=self._daily_traffic)
             await session.commit()
         return moved
 
@@ -253,8 +282,14 @@ class UserUsage:
 
 
 class UsageService(UsageLedger):
-    def __init__(self, session_factory: SessionFactory, key_material: AuthKeyMaterial) -> None:
-        super().__init__(session_factory)
+    def __init__(
+        self,
+        session_factory: SessionFactory,
+        key_material: AuthKeyMaterial,
+        *,
+        daily_traffic: bool = False,
+    ) -> None:
+        super().__init__(session_factory, daily_traffic=daily_traffic)
         self._key_material = key_material
 
     async def usage_for_user(self, user_id: UUID) -> AccountUsage:

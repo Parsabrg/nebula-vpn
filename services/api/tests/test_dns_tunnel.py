@@ -272,7 +272,7 @@ def test_a_new_server_gets_the_default_only_when_it_has_none(
         yield Session()
 
     async def read(_session: object, _settings: Settings) -> DeploymentSettings:
-        return DeploymentSettings(True, 3, on["value"])
+        return DeploymentSettings(True, 3, on["value"], False)
 
     async def listed(_sessions: object) -> list[TunnelEntry]:
         return existing

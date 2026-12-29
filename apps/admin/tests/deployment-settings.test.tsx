@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DeploymentSettingsForm } from "@/components/deployment-settings";
@@ -11,6 +11,7 @@ const initial = {
   accountRequestsEnabled: true,
   defaultDeviceLimit: 3,
   newServerDnsTunnel: true,
+  dailyTraffic: false,
 };
 
 describe("DeploymentSettingsForm", () => {
@@ -38,6 +39,25 @@ describe("DeploymentSettingsForm", () => {
     expect(
       screen.getByRole("button", { name: "Open requests" }),
     ).toBeInTheDocument();
+  });
+
+  it("says what turning daily traffic off deletes, and sends it only then", async () => {
+    const on = { ...initial, dailyTraffic: true };
+    saveDeploymentSettings.mockResolvedValueOnce({ ok: true, data: initial });
+    const user = userEvent.setup();
+    render(<DeploymentSettingsForm initial={on} />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Turn off and delete" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("this cannot be undone");
+    expect(dialog).toHaveTextContent("within 30 days");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Turn off and delete" }),
+    );
+    expect(saveDeploymentSettings).toHaveBeenCalledWith(on, false);
+    expect(await screen.findByText(/^Off: no daily totals/)).toBeVisible();
   });
 
   it("changes the device limit new accounts get", async () => {
