@@ -68,6 +68,8 @@
   "killSwitchOpen": "Открыть настройки VPN Android",
   "killSwitchNotNow": "Не сейчас",
   "killSwitchCouldNotOpen": "Не удалось открыть настройки VPN. Найдите их в разделе Настройки > Сеть и интернет > VPN.",
+  "settingsWait": "Настройка вступит в силу после переподключения. Kill switch при этом на мгновение отключается.",
+  "ctaReconnect": "Переподключить",
   "connectionLog": "Журнал подключения",
   "connectionLogMeta": "Ошибки соединения",
   "diagnosticsMeta": "Что открывается, утечки, скорость и потеря пакетов",

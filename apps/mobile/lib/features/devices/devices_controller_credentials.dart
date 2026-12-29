@@ -281,7 +281,9 @@ mixin _Credentials on _DevicesCore {
         }
         reason = ref.read(appTextProvider).errorAccessEnded;
       }
-      if (reason != null) {
+      if (reason != null && _staysUp) {
+        state = state.copyWith(actionErrorMessage: () => reason);
+      } else if (reason != null) {
         await _endTunnel(reason: reason, revokeOnServer: true);
       }
     } finally {
@@ -357,6 +359,11 @@ mixin _Credentials on _DevicesCore {
       } catch (_) {
         // Asked afresh all the same.
       }
+    }
+    if (_staysUp) {
+      // Goes silent once the server drops the old one, and says so; the
+      // person's next connect asks for a new one.
+      return true;
     }
     await _endTunnel(reason: null, revokeOnServer: false);
     if (ref.mounted) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -241,6 +242,15 @@ Future<DevicesController> _selectDnsTunnel(_Harness harness) async {
   notifier.selectServer('ams-2');
   notifier.selectProfile('vless-enc-dns');
   return notifier;
+}
+
+/// The kill switch on, on Windows or Linux: tests run as Android otherwise.
+Future<void> _killSwitchOnAComputer(ProviderContainer container) async {
+  debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+  addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  await container
+      .read(protectionControllerProvider.notifier)
+      .setBlockWhenVpnDrops(enabled: true);
 }
 
 _Harness _harness({
@@ -2248,7 +2258,14 @@ void main() {
       // network came back (measured on a phone); one raised online did. So
       // the moment the server can be reached, the saved-credential connection
       // is swapped for one the server has just issued.
-      final harness = _harness();
+      bool carries = true;
+      final harness = _harness(
+        tunnelCarries: (_, {bool slow = false}) async {
+          final bool now = carries;
+          carries = true;
+          return now;
+        },
+      );
       addTearDown(harness.container.dispose);
       final DevicesController notifier = await setUpXraySelection(harness);
       // Saved by an earlier run whose tunnel ended without Disconnect -- a
@@ -2271,6 +2288,7 @@ void main() {
       final int callsBefore = harness.repository.requestXrayClientCalls;
 
       harness.repository.requestXrayClientError = null;
+      carries = false;
       await notifier.refreshAfterOffline(_deviceId);
 
       final DevicesState state = harness.container.read(
@@ -2279,6 +2297,41 @@ void main() {
       expect(harness.repository.requestXrayClientCalls, callsBefore + 1);
       expect(state.tunnelEstablished, isTrue);
       expect(state.fromSavedCredential, isFalse);
+    });
+
+    test('one that works is kept, and with the kill switch on a silent one '
+        'too', () async {
+      for (final bool works in <bool>[true, false]) {
+        bool carries = true;
+        final harness = _harness(
+          tunnelCarries: (_, {bool slow = false}) async => carries,
+        );
+        addTearDown(harness.container.dispose);
+        final DevicesController notifier = await setUpXraySelection(harness);
+        await harness.container
+            .read(xrayCredentialStoreProvider)
+            .write(
+              serverCode: 'ams-2',
+              profileCode: 'vless-xhttp-tls',
+              credential: _xrayClientResult(),
+            );
+        harness.repository.requestXrayClientError =
+            const NebulaConnectivityException('connection refused');
+        await notifier.connect(_deviceId);
+        harness.repository.requestXrayClientError = null;
+        if (!works) {
+          carries = false;
+          await _killSwitchOnAComputer(harness.container);
+        }
+        await notifier.refreshAfterOffline(_deviceId);
+
+        expect(harness.xrayTunnel.connectCalls, 1);
+        final DevicesState state = harness.container.read(
+          devicesControllerProvider,
+        );
+        expect(state.tunnelEstablished, isTrue);
+        expect(state.fromSavedCredential, !works);
+      }
     });
 
     test('a connection the server issued is left alone', () async {
@@ -3532,6 +3585,39 @@ void _selectionMemoryTests() {
       await notifier.connect(_deviceId);
 
       expect(harness.xrayTunnel.lastExcludedPackages, <String>['com.bank.app']);
+    });
+
+    test('with the kill switch on, a change that needs a reconnect waits for '
+        'the person', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      harness.repository.servers = <AvailableServer>[_xrayOnlyServer];
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      await notifier.load();
+      notifier.selectServer('ams-2');
+      notifier.selectProfile('vless-xhttp-tls');
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      await notifier.connect(_deviceId);
+      await _killSwitchOnAComputer(harness.container);
+      DevicesState state() => harness.container.read(devicesControllerProvider);
+
+      await harness.container
+          .read(advancedSettingsControllerProvider.notifier)
+          .setRoutingMode(RoutingMode.sanctionedOnly);
+      for (int i = 0; i < 40 && !state().settingsWait; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(state().settingsWait, isTrue);
+      expect(state().tunnelEstablished, isTrue);
+      expect(harness.xrayTunnel.connectCalls, 1);
+
+      await notifier.reconnectForSettings();
+      expect(harness.xrayTunnel.connectCalls, 2);
+      expect(harness.xrayTunnel.lastConnectConfig, contains('openai.com'));
+      expect(state().settingsWait, isFalse);
+      expect(state().tunnelEstablished, isTrue);
     });
 
     test('a routing change while connected reconnects to apply it', () async {
@@ -5976,6 +6062,30 @@ void _accessTests() {
       _accounts(devices: <AccountDevice>[_thisDevice(serverCodes: <String>[])]),
       'Your access to this server has ended',
     );
+  });
+
+  test('with the kill switch on, ended access is said and nothing is taken '
+      'down', () async {
+    final FakeAccountRepository accounts = _accounts(
+      devices: <AccountDevice>[_thisDevice(serverCodes: <String>[])],
+    );
+    final harness = _harness(accessInterval: interval, accounts: accounts);
+    addTearDown(harness.container.dispose);
+    await _killSwitchOnAComputer(harness.container);
+    await connectXray(harness.container, harness.repository);
+    harness.tunnel.vpnOwner = VpnOwner.own;
+    DevicesState state() => harness.container.read(devicesControllerProvider);
+    for (int i = 0; i < 200 && state().actionErrorMessage == null; i++) {
+      await Future<void>.delayed(interval);
+    }
+
+    // First as a revoked credential, which is not replaced either.
+    expect(
+      state().actionErrorMessage,
+      contains('Your access to this server has ended'),
+    );
+    expect(state().tunnelEstablished, isTrue);
+    expect(harness.xrayTunnel.connectCalls, 1);
   });
 
   test('a revoked credential on a server still offered is replaced', () async {

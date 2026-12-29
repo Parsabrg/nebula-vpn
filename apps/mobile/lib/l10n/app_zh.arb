@@ -68,6 +68,8 @@
   "killSwitchOpen": "打开 Android VPN 设置",
   "killSwitchNotNow": "以后再说",
   "killSwitchCouldNotOpen": "无法打开 VPN 设置。可在 设置 > 网络和互联网 > VPN 中找到。",
+  "settingsWait": "此设置在重新连接后生效。重新连接时，断网保护会短暂解除。",
+  "ctaReconnect": "重新连接",
   "connectionLog": "连接日志",
   "connectionLogMeta": "连接错误",
   "diagnosticsMeta": "可打开的网站、泄漏、速度和丢包",

@@ -214,6 +214,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Windows and Linux, kill switch on:** the app no longer ends a connection by itself. A setting that needs a reconnect
+  waits for a "Reconnect" button on the Connect page; ended access is said while the connection stays up.
+- **A connection made while the server could not be reached** is kept when it works, where it used to be replaced.
 - **Windows:** a routing change while connected to a server applies without ending the connection, as on Linux. The kill switch stays on throughout.
 - **Cancel stops a WARP or DNS tunnel connect at once.** The search for a way through went on for up to a few minutes,
   and the next connect waited behind it.

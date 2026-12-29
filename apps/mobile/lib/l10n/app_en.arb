@@ -121,6 +121,8 @@
   "killSwitchNotNow": "Not now",
   "killSwitchCouldNotOpen": "Could not open VPN settings. Find them under Settings > Network & internet > VPN.",
 
+  "settingsWait": "This setting applies after you reconnect. Reconnecting lifts the kill switch for a moment.",
+  "ctaReconnect": "Reconnect",
   "connectionLog": "Connection log",
   "connectionLogMeta": "Errors from the connection",
   "diagnosticsMeta": "What opens, leaks, speed and packet loss",

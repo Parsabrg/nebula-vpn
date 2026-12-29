@@ -24,7 +24,9 @@ import '../core/theme/glass_performance_guard.dart';
 import '../core/theme/look.dart';
 import '../core/theme/nebula_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
+import '../core/widgets/nebula/nebula_feedback.dart';
 import '../features/devices/devices_controller.dart';
+import '../features/devices/devices_state.dart';
 import '../features/pairing/offer_pairing_link.dart';
 import '../l10n/app_localizations.dart';
 
@@ -119,6 +121,20 @@ class _NebulaAppState extends ConsumerState<NebulaApp> {
     );
     // Solid panels on a device too slow for see-through ones.
     ref.watch(glassPerformanceGuardProvider);
+    // Changed on some page of Settings; the Connect page offers to reconnect.
+    ref.listen<bool>(
+      devicesControllerProvider.select((DevicesState s) => s.settingsWait),
+      (_, bool waits) {
+        final BuildContext? screen = ref
+            .read(routerProvider)
+            .routerDelegate
+            .navigatorKey
+            .currentContext;
+        if (waits && screen != null) {
+          showNebulaSnackbar(screen, AppText.of(screen).settingsWait);
+        }
+      },
+    );
     // The session ended: password changed elsewhere, revoked by an admin, the
     // account disabled. Its tunnel must not stay up behind the sign-in
     // screen. Listened to here, the one widget always there: Home is not when

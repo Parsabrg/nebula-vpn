@@ -116,6 +116,7 @@ class DevicesState {
     this.isSubmitting = false,
     this.choosing = false,
     this.internetBlocked = false,
+    this.settingsWait = false,
     this.actionErrorMessage,
     this.automaticReport,
   });
@@ -269,6 +270,10 @@ class DevicesState {
   /// The desktop kill switch is blocking the internet: the tunnel ended by
   /// itself and nobody has connected again or unblocked since.
   final bool internetBlocked;
+
+  /// A setting was changed that this connection takes only by ending, which
+  /// the kill switch leaves to the person.
+  final bool settingsWait;
   final String? actionErrorMessage;
 
   /// What the last Automatic or Fastest connect tried, and what it had no
@@ -286,6 +291,7 @@ class DevicesState {
   }) => copyWith(
     isSubmitting: isSubmitting,
     internetBlocked: false,
+    settingsWait: false,
     peer: () => null,
     xrayClient: () => null,
     connectedServerCode: () => null,
@@ -362,6 +368,7 @@ class DevicesState {
     bool? isSubmitting,
     bool? choosing,
     bool? internetBlocked,
+    bool? settingsWait,
     String? Function()? actionErrorMessage,
     String? automaticReport,
   }) {
@@ -415,6 +422,7 @@ class DevicesState {
       isSubmitting: isSubmitting ?? this.isSubmitting,
       choosing: choosing ?? this.choosing,
       internetBlocked: internetBlocked ?? this.internetBlocked,
+      settingsWait: settingsWait ?? this.settingsWait,
       actionErrorMessage: actionErrorMessage != null
           ? actionErrorMessage()
           : this.actionErrorMessage,

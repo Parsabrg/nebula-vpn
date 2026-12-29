@@ -68,6 +68,8 @@
   "killSwitchOpen": "فتح إعدادات VPN في Android",
   "killSwitchNotNow": "ليس الآن",
   "killSwitchCouldNotOpen": "تعذّر فتح إعدادات VPN. تجدها في الإعدادات > الشبكة والإنترنت > VPN.",
+  "settingsWait": "يسري هذا الإعداد بعد إعادة الاتصال. يتوقف مفتاح القطع للحظة أثناء ذلك.",
+  "ctaReconnect": "إعادة الاتصال",
   "connectionLog": "سجل الاتصال",
   "connectionLogMeta": "أخطاء الاتصال",
   "diagnosticsMeta": "ما الذي يفتح والتسريبات والسرعة وفقدان الحزم",
