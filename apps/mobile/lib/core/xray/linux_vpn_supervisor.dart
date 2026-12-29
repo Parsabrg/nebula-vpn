@@ -29,7 +29,11 @@ import 'linux_tunnel_config.dart';
 /// Files it leaves for the app, in [linuxSessionOutputs] (root's, not the
 /// person's): xray.pid (the engine, or the helper itself for WireGuard),
 /// routes-ready, handshake (WireGuard's latest, as Unix seconds),
-/// startup.error, runtime.error, swapped-N, stopped.
+/// startup.error, runtime.error, restarting, swapped-N, stopped.
+///
+/// An engine that dies is started again here, with the config it ran: the
+/// app would have to ask for the password. The app shows it by the file
+/// `restarting`, and forbids it with one named `no-restart`.
 ///
 /// A changed routing setting swaps the engine alone (see
 /// [swapLinuxVpnEngine]): the kill switch, the DNS guard and the routing
@@ -321,6 +325,15 @@ start_xray() {
   XRAY_LOCATION_ASSET="$(dirname "$ENGINE")" $as_person "$ENGINE" run -format=json -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
 }
 
+start_hysteria() {
+  # Its TUN gives itself its address; the routes are the helper's.
+  $as_person "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
+}
+start_bridge() {
+  $as_person "$ENGINE" run -format=json -c "$bridge_config" > "$OUT/bridge.out" 2> "$OUT/bridge.err" 9>&- &
+  bridge_child=$!
+}
+
 # Waits for the interface of the engine in $child and brings it up.
 interface_up() {
   printf '%s' "$child" > "$OUT/xray.pid"
@@ -383,16 +396,14 @@ else
     server_ip="$(sed -n -e 's/^server:[[:space:]]*\([0-9.]*\):[0-9,-]*[[:space:]]*$/\1/p' -e 's/^server:[[:space:]]*"\[\([0-9a-fA-F:.]*\)\]:[0-9,-]*"[[:space:]]*$/\1/p' "$run_config" | head -1)"
     is_address "$server_ip" || fail "Linux refused a VPN server that is not an address."
     chown "$owner_uid" "$run_config"
-    # Its TUN gives itself its address; the routes are the helper's.
-    $as_person "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
+    start_hysteria
   else
     chown "$owner_uid" "$run_config"
     if [ -n "$BRIDGE" ]; then
       bridge_config="$(mktemp --suffix=.json /run/nebula-vpn-XXXXXX)" || fail "Linux could not prepare the VPN configuration."
       cat "$BRIDGE" > "$bridge_config"
       chown "$owner_uid" "$bridge_config"
-      $as_person "$ENGINE" run -format=json -c "$bridge_config" > "$OUT/bridge.out" 2> "$OUT/bridge.err" 9>&- &
-      bridge_child=$!
+      start_bridge
     fi
     start_xray
   fi
@@ -577,6 +588,7 @@ tunnel_lost() {
 (
   exec 9>&-
   while kill -0 "$$" 2>/dev/null; do sleep 0.5; done
+  rm -f "$OUT/restarting"
   [ -e "$OUT/stopped" ] && exit 0
   if [ -e "$OUT/held" ]; then
     # It had only the block left, and the rest may be the next session's.
@@ -640,6 +652,56 @@ swap_engine() {
   swapping=""
 }
 
+engine_alive() {
+  kill -0 "$child" 2>/dev/null && { [ -z "$bridge_child" ] || kill -0 "$bridge_child" 2>/dev/null; }
+}
+asked_or_alone() { [ -e "$STATE/stop" ] || [ -e "$STATE/hold" ] || ! owner_alive; }
+
+# Starts an engine that died again, with the config it ran, behind the same
+# kill switch, DNS guard and rules. Three tries, counted anew once one has
+# run for five minutes: one that keeps dying is not kept going. Returns with
+# it up or when the session is to end; else the tunnel is lost.
+restarts=0
+up_since=$SECONDS
+restart_engine() {
+  local pauses=(0 5 15) end
+  [ $((SECONDS - up_since)) -ge 300 ] && restarts=0
+  touch "$OUT/restarting"
+  while [ "$restarts" -lt 3 ] && [ ! -e "$STATE/no-restart" ]; do
+    end=$((SECONDS + pauses[restarts]))
+    while [ "$SECONDS" -lt "$end" ]; do
+      asked_or_alone && return
+      sleep 0.25
+    done
+    asked_or_alone && return
+    restarts=$((restarts + 1))
+    kill -9 "$child" $bridge_child 2>/dev/null
+    wait "$child" $bridge_child 2>/dev/null
+    drop_interface_rules
+    for _ in $(seq 1 40); do ip link show "$DEV" > /dev/null 2>&1 || break; sleep 0.05; done
+    [ -n "$bridge_child" ] && start_bridge
+    if [ "$engine_name" = xray ]; then start_xray; else start_hysteria; fi
+    child=$!
+    printf '%s' "$child" > "$OUT/xray.pid"
+    for _ in $(seq 1 400); do
+      { ip link show "$DEV" > /dev/null 2>&1 || ! engine_alive || asked_or_alone; } && break
+      sleep 0.05
+    done
+    if engine_alive && ip link show "$DEV" > /dev/null 2>&1; then
+      swapping=1
+      interface_up
+      add_routes
+      [ "$dns_mode" = resolved ] && resolved_dns
+      swapping=""
+      up_since=$SECONDS
+      rm -f "$OUT/restarting"
+      return
+    fi
+  done
+  rm -f "$OUT/restarting"
+  tunnel_lost "The VPN engine stopped."
+}
+
 swaps=1
 touch "$OUT/routes-ready"
 while true; do
@@ -665,12 +727,7 @@ while true; do
   fi
   [ "$dns_mode" = resolvconf ] && claim_resolv_conf
   if [ -n "$child" ]; then
-    if ! kill -0 "$child" 2>/dev/null; then
-      tunnel_lost "The VPN engine stopped."
-    fi
-    if [ -n "$bridge_child" ] && ! kill -0 "$bridge_child" 2>/dev/null; then
-      tunnel_lost "The VPN engine stopped."
-    fi
+    engine_alive || restart_engine
   else
     if ! ip link show "$DEV" > /dev/null 2>&1; then
       tunnel_lost "The VPN interface went away."
@@ -819,6 +876,11 @@ Future<void> startLinuxVpnHelper({
   }
   throw StateError('Linux did not finish configuring the VPN routes.');
 }
+
+/// Whether the helper of [state] is starting an engine that died again.
+Future<bool> linuxEngineRestarting(Directory? state) async =>
+    state != null &&
+    await File('${linuxSessionOutputs(state.path)}/restarting').exists();
 
 /// Has the helper of [state] run its xray with [config] instead, for the
 /// [number]th time (from 1), and the system ask [dnsServers]. Its kill switch, DNS guard and rules stay all

@@ -6,6 +6,7 @@ pinned Xray, and checks that:
   - other rules are taken without lifting the block or the DNS rule, and
     nothing but rules is;
   - a stop undoes everything;
+  - an engine that dies is started again behind the same block, three times;
   - with the kill switch on, its block outlives a dead engine, on every
     adapter, until the app asks;
   - a session gives way to the next one, or to one that fails, with its block
@@ -159,14 +160,48 @@ try {
   Check 'a stop undoes everything' ((Left) -eq '')
 
   $s = Start-Session 'nebula-tun-b'
+  # Only a connection from another address than the tunnel's has got out.
+  $watch = Start-Job { param($fw, $done) $open = 0; $bare = 0; $tries = 0
+    while (-not (Test-Path $done)) {
+      if (@(Get-NetFirewallRule -Group $fw -ErrorAction SilentlyContinue).Count -lt 3) { $bare++ }
+      $client = New-Object Net.Sockets.TcpClient
+      try { if ($client.ConnectAsync('1.1.1.1', 443).Wait(400) -and $client.Connected -and
+        $client.Client.LocalEndPoint.Address.MapToIPv4().ToString() -notlike '172.19.*') { $open++ } } catch {} finally { $client.Close() }
+      $tries++
+    }; "$open of $tries, rules missing in $bare" } -ArgumentList $fw, "$work\restarted"
+  Start-Sleep -Seconds 3
+  function New-Engine([int]$Old) { Until { -not (Test-Path "$($s.Out)\restarting") -and @(Get-Process xray -ErrorAction SilentlyContinue | Where-Object Id -ne $Old).Count -eq 1 } 40 }
+  foreach ($try in 1..3) {
+    $old = (Get-Process xray).Id
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Stop-Process -Id $old -Force
+    Start-Sleep -Milliseconds 700
+    Check "a dead engine is started again ($try)" ((Test-Path "$($s.Out)\restarting") -and (New-Engine $old) -and (Left) -match 'adapter' -and (Rules).Count -eq 3)
+    "    in $([int]$clock.Elapsed.TotalMilliseconds) ms"
+  }
+  New-Item -ItemType File "$work\restarted" | Out-Null
+  $seen = $watch | Wait-Job | Receive-Job
+  "    open in $seen tries"
+  Check 'and nothing got out meanwhile' ($seen -match '^0 of [1-9]\d+, rules missing in 0$')
   Stop-Process -Name xray -Force
-  Check 'a dead engine is reported' (Until { Test-Path "$($s.Out)\runtime.error" } 5)
+  Check 'a fourth time it is reported' (Until { Test-Path "$($s.Out)\runtime.error" } 5)
   Start-Sleep -Seconds 3
   Check 'the block outlives the engine' ((Rules).Count -eq 3 -and -not (Reaches))
   $narrow = @(Rules | Get-NetFirewallInterfaceFilter | Where-Object { $_.InterfaceAlias -ne 'Any' })
   Check 'and covers every adapter, new ones too' ($narrow.Count -eq 0)
   Stop-Session $s
   Check 'a stop then lifts it' ((Left) -eq '' -and (Reaches))
+
+  $s = Start-Session 'nebula-tun-forbidden'
+  New-Item -ItemType File "$($s.State)\no-restart" | Out-Null
+  Stop-Process -Name xray -Force
+  Check 'an engine the app gave up on stays down' ((Until { Test-Path "$($s.Out)\held" } 20) -and (Left) -eq 'kill switch, boot task')
+  Stop-Session $s
+  $s = Start-Session 'nebula-tun-waiting'
+  $old = (Get-Process xray).Id; Stop-Process -Name xray -Force; Start-Sleep -Milliseconds 700; New-Engine $old | Out-Null
+  Stop-Process -Name xray -Force; Start-Sleep -Seconds 2
+  Stop-Session $s; Start-Sleep -Seconds 6
+  Check 'and one stopped between two tries is not started later' ((Left) -eq '' -and (Reaches))
 
   $f = Start-Session 'nebula-tun-f'
   # Through a tunnel the engine answers by itself, whatever gets out: only a

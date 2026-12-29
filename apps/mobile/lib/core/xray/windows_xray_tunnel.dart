@@ -82,6 +82,12 @@ class WindowsXrayTunnelController implements XrayTunnelController {
   Future<bool?> engineRunning() => _runtime.engineRunning();
 
   @override
+  Future<bool> engineRestarting() => _runtime.engineRestarting();
+
+  @override
+  Future<void> forbidRestart() => _runtime.forbidRestart();
+
+  @override
   Future<int?> measureDelay(String config, {required String url}) =>
       _runtime.measureDelay(config, url: url);
 
@@ -944,6 +950,25 @@ class WindowsXrayRuntime {
     final String out = windowsSessionOutputs(state.path);
     return await File('$out\\routes-ready').exists() &&
         !await File('$out\\stopped').exists();
+  }
+
+  Future<bool> engineRestarting() async {
+    final Directory? state = _stateDirectory;
+    final int? pid = _xraySupervisorPid;
+    return state != null &&
+        pid != null &&
+        await File(
+          '${windowsSessionOutputs(state.path)}\\restarting',
+        ).exists() &&
+        // One ended outright leaves its files.
+        windowsProcessRunning(pid) != false;
+  }
+
+  Future<void> forbidRestart() async {
+    final Directory? state = _stateDirectory;
+    if (state != null) {
+      await File('${state.path}\\no-restart').create();
+    }
   }
 
   /// Whether every process this runtime started is still alive; null when

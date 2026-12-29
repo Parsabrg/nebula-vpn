@@ -340,8 +340,8 @@ mixin _HealthChecks on _DevicesCore {
   /// server stopped answering, or an xray/hysteria process that exited, leaves
   /// the VPN interface registered and every packet going nowhere -- and the
   /// screen said Protected over it. Two dead readings in a row: a process
-  /// that is gone ends the tunnel with the reason, since nothing is left to
-  /// reconnect. A WireGuard server gone quiet may answer again, so that
+  /// that is gone ends the tunnel with the reason. On a computer its helper
+  /// has by then tried to start it again (see [_checkTunnel]). A WireGuard server gone quiet may answer again, so that
   /// tunnel stays on ([TunnelStall.silent]) until it does or the person ends
   /// it.
   Future<void> _checkEngine() async {
@@ -636,9 +636,10 @@ mixin _HealthChecks on _DevicesCore {
     }
   }
 
-  /// The engine is gone, so nothing is left to reconnect: the tunnel is
-  /// turned off, and the person decides what next. Never reconnected or moved
-  /// to another server, protocol or route on their behalf.
+  /// The engine is gone and did not come back: the tunnel is turned off, and
+  /// the person decides what next. The same engine is started again on their
+  /// behalf, by the desktop helpers; another server, protocol or route is
+  /// never picked for them.
   Future<void> _endDeadTunnel() async {
     if (state.stall != TunnelStall.silent) {
       await _recordDrop();
@@ -649,14 +650,36 @@ mixin _HealthChecks on _DevicesCore {
     );
   }
 
+  /// Whether the helper is starting an engine that died again: said on the
+  /// screen, and no reading counts meanwhile. It gives up by itself, and the
+  /// engine then reads as dead.
+  Future<bool> _engineRestarting() async {
+    try {
+      if (state.xrayClient == null || !await _xrayTunnel.engineRestarting()) {
+        return false;
+      }
+    } on Object {
+      return false;
+    }
+    if (ref.mounted && _tunnelWatch != null && state.tunnelEstablished) {
+      _tunnelMissingReadings = 0;
+      _engineDeadReadings = 0;
+      if (state.stall == null) {
+        state = state.copyWith(stall: () => TunnelStall.recovering);
+      }
+      _checkTrafficSoon();
+    }
+    return true;
+  }
+
   Future<void> _checkTunnel() async {
     if (!state.tunnelEstablished) {
       _stopWatchingTunnel();
       return;
     }
     // Two calls into Android every two seconds, all night, mostly keep the
-    // screen right. Out of sight, every thirty: a dead engine is still taken
-    // down and tried again within a minute (two readings) while the person
+    // screen right. Out of sight, every thirty: a dead engine is still
+    // noticed within a minute (two readings) while the person
     // uses other apps, and the app's return checks at once (_watchTunnel).
     if (!ref.read(trafficCheckMeaningfulProvider)()) {
       final DateTime now = DateTime.now();
@@ -665,6 +688,9 @@ mixin _HealthChecks on _DevicesCore {
         return;
       }
       _lastTunnelCheckAway = now;
+    }
+    if (await _engineRestarting()) {
+      return;
     }
     bool? up;
     try {
@@ -709,6 +735,8 @@ mixin _HealthChecks on _DevicesCore {
         !state.tunnelEstablished) {
       return;
     }
+    // Nobody chose another VPN then: the adapter went with its engine.
+    final bool engineGone = !Platform.isAndroid && state.xrayClient != null;
     _stopWatchingTunnel();
     if (await _keptBlocking(ref.read(appTextProvider).errorTunnelStopped)) {
       return;
@@ -747,6 +775,11 @@ mixin _HealthChecks on _DevicesCore {
       // same: nothing is tunnelling, and the client is revoked the next time
       // this device connects or the server prunes it.
       state = state.withoutConnection(isSubmitting: false);
+    }
+    if (ref.mounted && engineGone && !state.isSubmitting) {
+      state = state.copyWith(
+        actionErrorMessage: () => ref.read(appTextProvider).errorTunnelStopped,
+      );
     }
   }
 

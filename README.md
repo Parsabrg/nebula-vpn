@@ -70,7 +70,9 @@ The servers and figures in the pictures are examples.
   and everything else direct, your own rules, local network direct.
   Changes apply while you are connected.
 - **Protection:** kill switch on Windows and Linux, Android's always-on VPN,
-  continuous tunnel health checks with reconnect, DNS through the tunnel.
+  DNS through the VPN. The app keeps checking that the connection works. On
+  Windows and Linux, if the program behind it stops, the app starts it again on
+  the same server and protocol, three times at most.
 - **Accounts:** people ask for an account, an administrator approves it, and
   they set a password from a link that works once. There is no public
   sign-up. Administrators can limit devices, set an end date and remove a

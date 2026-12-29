@@ -288,6 +288,7 @@ mixin _Credentials on _DevicesCore {
         reason = ref.read(appTextProvider).errorAccessEnded;
       }
       if (reason != null && _staysUp) {
+        await _xrayTunnel.forbidRestart();
         state = state.copyWith(actionErrorMessage: () => reason);
       } else if (reason != null) {
         await _endTunnel(reason: reason, revokeOnServer: true);

@@ -4529,7 +4529,37 @@ void _tunnelHonestyTests() {
     expect(harness.tunnel.connectCalls, 1);
   });
 
-  test('an engine that died is turned off, not restarted', () async {
+  test('an engine being started again keeps the connection', () async {
+    final harness = _harness(watchInterval: interval);
+    addTearDown(harness.container.dispose);
+    final DevicesController notifier = await xraySelected(
+      harness.container,
+      harness.repository,
+    );
+    harness.xrayTunnel.sharedVpn = harness.tunnel;
+    await notifier.connect(_deviceId);
+    harness.xrayTunnel
+      ..engineAlive = false
+      ..restarting = true;
+    harness.tunnel.vpnOwner = VpnOwner.none;
+
+    await Future<void>.delayed(interval * 10);
+    DevicesState state() => harness.container.read(devicesControllerProvider);
+    expect(state().tunnelEstablished, isTrue);
+    expect(state().stall, TunnelStall.recovering);
+
+    // The helper gave up.
+    harness.xrayTunnel.restarting = false;
+    await _untilOff(harness.container, interval);
+    expect(state().tunnelEstablished, isFalse);
+    expect(
+      state().actionErrorMessage,
+      harness.container.read(appTextProvider).errorTunnelStopped,
+    );
+    expect(harness.xrayTunnel.connectCalls, 1);
+  });
+
+  test('an engine that died and stays down is turned off', () async {
     // xray.exe or hysteria.exe exiting leaves the adapter registered; the
     // interface check alone kept showing Protected over it.
     final harness = _harness(watchInterval: interval);
@@ -6380,6 +6410,8 @@ void _accessTests() {
     );
     expect(state().tunnelEstablished, isTrue);
     expect(harness.xrayTunnel.connectCalls, 1);
+    // Nor is its engine started again, should it die.
+    expect(harness.xrayTunnel.forbidRestartCalls, greaterThan(0));
   });
 
   test('a revoked credential on a server still offered is replaced', () async {

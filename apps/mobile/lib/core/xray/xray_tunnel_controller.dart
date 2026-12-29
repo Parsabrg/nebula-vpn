@@ -85,6 +85,14 @@ abstract interface class XrayTunnelController {
   /// tunnel_health.dart.
   Future<bool?> engineRunning();
 
+  /// Whether an engine that died is being started again, the session and its
+  /// kill switch as they were. On Windows and Linux, by the helper.
+  Future<bool> engineRestarting();
+
+  /// An engine that dies from here on stays down: this connection's access is
+  /// over.
+  Future<void> forbidRestart();
+
   /// A real request through [config]'s outbound, v2ray's "real delay": the
   /// milliseconds it took, a negative number when it failed, or null where
   /// this platform cannot measure one at all -- reported as such rather than
@@ -307,6 +315,12 @@ class AndroidXrayTunnelController implements XrayTunnelController {
   };
 
   @override
+  Future<bool> engineRestarting() async => false;
+
+  @override
+  Future<void> forbidRestart() async {}
+
+  @override
   Future<int?> measureDelay(String config, {required String url}) async {
     await _ensureInitialized();
     return _v2ray.getServerDelay(config: config, url: url);
@@ -383,6 +397,12 @@ class UnsupportedXrayTunnelController implements XrayTunnelController {
 
   @override
   Future<bool?> engineRunning() async => null;
+
+  @override
+  Future<bool> engineRestarting() async => false;
+
+  @override
+  Future<void> forbidRestart() async {}
 
   @override
   Future<int?> measureDelay(String config, {required String url}) async => null;

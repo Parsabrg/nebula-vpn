@@ -558,6 +558,44 @@ try {
     }
   }
 
+  # An engine that died is started again with the config it ran, behind the
+  # same block: the app would have to ask for permission. Three tries, counted
+  # anew once one has run for five minutes: one that keeps dying is not kept
+  # going. The app shows it by the file "restarting", and forbids it with one
+  # named "no-restart". Called with a dot, like the above.
+  function Test-Restartable {
+    foreach ($name in @('stop', 'hold', 'no-restart')) {
+      if (Test-Path -LiteralPath (Join-Path $State $name)) { return $false }
+    }
+    return Test-OwnerAlive
+  }
+  function Restart-Engine {
+    $back = $false
+    if (((Get-Date) - $upSince).TotalMinutes -ge 5) { $restarts = 0 }
+    New-Item -ItemType File -Path (Join-Path $Out 'restarting') -Force | Out-Null
+    while (-not $back -and $restarts -lt 3 -and (Test-Restartable)) {
+      $until = (Get-Date).AddSeconds(@(0, 5, 15)[$restarts])
+      while ((Get-Date) -lt $until -and (Test-Restartable)) { Start-Sleep -Milliseconds 250 }
+      if (-not (Test-Restartable)) { break }
+      $restarts++
+      try {
+        for ($i = 0; $i -lt 40 -and (Get-NetAdapter -IncludeHidden | Where-Object { $_.Name -eq 'Nebula' -and $_.Status -eq 'Up' }); $i++) {
+          Start-Sleep -Milliseconds 100
+        }
+        . Start-Tunnel
+        $back = $true
+        $upSince = Get-Date
+      } catch {
+        $child.Refresh()
+        if (-not $child.HasExited) {
+          Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue
+          $child.WaitForExit(5000) | Out-Null
+        }
+      }
+    }
+    Remove-Item -LiteralPath (Join-Path $Out 'restarting') -Force -ErrorAction SilentlyContinue
+  }
+
   # The kill switch: on the real adapters, nothing leaves but traffic to the
   # VPN server and the local network, and no DNS at all -- so a tunnel that
   # dies leaks nothing until it is back or the session is ended. Windows
@@ -605,7 +643,13 @@ try {
   $networkMark = $null
   $tick = 0
   $swaps = 1
-  while (Test-SessionAlive) {
+  $restarts = 0
+  $upSince = Get-Date
+  while ($true) {
+    if (-not (Test-SessionAlive)) {
+      . Restart-Engine
+      if (-not $back) { break }
+    }
     Start-Sleep -Milliseconds 250
     $tick++
     if ($isXrayFlag -and (Test-Path -LiteralPath (Join-Path $State "swap-$swaps"))) {
