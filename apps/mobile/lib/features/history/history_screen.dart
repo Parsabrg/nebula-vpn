@@ -6,12 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format/bytes.dart';
 import '../../core/format/dates.dart';
 import '../../core/history/connection_history.dart';
+import '../../core/servers/server_place.dart';
+import '../../core/servers/server_repository.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
 import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
+import '../../core/widgets/refresh_while_visible.dart';
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../devices/devices_state.dart';
@@ -19,11 +22,24 @@ import 'history_controller.dart';
 
 /// Past connections and the data of each day, kept on this device only and
 /// only while the person has it on.
-class HistoryScreen extends ConsumerWidget {
+class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen>
+    with RefreshWhileVisible<HistoryScreen> {
+  @override
+  Duration get refreshInterval => const Duration(seconds: 5);
+
+  /// The running connection's figures, while somebody looks at them.
+  @override
+  void refresh() => unawaited(ref.read(historyProvider.notifier).sample());
+
+  @override
+  Widget build(BuildContext context) {
     final AppText text = AppText.of(context);
     final ConnectionHistory? history = ref.watch(historyProvider);
     final HistoryController controller = ref.read(historyProvider.notifier);
@@ -31,6 +47,19 @@ class HistoryScreen extends ConsumerWidget {
       devicesControllerProvider.select((DevicesState s) => s.tunnelEstablished),
     );
     final DateTime now = DateTime.now();
+    // By the names the other screens use.
+    final List<AvailableServer> servers = ref.watch(
+      devicesControllerProvider.select((DevicesState s) => s.servers),
+    );
+    final Map<String, ServerLabel> labels = serverLabels(
+      servers,
+      text,
+      Localizations.localeOf(context).languageCode,
+    );
+    final Map<String, String> names = <String, String>{
+      for (final AvailableServer s in servers)
+        s.displayName: ?labels[s.code]?.title,
+    };
 
     Future<bool> sure() async =>
         history!.sessions.isEmpty ||
@@ -98,8 +127,8 @@ class HistoryScreen extends ConsumerWidget {
               for (final (int i, HistorySession s) in history.sessions.indexed)
                 NebulaRow(
                   title: s.protocol.isEmpty
-                      ? s.server
-                      : '${s.server} · ${s.protocol}',
+                      ? names[s.server] ?? s.server
+                      : '${names[s.server] ?? s.server} · ${s.protocol}',
                   subtitle: <String>[
                     '${formatShortDate(context, s.start)}, '
                         '${TimeOfDay.fromDateTime(s.start).format(context)}'

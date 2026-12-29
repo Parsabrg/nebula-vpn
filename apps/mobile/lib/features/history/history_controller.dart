@@ -166,6 +166,9 @@ class HistoryController extends Notifier<ConnectionHistory?> {
   /// Reads the figures once. The provider asks the engine every second while
   /// somebody listens, so this does not stay.
   Future<void> sample() async {
+    if (!_open) {
+      return;
+    }
     final Completer<TunnelTraffic?> read = Completer<TunnelTraffic?>();
     final ProviderSubscription<AsyncValue<TunnelTraffic?>> listening = ref
         .listen(tunnelTrafficProvider, (_, AsyncValue<TunnelTraffic?> next) {
