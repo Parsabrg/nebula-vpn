@@ -60,6 +60,9 @@ class AdvancedSettingsController extends Notifier<AdvancedSettings> {
   Future<void> setExtraHelp({required bool enabled}) =>
       _write(state.copyWith(extraHelp: enabled));
 
+  Future<void> setPreferIpv6({required bool enabled}) =>
+      _write(state.copyWith(preferIpv6: enabled));
+
   Future<void> setFragmentEnabled({required bool enabled}) {
     return _write(
       state.copyWith(

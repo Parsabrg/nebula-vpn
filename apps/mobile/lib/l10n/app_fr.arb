@@ -326,6 +326,8 @@
   "sniffNeverExplain": "Ne le lit jamais : le blocage des publicités ne marche plus. Vos propres règles le lisent toujours.",
   "extraHelp": "Aide supplémentaire",
   "extraHelpMeta": "Pour les réseaux qui ralentissent ou bloquent le VPN. Concerne XHTTP et WireGuard",
+  "preferIpv6": "Préférer IPv6",
+  "preferIpv6Meta": "Pour joindre les serveurs, IPv4 en secours",
   "sectionGettingThrough": "Passer les filtres",
   "splitTlsHandshake": "Fragmenter la négociation TLS",
   "fragmentMeta": "{packets} · {length} octets",

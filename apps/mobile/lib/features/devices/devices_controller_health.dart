@@ -489,7 +489,13 @@ mixin _HealthChecks on _DevicesCore {
   /// The direct route went up and then carried nothing: the next connect to
   /// this server, on this network, starts with its CDN. The connection itself
   /// is left alone, as every silent one is.
+  /// So for a server's IPv6 address: its IPv4 one is first then.
   Future<void> _directRouteFailed() async {
+    if (_ipv6Route case final XrayClientResult result) {
+      _ipv6Route = null;
+      _ipv6Failed(result);
+      return;
+    }
     final DirectRoute? direct = _directRoute;
     if (direct == null || !ref.mounted) {
       return;
@@ -839,7 +845,7 @@ mixin _HealthChecks on _DevicesCore {
               // One site failing is not a stall; no data at all is.
               if (!moves &&
                   ref.mounted &&
-                  _directRoute != null &&
+                  (_directRoute != null || _ipv6Route != null) &&
                   !await ref.read(tunnelMovesBulkDataProvider)(
                     viaProxy ? _tunnelProxy : null,
                   )) {
@@ -890,6 +896,7 @@ mixin _HealthChecks on _DevicesCore {
         ? renderHysteriaDelayProbeConfigJson(
             credential,
             localProxy: await LocalProxy.generate(),
+            cdnDial: cdnDial,
           )
         : renderXrayDelayProbeConfigJson(
             credential,

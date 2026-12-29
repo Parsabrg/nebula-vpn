@@ -1187,6 +1187,11 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   /// The server's own address while the connection goes straight to it and has
   /// a CDN to fall back on; null otherwise, and once that route has stalled.
   DirectRoute? _directRoute;
+
+  /// The connection's credential while it goes to its server's IPv6 address
+  /// by preference; null otherwise, and once that has stalled.
+  XrayClientResult? _ipv6Route;
+  void _ipv6Failed(XrayClientResult result);
 }
 
 class DevicesController extends _DevicesCore

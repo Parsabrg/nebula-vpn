@@ -1397,7 +1397,58 @@ mixin _Connecting on _DevicesCore {
   /// The dials to try for [result], in order: the one that carried traffic
   /// last first (see [CdnDial]); one only, when there is one way to it.
   @override
-  Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result) async {
+  Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result) async =>
+      <CdnDial>[
+        if (await _ipv6First(result)) CdnDial.serverIpv6,
+        ...await _usualDialsFor(result),
+      ];
+
+  /// Whether [result]'s server is tried at its IPv6 address first: asked for,
+  /// there to be used on both sides, and not known to carry nothing here.
+  Future<bool> _ipv6First(XrayClientResult result) async {
+    final AdvancedSettings settings = ref.read(
+      advancedSettingsControllerProvider,
+    );
+    final String host = firstRouteOf(result).serverAddress;
+    if (!settings.preferIpv6 ||
+        // Nothing checks that a local proxy carries data, so a silent
+        // address would not be left again.
+        settings.connectionMode == ConnectionMode.localProxy ||
+        result.transport == kWarpTransport ||
+        result.dnsTunnel != null ||
+        reachesServerThroughWarp(result, settings) ||
+        (settings.cleanIp != null && settings.cleanIpHost == host) ||
+        InternetAddress.tryParse(host) != null) {
+      return false;
+    }
+    final DateTime? failed = _ipv6CarriedNothing['$_network $host'];
+    if ((failed != null &&
+            DateTime.now().difference(failed) < const Duration(hours: 1)) ||
+        !await ref.read(deviceHasIpv6Provider)()) {
+      return false;
+    }
+    final String? ip =
+        serverIpv6Addresses[host] ?? await ref.read(ipv6LookupProvider)(host);
+    if (ip == null) {
+      return false;
+    }
+    serverIpv6Addresses[host] = ip;
+    return true;
+  }
+
+  /// Where a server's IPv6 address carried nothing, by network and server.
+  /// IPv4 goes first there for an hour, so not every connect waits for it.
+  final Map<String, DateTime> _ipv6CarriedNothing = <String, DateTime>{};
+
+  @override
+  void _ipv6Failed(XrayClientResult result) {
+    final String host = firstRouteOf(result).serverAddress;
+    serverIpv6Addresses.remove(host);
+    _ipv6CarriedNothing['$_network $host'] = DateTime.now();
+    _mark('route: IPv6 carried nothing, IPv4 next');
+  }
+
+  Future<List<CdnDial>> _usualDialsFor(XrayClientResult result) async {
     if (!_hasOtherDials(result)) {
       return const <CdnDial>[CdnDial.asGiven];
     }
@@ -1631,6 +1682,7 @@ mixin _Connecting on _DevicesCore {
           : await _cdnDialsFor(result);
       final CdnDial dial = dials.first;
       _directRoute = dial == CdnDial.direct ? result.direct : null;
+      _ipv6Route = dial == CdnDial.serverIpv6 ? result : null;
       if (dials.length > 1) {
         _mark('route: ${dial.name}');
       }
@@ -1731,6 +1783,21 @@ mixin _Connecting on _DevicesCore {
       }
 
       if (!ref.mounted) {
+        return;
+      }
+      // Hysteria2 signs in as it starts: no answer over IPv6 ends there.
+      if (engineFailed &&
+          !tunnelUp &&
+          dial == CdnDial.serverIpv6 &&
+          !_endsEveryTry(tunnelError) &&
+          !_cancelled(attempt)) {
+        _ipv6Failed(result);
+        await _connectXray(
+          attempt: attempt,
+          deviceId: deviceId,
+          serverCode: serverCode,
+          protocolProfileCode: protocolProfileCode,
+        );
         return;
       }
       // Automatic WARP: a route whose engine never came up (Aether found no
@@ -1920,6 +1987,9 @@ mixin _Connecting on _DevicesCore {
         }
         // The same credential, dialled the next way: at the server itself or
         // through its CDN, where each firewall lets a different shape through.
+        if (dial == CdnDial.serverIpv6) {
+          _ipv6Failed(result);
+        }
         if (dials.length > 1 && !_cancelled(attempt)) {
           await _connectXray(
             attempt: attempt,
@@ -2080,6 +2150,7 @@ mixin _Connecting on _DevicesCore {
       // Not a direct route that has stalled on real data by now.
       if (tunnelUp &&
           _hasOtherDials(result) &&
+          dial != CdnDial.serverIpv6 &&
           (dial != CdnDial.direct || _directRoute != null)) {
         try {
           await ref

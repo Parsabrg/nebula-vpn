@@ -18,6 +18,7 @@ const Set<String> _switches = <String>{
   'nebula.decoy_sni_enabled',
   'nebula.decoy_sni_auto',
   'nebula.extra_help',
+  'nebula.prefer_ipv6',
   'nebula.reduce_transparency',
   'nebula.connect_on_launch',
   'nebula.tunnel_notification',

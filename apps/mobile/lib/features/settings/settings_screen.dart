@@ -215,6 +215,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             value: advanced.extraHelp,
             onChanged: (bool on) => advance.setExtraHelp(enabled: on),
           ),
+          toggle(
+            Icons.looks_6_outlined,
+            text.preferIpv6,
+            text.preferIpv6Meta,
+            value: advanced.preferIpv6,
+            onChanged: (bool on) => advance.setPreferIpv6(enabled: on),
+          ),
         ],
       ),
       (
