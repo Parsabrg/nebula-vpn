@@ -203,6 +203,7 @@ Future<void> main(List<String> arguments) async {
             'disconnect': now.disconnect,
             'wordOn': now.wordOn,
             'wordOff': now.wordOff,
+            'rtl': now.rtl,
           }),
         );
       }

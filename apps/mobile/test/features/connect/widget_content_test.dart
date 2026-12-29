@@ -17,6 +17,7 @@ void main() {
     );
     final WidgetContent locked = widgetContentOf(state, text, appLock: true)!;
     expect(locked.state, text.wordOff);
+    expect(locked.rtl, isFalse);
     expect(<String>[
       locked.server,
       locked.protocol,

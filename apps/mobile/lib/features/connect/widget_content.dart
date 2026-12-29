@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show Bidi;
 
 import '../../core/auth/auth_notifier.dart';
 import '../../core/auth/auth_state.dart';
@@ -31,6 +32,7 @@ typedef WidgetContent = ({
   String disconnect,
   String wordOn,
   String wordOff,
+  bool rtl,
 });
 
 WidgetContent _words(
@@ -56,6 +58,7 @@ WidgetContent _words(
   disconnect: text.ctaDisconnect,
   wordOn: text.wordOn,
   wordOff: text.wordOff,
+  rtl: Bidi.isRtlLanguage(text.localeName),
 );
 
 /// [code] ("nl") as its flag, which Android draws.

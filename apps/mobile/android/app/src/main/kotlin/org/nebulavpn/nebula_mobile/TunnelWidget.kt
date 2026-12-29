@@ -87,8 +87,9 @@ class TunnelWidget : AppWidgetProvider() {
             val large = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 200 &&
                 options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) >= 110
             val up = VpnState.tunnelUp(context)
+            val words = saved(context)
             val shown = widgetWords(
-                saved(context), up, System.currentTimeMillis() - savedFile(context).lastModified(),
+                words, up, System.currentTimeMillis() - savedFile(context).lastModified(),
             ) { key ->
                 context.getString(
                     when (key) {
@@ -103,9 +104,10 @@ class TunnelWidget : AppWidgetProvider() {
             val font = context.resources.configuration.fontScale
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
             val tall = large && height >= 74 + 80 * font
+            val rtl = words["rtl"] == true
             val layout = when {
-                tall -> R.layout.tunnel_widget_tall
-                large -> R.layout.tunnel_widget_large
+                tall -> if (rtl) R.layout.tunnel_widget_tall_rtl else R.layout.tunnel_widget_tall
+                large -> if (rtl) R.layout.tunnel_widget_large_rtl else R.layout.tunnel_widget_large
                 else -> R.layout.tunnel_widget
             }
             return RemoteViews(context.packageName, layout).apply {
@@ -122,10 +124,11 @@ class TunnelWidget : AppWidgetProvider() {
                 )
                 val toggle = PendingIntent.getActivity(context, 3, toggleIntent(context), FLAGS)
                 if (large) {
-                    setTextColor(
-                        R.id.widget_state,
-                        context.getColor(if (shown.safe) R.color.widget_ok else R.color.widget_text),
-                    )
+                    // Two lines, one of each colour: a colour set from here would
+                    // stay when the phone changes between light and dark.
+                    setTextViewText(R.id.widget_state_ok, shown.state)
+                    setViewVisibility(R.id.widget_state_ok, if (shown.safe) View.VISIBLE else View.GONE)
+                    setViewVisibility(R.id.widget_state, if (shown.safe) View.GONE else View.VISIBLE)
                     // With large system text the words need the icon's room.
                     // Beside the button, a narrow one needs it too.
                     val roomy = font <= 1.1f &&

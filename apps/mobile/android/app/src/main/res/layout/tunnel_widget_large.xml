@@ -44,6 +44,22 @@
             android:includeFontPadding="false"
             android:text="@string/widget_off" />
         <TextView
+            android:id="@+id/widget_state_ok"
+            android:layout_width="match_parent"
+            android:layout_height="30sp"
+            android:visibility="gone"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="13sp"
+            android:autoSizeMaxTextSize="22sp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAlignment="viewStart"
+            android:textColor="@color/widget_ok"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false"
+            android:text="" />
+        <TextView
             android:id="@+id/widget_server"
             android:layout_width="match_parent"
             android:layout_height="24sp"
