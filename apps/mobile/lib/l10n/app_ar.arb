@@ -301,6 +301,7 @@
   "usedNoLimit": "مستخدم · بلا حد",
   "quotaLeft": "متبقٍ",
   "quotaNothingLeft": "لم يتبقَّ شيء",
+  "accessEndsSoon": "ينتهي وصولك في {date}. اطلب من المسؤول تمديده.",
   "dataRunningLow": "البيانات على وشك النفاد: بقي {left} من {total}.",
   "quotaUsed": "مستخدم {amount}",
   "usedInTotal": "إجمالي المستخدم {amount}",

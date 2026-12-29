@@ -301,6 +301,7 @@
   "usedNoLimit": "использовано · без лимита",
   "quotaLeft": "осталось",
   "quotaNothingLeft": "ничего не осталось",
+  "accessEndsSoon": "Ваш доступ заканчивается: {date}. Попросите администратора продлить его.",
   "dataRunningLow": "Трафик заканчивается: осталось {left} из {total}.",
   "quotaUsed": "использовано {amount}",
   "usedInTotal": "всего использовано {amount}",

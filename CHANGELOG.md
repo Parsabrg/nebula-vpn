@@ -211,6 +211,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Connect says when your access is about to end,** from three days before.
 - **Subscriptions can be filtered and turned off.** Tap one under Your links to list only the connections with a word
   in their name, or to turn it off without removing it.
 - **DNS servers are checked when you type them.** A typo was kept without a word, and then nothing loaded or, on

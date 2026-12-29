@@ -427,6 +427,8 @@
   "usedNoLimit": "used · no limit",
   "quotaLeft": "left",
   "quotaNothingLeft": "nothing left",
+  "accessEndsSoon": "Your access ends on {date}. Ask your administrator to extend it.",
+  "@accessEndsSoon": {"placeholders": {"date": {"type": "String"}}},
   "dataRunningLow": "Running low on data: {left} of {total} left.",
   "@dataRunningLow": {"description": "Warning on Connect when most of the data allowance is used.", "placeholders": {"left": {"type": "String"}, "total": {"type": "String"}}},
   "quotaUsed": "{amount} used",

@@ -301,6 +301,7 @@
   "usedNoLimit": "kullanıldı · sınırsız",
   "quotaLeft": "kaldı",
   "quotaNothingLeft": "hiç kalmadı",
+  "accessEndsSoon": "Erişiminiz {date} tarihinde sona eriyor. Uzatması için yöneticinize başvurun.",
   "dataRunningLow": "Verin azalıyor: {total} içinden {left} kaldı.",
   "quotaUsed": "{amount} kullanıldı",
   "usedInTotal": "toplam {amount} kullanıldı",

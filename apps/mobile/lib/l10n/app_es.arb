@@ -301,6 +301,7 @@
   "usedNoLimit": "usado · sin límite",
   "quotaLeft": "restante",
   "quotaNothingLeft": "no queda nada",
+  "accessEndsSoon": "Tu acceso termina el {date}. Pide a tu administrador que lo amplíe.",
   "dataRunningLow": "Te quedan pocos datos: {left} de {total}.",
   "quotaUsed": "{amount} usado",
   "usedInTotal": "{amount} usado en total",
