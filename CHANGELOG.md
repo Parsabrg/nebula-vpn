@@ -212,6 +212,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 
 ### Apps
 - **Screen readers name the button that shows a password** as one thing, not two.
+- **What opens here,** a new test under Connection check: which popular sites answer over your connection, and which refuse
+  its location.
 - **Long lists of your own connections can be searched,** and a star keeps the good ones on top.
 - **Connect says when your access is about to end,** from three days before.
 - **Subscriptions can be filtered and turned off.** Tap one under Your links to list only the connections with a word
