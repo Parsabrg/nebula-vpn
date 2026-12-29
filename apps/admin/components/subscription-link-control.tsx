@@ -48,8 +48,8 @@ export function SubscriptionLinkControl({
           confirmLabel="Save"
           confirmBody={
             <p>
-              New links will name: {label}. Links made before keep the address
-              they were made with; people make a new one in the app to move.
+              New links will name: {label}. Links made before keep their old
+              address. To move, people make a new link in the app.
             </p>
           }
           action={() => setSubscriptionLink(draft)}

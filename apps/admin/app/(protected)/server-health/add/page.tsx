@@ -12,7 +12,7 @@ export default function AddServerPage() {
         <h1 id="add-server-title">Add server</h1>
         <p>
           A second VPN server, managed from this panel. Users, sign-in and
-          backups stay here; the new server only carries traffic.
+          backups stay here. The new server only handles traffic.
         </p>
       </section>
       <section className="status-card">

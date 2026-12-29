@@ -11,9 +11,9 @@ const EMAIL =
 
 const OUTCOME: Record<string, string> = {
   sent: "sent",
-  busy: "busy with another change; save again in a few minutes",
-  unreachable: "did not answer; save again once it is up",
-  too_old: "its agent is too old; update the server first",
+  busy: "busy with another change. Save again in a few minutes",
+  unreachable: "did not answer. Save again once it is up",
+  too_old: "its agent is too old. Update the server first",
 };
 
 /** install.sh's NEBULA_ADMIN_EMAIL: certbot's contact on every server. */

@@ -43,10 +43,9 @@ export default async function ProtocolsPage({
           Protocols{state ? ` on ${state.server_code}` : ""}
         </h1>
         <p>
-          Which protocols this server offers and on which ports, and where its
-          resolver asks, as the installer asks them. Owners only; the server
-          applies a change itself in a few minutes.{" "}
-          <Link href="/server-health">Back to Servers</Link>
+          The protocols this server offers, their ports, and the DNS servers it
+          asks. Only owners can change them. A change takes a few minutes to
+          apply. <Link href="/server-health">Back to Servers</Link>
         </p>
       </section>
       {state && server ? (

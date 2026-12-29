@@ -92,12 +92,9 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
             )
         return RenderedEmail(
             subject="New Nebula account request pending review",
-            body=(
-                "A new account request is waiting for review.\n\n"
-                f"{review}Request ID: {request_id}\n"
-            ),
+            body=(f"Someone asked for a new account.\n\n{review}Request ID: {request_id}\n"),
             html=_page(
-                "A new account request is waiting for review.",
+                "Someone asked for a new account.",
                 button
                 + f'<div style="margin-top:20px;padding-top:16px;border-top:1px solid {_LINE};'
                 f'font:400 13px/19px {_SANS};color:{_MUTED}">Request ID<br>'
@@ -180,7 +177,7 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
                 "After activating, sign in with the password you just chose.\n\n"
                 f"{no_app}"
                 f"This code works once and expires at {expires_at}.\n"
-                "If it expires, ask an administrator to approve a new request.\n"
+                "If it expires, ask your administrator for a new one.\n"
             ),
             html=_page(
                 "Your Nebula account request was approved.",
@@ -206,7 +203,7 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
                 + _p("After activating, sign in with the password you just chose.")
                 + no_app_html
                 + _p(
-                    "If it expires, ask an administrator to approve a new request.",
+                    "If it expires, ask your administrator for a new one.",
                     muted=True,
                 ),
             ),
@@ -217,20 +214,23 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
         return RenderedEmail(
             subject="Reset your Nebula password",
             body=(
-                "A password reset was requested for your Nebula account.\n\n"
+                "Someone asked to reset the password of your Nebula account.\n\n"
                 f"Reset code: {token}\n"
                 f"This code expires at {expires_at}.\n"
-                "If you did not request this, no action is needed.\n"
+                "If it was not you, ignore this email. Your password stays the same.\n"
             ),
             html=_page(
                 "Reset your password",
-                _p("A password reset was requested for your Nebula account.")
+                _p("Someone asked to reset the password of your Nebula account.")
                 + _code("Reset code", token, f"This code expires at {expires_at}.")
                 + _p(
                     "Enter it in the app on the “Check your email” screen, or on the "
                     "page where you asked for it, with the new password you want."
                 )
-                + _p("If you did not request this, no action is needed.", muted=True),
+                + _p(
+                    "If it was not you, ignore this email. Your password stays the same.",
+                    muted=True,
+                ),
             ),
         )
     if template_code == "mail_test":
@@ -252,10 +252,10 @@ def render(template_code: str, payload: dict[str, str]) -> RenderedEmail:
     if template_code == "request_rejected":
         return RenderedEmail(
             subject="Your Nebula account request was not approved",
-            body="Your Nebula account request was reviewed and was not approved.\n",
+            body="The person who runs this server did not approve your account request.\n",
             html=_page(
                 "Your request was not approved",
-                _p("Your Nebula account request was reviewed and was not approved."),
+                _p("The person who runs this server did not approve your account request."),
             ),
         )
     raise UnknownTemplate(template_code)

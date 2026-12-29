@@ -55,7 +55,7 @@ describe("AlertsControl", () => {
     await user.clear(screen.getByLabelText(/Traffic alert/));
     await user.type(screen.getByLabelText(/Traffic alert/), "0");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByText(/goes unnoticed/)).toBeInTheDocument();
+    expect(screen.getByText(/won't hear about a server/)).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: "Save" }).at(-1)!);
     expect(saveAlerts).toHaveBeenCalledWith({
       alert_email: "off",

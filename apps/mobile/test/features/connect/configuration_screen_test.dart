@@ -40,7 +40,10 @@ Future<void> _pump(WidgetTester tester) async {
 void main() {
   testWidgets('leads with why the screen exists', (WidgetTester tester) async {
     await _pump(tester);
-    expect(find.textContaining('Registered, not tunnelling'), findsOneWidget);
+    expect(
+      find.textContaining('The key is registered, but the VPN is off'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('says so plainly when there is no client to show', (

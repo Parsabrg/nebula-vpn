@@ -6,7 +6,7 @@ the server is reachable *through the censor*. A transport can be perfectly
 served and completely unusable, and from the server those look identical.
 
 This asks probes inside Iran. It uses Globalping, which needs no account and
-has five probes in Tehran across four networks.
+has probes in several countries and networks.
 
 ## What it measures, and what it cannot
 

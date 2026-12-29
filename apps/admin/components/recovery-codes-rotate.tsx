@@ -39,7 +39,7 @@ export function RecoveryCodesRotate() {
     return (
       <div>
         <p role="status">
-          Your old recovery codes no longer work. Save these now; they will not
+          Your old recovery codes no longer work. Save these now. They will not
           be shown again.
         </p>
         <ol className="recovery-codes" aria-label="Recovery codes">

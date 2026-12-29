@@ -29,8 +29,8 @@ Wired into `nebula-reconcile`, `nebula-backup`, `nebula-xray`,
 **What it cannot catch**, and why the health check exists:
 
 - **A crash loop never reaches `failed`.** The start-rate limit on
-  `nebula-xray` and `nebula-hysteria` is deliberately huge, because restarts
-  are also how config is applied — a smaller ceiling already cost real work
+  `nebula-xray` and `nebula-hysteria` is very high, because restarts
+  are also how config is applied, and a lower limit blocks those
   (a sweep of seven revokes landed five). So a unit restarting every fifteen
   seconds forever never trips the limit and never enters a failed state.
 - **A timer that stops firing produces no event at all.** The absence is the

@@ -41,10 +41,9 @@ export function CloudflareTokenControl({
         </label>
         <p className="field__hint" id={`${id}-hint`}>
           Cloudflare dashboard &gt; My Profile &gt; API Tokens &gt; Create
-          Token, for the domain this deployment uses, with Zone: Read, DNS:
-          Edit, Origin Rules: Edit, Config Rules: Edit and Zone Settings: Edit.
-          It is tried before it is saved, stored encrypted, and never shown
-          again.
+          Token, for the domain your servers use, with Zone: Read, DNS: Edit,
+          Origin Rules: Edit, Config Rules: Edit and Zone Settings: Edit. It is
+          tried before it is saved, stored encrypted, and never shown again.
         </p>
         <input
           id={id}
@@ -71,8 +70,8 @@ export function CloudflareTokenControl({
             confirmLabel="Save"
             confirmBody={
               <p>
-                The panel will change this deployment&apos;s DNS records with
-                it. Saving is refused if Cloudflare does not accept it.
+                The panel will change your DNS records with it. Saving is
+                refused if Cloudflare does not accept it.
               </p>
             }
             action={() => saveCloudflareToken(token)}
@@ -97,7 +96,7 @@ export function CloudflareTokenControl({
             confirmBody={
               <p>
                 The token saved here is deleted. The installer&apos;s is used if
-                the server has one; without one, DNS records are made by hand.
+                the server has one. Without one, you make DNS records by hand.
               </p>
             }
             action={() => resetCloudflareToken()}

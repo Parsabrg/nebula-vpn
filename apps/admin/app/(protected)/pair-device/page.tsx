@@ -15,8 +15,8 @@ export default async function PairDevicePage() {
         <h1 id="pair-device-title">Pair a device</h1>
         <p>
           The Nebula app has no server built in. On first launch it asks for
-          this link, then checks that the server it reaches is this deployment
-          before anyone signs in.
+          this link, then checks that it has reached your server before anyone
+          signs in.
         </p>
       </section>
 

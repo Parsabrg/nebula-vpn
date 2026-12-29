@@ -641,10 +641,8 @@ XrayClientResult firstRouteOf(XrayClientResult result) =>
 final Map<String, String> serverIpv6Addresses = <String, String>{};
 
 /// How a server that is also behind a CDN is dialled: at its own address, or
-/// through the CDN in one of several shapes. The firewalls in front of
-/// Iran's two mobile operators each let a different shape through, and which
-/// one a network uses changes (a Hamrah-e-Avval SIM can sit behind the
-/// mobile firewall), so the app tries them in turn and remembers the one
+/// through the CDN in one of several shapes. Firewalls differ in which shape
+/// they let through, and the one in front of a network can change, so the app tries them in turn and remembers the one
 /// that carried traffic.
 enum CdnDial {
   /// The server's own address. First on a network not met before, unless the
@@ -652,13 +650,13 @@ enum CdnDial {
   /// it down.
   direct,
 
-  /// As the server hands it out: Encrypted Client Hello. Iran stopped
-  /// answering `cloudflare-ech.com`, ECH's public name, on 2026-10-21.
+  /// As the server hands it out: Encrypted Client Hello. Some networks
+  /// block `cloudflare-ech.com`, ECH's public name.
   asGiven,
 
   /// No ECH, a plain Chrome hello and the transport's ALPN, through a clean
-  /// address: on some Iranian home lines this gets partly through (1 request
-  /// in 4, and whole downloads) when nothing else through Cloudflare does.
+  /// address. On some networks this gets partly through when nothing else through
+  /// Cloudflare does.
   plain,
 
   /// The "F&F" shape reported to pass a mobile firewall: a clean
@@ -667,8 +665,7 @@ enum CdnDial {
   /// Python's cipher order ("semi-python"), and the transport's own ALPN.
   ff,
 
-  /// The shape reported to pass Hamrah-e-Avval's firewall, which blocks by
-  /// list rather than by allow-list on IPv6: Cloudflare's IPv6 edge with a
+  /// For firewalls that block by list rather than by allow-list on IPv6: Cloudflare's IPv6 edge with a
   /// plain Chrome hello. Only for a device that has IPv6 at all.
   ipv6,
 
@@ -1181,10 +1178,8 @@ Map<String, dynamic> _vlessStreamSettings(
 
 /// Encrypted Client Hello for a tunnel through Cloudflare, or null.
 ///
-/// From Iran, on home lines and on Hamrah-e-Avval mobile data: WebSocket, XHTTP and gRPC through Cloudflare -- a free
-/// relay on `workers.dev` too -- carried nothing over HTTPS without it and
-/// everything with it, and the hello written in pieces that got a relay
-/// through on 2026-10-02 no longer did. With ECH the name the network sees is
+/// Some networks block WebSocket, XHTTP and gRPC through Cloudflare by the
+/// name in the TLS hello, and splitting the hello does not help. With ECH the name the network sees is
 /// Cloudflare's shared `cloudflare-ech.com`, not the route's own.
 ///
 /// The server says so for its CDN route ([XrayClientResult.echConfigList]);

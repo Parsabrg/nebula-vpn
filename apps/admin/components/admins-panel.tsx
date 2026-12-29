@@ -335,7 +335,7 @@ function InviteAdmin({ onInvited }: { onInvited: (admin: AdminItem) => void }) {
         <div className="notice" role="status">
           <p>
             One-time password for <strong>{handout.email}</strong>. It is shown
-            only now; give it to them privately.
+            only now. Give it to them privately.
           </p>
           <p>
             <code>{handout.password}</code>{" "}

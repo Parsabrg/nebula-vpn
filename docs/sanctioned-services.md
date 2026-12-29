@@ -1,9 +1,8 @@
 # Sanctioned services only
 
-Some services refuse connections from Iranian addresses. That is not the
-filter: Iran lets the request out, and the service itself answers with a 403
-or "not available in your region". They need an address outside Iran, not a
-tunnel through the filter.
+Some services refuse connections from countries under sanctions. The local
+network lets the request out, and the service itself answers with a 403 or "not
+available in your region". To use them you need an address in another country.
 
 "Sanctioned services only" sends exactly those services -- and DNS -- through
 a server abroad, and everything else directly. Domestic sites stay fast, and
@@ -16,7 +15,7 @@ the same routing for any other Xray client (v2rayN, v2rayNG).
 
 ## The list
 
-The source of truth is
+The list lives in
 [`apps/mobile/lib/core/routing/sanctioned_domains.dart`](../apps/mobile/lib/core/routing/sanctioned_domains.dart).
 Every block below is generated from it, and a test fails if they disagree.
 
@@ -35,7 +34,7 @@ Order matters, and the last rule is the one people leave out:
 
 Matching a domain needs the hostname, so **sniffing must be on** (HTTP, TLS
 and QUIC). With sniffing off every connection falls through to rule 3 and the
-tunnel carries nothing while looking connected.
+VPN looks connected while nothing goes through it.
 
 ## v2rayNG (Android)
 

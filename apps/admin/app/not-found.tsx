@@ -14,7 +14,7 @@ export default function NotFound() {
     <main id="main-content" className="page-shell" tabIndex={-1}>
       <section className="page-heading" aria-labelledby="not-found-title">
         <h1 id="not-found-title">Page not found</h1>
-        <p>There is no page at this address in the administration panel.</p>
+        <p>There is no page at this address in the panel.</p>
         <p>
           <Link className="button button--primary" href="/">
             Go to the overview

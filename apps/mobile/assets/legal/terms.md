@@ -8,9 +8,9 @@ the [privacy policy](privacy.md).
 
 - Nebula VPN is free software under the GNU General Public License,
   version 3 or later. You may use, study, change and share it under that
-  licence; nothing here takes away a right it gives you.
+  licence. Nothing here takes away a right it gives you.
 - It comes with no warranty. It is built to keep working on networks that
-  block and throttle, but no VPN works everywhere, all the time, and a
+  block or slow down VPNs, but no VPN works everywhere, all the time, and a
   network can stop any of its routes without warning.
 - The apps bundle other free software (Xray, Hysteria, WireGuard, Aether,
   Psiphon and more), each under its own licence. They are listed in the app
@@ -42,7 +42,7 @@ the [privacy policy](privacy.md).
 
 Using a VPN, or particular sites, can be restricted where you live. You
 decide whether and how to use Nebula, and you are responsible for that
-choice. Nebula is a tool for reaching the open internet; nobody involved in
+choice. Nebula is a tool for reaching the open internet. Nobody involved in
 it can protect you from what a government or network operator does.
 
 ## Changes

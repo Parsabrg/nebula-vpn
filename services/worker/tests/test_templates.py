@@ -43,7 +43,7 @@ def test_password_reset_includes_token_and_expiry() -> None:
 def test_request_rejected_needs_no_payload() -> None:
     rendered = render("request_rejected", {})
 
-    assert "not approved" in rendered.body
+    assert "did not approve" in rendered.body
 
 
 def test_unknown_template_code_is_rejected() -> None:

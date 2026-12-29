@@ -14,7 +14,7 @@ export default async function RequestsPage() {
     <>
       <section className="page-heading" aria-labelledby="requests-title">
         <h1 id="requests-title">Account requests</h1>
-        <p>Review and decide pending account requests.</p>
+        <p>People who asked for an account. Approve or reject each one.</p>
       </section>
 
       <DecisionNotes>
@@ -29,7 +29,7 @@ export default async function RequestsPage() {
             ) : null}
           </h2>
           {requests.length === 0 ? (
-            <p role="status">No pending account requests.</p>
+            <p role="status">Nobody is waiting for an account.</p>
           ) : (
             <div className="table-wrap table-wrap--wide">
               <table
