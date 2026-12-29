@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_on">An</string>
+    <string name="widget_off">Aus</string>
+    <string name="shortcut_toggle">Verbinden oder trennen</string>
+</resources>

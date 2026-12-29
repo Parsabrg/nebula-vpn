@@ -214,6 +214,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Android, home-screen widget:** shows whether the VPN is on; a tap connects or disconnects. Holding the app's icon
+  offers the same.
 - **Cancel stops a WARP or DNS tunnel connect at once.** The search for a way through went on for up to a few minutes,
   and the next connect waited behind it.
 - **Hide from screenshots**, a new choice in Settings on Android, keeps the app out of screenshots, screen recordings and the recent-apps preview. Off by default.

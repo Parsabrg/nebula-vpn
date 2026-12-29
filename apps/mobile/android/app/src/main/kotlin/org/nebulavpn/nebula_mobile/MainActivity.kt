@@ -84,6 +84,7 @@ class MainActivity : FlutterActivity() {
         // backend is what knows which tunnel it brought up, and the tunnel
         // outlives the activity: a fresh backend in a reopened app answered
         // "nothing running" and could not take the tunnel down.
+        TunnelWidget.offerShortcut(this)
         backend = sharedBackend ?: GoBackend(applicationContext).also { sharedBackend = it }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.nebulavpn/links")
@@ -284,12 +285,13 @@ class MainActivity : FlutterActivity() {
         val request = when (intent?.action) {
             GuardedInputs.DISCONNECT_ACTION -> "disconnect"
             GuardedInputs.CONNECT_ACTION -> "connect"
+            GuardedInputs.TOGGLE_ACTION -> if (VpnState.tunnelUp(this)) "disconnect" else "connect"
             else -> return false
         }
         intent.action = Intent.ACTION_MAIN
         // This activity is exported: any app can send these actions. Only the
-        // notification's button and the tile carry the token from this app's
-        // private files.
+        // notification's button, the tile, the widget and the icon's menu carry
+        // the token from this app's private files.
         if (!GuardedInputs.disconnectTokenMatches(filesDir, intent.getStringExtra(GuardedInputs.TOKEN_EXTRA))) {
             return false
         }
