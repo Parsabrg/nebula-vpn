@@ -478,6 +478,9 @@
   "freeSubscriptionRefused": "Abgelehnt; die letzte Liste bleibt",
   "freeSubscriptionTooLarge": "Die Liste ist zu groß zum Lesen",
   "freeSubscriptionEmpty": "Keine Verbindung darin, die diese App nutzen kann",
+  "freeSubscriptionLeft": "{amount} übrig",
+  "freeSubscriptionUntil": "bis {date}",
+  "freeSubscriptionEnded": "beendet am {date}",
   "freeSubscriptionNotYet": "Noch nicht abgerufen",
 
   "change": "Ändern",

@@ -667,6 +667,12 @@
   "freeSubscriptionRefused": "It refused; the last list is kept",
   "freeSubscriptionTooLarge": "The list is too large to read",
   "freeSubscriptionEmpty": "No connection in it that this app can use",
+  "freeSubscriptionLeft": "{amount} left",
+  "@freeSubscriptionLeft": {"placeholders": {"amount": {"type": "String"}}},
+  "freeSubscriptionUntil": "until {date}",
+  "@freeSubscriptionUntil": {"placeholders": {"date": {"type": "String"}}},
+  "freeSubscriptionEnded": "ended {date}",
+  "@freeSubscriptionEnded": {"placeholders": {"date": {"type": "String"}}},
   "freeSubscriptionNotYet": "Not fetched yet",
 
   "change": "Change",

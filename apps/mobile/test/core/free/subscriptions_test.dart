@@ -32,6 +32,7 @@ class _Publisher {
       } else {
         request.response.statusCode = status;
         request.response.headers.set(HttpHeaders.etagHeader, etag);
+        said.forEach(request.response.headers.set);
         request.response.write(body);
       }
       await request.response.close();
@@ -45,6 +46,7 @@ class _Publisher {
   String body = '';
   int status = HttpStatus.ok;
   String etag = '"v1"';
+  Map<String, String> said = const <String, String>{};
   String? lastIfNoneMatch;
   int requests = 0;
 
@@ -78,6 +80,92 @@ class _Storage extends Fake implements FlutterSecureStorage {
 }
 
 void main() {
+  group('what a provider says beside its list', () {
+    SubscriptionInfo? read(Map<String, String> headers) =>
+        subscriptionInfo((String name) => headers[name]);
+
+    test('data, end, name and interval', () {
+      final SubscriptionInfo info = read(<String, String>{
+        'subscription-userinfo':
+            'upload=100; download=200; total=1000; expire=1798761600',
+        'profile-title': 'base64:${base64.encode(utf8.encode('My list'))}',
+        'profile-update-interval': '12',
+      })!;
+      expect(
+        (info.used, info.total, info.title, info.hours),
+        (300, 1000, 'My list', 12),
+      );
+      expect(info.ends, DateTime.utc(2027));
+    });
+
+    test('nothing said, or no end to it, is nothing to show', () {
+      expect(read(const <String, String>{}), isNull);
+      expect(
+        read(<String, String>{
+          'subscription-userinfo': 'total=0; expire=0',
+          'profile-title': 'base64:',
+          'profile-update-interval': '0',
+        }),
+        isNull,
+      );
+      expect(
+        read(<String, String>{
+          'subscription-userinfo': 'expire=99999999999999',
+        }),
+        isNull,
+      );
+    });
+
+    test('a long name with hidden characters is one short line', () {
+      final String title = read(<String, String>{
+        'profile-title': '\u202Ea\nb${'x' * 200}',
+      })!.title!;
+      expect(title, startsWith('abx'));
+      expect(title, hasLength(40));
+    });
+
+    test('kept, through a refresh that says nothing new too', () async {
+      final _Publisher at = await _Publisher.start();
+      addTearDown(at.close);
+      at.body = _a;
+      at.said = <String, String>{
+        'subscription-userinfo': 'download=5; total=10',
+        'profile-title': 'Theirs',
+        'profile-update-interval': '48',
+      };
+      final DateTime now = DateTime(2026);
+      final SubscriptionFetcher fetcher = SubscriptionFetcher(
+        requireHttps: false,
+      );
+      final Subscription first = await fetcher.refresh(
+        Subscription(url: at.url),
+        now,
+      );
+      at.said = const <String, String>{};
+      final Subscription again = Subscription.fromJson(
+        jsonDecode(jsonEncode((await fetcher.refresh(first, now)).toJson()))
+            as Map<String, dynamic>,
+      );
+      for (final Subscription s in <Subscription>[first, again]) {
+        expect((s.info?.used, s.info?.total, s.name), (5, 10, 'Theirs'));
+        expect(s.nextAt!.difference(now).inHours, inInclusiveRange(43, 53));
+      }
+      expect(again.withLabel('Mine').name, 'Mine');
+
+      // Ended: often an empty list, and the end said beside it.
+      at
+        ..etag = '"v2"'
+        ..body = ''
+        ..said = <String, String>{
+          'subscription-userinfo': 'download=10; total=10; expire=1700000000',
+        };
+      final Subscription ended = await fetcher.refresh(again, now);
+      expect(ended.failure, SubscriptionError.empty);
+      expect(ended.links, isNotEmpty);
+      expect(ended.info?.ends, isNotNull);
+    });
+  });
+
   group('decoding', () {
     test('plain lines', () {
       expect(decodeSubscription('$_a\n\n$_b\n'), <String>[_a, _b]);

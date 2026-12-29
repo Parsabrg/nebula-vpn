@@ -478,6 +478,9 @@
   "freeSubscriptionRefused": "Geweigerd; de laatste lijst blijft",
   "freeSubscriptionTooLarge": "De lijst is te groot om te lezen",
   "freeSubscriptionEmpty": "Geen verbinding die deze app kan gebruiken",
+  "freeSubscriptionLeft": "{amount} over",
+  "freeSubscriptionUntil": "tot {date}",
+  "freeSubscriptionEnded": "geëindigd op {date}",
   "freeSubscriptionNotYet": "Nog niet opgehaald",
 
   "change": "Wijzigen",

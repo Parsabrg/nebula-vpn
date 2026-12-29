@@ -482,6 +482,9 @@
   "freeSubscriptionRefused": "پاسخ رد داد؛ فهرست قبلی نگه داشته شد",
   "freeSubscriptionTooLarge": "فهرست برای خواندن بیش از حد بزرگ است",
   "freeSubscriptionEmpty": "هیچ اتصالی که این برنامه بتواند استفاده کند در آن نیست",
+  "freeSubscriptionLeft": "{amount} باقی مانده",
+  "freeSubscriptionUntil": "تا {date}",
+  "freeSubscriptionEnded": "در {date} تمام شد",
   "freeSubscriptionNotYet": "هنوز دریافت نشده",
 
   "change": "تغییر",

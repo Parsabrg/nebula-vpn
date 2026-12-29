@@ -478,6 +478,9 @@
   "freeSubscriptionRefused": "Отказано; последний список сохранён",
   "freeSubscriptionTooLarge": "Список слишком большой",
   "freeSubscriptionEmpty": "Нет подключений, которые приложение может использовать",
+  "freeSubscriptionLeft": "осталось {amount}",
+  "freeSubscriptionUntil": "до {date}",
+  "freeSubscriptionEnded": "закончилась {date}",
   "freeSubscriptionNotYet": "Ещё не загружено",
 
   "change": "Изменить",
