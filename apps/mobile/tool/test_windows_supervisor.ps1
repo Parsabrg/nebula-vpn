@@ -50,7 +50,7 @@ function Until([scriptblock]$Test, [int]$Seconds) {
   while ((Get-Date) -lt $end) { if (& $Test) { return $true }; Start-Sleep -Milliseconds 250 }
   return $false
 }
-function Start-Session([string]$Name, [switch]$Swapped, [string]$Program = $engine) {
+function Start-Session([string]$Name, [switch]$Swapped, [string]$Program = $engine, $App = $owner) {
   $state = Join-Path $work $Name
   New-Item -ItemType Directory $state | Out-Null
   $config = Join-Path $state 'xray.json'
@@ -66,7 +66,7 @@ function Start-Session([string]$Name, [switch]$Swapped, [string]$Program = $engi
   # Only 1.1.1.1 and all DNS are blocked, so the machine keeps its own link.
   # From memory, as the app does once it has checked the file.
   $supervisor = Launch ("& ([scriptblock]::Create([IO.File]::ReadAllText($(Literal $script)))) $(Literal $Program) $(Literal (ConvertTo-Json -Compress @('run', '-c', $config))) $(Literal $state) " +
-    "'192.0.2.10' '[""1.1.1.1""]' $($owner.Id) 'true' 'true' '[""1.1.1.1-1.1.1.1""]' -ConfigSha256 $sha256")
+    "'192.0.2.10' '[""1.1.1.1""]' $($App.Id) 'true' 'true' '[""1.1.1.1-1.1.1.1""]' -ConfigSha256 $sha256")
   $out = Join-Path $runs $Name
   if ($Swapped -or $Program -like '*.cmd') {
     Until { Test-Path "$out\stopped" } 60 | Out-Null
@@ -205,6 +205,34 @@ try {
   Check 'and lets out what the app names' ((Until { Test-Path "$($g.Out)\allowed-2" } 10) -and (Reaches) -and (Rules).Count -eq 3)
   Stop-Session $g
   Check 'until it is stopped' ((Left) -eq '')
+
+  # The app: closed by Windows or the installer (exit code 0), or crashed.
+  $app = Launch "while (-not (Test-Path $(Literal "$work\quit"))) { Start-Sleep -Milliseconds 200 }; exit 0"
+  $s = Start-Session 'nebula-tun-closed' -App $app
+  New-Item -ItemType File "$work\quit" | Out-Null
+  Check 'an app that is closed leaves nothing' (Until { (Test-Path "$($s.Out)\stopped") -and (Left) -eq '' } 40)
+  $app = Launch 'Start-Sleep 900'
+  $s = Start-Session 'nebula-tun-crashed' -App $app
+  Stop-Process -Id $app.Id -Force
+  Check 'one that crashes leaves its block' ((Until { Test-Path "$($s.Out)\held" } 40) -and (Left) -eq 'kill switch, boot task' -and
+    (Rules).Count -eq 3 -and -not (Reaches))
+  function Run-BootTask {
+    Start-ScheduledTask 'Nebula VPN cleanup'; Start-Sleep -Seconds 2
+    Until { "$((Get-ScheduledTask 'Nebula VPN cleanup' -ErrorAction SilentlyContinue).State)" -ne 'Running' } 40 | Out-Null
+  }
+  Run-BootTask
+  Check 'which another sign-in does not lift' ((Rules).Count -eq 3 -and -not (Test-Path "$($s.Out)\stopped"))
+  # A restart ends the supervisor.
+  Stop-Process -Id $s.Supervisor.Id -Force; $s.Supervisor.WaitForExit()
+  Run-BootTask
+  Check 'and a restart does' ((Left) -eq '' -and (Test-Path "$($s.Out)\stopped") -and (Reaches))
+  $app = Launch 'Start-Sleep 900'
+  $s = Start-Session 'nebula-tun-removed' -App $app
+  Stop-Process -Id $app.Id -Force
+  Until { Test-Path "$($s.Out)\held" } 40 | Out-Null
+  Rules | Remove-NetFirewallRule
+  Check 'as does the installer, and the supervisor ends' ((Until { (Test-Path "$($s.Out)\stopped") -and (Left) -eq '' } 40) -and
+    $s.Supervisor.WaitForExit(10000) -and (Reaches))
 
   $s = Start-Session 'nebula-tun-c'
   Stop-Process -Id $s.Supervisor.Id -Force

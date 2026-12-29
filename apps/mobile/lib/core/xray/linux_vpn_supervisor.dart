@@ -151,10 +151,18 @@ else
 fi
 
 owner_alive() {
-  [ -r "/proc/$OWNER/stat" ] || return 1
-  # Field 22 is the start time: a pid reused by another process differs.
-  [ "$(awk '{print $22}' "/proc/$OWNER/stat" 2>/dev/null)" = "$OWNER_START" ]
+  # Field 22 is the start time: a pid reused by another process differs. One
+  # that has ended may stay listed, as a zombie (field 3).
+  [ "$(awk '$3 !~ /[ZX]/ {print $22}' "/proc/$OWNER/stat" 2>/dev/null)" = "$OWNER_START" ]
 }
+
+# A block nobody is left to lift goes when the person signs out: systemd
+# removes this folder then. Without one, only the app or a restart ends it.
+seat="/run/user/$owner_uid"
+[ -d "$seat" ] || seat=/
+signed_in() { [ -d "$seat" ]; }
+# Removing the package takes the block away.
+block_there() { nft list table inet nebula_hold > /dev/null 2>&1; }
 
 # Whether an earlier session's helper still holds its block (hold_block).
 someone_holds() {
@@ -240,7 +248,10 @@ undo_tunnel() {
 
 cleanup() {
   if [ -n "$held" ]; then
-    nft delete table inet nebula_hold 2>/dev/null
+    # Not counting itself: a later session may hold too, and the table is its
+    # block then.
+    rm -f "$OUT/held"
+    someone_holds || nft delete table inet nebula_hold 2>/dev/null
   else
     undo_tunnel
     [ -n "$blocking" ] && nft delete table inet nebula_killswitch 2>/dev/null
@@ -249,7 +260,17 @@ cleanup() {
   touch "$OUT/stopped"
 }
 trap cleanup EXIT
-trap 'exit 0' TERM INT HUP
+trap 'exit 0' INT HUP
+# pkexec has the system send TERM once the app that asked for it is gone. If
+# it crashed the block stays, so that one is passed over. Any other ends the
+# session: a shutdown must not wait for this.
+orphaned=""
+asked_to_end() {
+  [ -n "$blocking" ] && [ -z "$orphaned" ] && [ ! -e "$STATE/stop" ] && ! owner_alive \
+    && [ "$(timeout 2 systemctl is-system-running 2>/dev/null)" != stopping ] || exit 0
+  orphaned=1
+}
+trap asked_to_end TERM
 
 # The config is read once, here. Hysteria reads its format from the name.
 suffix=.json
@@ -495,10 +516,13 @@ NFT
 if [ "$KILL" = 1 ]; then
   block_table nebula_killswitch "$server_ip,$ALLOW" | nft -f - || fail "Linux could not turn on the kill switch."
   blocking=1
+  touch "$OUT/blocking"
 fi
 
 # Leaves nothing of the session but its block, until the app asks for the
-# end or is gone: after a tunnel that died, and while the app connects anew.
+# end: after a tunnel that died, while the app connects anew, and after an app
+# that crashed or was killed. Opened again, the app finds it by the file
+# "held". One that quits asks for the end first.
 # The block moves to a table of its own, in one step, and the lock goes: the
 # next session comes up beside it, with its own block, before this one ends.
 # To get there the app names the addresses it has to reach in allow-N.
@@ -510,14 +534,14 @@ hold_block() {
   local n=1 allow a count
   if ! { block_table nebula_hold ""; echo "delete table inet nebula_killswitch"; } | nft -f -; then
     # The block as it was, then, with all that goes with it.
-    while [ ! -e "$STATE/stop" ] && owner_alive; do sleep 0.5; done
+    while [ ! -e "$STATE/stop" ] && signed_in; do sleep 0.5; done
     return
   fi
   held=1
   undo_tunnel
   exec 9>&-
   say_held
-  while [ ! -e "$STATE/stop" ] && owner_alive; do
+  while [ ! -e "$STATE/stop" ] && signed_in && block_there; do
     if [ -e "$STATE/allow-$n" ]; then
       allow="$(timeout 5 $as_person head -c 8000 "$STATE/allow-$n" 2>/dev/null)"
       count=0
@@ -542,8 +566,7 @@ tunnel_lost() {
 
 # Should this helper be ended outright, a copy of it is left to undo the
 # session: its DNS guard would go on refusing every other resolver. With the
-# kill switch on, the block stays until the app asks or is gone, as in
-# tunnel_lost.
+# kill switch on, the block stays until the app asks, as in tunnel_lost.
 (
   exec 9>&-
   while kill -0 "$$" 2>/dev/null; do sleep 0.5; done
@@ -552,7 +575,7 @@ tunnel_lost() {
     # It had only the block left, and the rest may be the next session's.
     held=1
     say_held
-    while [ ! -e "$STATE/stop" ] && owner_alive; do touch "$OUT"; sleep 0.5; done
+    while [ ! -e "$STATE/stop" ] && signed_in && block_there; do touch "$OUT"; sleep 0.5; done
     cleanup
     exit 0
   fi
@@ -614,8 +637,9 @@ swaps=1
 touch "$OUT/routes-ready"
 while true; do
   [ -e "$STATE/stop" ] && exit 0
-  owner_alive || exit 0
-  if [ -e "$STATE/hold" ]; then
+  if [ -e "$STATE/hold" ] || ! owner_alive; then
+    # An app that quit has asked for the end; it may have come just now.
+    [ -e "$STATE/stop" ] && exit 0
     [ -n "$blocking" ] && hold_block
     exit 0
   fi
@@ -684,6 +708,7 @@ Future<TunnelTraffic?> linuxTunnelTraffic() async {
 /// A folder only this user can enter: it holds a credential.
 Future<Directory> linuxPrivateTemp(String prefix) async {
   final Directory dir = await Directory.systemTemp.createTemp(prefix);
+  killSwitchBlock.began(dir.path);
   await Process.run('chmod', <String>['700', dir.path]);
   return dir;
 }
@@ -850,11 +875,44 @@ Future<void> endLinuxVpnSession(
   await stopLinuxVpnHelper(state);
 }
 
+/// The session of [name], whose helper holds the block of an app that ended
+/// without asking for its end. Null when it holds none.
+Future<HeldSession?> linuxLeftSession(String name) async {
+  final String state = '${Directory.systemTemp.path}/$name';
+  final Directory out = Directory(linuxSessionOutputs(state));
+  Future<bool> says(String file) => File('${out.path}/$file').exists();
+  for (int i = 0; i < 40; i++) {
+    if (!await says('blocking') || await says('stopped')) {
+      return null;
+    }
+    if (await says('held')) {
+      final List<String> helper = (await File(
+        '${out.path}/held',
+      ).readAsString()).trim().split(' ');
+      try {
+        if (await _processStartTime(int.parse(helper.first)) == helper.last) {
+          return _LinuxHeldSession(
+            Directory(state),
+            await answersIn(out, 'allowed-'),
+          );
+        }
+      } on Object {
+        // Gone, or not written to the end yet.
+      }
+    }
+    // The helper looks twice a second whether the app is there.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+  return null;
+}
+
 class _LinuxHeldSession implements HeldSession {
-  _LinuxHeldSession(this._state);
+  _LinuxHeldSession(this._state, [this._asked = 0]);
 
   final Directory _state;
-  int _asked = 0;
+
+  /// The number of the last request, which the helper counts on from.
+  int _asked;
 
   @override
   // Lookups go to an allowed address with everything else.

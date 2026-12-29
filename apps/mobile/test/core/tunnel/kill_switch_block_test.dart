@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/tunnel/kill_switch_block.dart';
 import 'package:nebula_mobile/core/warp/warp_settings.dart';
@@ -39,6 +41,45 @@ void main() {
     await block.release();
     expect(block.standing, isFalse);
   });
+
+  test(
+    'what a crashed run left is taken over; Quit asks for its end',
+    () async {
+      final Directory outputs = await Directory.systemTemp.createTemp('out-');
+      addTearDown(() => outputs.delete(recursive: true));
+      final String left = 'nebula-tun-test-${outputs.path.hashCode}';
+      for (final String name in <String>[left, 'ended', 'unreadable']) {
+        await Directory('${outputs.path}/$name').create();
+      }
+      final Directory state = Directory('${Directory.systemTemp.path}/$left');
+      addTearDown(() => state.delete(recursive: true));
+      final _Held held = _Held();
+      final KillSwitchBlock block = KillSwitchBlock();
+      expect(
+        await block.adopt(
+          outputs,
+          (String name) async => name == 'unreadable'
+              ? throw const FileSystemException()
+              : name == left
+              ? held
+              : null,
+        ),
+        <String>{left},
+      );
+      expect(block.standing, isTrue);
+      // What its own connection had to reach is closed.
+      expect(held.allowed, <List<String>>[<String>[]]);
+      block.leave();
+      expect(File('${state.path}/stop').existsSync(), isTrue);
+
+      final KillSwitchBlock none = KillSwitchBlock();
+      expect(
+        await none.adopt(Directory('${outputs.path}/none'), (_) async => held),
+        isEmpty,
+      );
+      expect(none.standing, isFalse);
+    },
+  );
 
   group('behind the block', () {
     setUp(() => killSwitchBlock.hand(_Held()));

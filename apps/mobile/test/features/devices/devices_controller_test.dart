@@ -4693,6 +4693,32 @@ void _tunnelHonestyTests() {
       expect(block.keep, isFalse);
     });
 
+    test('after a crash the app opens Blocked, and can lift it', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      await _killSwitchOnAComputer(harness.container);
+      final KillSwitchBlock block = harness.container.read(
+        killSwitchBlockProvider,
+      );
+      harness.xrayTunnel
+        ..block = block
+        ..blocking = true;
+      block.keep = true;
+      await harness.xrayTunnel.disconnect(); // held, as main.dart finds it
+      block.keep = false;
+      expect(block.standing, isTrue);
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      DevicesState state() => harness.container.read(devicesControllerProvider);
+      expect(state().internetBlocked, isTrue);
+      await notifier.load();
+      expect(state().internetBlocked, isTrue);
+      await notifier.unblockInternet();
+      expect(state().internetBlocked, isFalse);
+      expect(block.standing, isFalse);
+    });
+
     test('a connect that fails leaves it, and says Blocked', () async {
       final (:harness, :notifier, :block, :state) = await connected();
       harness.xrayTunnel

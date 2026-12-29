@@ -66,7 +66,7 @@
   "killSwitchMetaOn": "Включено: без VPN интернета нет",
   "killSwitchMetaAlwaysOn": "Пока не блокирует: включена только «Постоянная VPN»",
   "killSwitchMetaUnknown": "Подключитесь один раз, чтобы увидеть состояние",
-  "killSwitchDesktopMeta": "Нет интернета, если VPN оборвётся",
+  "killSwitchDesktopMeta": "Нет интернета, если VPN оборвётся. Если приложение аварийно закрылось, откройте его снова или перезагрузите компьютер",
   "killSwitchBlocking": "Kill switch блокирует интернет, пока вы не подключитесь снова.",
   "killSwitchUnblock": "Разблокировать интернет",
   "wordBlocked": "Заблокировано",

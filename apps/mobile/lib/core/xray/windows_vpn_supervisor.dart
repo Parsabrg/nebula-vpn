@@ -36,7 +36,7 @@ $ownedRoute = $null
 $hostPrefixes = @()
 $nrptName = $null
 $dnsConfigured = $false
-$ownerStart = $null
+$ownerProcess = $null
 $ready = $false
 $isXrayFlag = ($IsXray -eq 'true' -or $IsXray -eq '$true' -or $IsXray -eq '1')
 $killSwitchFlag = ($KillSwitch -eq 'true')
@@ -51,10 +51,30 @@ $Out = $null
 # session is up, a one-time task runs this at the next start, as SYSTEM; a
 # session that ends normally removes the task.
 $bootTask = 'Nebula VPN cleanup'
-$bootCleanup = "Get-DnsClientNrptRule | Where-Object { `$_.Comment -like 'Nebula VPN session *' } | " +
-  "ForEach-Object { Remove-DnsClientNrptRule -Name `$_.Name -Force }; " +
-  "Get-NetFirewallRule -Group '$fwGroup' -ErrorAction SilentlyContinue | Remove-NetFirewallRule; " +
-  "Unregister-ScheduledTask -TaskName '$bootTask' -Confirm:`$false"
+# At sign-in too: turned off and on again, Windows by default resumes instead
+# of starting, and that is no start to the task. A supervisor ends with its
+# sign-in, so one that still runs is another person's, and is left alone.
+$bootCleanup = @'
+$rules = @(Get-NetFirewallRule -Group 'Nebula VPN kill switch' -ErrorAction SilentlyContinue)
+$live = $false
+foreach ($run in Get-ChildItem "$env:ProgramData\NebulaVPN\run" -Directory -ErrorAction SilentlyContinue) {
+  if (Test-Path "$($run.FullName)\stopped") { continue }
+  $helper = Get-Process -Id ([int](Get-Content "$($run.FullName)\supervisor.pid" -ErrorAction SilentlyContinue)) -ErrorAction SilentlyContinue
+  if ($helper.ProcessName -eq 'powershell' -and
+      "$($helper.StartTime.ToUniversalTime().Ticks)" -eq (Get-Content "$($run.FullName)\supervisor.start" -ErrorAction SilentlyContinue)) {
+    $live = $true
+    $rules = @($rules | Where-Object { -not $_.Name.StartsWith("Nebula VPN kill switch $($run.Name) ") })
+  } else {
+    New-Item -ItemType File "$($run.FullName)\stopped" -Force | Out-Null
+  }
+}
+$rules | Remove-NetFirewallRule
+if (-not $live) {
+  Get-DnsClientNrptRule | Where-Object { $_.Comment -like 'Nebula VPN session *' } |
+    ForEach-Object { Remove-DnsClientNrptRule -Name $_.Name -Force }
+  Unregister-ScheduledTask -TaskName 'Nebula VPN cleanup' -Confirm:$false
+}
+'@
 $bootTaskSet = $false
 
 function Get-SelectedRoute([string]$Address) {
@@ -63,9 +83,30 @@ function Get-SelectedRoute([string]$Address) {
     Select-Object -First 1
 }
 
-function Test-OwnerAlive {
-  $owner = Get-Process -Id $OwnerPid -ErrorAction SilentlyContinue
-  return $null -ne $owner -and $owner.StartTime -eq $ownerStart
+function Test-OwnerAlive { return -not $ownerProcess.HasExited }
+
+# Called with a dot, like Undo-Tunnel.
+function Register-BootTask {
+  try {
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootCleanup))
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
+      -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $encoded"
+    Register-ScheduledTask -TaskName $bootTask -Action $action `
+      -Trigger @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -AtLogOn)) `
+      -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -RunLevel Highest) -Force | Out-Null
+    $bootTaskSet = $true
+  } catch {}
+}
+
+# Whether the session, or its block, is still to be there. An app that ended
+# by itself ends it: Quit asks for that, and when Windows or the installer
+# closes the app its exit code is 0. One that crashed or was killed has
+# another, and with the kill switch on the block then stays until the app is
+# opened again and lifts it, or the PC restarts -- where the task for that is
+# in place: without it a restart would not help.
+function Test-Wanted {
+  if (Test-Path -LiteralPath (Join-Path $State 'stop')) { return $false }
+  return (Test-OwnerAlive) -or ($bootTaskSet -and $ownerProcess.ExitCode -ne 0)
 }
 
 # This session's own block: the one before it holds its own until this one is up.
@@ -288,7 +329,9 @@ try {
       -not (Test-Path -LiteralPath $State -PathType Container)) {
     throw 'missing local file'
   }
-  $ownerStart = (Get-Process -Id $OwnerPid).StartTime
+  # Held open: its exit code can be read once it has ended.
+  $ownerProcess = Get-Process -Id $OwnerPid
+  [void]$ownerProcess.Handle
 
   $stage = 'preserving the connection to the VPN server'
   $physicalRoute = $null
@@ -528,7 +571,10 @@ try {
     if ($blocked.Count -eq 0 -or -not (Test-Ranges $blocked)) { throw 'invalid ranges' }
     $physical = @(Get-PhysicalAliases)
     if ($physical.Count -eq 0) { throw 'no network adapter' }
+    # Before the first rule: nothing else takes the rules away at a restart.
+    . Register-BootTask
     $blocking = $true
+    New-Item -ItemType File -Path (Join-Path $Out 'blocking') -Force | Out-Null
     New-NetFirewallRule -Name "$fwGroup $session all" -DisplayName $fwGroup -Group $fwGroup -Direction Outbound -Action Block `
       -InterfaceAlias $physical -RemoteAddress $blocked -Profile Any | Out-Null
     # Over the DNS tunnel its resolvers answer on port 53: DNS is blocked to
@@ -551,14 +597,7 @@ try {
   $ready = $true
   $exitCode = 0
   # After routes-ready, so the app is not kept waiting on it.
-  try {
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootCleanup))
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-      -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $encoded"
-    Register-ScheduledTask -TaskName $bootTask -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) `
-      -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -RunLevel Highest) -Force | Out-Null
-    $bootTaskSet = $true
-  } catch {}
+  if (-not $bootTaskSet) { . Register-BootTask }
   # Read every two seconds and acted on when the network changed, until it
   # worked: the mark is forgotten first, as a Wi-Fi that dropped and came back
   # reads the same with the routes gone. Every thirty seconds regardless, for
@@ -595,15 +634,16 @@ try {
   }
   $child.Refresh()
   $asked = Test-Path -LiteralPath (Join-Path $State 'hold')
-  if (($asked -or $child.HasExited) -and -not (Test-Path -LiteralPath (Join-Path $State 'stop')) -and (Test-OwnerAlive)) {
-    if (-not $asked) {
+  if (Test-Wanted) {
+    if (-not $asked -and (Test-OwnerAlive)) {
       Set-Content -LiteralPath (Join-Path $Out 'runtime.error') `
         -Value 'Windows VPN process stopped unexpectedly.' -NoNewline
       $exitCode = 1
     }
     # With the kill switch the block outlives the tunnel, after an engine that
-    # died and while the app connects anew: until the app asks for the end,
-    # which it does once the next session has a block of its own, or is gone.
+    # died, while the app connects anew and after an app that crashed: until
+    # the app asks for the end, which it does once the next session has a
+    # block of its own, or the installer has taken the rules away.
     if ($blocking) {
       # On every adapter now, one plugged in since included, and before the
       # engine goes: the tunnel's own, which the rules had to spare, is not
@@ -620,7 +660,10 @@ try {
       # To connect, the app names in allow-N.json what may stay blocked:
       # everything but the addresses it has to reach.
       $asks = 1
-      while (-not (Test-Path -LiteralPath (Join-Path $State 'stop')) -and (Test-OwnerAlive)) {
+      $tick = 0
+      while (Test-Wanted) {
+        $tick++
+        if ($tick % 50 -eq 0 -and (Get-OwnRules).Count -eq 0) { break }
         $file = Join-Path $State "allow-$asks.json"
         if (Test-Path -LiteralPath $file) {
           try {

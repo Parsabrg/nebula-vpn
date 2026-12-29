@@ -115,7 +115,7 @@
   "killSwitchMetaOn": "On: no internet without the VPN",
   "killSwitchMetaAlwaysOn": "Not blocking yet: only Always-on is on",
   "killSwitchMetaUnknown": "Connect once to see if it is on",
-  "killSwitchDesktopMeta": "No internet if the VPN drops",
+  "killSwitchDesktopMeta": "No internet if the VPN drops. If the app crashes, open it again or restart the computer",
   "killSwitchBlocking": "The kill switch is blocking the internet until you connect again.",
   "killSwitchUnblock": "Unblock the internet",
   "wordBlocked": "Blocked",

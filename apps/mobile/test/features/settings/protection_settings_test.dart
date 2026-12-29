@@ -211,7 +211,10 @@ void main() {
       await tester.ensureVisible(find.text('Kill switch'));
       await tester.pumpAndSettle();
 
-      expect(find.text('No internet if the VPN drops'), findsOneWidget);
+      expect(
+        find.textContaining('No internet if the VPN drops'),
+        findsOneWidget,
+      );
       expect(
         find.text('Off: if the VPN drops, apps use your normal connection'),
         findsNothing,

@@ -67,6 +67,11 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 ; change flows to everything that inherits, and {app}\tunnel, which inherits
 ; nothing (administrators only, with the WireGuard key), stays as it is.
 Filename: "{sys}\icacls.exe"; Parameters: """{app}"" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX /C /Q"; Flags: runhidden waituntilterminated; StatusMsg: "Securing the install folder..."
+; The kill switch of an app that had to be closed by force stays, as after a
+; crash. The app is closed by now, so nothing of it is in use: neither the
+; rules, nor its DNS rule, nor the task that would remove both at the next
+; start. Its helper ends once the rules are gone.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ""Get-NetFirewallRule -Group 'Nebula VPN kill switch' -ErrorAction SilentlyContinue | Remove-NetFirewallRule; Get-DnsClientNrptRule | Where-Object Comment -like 'Nebula VPN session *' | Remove-DnsClientNrptRule -Force; Unregister-ScheduledTask -TaskName 'Nebula VPN cleanup' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; StatusMsg: "Restoring the network settings..."
 ; shellexec: the app asks for administrator rights, and launched directly
 ; (CreateProcess) Windows refuses it with error 740 instead of prompting
 ; (seen installing 0.1.30, 2026-10-23). ShellExecute shows the UAC prompt.
@@ -80,6 +85,8 @@ Filename: "{app}\NebulaVPN.exe"; Description: "Launch {#AppName}"; Flags: nowait
 [UninstallRun]
 Filename: "{sys}\sc.exe"; Parameters: "stop WireGuardTunnel$nebula"; Flags: runhidden waituntilterminated; RunOnceId: "StopTunnel"
 Filename: "{sys}\sc.exe"; Parameters: "delete WireGuardTunnel$nebula"; Flags: runhidden waituntilterminated; RunOnceId: "DeleteTunnel"
+; As in [Run]: an app that crashed with the kill switch on left it.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ""Get-NetFirewallRule -Group 'Nebula VPN kill switch' -ErrorAction SilentlyContinue | Remove-NetFirewallRule; Get-DnsClientNrptRule | Where-Object Comment -like 'Nebula VPN session *' | Remove-DnsClientNrptRule -Force; Unregister-ScheduledTask -TaskName 'Nebula VPN cleanup' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; RunOnceId: "LiftKillSwitch"
 ; "Start when you sign in" (Settings) writes this value; without this the
 ; next sign-in would look for an exe that is gone.
 Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""Nebula VPN"" /f"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveLoginItem"

@@ -1,6 +1,12 @@
 import 'dart:async';
 import 'dart:io'
-    show Platform, Process, ProcessException, ProcessStartMode, SecurityContext;
+    show
+        Directory,
+        Platform,
+        Process,
+        ProcessException,
+        ProcessStartMode,
+        SecurityContext;
 
 import 'package:flutter/foundation.dart'
     show
@@ -26,11 +32,15 @@ import 'core/pairing/pairing_providers.dart';
 import 'core/pairing/pairing_store.dart';
 import 'core/settings/locale_controller.dart';
 import 'core/storage/storage_providers.dart';
+import 'core/tunnel/kill_switch_block.dart';
 import 'core/tunnel/windows_temp_sweep.dart';
 import 'core/window/desktop_tray_manager.dart';
 import 'core/window/login_item.dart';
 import 'core/wireguard/native_tunnel_channel.dart';
+import 'core/xray/linux_vpn_supervisor.dart';
 import 'core/xray/windows_system_proxy.dart';
+import 'core/xray/windows_vpn_supervisor.dart';
+import 'core/xray/windows_xray_tunnel.dart';
 import 'features/connect/tray_menu.dart';
 import 'features/connect/widget_content.dart';
 import 'l10n/app_localizations.dart';
@@ -55,6 +65,18 @@ void _catchUnhandledErrors() {
         const Center(child: Icon(Icons.error_outline));
   }
 }
+
+/// Takes over the kill switch's block of a run that crashed or was killed:
+/// the first screen then says "Blocked", with its ways out.
+Future<Set<String>> adoptLeftBlock() => Platform.isWindows
+    ? killSwitchBlock.adopt(
+        Directory(windowsSessionOutputs('')),
+        windowsLeftSession,
+      )
+    : killSwitchBlock.adopt(
+        Directory(linuxSessionOutputs('')),
+        linuxLeftSession,
+      );
 
 /// Set by Exit, so the close it asks for is not turned into a hide.
 bool _exiting = false;
@@ -82,22 +104,29 @@ Future<void> main(List<String> arguments) async {
         window.focus();
       }
     }
-    if (window != null && await DesktopTrayManager.available()) {
+    final bool tray = window != null && await DesktopTrayManager.available();
+    window?.addListener((WindowEvent event) {
+      if (event is! WindowCloseRequestedEvent) {
+        return;
+      }
+      if (tray && !_exiting) {
+        // Close button hides to tray instead of killing the app, so the VPN
+        // connection stays up when the user dismisses the window. Exit from
+        // the tray lets the close through.
+        event.request.cancel();
+        window.hide();
+      } else {
+        // Without this the kill switch would take it for a crash and stay.
+        killSwitchBlock.leave();
+      }
+    });
+    if (tray) {
       showWindow = () => _showWindow(window);
-
-      // Close button hides to tray instead of killing the app, so the VPN
-      // connection stays up when the user dismisses the window. Exit from
-      // the tray lets the close through.
-      window.addListener((WindowEvent event) {
-        if (event is WindowCloseRequestedEvent && !_exiting) {
-          event.request.cancel();
-          window.hide();
-        }
-      });
 
       _trayManager = DesktopTrayManager(
         onShowWindow: showWindow,
         onExit: () async {
+          killSwitchBlock.leave();
           await stopStaleProbes();
           await _trayManager?.dispose();
           _exiting = true;
@@ -110,8 +139,10 @@ Future<void> main(List<String> arguments) async {
   // Set by proxy mode in versions before this one.
   unawaited(WindowsSystemProxy.disable());
   if (Platform.isWindows || Platform.isLinux) {
+    // Awaited: whether the internet is blocked is on the first screen.
+    final Set<String> held = await adoptLeftBlock();
     // Not awaited: nothing on screen waits for it.
-    unawaited(sweepStaleTunnelFolders());
+    unawaited(sweepStaleTunnelFolders(keep: held));
     unawaited(stopStaleProbes());
   }
 

@@ -121,6 +121,42 @@ until_stopped a
 [ -z "$(left)" ] || fail "a stop after the helper was killed left: $(left)"
 echo "ok: the kill switch holds until the app asks"
 
+# The app gone without asking for the end: it crashed, or was killed.
+app=$OWNER
+# After a second: the copy an ended helper leaves looks twice in one whether
+# it is needed, and would take the next session of that name for its own.
+new_app() { sleep 1; sleep 600 & OWNER=$!; START=$(awk '{print $22}' "/proc/$OWNER/stat"); }
+until_held() {
+  for _ in $(seq 1 40); do [ -e "/run/nebula-vpn-out/nebula-tun-$1/held" ] && return 0; sleep 0.25; done
+  fail "session $1 did not hold its block"
+}
+# With what the system then sends a helper pkexec started.
+crash() { kill -9 "$OWNER"; kill "$(cat "$W/$1.pid")"; wait "$OWNER" 2>/dev/null; }
+new_app; launch a; ready a; crash a; until_stopped a
+[ -z "$(left)" ] || fail "an app that crashed with the kill switch off left: $(left)"
+new_app; launch a 1; ready a; crash a; until_held a; sleep 2
+[ "$(left)" = "nebula_hold " ] || fail "after an app that crashed: $(left)"
+kill "$(cat "$W/a.pid")"; until_stopped a
+[ -z "$(left)" ] || fail "told to end, as by a shutdown, it left: $(left)"
+new_app; launch a 1; ready a; crash a; until_held a
+touch "$W/nebula-tun-a/stop"; until_stopped a
+[ -z "$(left)" ] || fail "asked for its end after a crash, it left: $(left)"
+new_app; launch a 1; ready a; crash a; until_held a
+in_ns nft delete table inet nebula_hold; until_stopped a
+[ -z "$(left)" ] || fail "with the package removed it left: $(left)"
+new_app; launch a 1; ready a; touch "$W/nebula-tun-a/stop"; crash a; until_stopped a
+[ -z "$(left)" ] || fail "an app that quit left: $(left)"
+# While it connected anew: two sessions are left then, with one block.
+new_app; launch a 1; ready a; touch "$W/nebula-tun-a/hold"; until_held a
+launch b 1; ready b; crash b; kill "$(cat "$W/a.pid")"; until_held b
+touch "$W/nebula-tun-a/stop"; until_stopped a
+[ "$(left)" = "nebula_hold " ] || fail "the older of two sessions left took the block: $(left)"
+touch "$W/nebula-tun-b/stop"; until_stopped b
+[ -z "$(left)" ] || fail "the last session left: $(left)"
+rm -rf "$W/nebula-tun-a" "$W/nebula-tun-b"
+OWNER=$app; START=$(awk '{print $22}' "/proc/$OWNER/stat")
+echo "ok: an app that crashes leaves its kill switch, one that quits does not"
+
 # The helper and the copy that finishes for it, both at once.
 launch a; ready a
 engine=$(cat /run/nebula-vpn-out/nebula-tun-a/xray.pid)

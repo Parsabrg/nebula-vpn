@@ -66,7 +66,7 @@
   "killSwitchMetaOn": "已开启：没有 VPN 就没有网络",
   "killSwitchMetaAlwaysOn": "尚未拦截：仅开启了始终开启的 VPN",
   "killSwitchMetaUnknown": "连接一次即可查看是否开启",
-  "killSwitchDesktopMeta": "VPN 断开时切断网络",
+  "killSwitchDesktopMeta": "VPN 断开时切断网络。如果应用崩溃，请重新打开应用或重启电脑",
   "killSwitchBlocking": "断网保护正在阻止上网，直到你重新连接。",
   "killSwitchUnblock": "解除阻止",
   "wordBlocked": "已阻止",
