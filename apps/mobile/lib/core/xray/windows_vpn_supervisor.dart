@@ -294,13 +294,19 @@ try {
       $argsList[$i] = $copy
     }
   }
-  $child = Start-Process -FilePath $Engine `
-    -ArgumentList $argsList `
-    -WorkingDirectory $runtimeDir `
-    -WindowStyle Hidden -PassThru `
-    -RedirectStandardError (Join-Path $Out 'engine.err') `
-    -RedirectStandardOutput (Join-Path $Out 'engine.out')
-  Set-Content -LiteralPath (Join-Path $Out 'xray.pid') -Value $child.Id -NoNewline
+  $engineOut = Join-Path $Out 'engine.out'
+  function Start-Engine {
+    $started = Start-Process -FilePath $Engine `
+      -ArgumentList $argsList `
+      -WorkingDirectory $runtimeDir `
+      -WindowStyle Hidden -PassThru `
+      -RedirectStandardError (Join-Path $Out 'engine.err') `
+      -RedirectStandardOutput $engineOut
+    Set-Content -LiteralPath (Join-Path $Out 'xray.pid') -Value $started.Id -NoNewline
+    return $started
+  }
+  $child = Start-Engine
+  $startedAgain = $false
 
   $stage = 'creating the VPN adapter'
   for ($attempt = 0; $attempt -lt 80; $attempt++) {
@@ -309,6 +315,15 @@ try {
     # adapter fault.
     $child.Refresh()
     if ($child.HasExited) {
+      # Windows can refuse a new adapter its address once ("The object
+      # already exists") and take it a moment later.
+      if (-not $startedAgain -and
+          (Select-String -LiteralPath $engineOut -SimpleMatch 'unable to set ips' -Quiet)) {
+        $startedAgain = $true
+        Start-Sleep -Seconds 1
+        $child = Start-Engine
+        continue
+      }
       $stage = 'connecting to the VPN server'
       throw 'engine exited'
     }

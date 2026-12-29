@@ -213,6 +213,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - **Test WARP on this network:** WARP's settings can now connect each way in turn, show which ones really carry data
   down and up, and use the one you tap. Automatic stays as it was.
+- **Windows:** when the system refuses the VPN adapter its address for a moment, the app tries again instead of failing
+  the connect.
 - **Subscriptions show the data left and when they end,** where the provider says so. They also take the
   provider's name for the list until you name it, and are refreshed as often as it asks.
 - **"Prefer IPv6",** a new setting, off by default: servers are reached over IPv6 where they and your network have it,

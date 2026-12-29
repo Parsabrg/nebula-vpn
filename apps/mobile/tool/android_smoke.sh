@@ -46,6 +46,11 @@ fail() {
   echo "::error::Android API $api: $1"
   shot failed
   adb logcat -d > "$OUT/api$api-logcat.txt" 2>/dev/null || true
+  # Why, in the job's own output: the app may have been killed, or the
+  # system under it have died, and neither is a crash of the app.
+  adb logcat -d -b all 2>/dev/null |
+    grep -E "am_(proc_died|kill|crash|anr|low_memory)|lowmemorykiller|Fatal signal|FATAL EXCEPTION|OutOfMemory|Killing [0-9]+:|$PKG.* died" |
+    tail -40 || true
   exit 1
 }
 
