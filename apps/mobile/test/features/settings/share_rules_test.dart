@@ -119,5 +119,24 @@ void main() {
     await tester.tap(find.byTooltip('Paste rules'));
     await tester.pumpAndSettle();
     expect(find.textContaining('No new rules'), findsOneWidget);
+
+    // A service, picked from the list, blocked: on a small phone too.
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Block').first);
+    await tester.tap(find.text('Block').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add a service'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a service'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Claude'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Claude'));
+    await tester.pumpAndSettle();
+    expect(kept(), contains('block:service:claude'));
   });
 }

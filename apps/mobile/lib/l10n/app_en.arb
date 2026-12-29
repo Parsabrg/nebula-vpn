@@ -1097,5 +1097,7 @@
   "@rulesPasteTitle": {"placeholders": {"count": {"type": "int"}}},
   "rulesPasteUnread": "{count, plural, =1{1 line is not a rule and is left out.} other{{count} lines are not rules and are left out.}}",
   "@rulesPasteUnread": {"placeholders": {"count": {"type": "int"}}},
-  "rulesPasteNone": "No new rules in the clipboard. Write one on each line, such as block:example.com."
+  "rulesPasteNone": "No new rules in the clipboard. Write one on each line, such as block:example.com.",
+  "ruleAddService": "Add a service",
+  "ruleAddServiceMeta": "YouTube, Telegram, Netflix and more"
 }

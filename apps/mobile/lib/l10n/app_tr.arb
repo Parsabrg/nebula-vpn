@@ -822,5 +822,7 @@
   "rulesPaste": "Kuralları yapıştır",
   "rulesPasteTitle": "{count, plural, =1{1 kural eklensin mi?} other{{count} kural eklensin mi?}}",
   "rulesPasteUnread": "{count, plural, =1{1 satır kural değil, atlanacak.} other{{count} satır kural değil, atlanacak.}}",
-  "rulesPasteNone": "Panoda yeni kural yok. Her satıra bir kural yaz, örneğin block:example.com."
+  "rulesPasteNone": "Panoda yeni kural yok. Her satıra bir kural yaz, örneğin block:example.com.",
+  "ruleAddService": "Hizmet ekle",
+  "ruleAddServiceMeta": "YouTube, Telegram, Netflix ve daha fazlası"
 }

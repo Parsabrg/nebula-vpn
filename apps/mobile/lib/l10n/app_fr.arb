@@ -822,5 +822,7 @@
   "rulesPaste": "Coller des règles",
   "rulesPasteTitle": "{count, plural, =1{Ajouter 1 règle ?} other{Ajouter {count} règles ?}}",
   "rulesPasteUnread": "{count, plural, =1{1 ligne n’est pas une règle et est ignorée.} other{{count} lignes ne sont pas des règles et sont ignorées.}}",
-  "rulesPasteNone": "Aucune nouvelle règle dans le presse-papiers. Écrivez-en une par ligne, par exemple block:example.com."
+  "rulesPasteNone": "Aucune nouvelle règle dans le presse-papiers. Écrivez-en une par ligne, par exemple block:example.com.",
+  "ruleAddService": "Ajouter un service",
+  "ruleAddServiceMeta": "YouTube, Telegram, Netflix et plus"
 }

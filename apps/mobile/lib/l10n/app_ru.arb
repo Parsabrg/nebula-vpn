@@ -822,5 +822,7 @@
   "rulesPaste": "Вставить правила",
   "rulesPasteTitle": "{count, plural, one{Добавить {count} правило?} few{Добавить {count} правила?} other{Добавить {count} правил?}}",
   "rulesPasteUnread": "{count, plural, one{{count} строка не является правилом и будет пропущена.} few{{count} строки не являются правилами и будут пропущены.} other{{count} строк не являются правилами и будут пропущены.}}",
-  "rulesPasteNone": "В буфере обмена нет новых правил. Пишите по одному в строке, например block:example.com."
+  "rulesPasteNone": "В буфере обмена нет новых правил. Пишите по одному в строке, например block:example.com.",
+  "ruleAddService": "Добавить сервис",
+  "ruleAddServiceMeta": "YouTube, Telegram, Netflix и другие"
 }
