@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nebula VPN – free, open-source VPN for censored networks</title>
-<meta name="description" content="Free, open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel.">
+<title>Nebula VPN – open-source VPN for censored networks</title>
+<meta name="description" content="Open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel.">
 <link rel="canonical" href="https://parsabrg.github.io/nebula-vpn/">
+<link rel="alternate" hreflang="en" href="https://parsabrg.github.io/nebula-vpn/">
+<link rel="alternate" hreflang="fa" href="https://parsabrg.github.io/nebula-vpn/fa/">
+<link rel="alternate" hreflang="x-default" href="https://parsabrg.github.io/nebula-vpn/">
 <meta name="google-site-verification" content="q9O2IGXPfmHMiGnCKN3QvY1-Nh2_bhHjhr3msBdaQSc">
 <meta name="theme-color" content="#050508">
 <link rel="icon" type="image/png" href="/nebula-vpn/favicon.png">
@@ -13,15 +16,15 @@
 <link rel="stylesheet" href="/nebula-vpn/style.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nebula VPN">
-<meta property="og:title" content="Nebula VPN – free, open-source VPN for censored networks">
-<meta property="og:description" content="Free, open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel.">
+<meta property="og:title" content="Nebula VPN – open-source VPN for censored networks">
+<meta property="og:description" content="Open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel.">
 <meta property="og:url" content="https://parsabrg.github.io/nebula-vpn/">
 <meta property="og:image" content="https://parsabrg.github.io/nebula-vpn/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Nebula VPN app on a phone, connected">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Nebula VPN","applicationCategory":"SecurityApplication","operatingSystem":"Android, Windows, Linux","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/Parsabrg/nebula-vpn/blob/main/LICENSE","url":"https://parsabrg.github.io/nebula-vpn/","downloadUrl":"https://github.com/Parsabrg/nebula-vpn/releases/latest","codeRepository":"https://github.com/Parsabrg/nebula-vpn","image":"https://parsabrg.github.io/nebula-vpn/og.png","screenshot":"https://parsabrg.github.io/nebula-vpn/img/connect.webp","description":"Free, open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel."}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Nebula VPN","applicationCategory":"SecurityApplication","operatingSystem":"Android, Windows, Linux","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/Parsabrg/nebula-vpn/blob/main/LICENSE","url":"https://parsabrg.github.io/nebula-vpn/","inLanguage":"en","downloadUrl":"https://github.com/Parsabrg/nebula-vpn/releases/latest","codeRepository":"https://github.com/Parsabrg/nebula-vpn","image":"https://parsabrg.github.io/nebula-vpn/og.png","screenshot":"https://parsabrg.github.io/nebula-vpn/img/connect.webp","description":"Open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel."}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -35,14 +38,14 @@
 <main id="main">
 <section class="hero">
   <div class="hero-text">
-    <p class="pill">Free and open source · GPL-3.0</p>
-    <h1>Nebula VPN finds the way&nbsp;through.</h1>
-    <p class="lede">Nebula VPN is built for networks that filter and throttle. Run your own server, and the apps for Android, Windows and Linux test which protocol your network lets through, then keep working when addresses get blocked.</p>
+    <p class="pill">Open source · GPL-3.0</p>
+    <h1>Nebula VPN, an <span class="nb">open-source</span> VPN for filtered&nbsp;networks</h1>
+    <p class="lede">Nebula VPN runs on Android, Windows and Linux. Before it connects, it tries several protocols on your network and uses one that works. The app costs nothing. For the connection you need a server: rent your own, use one that somebody gives you access to, or try the public servers in Free mode.</p>
     <div class="actions">
       <a class="button primary" href="https://github.com/Parsabrg/nebula-vpn/releases/latest">Download</a>
       <a class="button" href="/nebula-vpn/server/">Run your own server</a>
     </div>
-    <p class="meta">Android · Windows · Linux · signed releases, no account needed for Free mode</p>
+    <p class="meta">Android · Windows · Linux</p>
   </div>
   <div class="phones" aria-hidden="true">
     <img class="phone front" src="/nebula-vpn/img/connect.webp" alt="" width="300" height="654" fetchpriority="high">
@@ -50,11 +53,11 @@
 </section>
 
 <section class="section">
-  <h2>Built for the day the usual VPN stops working.</h2>
+  <h2>What it does</h2>
   <div class="bento">
     <article class="glass tile wide">
-      <h3>Automatic mode picks what gets through</h3>
-      <p>One server offers several protocols. Before it connects, the app tests them on the network you are on and uses one that really carries data. A protocol that stops working is switched off with the reason shown, never swapped behind your back.</p>
+      <h3>It picks the protocol for you</h3>
+      <p>One server offers several protocols. Before it connects, the app tests them on the network you are on and uses one that carries data. If a protocol stops working, the app tells you why. It does not switch to another one without telling you.</p>
       <ul class="probe" aria-label="Example of a protocol test">
         <li><span>Hysteria2</span><i class="ok">96 ms</i></li>
         <li><span>VLESS REALITY</span><i class="ok">143 ms</i></li>
@@ -63,34 +66,34 @@
       </ul>
     </article>
     <article class="glass tile">
-      <h3>Gets past blocked addresses</h3>
-      <p>When the server's address is blocked, the app reaches it through Cloudflare with ECH, or through a relay server inside the country, and learns new routes without an update.</p>
+      <h3>When the server's address is blocked</h3>
+      <p>The app connects through Cloudflare (with ECH) or a relay server inside the country. It gets new routes from the server, so you do not have to update the app for them.</p>
     </article>
     <article class="glass tile">
       <h3>A DNS tunnel for shutdowns</h3>
-      <p>When only DNS gets through, traffic travels inside DNS queries. Slow, but enough for messages and plain pages.</p>
+      <p>Sometimes only DNS works. Nebula can send your traffic inside DNS queries. It is slow, but messages and plain pages load.</p>
     </article>
     <article class="glass tile">
       <h3>Free mode</h3>
-      <p>No server? Add vless://, vmess://, trojan://, ss:// or hysteria2:// links and subscriptions you trust, test them all and connect.</p>
+      <p>Without a server you can use public ones. You can also add vless://, vmess://, trojan://, ss:// or hysteria2:// links and subscriptions you trust and test them all. Public servers come and go, and they are slower than your own.</p>
     </article>
     <article class="glass tile">
       <h3>iPhone, iPad and Mac</h3>
-      <p>No app needed: a web page on your server makes a link that gives an account's servers to any Xray-compatible app.</p>
+      <p>There is no app for these yet. A page on your server gives you a link that works in any Xray-compatible app.</p>
     </article>
     <article class="glass tile">
-      <h3>Private by design</h3>
-      <p>No connection logs and no public sign-up. Releases are signed and come with build attestations you can check.</p>
+      <h3>What is stored</h3>
+      <p>We keep no connection logs. Releases are signed, so you can check that your download is the real one.</p>
     </article>
   </div>
 </section>
 
 <section class="section">
-  <h2>Everything in one app.</h2>
+  <h2>Pictures of the app</h2>
   <div class="shots" tabindex="0" role="group" aria-label="Pictures of the app">
     <figure>
       <img src="/nebula-vpn/img/app-servers.webp" alt="Servers and relays in the Nebula VPN app" width="488" height="1048" loading="lazy">
-      <figcaption><strong>Servers and relays</strong> Pick a server or let Fastest choose. A relay enters in one country and leaves in another, and Cloudflare WARP works without a server.</figcaption>
+      <figcaption><strong>Servers and relays</strong> Pick a server or let Fastest choose. With a relay you enter in one country and leave in another. Cloudflare WARP works without a server.</figcaption>
     </figure>
     <figure>
       <img src="/nebula-vpn/img/app-protocols.webp" alt="Every protocol, tested in the Nebula VPN app" width="488" height="1048" loading="lazy">
@@ -98,7 +101,7 @@
     </figure>
     <figure>
       <img src="/nebula-vpn/img/app-dns-tunnel.webp" alt="DNS tunnel in the Nebula VPN app" width="488" height="1048" loading="lazy">
-      <figcaption><strong>DNS tunnel</strong> Three engines for networks where only DNS gets through. Slow, and never chosen by itself.</figcaption>
+      <figcaption><strong>DNS tunnel</strong> There are three engines. They are slow, so the app only uses one if you pick it.</figcaption>
     </figure>
     <figure>
       <img src="/nebula-vpn/img/app-choose-apps.webp" alt="Choose your apps in the Nebula VPN app" width="488" height="1048" loading="lazy">
@@ -106,7 +109,7 @@
     </figure>
     <figure>
       <img src="/nebula-vpn/img/app-tests.webp" alt="Built-in tests in the Nebula VPN app" width="488" height="1048" loading="lazy">
-      <figcaption><strong>Built-in tests</strong> Check for leaks, measure your speed and count lost packets.</figcaption>
+      <figcaption><strong>Built-in tests</strong> Measure your speed and lost packets, and see if anything leaks around the VPN.</figcaption>
     </figure>
     <figure>
       <img src="/nebula-vpn/img/app-looks.webp" alt="Your look in the Nebula VPN app" width="488" height="1048" loading="lazy">
@@ -118,11 +121,11 @@
 
 <section class="section split">
   <div>
-    <h2>One command on a fresh VPS.</h2>
-    <p>The installer sets up the protocols, the admin panel, accounts, the certificate, the firewall and encrypted nightly backups on Ubuntu or Debian. Run it again at any time to change an answer.</p>
+    <h2>Set up your own server</h2>
+    <p>Get a VPS with Ubuntu or Debian and run this. It sets up the protocols, the admin panel, the certificate and the firewall, and makes an encrypted backup every night. Run it again when you want to change something.</p>
     <ul class="ticks">
-      <li>No public sign-up: people request access and you approve them in the panel.</li>
-      <li>Device limits, expiry and per-device revocation.</li>
+      <li>People ask for access and you approve them in the panel. There is no public sign-up.</li>
+      <li>You set how many devices each person can use and when their access ends.</li>
       <li>Add a relay or more servers from the same panel.</li>
     </ul>
     <p><a class="more" href="/nebula-vpn/server/">Server guide</a></p>
@@ -133,7 +136,7 @@ cd nebula &amp;&amp; sudo ./install.sh</code></pre>
 </section>
 
 <section class="section">
-  <h2>Get the app.</h2>
+  <h2>Get the app</h2>
   <div class="platforms">
     <a class="glass tile" href="https://github.com/Parsabrg/nebula-vpn/releases/latest"><h3>Android</h3><p>APK for arm64, or the universal APK. Updates are offered in the app.</p></a>
     <a class="glass tile" href="https://github.com/Parsabrg/nebula-vpn/releases/latest"><h3>Windows</h3><p>Installer for Windows 10 and 11, or a portable .zip.</p></a>
@@ -144,10 +147,11 @@ cd nebula &amp;&amp; sudo ./install.sh</code></pre>
 </main>
 <footer class="foot">
   <div class="cols">
-    <div><b>Nebula VPN</b><p>A free, open-source VPN for networks that filter and throttle.</p></div>
+    <div><b>Nebula VPN</b><p>An open-source VPN for filtered networks.</p></div>
     <div><b>Use it</b><a href="/nebula-vpn/install/">Install</a><a href="/nebula-vpn/server/">Run a server</a><a href="/nebula-vpn/protocols/">Protocols</a><a href="/nebula-vpn/faq/">FAQ</a><a href="/nebula-vpn/help/">Help</a></div>
     <div><b>Project</b><a href="https://github.com/Parsabrg/nebula-vpn">Source code</a><a href="https://github.com/Parsabrg/nebula-vpn/releases">Releases</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/SECURITY.md">Security</a></div>
     <div><b>Legal</b><a href="/nebula-vpn/privacy.html">Privacy policy</a><a href="/nebula-vpn/terms.html">Terms of use</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/LICENSE">License (GPL-3.0)</a></div>
+    <div><b>Language</b><a href="/nebula-vpn/fa/" lang="fa" hreflang="fa">فارسی</a></div>
   </div>
 </footer>
 </body>
