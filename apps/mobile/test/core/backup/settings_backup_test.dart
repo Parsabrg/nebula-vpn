@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/backup/settings_backup.dart';
@@ -15,6 +16,20 @@ const BackupContents _contents = (
 );
 
 void main() {
+  test('every advanced setting is in the backup', () {
+    Set<String> keysIn(String path) => <String>{
+      for (final RegExpMatch m in RegExp(
+        r"'(nebula\.[a-z_0-9]+)'",
+      ).allMatches(File(path).readAsStringSync()))
+        m[1]!,
+    };
+    expect(
+      keysIn('lib/core/storage/advanced_settings_store.dart')
+          .difference(keysIn('lib/core/backup/settings_backup.dart')),
+      isEmpty,
+    );
+  });
+
   test('what was sealed is opened again, and shows nothing', () async {
     final String file = await sealBackup(_contents, _password);
     expect(file, isNot(contains('example.com')));
