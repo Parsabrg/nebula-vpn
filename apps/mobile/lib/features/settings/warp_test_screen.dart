@@ -25,6 +25,8 @@ final warpSpeedProvider = Provider<Future<SpeedReport> Function()>(
     return SpeedTest(
       download: Uri.parse('https://speed.cloudflare.com/__down?bytes=5000000'),
       uploadBytes: 2 * 1024 * 1024,
+      // Each way waits for this one, and a stalled upload takes the longest.
+      limit: const Duration(seconds: 4),
       proxy: route == null ? null : httpProxyDirective(route.proxy),
     ).run();
   },
