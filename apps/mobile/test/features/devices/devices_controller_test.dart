@@ -7929,6 +7929,32 @@ void _automaticWarpTests() {
     );
   });
 
+  test('one lost request does not give up a route that works', () async {
+    int asked = 0;
+    final w = await warp(carries: (_) => ++asked != 2);
+
+    await w.notifier.connect(freeDeviceId);
+
+    expect(w.ran, <String>['h3']);
+    expect(w.xray.connectCalls, 1);
+    expect(
+      w.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+  });
+
+  test('a route that keeps losing the second request is given up', () async {
+    int asked = 0;
+    final w = await warp(
+      carries: (String carrier) => carrier == 'h2' || (++asked).isOdd,
+    );
+
+    await w.notifier.connect(freeDeviceId);
+
+    expect(w.ran, <String>['h3', 'h2']);
+    expect(asked, 4);
+  });
+
   test('answered then stalled: the next name on the same carrier', () async {
     // New installs over mobile data: HTTP/3 with www.cloudflare.com answered
     // two small requests and then stalled on data. Before, that moved on to

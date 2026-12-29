@@ -824,6 +824,11 @@ mixin _HealthChecks on _DevicesCore {
           onTimeout: () => false,
         );
         _mark('traffic confirm: ${confirmed ? 'answered' : 'no answer'}');
+        // Over WARP the lost request above can be either of the two. Asked
+        // once more: the next route costs 5 s and up, and may carry nothing.
+        if (!confirmed && engineCheckedData && tried == 0) {
+          continue;
+        }
         if (!confirmed || slow) {
           // The DNS tunnel moves 10-100 KB/s: 128 KB is its whole budget.
           return confirmed;
