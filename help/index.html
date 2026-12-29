@@ -34,19 +34,19 @@
 <main id="main">
 <article class="doc">
 <h1>VPN connected but no internet, or not connecting</h1>
-<p class="lede">What to try in Nebula VPN, in this order. Most of it takes a minute, and most of it is true
-for any VPN on a network that filters.</p>
+<p class="lede">Try these in Nebula VPN, in this order. Most of them take a minute and work for other
+VPNs too.</p>
 
 <h2>The VPN is connected but there is no internet</h2>
-<p>The network lets the connection open and then drops what travels through it. Filters do this to
+<p>The network lets the connection open and then drops the traffic inside it. Filters do this to
 protocols they recognise.</p>
 <ol>
-  <li>Open the server's protocol list and test it. A protocol that shows a time carried a real answer;
-  one that shows an error did not.</li>
+  <li>Open the server's protocol list and test it. A protocol that shows a time works. One that
+  shows an error does not.</li>
   <li>Choose another one that works. If yours used UDP (Hysteria2, WireGuard), try one over TCP, such as
   VLESS REALITY or XHTTP, and the other way round.</li>
-  <li>Switch between Wi-Fi and mobile data once. They are often filtered differently, and it tells you
-  whether the network or the server is the cause.</li>
+  <li>Switch between Wi-Fi and mobile data once. If it works on one of them, the other
+  network is the cause. If it fails on both, look at the server.</li>
 </ol>
 
 <h2>The VPN does not connect at all</h2>
@@ -56,14 +56,14 @@ protocols they recognise.</p>
   <li><strong>Everything fails on every server:</strong> check that the network itself works with the VPN
   off. Then check the phone's or computer's date and time: secure connections fail when the clock is wrong.</li>
   <li><strong>Another VPN is on:</strong> turn it off first. Android runs one VPN at a time.</li>
-  <li><strong>Only DNS gets through:</strong> the <a href="../protocols/">DNS tunnel</a> is the last resort,
-  slow but enough for messages.</li>
+  <li><strong>Only DNS gets through:</strong> the <a href="../protocols/">DNS tunnel</a> is slow, but messages
+  get through.</li>
 </ul>
 
 <h2>The VPN is slow</h2>
 <ul>
-  <li>Run the speed test in the app on two or three protocols. The quickest to answer is not always the
-  fastest to download.</li>
+  <li>Run the speed test in the app on two or three protocols. The one with the shortest delay is not always the
+  fastest.</li>
   <li>On weak or lossy lines Hysteria2 usually does best. On networks that slow down UDP, a protocol over
   TCP does.</li>
   <li>A server closer to you answers sooner.</li>
@@ -94,10 +94,11 @@ protocol, the system and what the app said. Leave out addresses, keys and links.
 </main>
 <footer class="foot">
   <div class="cols">
-    <div><b>Nebula VPN</b><p>A free, open-source VPN for networks that filter and throttle.</p></div>
+    <div><b>Nebula VPN</b><p>An open-source VPN for filtered networks.</p></div>
     <div><b>Use it</b><a href="/nebula-vpn/install/">Install</a><a href="/nebula-vpn/server/">Run a server</a><a href="/nebula-vpn/protocols/">Protocols</a><a href="/nebula-vpn/faq/">FAQ</a><a href="/nebula-vpn/help/">Help</a></div>
     <div><b>Project</b><a href="https://github.com/Parsabrg/nebula-vpn">Source code</a><a href="https://github.com/Parsabrg/nebula-vpn/releases">Releases</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/SECURITY.md">Security</a></div>
     <div><b>Legal</b><a href="/nebula-vpn/privacy.html">Privacy policy</a><a href="/nebula-vpn/terms.html">Terms of use</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/LICENSE">License (GPL-3.0)</a></div>
+    <div><b>Language</b><a href="/nebula-vpn/fa/" lang="fa" hreflang="fa">فارسی</a></div>
   </div>
 </footer>
 </body>
