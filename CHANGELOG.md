@@ -211,6 +211,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Linux keeps your own DNS file.** Where `/etc/resolv.conf` is a file of your own, a power cut while connected, or one
+  that already named the VPN's resolver, left it empty after the next disconnect, and no site could be found.
 - **Connect says when your access is about to end,** from three days before.
 - **Subscriptions can be filtered and turned off.** Tap one under Your links to list only the connections with a word
   in their name, or to turn it off without removing it.

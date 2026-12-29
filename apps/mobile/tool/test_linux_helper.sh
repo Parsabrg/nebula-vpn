@@ -28,6 +28,7 @@ finish() {
   ip netns pids "$NS" 2>/dev/null | xargs -r kill -9 2>/dev/null
   ip netns del "$NS" 2>/dev/null
   if [ -n "$resolv_link" ]; then ln -sfn "$resolv_link" /etc/resolv.conf; else cat "$W/resolv.conf" > /etc/resolv.conf; fi
+  rm -f /etc/resolv.conf.before-nebula-vpn
   rm -rf "/etc/netns/$NS" "$W" /run/nebula-vpn-out/nebula-tun-a /run/nebula-vpn-out/nebula-tun-b
   [ -n "$OWNER" ] && kill "$OWNER" 2>/dev/null
 }
@@ -138,3 +139,35 @@ touch "$W/nebula-tun-b/stop"
 until_stopped b
 [ -z "$(left)" ] || fail "a stop left: $(left)"
 echo "ok: a stop undoes everything"
+
+# The computer's own resolv.conf, a plain file naming the very resolver the
+# tunnel uses: a stop, and a power cut while connected, must not lose it.
+rm -rf "/etc/netns/$NS"
+rm -f /etc/resolv.conf
+echo "nameserver 192.0.2.53" > /etc/resolv.conf
+launch b; ready b
+touch "$W/nebula-tun-b/stop"
+until_stopped b
+[ "$(cat /etc/resolv.conf)" = "nameserver 192.0.2.53" ] \
+  || fail "a stop left another resolv.conf: $(cat /etc/resolv.conf)"
+launch a; ready a
+pkill -9 -f "$W/helper.sh"
+sleep 1
+grep -q Nebula /etc/resolv.conf || fail "resolv.conf was not the tunnel's: this check proves nothing"
+launch b; ready b
+touch "$W/nebula-tun-b/stop"
+until_stopped b
+[ "$(cat /etc/resolv.conf)" = "nameserver 192.0.2.53" ] \
+  || fail "resolv.conf was lost with the session that was cut off: $(cat /etc/resolv.conf)"
+# Written anew since the cut: that one is right, not the one kept before it.
+launch a; ready a
+pkill -9 -f "$W/helper.sh"
+sleep 1
+echo "nameserver 192.0.2.54" > /etc/resolv.conf
+launch b; ready b
+touch "$W/nebula-tun-b/stop"
+until_stopped b
+[ "$(cat /etc/resolv.conf)" = "nameserver 192.0.2.54" ] \
+  || fail "a newer resolv.conf was replaced by an old one: $(cat /etc/resolv.conf)"
+[ ! -e /etc/resolv.conf.before-nebula-vpn ] || fail "the kept resolv.conf was left behind"
+echo "ok: the computer's own resolv.conf comes back"
