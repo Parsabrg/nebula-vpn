@@ -189,6 +189,10 @@ class NativeTunnelChannel {
     }
   }
 
+  /// Android only: what the home-screen widget shows from now on.
+  Future<void> setWidget(Map<String, Object?> content) =>
+      _channel.invokeMethod<void>('setWidget', content);
+
   /// Android only: this app's installer, to the system's share sheet.
   Future<void> shareApp(String title) => _channel.invokeMethod<void>(
     'shareApp',
