@@ -193,6 +193,7 @@ class XrayClientResult {
     this.obfsType,
     this.obfsPacketSize,
     this.finalMask,
+    this.linkExtras,
     this.portHop,
     this.relayed = false,
     this.clientDns = const <String>[],
@@ -294,6 +295,11 @@ class XrayClientResult {
   /// against the mask types the bundled Xray knows when the link was read.
   final String? finalMask;
 
+  /// A link's own transport settings beyond the fields here, as compact JSON:
+  /// `host`, `alpn`, `xhttp`, `multiMode`. Only settings this app knows, each
+  /// checked when the link was read. Null when the link has none.
+  final String? linkExtras;
+
   /// Hysteria2 only: the UDP range ("20000-50000") the server also
   /// answers on; the client moves between its ports.
   final String? portHop;
@@ -358,6 +364,7 @@ class XrayClientResult {
       obfsType: obfsType,
       obfsPacketSize: obfsPacketSize,
       finalMask: finalMask,
+      linkExtras: linkExtras,
       portHop: portHop,
       relayed: relayed,
       clientDns: clientDns,

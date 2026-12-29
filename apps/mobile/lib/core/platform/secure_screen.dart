@@ -1,14 +1,17 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../wireguard/native_tunnel_channel.dart';
 
 /// Keeps [child] out of screenshots and the recent-apps preview on Android
 /// while it is shown: for screens that show subscription links
-/// or client keys. Elsewhere it does nothing.
+/// or client keys, and around the whole app when the person asks for it.
+/// Elsewhere it does nothing.
 class SecureScreen extends StatefulWidget {
-  const SecureScreen({required this.child, super.key});
+  const SecureScreen({required this.child, this.on = true, super.key});
+
+  /// False leaves [child] as it is, at the same place in the tree.
+  final bool on;
 
   final Widget child;
 
@@ -20,7 +23,7 @@ class SecureScreen extends StatefulWidget {
 int _open = 0;
 
 Future<void> _apply() async {
-  if (!Platform.isAndroid) {
+  if (defaultTargetPlatform != TargetPlatform.android) {
     return;
   }
   try {
@@ -34,14 +37,25 @@ class _SecureScreenState extends State<SecureScreen> {
   @override
   void initState() {
     super.initState();
-    _open++;
-    _apply();
+    _count(widget.on ? 1 : 0);
+  }
+
+  @override
+  void didUpdateWidget(SecureScreen old) {
+    super.didUpdateWidget(old);
+    _count((widget.on ? 1 : 0) - (old.on ? 1 : 0));
+  }
+
+  void _count(int change) {
+    if (change != 0) {
+      _open += change;
+      _apply();
+    }
   }
 
   @override
   void dispose() {
-    _open--;
-    _apply();
+    _count(widget.on ? -1 : 0);
     super.dispose();
   }
 

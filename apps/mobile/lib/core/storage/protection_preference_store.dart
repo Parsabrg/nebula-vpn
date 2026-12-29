@@ -13,6 +13,7 @@ class ProtectionPreferences {
     required this.bypassLocalNetwork,
     this.reconnectAfterRestart = false,
     this.blockWhenVpnDrops = false,
+    this.hideFromScreenshots = false,
   });
 
   /// Reconnect to the last used server when the app starts.
@@ -55,6 +56,11 @@ class ProtectionPreferences {
   /// at all, Iranian sites included, and that has to be a choice.
   final bool blockWhenVpnDrops;
 
+  /// Android: the whole app stays out of screenshots, screen recordings and
+  /// the recent-apps preview. Off by default: a screenshot is how most people
+  /// report a problem.
+  final bool hideFromScreenshots;
+
   /// Both on. The design draws both toggles on, and both are the safer
   /// default: a VPN that reconnects itself and says so in the shade is
   /// harder to be wrong about than one that quietly does neither.
@@ -70,6 +76,7 @@ class ProtectionPreferences {
     bool? bypassLocalNetwork,
     bool? reconnectAfterRestart,
     bool? blockWhenVpnDrops,
+    bool? hideFromScreenshots,
   }) {
     return ProtectionPreferences(
       connectOnLaunch: connectOnLaunch ?? this.connectOnLaunch,
@@ -78,6 +85,7 @@ class ProtectionPreferences {
       reconnectAfterRestart:
           reconnectAfterRestart ?? this.reconnectAfterRestart,
       blockWhenVpnDrops: blockWhenVpnDrops ?? this.blockWhenVpnDrops,
+      hideFromScreenshots: hideFromScreenshots ?? this.hideFromScreenshots,
     );
   }
 
@@ -88,7 +96,8 @@ class ProtectionPreferences {
         other.notificationSpeed == notificationSpeed &&
         other.bypassLocalNetwork == bypassLocalNetwork &&
         other.reconnectAfterRestart == reconnectAfterRestart &&
-        other.blockWhenVpnDrops == blockWhenVpnDrops;
+        other.blockWhenVpnDrops == blockWhenVpnDrops &&
+        other.hideFromScreenshots == hideFromScreenshots;
   }
 
   @override
@@ -98,6 +107,7 @@ class ProtectionPreferences {
     bypassLocalNetwork,
     reconnectAfterRestart,
     blockWhenVpnDrops,
+    hideFromScreenshots,
   );
 }
 
@@ -116,6 +126,7 @@ class SharedPreferencesProtectionStore implements ProtectionPreferenceStore {
   // Also read natively by RestartReceiver as `flutter.` + this key.
   static const String _reconnectKey = 'nebula.reconnect_after_restart';
   static const String _blockWhenVpnDropsKey = 'nebula.block_when_vpn_drops';
+  static const String _hideKey = 'nebula.hide_from_screenshots';
 
   final SharedPreferences _preferences;
 
@@ -138,6 +149,7 @@ class SharedPreferencesProtectionStore implements ProtectionPreferenceStore {
           _preferences.getBool(_reconnectKey) ??
           ProtectionPreferences.defaults.reconnectAfterRestart,
       blockWhenVpnDrops: _preferences.getBool(_blockWhenVpnDropsKey) ?? false,
+      hideFromScreenshots: _preferences.getBool(_hideKey) ?? false,
     );
   }
 
@@ -154,6 +166,7 @@ class SharedPreferencesProtectionStore implements ProtectionPreferenceStore {
       _blockWhenVpnDropsKey,
       preferences.blockWhenVpnDrops,
     );
+    await _preferences.setBool(_hideKey, preferences.hideFromScreenshots);
   }
 }
 

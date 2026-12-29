@@ -163,9 +163,8 @@ String? _linkFor(Map<String, dynamic> outbound, String remarks) {
   if (fm.isNotEmpty) {
     query['fm'] = fm;
   }
-  // Only a VMess link carries the HTTP disguise; dropped, the outbound
-  // would reach a server that expects it.
-  if (protocol != 'vmess' && query.containsKey('headerType')) {
+  // The one disguise a link can name.
+  if (query['headerType'] case final String type when type != 'http') {
     return null;
   }
   switch (protocol) {
@@ -186,7 +185,7 @@ String? _linkFor(Map<String, dynamic> outbound, String remarks) {
         'aid': _s(user['alterId']).isEmpty ? '0' : _s(user['alterId']),
         'scy': _s(user['security']).isEmpty ? 'auto' : _s(user['security']),
         'net': query['type']!,
-        'type': query['headerType'] ?? 'none',
+        'type': query['headerType'] ?? query['mode'] ?? 'none',
         'host': query['host'] ?? '',
         'path': query['type'] == 'grpc'
             ? (query['serviceName'] ?? '')
@@ -194,6 +193,8 @@ String? _linkFor(Map<String, dynamic> outbound, String remarks) {
         'tls': query['security'] == 'tls' ? 'tls' : '',
         'sni': query['sni'] ?? '',
         'fp': query['fp'] ?? '',
+        for (final String key in <String>['alpn', 'ech', 'extra'])
+          if (query[key] case final String value) key: value,
         if (query['allowInsecure'] == '1') 'allowInsecure': '1',
         if (fm.isNotEmpty) 'fm': fm,
       };
@@ -237,8 +238,24 @@ Map<String, String> _streamQuery(Map<String, dynamic> stream) {
       put('path', x['path']);
       put('host', x['host']);
       put('mode', x['mode']);
+      // Beside the path or in a block of its own, which the engine then
+      // takes instead.
+      final Map<String, dynamic> extra = x['extra'] is Map<String, dynamic>
+          ? x['extra'] as Map<String, dynamic>
+          : (<String, dynamic>{...x}..removeWhere(
+              (String key, _) =>
+                  <String>{'path', 'host', 'mode', 'extra'}.contains(key),
+            ));
+      if (extra.isNotEmpty) {
+        query['extra'] = jsonEncode(extra);
+      }
     case 'grpc':
-      put('serviceName', _map(stream['grpcSettings'])['serviceName']);
+      final Map<String, dynamic> grpc = _map(stream['grpcSettings']);
+      put('serviceName', grpc['serviceName']);
+      put('host', grpc['authority']);
+      if (grpc['multiMode'] == true) {
+        query['mode'] = 'multi';
+      }
     case 'tcp' || 'raw':
       final Map<String, dynamic> header = _map(
         _map(stream['rawSettings'] ?? stream['tcpSettings'])['header'],
@@ -259,6 +276,8 @@ Map<String, String> _streamQuery(Map<String, dynamic> stream) {
     put('sni', tls['serverName']);
     put('fp', tls['fingerprint']);
     put('ech', tls['echConfigList']);
+    final Object? alpn = tls['alpn'];
+    put('alpn', alpn is List ? alpn.map(_s).join(',') : alpn);
     if (tls['allowInsecure'] == true) {
       query['allowInsecure'] = '1';
     }

@@ -12,9 +12,12 @@ import '../core/auth/auth_notifier.dart';
 import '../core/auth/auth_state.dart';
 import '../core/free/free_mode.dart';
 import '../core/pairing/app_links.dart';
+import '../core/platform/secure_screen.dart';
 import '../core/routing/app_router.dart';
 import '../core/routing/route_paths.dart';
 import '../core/settings/locale_controller.dart';
+import '../core/settings/protection_controller.dart';
+import '../core/storage/protection_preference_store.dart';
 import '../core/theme/appearance_controller.dart';
 import '../core/theme/color_tokens.dart';
 import '../core/theme/glass_performance_guard.dart';
@@ -109,6 +112,11 @@ class _NebulaAppState extends ConsumerState<NebulaApp> {
   Widget build(BuildContext context) {
     final ThemeMode themeMode = ref.watch(themeModeProvider);
     final AppearanceChoice appearance = ref.watch(appearanceProvider);
+    final bool hidden = ref.watch(
+      protectionControllerProvider.select(
+        (ProtectionPreferences p) => p.hideFromScreenshots,
+      ),
+    );
     // Solid panels on a device too slow for see-through ones.
     ref.watch(glassPerformanceGuardProvider);
     // The session ended: password changed elsewhere, revoked by an admin, the
@@ -135,8 +143,10 @@ class _NebulaAppState extends ConsumerState<NebulaApp> {
       theme: NebulaTheme.resolve(Brightness.light, appearance),
       darkTheme: NebulaTheme.resolve(Brightness.dark, appearance),
       // Liquid glass draws its background once, behind every screen.
-      builder: (BuildContext context, Widget? child) =>
-          GlassBackdrop(child: child ?? const SizedBox.shrink()),
+      builder: (BuildContext context, Widget? child) => SecureScreen(
+        on: hidden,
+        child: GlassBackdrop(child: child ?? const SizedBox.shrink()),
+      ),
       themeMode: themeMode,
       // Null follows the device, which is what almost everybody wants. Only a
       // deliberate choice in Settings overrides it.
