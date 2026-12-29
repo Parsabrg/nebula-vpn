@@ -68,7 +68,7 @@
   "killSwitchCouldNotOpen": "تعذّر فتح إعدادات VPN. تجدها في الإعدادات > الشبكة والإنترنت > VPN.",
   "connectionLog": "سجل الاتصال",
   "connectionLogMeta": "أخطاء الاتصال",
-  "diagnosticsMeta": "التسريبات والسرعة وفقدان الحزم",
+  "diagnosticsMeta": "ما الذي يفتح والتسريبات والسرعة وفقدان الحزم",
   "diagnosticsConnection": "الاتصال",
   "diagnosticsLastTest": "آخر اختبار",
   "diagnosticsSecondsAgo": "قبل {seconds} ث",

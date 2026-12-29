@@ -68,7 +68,7 @@
   "killSwitchCouldNotOpen": "无法打开 VPN 设置。可在 设置 > 网络和互联网 > VPN 中找到。",
   "connectionLog": "连接日志",
   "connectionLogMeta": "连接错误",
-  "diagnosticsMeta": "泄漏、速度和丢包",
+  "diagnosticsMeta": "可打开的网站、泄漏、速度和丢包",
   "diagnosticsConnection": "连接",
   "diagnosticsLastTest": "上次检测",
   "diagnosticsSecondsAgo": "{seconds} 秒前",

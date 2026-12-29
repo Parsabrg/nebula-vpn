@@ -68,7 +68,7 @@
   "killSwitchCouldNotOpen": "Impossible d'ouvrir les réglages VPN. Ils se trouvent dans Paramètres > Réseau et Internet > VPN.",
   "connectionLog": "Journal de connexion",
   "connectionLogMeta": "Erreurs de la connexion",
-  "diagnosticsMeta": "Fuites, vitesse et perte de paquets",
+  "diagnosticsMeta": "Ce qui s'ouvre, fuites, vitesse et perte de paquets",
   "diagnosticsConnection": "Connexion",
   "diagnosticsLastTest": "Dernier test",
   "diagnosticsSecondsAgo": "il y a {seconds} s",

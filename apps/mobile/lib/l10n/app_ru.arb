@@ -68,7 +68,7 @@
   "killSwitchCouldNotOpen": "Не удалось открыть настройки VPN. Найдите их в разделе Настройки > Сеть и интернет > VPN.",
   "connectionLog": "Журнал подключения",
   "connectionLogMeta": "Ошибки соединения",
-  "diagnosticsMeta": "Утечки, скорость и потеря пакетов",
+  "diagnosticsMeta": "Что открывается, утечки, скорость и потеря пакетов",
   "diagnosticsConnection": "Подключение",
   "diagnosticsLastTest": "Последняя проверка",
   "diagnosticsSecondsAgo": "{seconds} с назад",

@@ -68,7 +68,7 @@
   "killSwitchCouldNotOpen": "VPN ayarları açılamadı. Ayarlar > Ağ ve internet > VPN altında bulabilirsiniz.",
   "connectionLog": "Bağlantı günlüğü",
   "connectionLogMeta": "Bağlantı hataları",
-  "diagnosticsMeta": "Sızıntı, hız ve paket kaybı",
+  "diagnosticsMeta": "Neler açılıyor, sızıntı, hız ve paket kaybı",
   "diagnosticsConnection": "Bağlantı",
   "diagnosticsLastTest": "Son test",
   "diagnosticsSecondsAgo": "{seconds} sn önce",

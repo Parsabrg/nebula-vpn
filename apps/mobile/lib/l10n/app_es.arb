@@ -68,7 +68,7 @@
   "killSwitchCouldNotOpen": "No se pudieron abrir los ajustes de VPN. Están en Ajustes > Redes e internet > VPN.",
   "connectionLog": "Registro de conexión",
   "connectionLogMeta": "Errores de la conexión",
-  "diagnosticsMeta": "Fugas, velocidad y pérdida de paquetes",
+  "diagnosticsMeta": "Qué se abre, fugas, velocidad y pérdida de paquetes",
   "diagnosticsConnection": "Conexión",
   "diagnosticsLastTest": "Última prueba",
   "diagnosticsSecondsAgo": "hace {seconds} s",

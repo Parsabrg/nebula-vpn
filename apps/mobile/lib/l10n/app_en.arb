@@ -121,7 +121,7 @@
 
   "connectionLog": "Connection log",
   "connectionLogMeta": "Errors from the connection",
-  "diagnosticsMeta": "Leaks, speed and packet loss",
+  "diagnosticsMeta": "What opens, leaks, speed and packet loss",
   "diagnosticsConnection": "Connection",
   "diagnosticsLastTest": "Last test",
   "diagnosticsSecondsAgo": "{seconds} s ago",

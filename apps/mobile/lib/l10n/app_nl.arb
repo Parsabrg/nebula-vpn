@@ -68,7 +68,7 @@
   "killSwitchCouldNotOpen": "Kan de VPN-instellingen niet openen. Je vindt ze onder Instellingen > Netwerk en internet > VPN.",
   "connectionLog": "Verbindingslogboek",
   "connectionLogMeta": "Fouten van de verbinding",
-  "diagnosticsMeta": "Lekken, snelheid en pakketverlies",
+  "diagnosticsMeta": "Wat opent, lekken, snelheid en pakketverlies",
   "diagnosticsConnection": "Verbinding",
   "diagnosticsLastTest": "Laatste test",
   "diagnosticsSecondsAgo": "{seconds} s geleden",
