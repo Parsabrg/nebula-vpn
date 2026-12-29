@@ -34,6 +34,7 @@ Future<FakeAccountRepository> _pump(
   int? quota,
   Object? failure,
   String? connectError,
+  Duration? endsIn,
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final SharedPreferences preferences = await SharedPreferences.getInstance();
@@ -46,6 +47,7 @@ Future<FakeAccountRepository> _pump(
       devicesInUse: 1,
       usedBytes: used,
       quotaBytes: quota,
+      expiresAt: endsIn == null ? null : DateTime.now().add(endsIn),
       remainingBytes: quota == null ? null : (quota - used).clamp(0, quota),
     );
   await tester.pumpWidget(
@@ -99,6 +101,25 @@ void main() {
       connectError: _spent,
     );
     expect(find.byType(NebulaNotice), findsNothing);
+  });
+
+  testWidgets('says that access ends from three days before', (
+    WidgetTester tester,
+  ) async {
+    await _pump(tester, used: 0, endsIn: const Duration(days: 4));
+    expect(find.byType(NebulaNotice), findsNothing);
+    await _pump(tester, used: 0, endsIn: const Duration(days: 2));
+    expect(find.textContaining('Your access ends on'), findsOneWidget);
+    await _pump(tester, used: 0, endsIn: const Duration(minutes: -1));
+    expect(find.textContaining('access has ended'), findsOneWidget);
+    // Data and time can both run out.
+    await _pump(
+      tester,
+      used: 9 * _gib,
+      quota: 10 * _gib,
+      endsIn: const Duration(days: 1),
+    );
+    expect(find.byType(NebulaNotice), findsNWidgets(2));
   });
 
   testWidgets('asks again every ten minutes, not more', (

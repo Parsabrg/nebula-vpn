@@ -301,6 +301,7 @@
   "usedNoLimit": "gebruikt · geen limiet",
   "quotaLeft": "over",
   "quotaNothingLeft": "niets meer over",
+  "accessEndsSoon": "Je toegang eindigt op {date}. Vraag je beheerder om deze te verlengen.",
   "dataRunningLow": "Je data raakt op: nog {left} van {total} over.",
   "quotaUsed": "{amount} gebruikt",
   "usedInTotal": "in totaal {amount} gebruikt",
