@@ -1,4 +1,7 @@
+import 'dart:ffi';
 import 'dart:io';
+
+import 'package:ffi/ffi.dart';
 
 import '../xray/windows_tunnel_config.dart';
 
@@ -20,13 +23,7 @@ Future<String> withOwnResolver(
 Future<String?> _networkResolver() async {
   try {
     if (Platform.isWindows) {
-      final ProcessResult result = await Process.run('powershell.exe', <String>[
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        _windowsResolvers,
-      ]).timeout(const Duration(seconds: 4));
-      return firstResolver('${result.stdout}');
+      return firstResolver(_windowsResolvers());
     }
     // systemd-resolved's own file names the network's resolvers;
     // /etc/resolv.conf names the stub on this computer.
@@ -46,15 +43,68 @@ Future<String?> _networkResolver() async {
   return null;
 }
 
-/// The adapters that lead out, without Nebula's own.
-const String _windowsResolvers = r'''
-[System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
-  Where-Object { $_.OperationalStatus -eq 'Up' -and $_.Name -ne 'Nebula' } |
-  ForEach-Object { $_.GetIPProperties() } |
-  Where-Object { $_.GatewayAddresses.Count -gt 0 } |
-  ForEach-Object { $_.DnsAddresses } |
-  ForEach-Object { "nameserver $($_.IPAddressToString)" }
-''';
+/// The resolvers of the adapter that leads out, the one Windows prefers.
+///
+/// Asked of iphlpapi (GetAdaptersAddresses), not PowerShell, which took a
+/// second of every connect and more than its time on a slow computer. Only an
+/// adapter with a gateway counts: a VPN's own has none or 0.0.0.0, and its
+/// resolver is not the network's.
+String _windowsResolvers() {
+  final int Function(int, int, Pointer<Void>, Pointer<Uint8>, Pointer<Uint32>)
+  getAdaptersAddresses = DynamicLibrary.open('iphlpapi.dll')
+      .lookupFunction<
+        Uint32 Function(
+          Uint32,
+          Uint32,
+          Pointer<Void>,
+          Pointer<Uint8>,
+          Pointer<Uint32>,
+        ),
+        int Function(int, int, Pointer<Void>, Pointer<Uint8>, Pointer<Uint32>)
+      >('GetAdaptersAddresses');
+  Pointer<Uint8> at(Pointer<Uint8> record, int offset) =>
+      (record + offset).cast<Pointer<Uint8>>().value;
+  int number(Pointer<Uint8> record, int offset) =>
+      (record + offset).cast<Uint32>().value;
+
+  final Pointer<Uint32> size = calloc<Uint32>()..value = 1 << 18;
+  final Pointer<Uint8> all = calloc<Uint8>(size.value);
+  try {
+    // AF_INET, GAA_FLAG_INCLUDE_GATEWAYS.
+    if (getAdaptersAddresses(2, 0x80, nullptr, all, size) != 0) return '';
+    // The IPv4 addresses of a list of them. Each: Next at 8, then the
+    // sockaddr, whose address is at 4.
+    List<String> addresses(Pointer<Uint8> first) => <String>[
+      for (Pointer<Uint8> d = first; d != nullptr; d = at(d, 8))
+        if (at(d, 16).cast<Uint16>().value == 2)
+          (at(d, 16) + 4).asTypedList(4).join('.'),
+    ];
+    String best = '';
+    int? metric;
+    // IP_ADAPTER_ADDRESSES on 64-bit: Next at 8, FirstDnsServerAddress at 48,
+    // OperStatus at 104 (1 is up), FirstGatewayAddress at 208, Ipv4Metric at
+    // 216.
+    for (Pointer<Uint8> a = all; a != nullptr; a = at(a, 8)) {
+      if (number(a, 104) != 1 ||
+          !addresses(at(a, 208)).any((String g) => g != '0.0.0.0')) {
+        continue;
+      }
+      final String resolvers = addresses(at(a, 48))
+          .map((String r) => 'nameserver $r')
+          .join('\n');
+      if (firstResolver(resolvers) != null &&
+          (metric == null || number(a, 216) < metric)) {
+        best = resolvers;
+        metric = number(a, 216);
+      }
+    }
+    return best;
+  } finally {
+    calloc
+      ..free(all)
+      ..free(size);
+  }
+}
 
 /// The first IPv4 `nameserver` in [text] that is not this computer.
 String? firstResolver(String text) {
