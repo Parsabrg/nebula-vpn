@@ -31,7 +31,7 @@
   "localSitesNewest": "{date} 的版本，已是最新",
   "localSitesFailed": "未更新，继续使用 {date} 的列表",
   "blockAds": "拦截广告",
-  "blockAdsMeta": "同时拦截跟踪器",
+  "blockAdsMeta": "同时拦截跟踪器和大多数已知的钓鱼网站",
   "bypassDomains": "自定义规则",
   "bypassDomainsNone": "无",
   "bypassDomainsCount": "{count, plural, other{{count} 条规则}}",

@@ -31,7 +31,7 @@
   "localSitesNewest": "Du {date}, la plus récente",
   "localSitesFailed": "Pas de mise à jour. La liste du {date} reste",
   "blockAds": "Bloquer les pubs",
-  "blockAdsMeta": "Bloque aussi les traqueurs",
+  "blockAdsMeta": "Aussi les traqueurs et la plupart des sites connus de phishing",
   "bypassDomains": "Vos propres règles",
   "bypassDomainsNone": "Aucune",
   "bypassDomainsCount": "{count, plural, =1{1 règle} other{{count} règles}}",

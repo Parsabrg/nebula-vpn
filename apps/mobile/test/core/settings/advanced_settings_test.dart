@@ -211,7 +211,7 @@ void main() {
       const AdvancedSettings d = AdvancedSettings.defaults;
 
       expect(servers(d), <String>['1.1.1.1']);
-      expect(servers(d.copyWith(blockAds: true)), <String>['1.1.1.1']);
+      expect(servers(d.copyWith(blockAds: true)), <String>['1.1.1.2']);
       expect(servers(d.copyWith(dnsServers: <String>['9.9.9.9'])), <String>[
         '9.9.9.9',
       ]);

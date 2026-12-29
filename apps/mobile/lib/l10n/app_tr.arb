@@ -31,7 +31,7 @@
   "localSitesNewest": "{date} tarihli, en yenisi",
   "localSitesFailed": "Güncellenmedi. {date} tarihli liste kalıyor",
   "blockAds": "Reklamları engelle",
-  "blockAdsMeta": "İzleyicileri de engeller",
+  "blockAdsMeta": "İzleyicileri ve bilinen oltalama sitelerinin çoğunu da",
   "bypassDomains": "Kendi kurallarınız",
   "bypassDomainsNone": "Yok",
   "bypassDomainsCount": "{count, plural, =1{1 kural} other{{count} kural}}",
