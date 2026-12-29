@@ -6,7 +6,7 @@ import 'dart:math';
 /// Finding a Cloudflare address that works from this network.
 ///
 /// The CDN route reaches the server through Cloudflare, which answers for
-/// the route's name at any of its edge addresses. Networks in Iran throttle
+/// the route's name at any of its edge addresses. Some networks throttle
 /// or block some of those addresses and not others, and DNS hands out
 /// whichever it hands out. This tries a sample of them from the device, the
 /// way the tunnel would use them -- a TLS connection for the route's own

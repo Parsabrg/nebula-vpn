@@ -24,7 +24,7 @@ export function testOutcome(test: MailSettings["last_test"]): string | null {
       return `The test to ${test.to} was cancelled.`;
     default:
       return test.result_code === "send_failed"
-        ? `Not sent to ${test.to} yet: the mail server refused it; trying again shortly. Check the settings.`
+        ? `Not sent to ${test.to} yet: the mail server refused it. Trying again shortly. Check the settings.`
         : `Sending to ${test.to}… Refresh in a few seconds.`;
   }
 }
@@ -147,7 +147,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
           </Field>
           <Field
             label="Encryption"
-            hint="STARTTLS on 587 is the usual; TLS on 465 for some providers."
+            hint="Usually STARTTLS on 587. Some providers use TLS on 465."
             error={securityError}
           >
             {(control) => (
@@ -205,7 +205,7 @@ export function MailControl({ initial }: { initial: MailSettings }) {
               ? "Saved (encrypted). Leave empty to keep it."
               : provider === "smtp"
                 ? "For Gmail, an app password (Google account > Security > App passwords)."
-                : "From resend.com > API Keys. Stored encrypted; never shown again."
+                : "From resend.com > API Keys. Stored encrypted and never shown again."
           }
         >
           {(control) => (

@@ -44,7 +44,7 @@ type Phase =
     }
   | { name: "recovery-codes"; codes: string[] };
 
-const GENERIC_ERROR = "That did not work. Please try again.";
+const GENERIC_ERROR = "That did not work. Try again.";
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(path, {

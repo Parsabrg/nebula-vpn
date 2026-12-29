@@ -122,8 +122,8 @@ too early can suddenly invalidate something still in use.
   a retired key once `select key_version, count(*) from device_protocol_credentials where
 ciphertext is not null group by key_version` shows nothing left under it. Losing it is
   worse than losing the MFA key's predecessor: an undecryptable credential can be neither
-  served nor cleanly revoked, so the device has to be re-provisioned. This is the rotation
-  that has already gone wrong once here; the runbook opens with what happened.
+  served nor cleanly revoked, so the device has to be re-provisioned. Follow
+  `docs/runbooks/encryption-key-rotation.md` step by step.
 
 ## Authentication lifetime defaults
 

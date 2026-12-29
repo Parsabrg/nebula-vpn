@@ -7,7 +7,7 @@
 # unit rather than each needing its own handler.
 #
 # This catches a unit that enters `failed`. It does NOT catch the two faults
-# that have actually happened here -- a crash loop never reaches `failed`
+# a server can have -- a crash loop never reaches `failed`
 # because the start-rate limit is deliberately huge, and a timer that stops
 # firing produces no event at all. nebula-healthcheck.timer covers those, and
 # the two are complementary rather than redundant.
