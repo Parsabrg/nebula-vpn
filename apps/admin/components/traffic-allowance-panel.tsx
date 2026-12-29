@@ -117,7 +117,7 @@ export function TrafficAllowancePanel({
         <p role="status">
           This account ran out on{" "}
           {<LocalTime value={allowance.exhaustedAt as string} />} and its VPN
-          credentials were revoked.{" "}
+          keys were removed.{" "}
           {renews
             ? "It can connect again when the allowance starts again, or when you grant a new one."
             : "Granting a new allowance lets it connect again."}
@@ -242,13 +242,12 @@ export function TrafficAllowancePanel({
           <MutationButton
             triggerLabel="Remove the limit"
             triggerClassName="button"
-            confirmTitle="Make this account unmetered"
+            confirmTitle="Remove the traffic limit"
             confirmLabel="Remove limit"
             confirmBody={
               <p>
                 This account will have no traffic limit at all. Its usage is
-                still measured, and nothing will revoke its credentials for
-                transferring too much.
+                still measured, and it will never be cut off for using too much.
                 {renews ? " It also stops renewing every month." : ""}
               </p>
             }

@@ -116,8 +116,8 @@ export function ChangeOwnPassword() {
   if (done) {
     return (
       <p role="status">
-        Password changed. Every other session of yours is signed out; this one
-        stays signed in.
+        Password changed. You are signed out everywhere else and stay signed in
+        here.
       </p>
     );
   }
@@ -237,8 +237,8 @@ export function ReplaceOwnAuthenticator() {
     return (
       <div>
         <p role="status">
-          The new authenticator is in use; the old one and your old recovery
-          codes no longer work. Save these new codes now; they will not be shown
+          The new authenticator is in use. The old one and your old recovery
+          codes no longer work. Save these new codes now. They will not be shown
           again.
         </p>
         <ol className="recovery-codes" aria-label="Recovery codes">
@@ -301,7 +301,7 @@ export function ReplaceOwnAuthenticator() {
   return (
     <div>
       <p>
-        Moving to a new phone or app? Set up the new one here; the current one
+        Moving to a new phone or app? Set up the new one here. The current one
         keeps working until the new one gives a right code.
       </p>
       {error ? (

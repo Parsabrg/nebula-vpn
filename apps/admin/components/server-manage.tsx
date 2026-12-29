@@ -37,7 +37,7 @@ const ENGINE_LABEL: Record<DnsTunnelEngine, [string, string]> = {
 };
 
 const ENGINE_HINT =
-  "Last-resort routes that still work when only DNS gets through (slow). Each engine needs its own name under your domain; a second name, comma separated, is a backup (Soar uses only the first). Empty turns that engine off. Needs VLESS Encryption on this server.";
+  "Last-resort routes that still work when only DNS gets through (slow). Each engine needs its own name under your domain. You can add a second name after a comma as a backup (Soar uses only the first). Empty turns that engine off. Needs VLESS Encryption on this server.";
 
 /**
  * A server's Manage dialog, as the design has it: the name shown in the
@@ -102,8 +102,8 @@ export function ServerManage({
           <Field
             id={`server-country-${serverId}`}
             label="Country"
-            hint="The two-letter code of the country it is in (DE, NL, IR), for the flag the app shows. Empty: the app reads the place from the name."
-            error={countryValid ? null : "Two letters, such as DE, or empty."}
+            hint="The two-letter code of the country it is in, such as US or FR, for the flag the app shows. Empty: the app reads the place from the name."
+            error={countryValid ? null : "Two letters, such as FR, or empty."}
           >
             {(control) => (
               <input
@@ -175,7 +175,7 @@ export function ServerManage({
           return {
             ok: false as const,
             code: "unknown" as const,
-            message: "The country is two letters, such as DE, or empty.",
+            message: "The country is two letters, such as FR, or empty.",
           };
         }
         if (draftName.trim() !== name || nextCountry !== (country ?? "")) {

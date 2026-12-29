@@ -151,7 +151,7 @@ void main() {
       );
       expect(
         ConnectView.notProtected.ctaLabel(lookupAppText(const Locale('en'))),
-        'Retry tunnel',
+        'Try again',
       );
       expect(ConnectView.notProtected.isProtected, isFalse);
     });

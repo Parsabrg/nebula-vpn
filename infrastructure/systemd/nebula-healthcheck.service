@@ -1,7 +1,7 @@
 # Asks the questions that no failure event would ever answer.
 #
 # nebula-alert@.service covers a unit entering `failed`. It cannot cover the
-# faults this deployment has actually had: a crash loop never reaches `failed`
+# faults a server can have: a crash loop never reaches `failed`
 # (the start-rate limit is deliberately huge, because restarts are also how
 # config is applied), a timer that stops firing produces no event at all, and
 # a certificate expiring is not a unit failure. Those are levels, not edges,

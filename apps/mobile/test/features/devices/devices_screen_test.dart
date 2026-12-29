@@ -191,10 +191,7 @@ void main() {
   testWidgets('says what revoking actually does', (WidgetTester tester) async {
     await _pump(tester, _repository());
     await _openRevoke(tester);
-    expect(
-      find.textContaining('signs out on its next refresh'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('signs out shortly after'), findsOneWidget);
   });
 
   test('places: server names, relays left out, unknown codes kept', () {

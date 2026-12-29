@@ -139,7 +139,7 @@ describe("the allowance panel", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent(
-      /credentials were revoked/i,
+      /keys were removed/i,
     );
     expect(
       screen.getByRole("button", { name: /grant a new allowance/i }),

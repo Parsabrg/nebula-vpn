@@ -9,7 +9,7 @@ const REASONS: Record<string, string> = {
   token_rejected:
     "Cloudflare refused this token. Check it was copied whole and has Zone: Read on the domain.",
   token_sees_no_zone:
-    "This token works but sees no domain. Give it Zone: Read on the domain this deployment uses.",
+    "This token works but sees no domain. Give it Zone: Read on the domain your servers use.",
   settings_key_missing:
     "This server has no key to encrypt the token with. Run sudo ./install.sh once more, then save again.",
 };

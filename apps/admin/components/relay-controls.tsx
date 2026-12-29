@@ -220,7 +220,7 @@ export function RelayRealityToggle({
       confirmLabel="Stop"
       confirmBody={
         <p>
-          REALITY leaves this relay in the app; the other protocols stay.
+          REALITY leaves this relay in the app. The other protocols stay.
           REALITY still works on the exit server directly.
         </p>
       }
@@ -241,8 +241,7 @@ export function RelayRealityToggle({
             REALITY port answers anyone: a connection without a valid key is
             passed on to the decoy website, and through a relay that traffic
             crosses {viaName} both ways. Scanners find such ports within
-            minutes; one relay measured about 19 GB a day of stranger traffic
-            this way.
+            minutes, and their traffic can reach many gigabytes a day.
           </p>
           <p>
             Turn it on only if {viaName}&apos;s traffic is unmetered or large,

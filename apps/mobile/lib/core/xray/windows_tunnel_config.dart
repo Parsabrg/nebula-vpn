@@ -594,7 +594,7 @@ const List<String> windowsAllIpv6 = <String>[
 /// NXDOMAIN (measured with the shipped 26.11.9), so a name is asked here
 /// only after it failed abroad -- or got no answer at all, when the tunnel
 /// is not working anyway. These two answered such names from inside Iran
-/// where other public Iranian resolvers did not (measured 2026-12-20).
+/// where other public Iranian resolvers did not.
 /// Entries with `expectIPs`, which the Android plugin never makes system
 /// resolvers.
 const List<String> iranFallbackResolvers = <String>[

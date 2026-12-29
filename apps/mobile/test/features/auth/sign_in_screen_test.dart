@@ -120,7 +120,7 @@ void main() {
     // then had no back arrow and nothing behind it to go back to.
     await tester.pumpWidget(_harness(FakeAuthRepository()));
 
-    await tester.tap(find.text('Request access'));
+    await tester.tap(find.text('Ask for an account'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
@@ -134,7 +134,7 @@ void main() {
     // The sent state was an icon and a sentence with no way off it. What
     // comes next is the activation code the email carries.
     await tester.pumpWidget(_harness(FakeAuthRepository()));
-    await tester.tap(find.text('Request access'));
+    await tester.tap(find.text('Ask for an account'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextFormField).first,

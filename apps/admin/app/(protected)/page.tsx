@@ -206,7 +206,7 @@ export default async function OverviewPage() {
     <>
       <section className="page-heading" aria-labelledby="overview-title">
         <h1 id="overview-title">Overview</h1>
-        <p>Current state of account requests, users, and VPN capacity.</p>
+        <p>Account requests, users and servers right now.</p>
       </section>
 
       <section className="status-grid" aria-label="Administration summary">
