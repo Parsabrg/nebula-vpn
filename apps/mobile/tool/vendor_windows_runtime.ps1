@@ -14,10 +14,10 @@ $hysteriaHash = 'E7548E893A8AF8E50126595795641201433BA820907BA63E8FD931899B39B84
 $cottenVersion = 'v2026.11.04.181141-ac8e86e'
 $cottenHash = 'AEEE85C249D9DCAEAFD976B6640ED90BD539C19143858026DD7C359441323C48'
 # The DNS tunnel's other engines, the releases Android ships: StormDNS (MIT)
-# and Nebula's Soar bridge (Apache-2.0, services/soar-bridge).
+# and Nebula's Soar bridge (Apache-2.0, github.com/Parsabrg/soar-bridge).
 $stormVersion = 'v2026.05.13.223445-87348df'
 $stormHash = '090049525FE044D2EBDF0BC620F5F0E85EFA26C562BCF61654BDF486D3293A48'
-$soarVersion = 'soar-bridge-v0.2.9'
+$soarVersion = 'v0.2.9'
 $soarHash = '75E4F756C6C27BF5E2B4D4DFA5530538E4169B1201871818223F1904A08B7770'
 # Cloudflare WARP (patterniha/Aether, AGPL-3.0, built from Parsabrg/Aether with --socks-auth): the release Android ships.
 # aether.exe and its Psiphon ("Leave outside Iran"), found beside it;
@@ -65,7 +65,7 @@ try {
     finally {
         $stormArchive.Dispose()
     }
-    Get-VerifiedAsset "https://github.com/Parsabrg/nebula-vpn/releases/download/$soarVersion/nebula-soar-windows-amd64.exe" (Join-Path $destination 'nebula_soar.exe') $soarHash
+    Get-VerifiedAsset "https://github.com/Parsabrg/soar-bridge/releases/download/$soarVersion/nebula-soar-windows-amd64.exe" (Join-Path $destination 'nebula_soar.exe') $soarHash
     Get-VerifiedAsset "https://github.com/Parsabrg/Aether/releases/download/$aetherVersion/aether-windows-x86_64.zip" $aetherZip $aetherHash
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($aetherZip)

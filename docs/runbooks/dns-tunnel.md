@@ -49,7 +49,7 @@ the one that gets through on their network.
 |---|---|---|---|---|
 | CottenDNS | `tN` | `nebula-cottendns` | 32 hex characters, AES-256-GCM | MIT |
 | StormDNS | `sN` | `nebula-stormdns` | 32 hex characters, AES-256-GCM | MIT |
-| Soar | `rN` | `nebula-soar` (Nebula's bridge, `services/soar-bridge`) | Ed25519 seed; apps get the public key | Apache-2.0 (bridge GPL-3.0) |
+| Soar | `rN` | `nebula-soar` (Nebula's bridge, `github.com/Parsabrg/soar-bridge`) | Ed25519 seed; apps get the public key | Apache-2.0 (bridge GPL-3.0) |
 
 - **Router.** `nebula-dnsrouter` runs CottenRouter on port 53 of the
   server's address. It forwards each query unchanged (byte for byte) to the
@@ -64,10 +64,10 @@ the one that gets through on their network.
 - **A port per query.** Soar keeps one UDP socket for the whole session, and
   some networks drop the answers to a port after the first handful. The
   bridge's client sends each query from its own port instead
-  (`services/soar-bridge/ports.go`).
+  ([`ports.go`](https://github.com/Parsabrg/soar-bridge/blob/main/ports.go)).
 - **Pinned.** StormDNS and CottenRouter come from upstream releases. The
-  Soar bridge comes from this repository's `soar-bridge-v*` release, built
-  reproducibly by the `soar-bridge` workflow. All are checked by sha256 in
+  Soar bridge comes from [its own repository](https://github.com/Parsabrg/soar-bridge),
+  which builds it reproducibly. All are checked by sha256 in
   `install.sh`, `tool/server-bundle.sh`, the app's `vendor_plugin.py` and the
   desktop vendor scripts.
 - **Panel.** Servers → Manage → DNS tunnel has a field per engine. CLI:

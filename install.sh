@@ -136,7 +136,7 @@ declare -A COTTENDNS_SHA=(
 # The DNS tunnel's other engines and the router on port 53 that sends each
 # name to its engine. StormDNS's own release (MIT), hashes from its
 # SHA256SUMS.txt; Soar (Apache-2.0) through Nebula's own build
-# (services/soar-bridge, released by .github/workflows/soar-bridge.yml);
+# (github.com/Parsabrg/soar-bridge);
 # CottenRouter's own release (MIT), hashes from its SHA256SUMS.
 STORMDNS_VERSION=2026.05.13.223445-87348df
 declare -A STORMDNS_SHA=(
@@ -1425,7 +1425,7 @@ if [ "$(cat /usr/local/lib/nebula-stormdns.version 2>/dev/null)" != "$STORMDNS_V
   restart_running nebula-stormdns
 fi
 if [ "$(cat /usr/local/lib/nebula-soar.version 2>/dev/null)" != "$SOAR_BRIDGE_VERSION" ]; then
-  get $WORK/nebula-soar-linux-$ARCH "https://github.com/Parsabrg/nebula-vpn/releases/download/soar-bridge-v$SOAR_BRIDGE_VERSION/nebula-soar-linux-$ARCH"
+  get $WORK/nebula-soar-linux-$ARCH "https://github.com/Parsabrg/soar-bridge/releases/download/v$SOAR_BRIDGE_VERSION/nebula-soar-linux-$ARCH"
   echo "${SOAR_BRIDGE_SHA[$ARCH]}  $WORK/nebula-soar-linux-$ARCH" | sha256sum -c --quiet || die "nebula-soar download failed its checksum"
   install -m 0755 $WORK/nebula-soar-linux-$ARCH /usr/local/bin/nebula-soar
   echo "$SOAR_BRIDGE_VERSION" > /usr/local/lib/nebula-soar.version
