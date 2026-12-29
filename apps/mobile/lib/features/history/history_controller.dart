@@ -32,6 +32,12 @@ class HistoryController extends Notifier<ConnectionHistory?> {
   /// The connection being kept is up.
   bool _open = false;
 
+  /// What was chosen when it came up. Choosing something else ends it.
+  (bool, String?, String?)? _choice;
+
+  static (bool, String?, String?) _chosen(DevicesState s) =>
+      (s.autoServer, s.selectedServerCode, s.selectedProfileCode);
+
   @override
   ConnectionHistory? build() {
     final prefs = ref.read(sharedPreferencesProvider);
@@ -105,6 +111,13 @@ class HistoryController extends Notifier<ConnectionHistory?> {
           DateTime.now().difference(top!.seen).inSeconds < 5) {
         _save(history.closed(HistoryEnd.lost, top.seen));
       }
+      // Or, for a setting, connect again at once.
+      if (before?.isSubmitting == false &&
+          now.isSubmitting &&
+          top?.end == HistoryEnd.you &&
+          DateTime.now().difference(top!.seen).inMilliseconds < 500) {
+        _save(history.closed(HistoryEnd.changed, top.seen));
+      }
       // Up and settled on: Fastest and Automatic bring up several on the way.
       if (now.tunnelEstablished && !now.isSubmitting && !now.choosing) {
         _begin(history, now);
@@ -129,7 +142,7 @@ class HistoryController extends Notifier<ConnectionHistory?> {
   HistoryEnd _whyEnded(DevicesState? before, DevicesState now) =>
       now.internetBlocked || now.actionErrorMessage != null
       ? HistoryEnd.lost
-      : now.isSubmitting
+      : now.isSubmitting || _chosen(now) != _choice
       ? HistoryEnd.changed
       : before?.isSubmitting ?? false
       ? HistoryEnd.you
@@ -137,6 +150,7 @@ class HistoryController extends Notifier<ConnectionHistory?> {
 
   void _begin(ConnectionHistory history, DevicesState now) {
     _open = true;
+    _choice = _chosen(now);
     final DateTime at = DateTime.now();
     final String? code = now.connectedServerCode;
     final String profile =

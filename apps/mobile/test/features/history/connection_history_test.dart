@@ -163,6 +163,18 @@ void main() {
           ]),
           HistoryEnd.changed,
         );
+        // A setting: ended, then connecting again at once.
+        expect(
+          await end(<DevicesState>[
+            busy,
+            off,
+            off.copyWith(isSubmitting: true),
+          ]),
+          HistoryEnd.changed,
+        );
+        // Another server chosen.
+        final DevicesState other = off.copyWith(selectedServerCode: () => 'nl');
+        expect(await end(<DevicesState>[busy, other]), HistoryEnd.changed);
         expect(await end(<DevicesState>[off]), HistoryEnd.outside);
         final DevicesState failed = off.copyWith(
           actionErrorMessage: () => 'It stopped.',
