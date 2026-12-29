@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_on">Açık</string>
+    <string name="widget_off">Kapalı</string>
+    <string name="shortcut_toggle">Bağlan veya kes</string>
+</resources>

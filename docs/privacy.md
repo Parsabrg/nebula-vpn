@@ -125,6 +125,11 @@ you visited, and never a password or key. At most 2 MB, in your own folder:
 `%LOCALAPPDATA%\NebulaVPN\logs` on Windows, `~/.local/state/nebula-vpn` on
 Linux. It stays on the device; delete it whenever you like.
 
+The app can keep a connection history: when you connected, to which server and
+protocol, how much data was used and why the connection ended. It is off until
+you turn it on, holds no sites and no addresses, stays on the device and out of
+the settings backup, and is deleted when you turn it off.
+
 ## Your choices
 
 - See and revoke your devices under Devices.

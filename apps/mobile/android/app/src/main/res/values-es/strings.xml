@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_on">Activada</string>
+    <string name="widget_off">Desactivada</string>
+    <string name="shortcut_toggle">Conectar o desconectar</string>
+</resources>

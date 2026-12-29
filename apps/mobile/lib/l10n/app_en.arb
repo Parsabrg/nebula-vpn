@@ -127,6 +127,29 @@
 
   "settingsWait": "A setting you changed applies after you reconnect. While it reconnects, traffic can leave without the VPN for several seconds.",
   "ctaReconnect": "Reconnect",
+  "history": "Connection history",
+  "historyKeep": "Keep history",
+  "historyKeepMeta": "On this device only. No sites or addresses",
+  "historyEmpty": "No connections yet.",
+  "historyDeleteTitle": "Delete the history?",
+  "historyDataUsed": "Data used",
+  "historyToday": "Today",
+  "historyLast30Days": "Last 30 days",
+  "historyConnections": "Connections",
+  "historyNow": "Connected now",
+  "historyEndYou": "You disconnected",
+  "historyEndChanged": "Server or setting changed",
+  "historyEndLost": "Connection lost",
+  "historyEndOutside": "Stopped outside the app",
+  "historyEndUnknown": "End not recorded",
+  "historyStalls": "{count, plural, one{Stopped answering once} other{Stopped answering {count} times}}",
+  "@historyStalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "connectionLog": "Connection log",
   "connectionLogMeta": "Errors from the connection",
   "diagnosticsMeta": "What opens, leaks, speed and packet loss",

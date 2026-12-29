@@ -5231,8 +5231,35 @@ void _notificationDisconnectTests() {
     expect(harness.tunnel.connectCalls, 1);
 
     // The pull-down showed "off" a moment too long: nothing starts again.
+    harness.tunnel.vpnOwner = VpnOwner.own;
     await notifier.connectFromTile(_deviceId);
     expect(harness.tunnel.connectCalls, 1);
+  });
+
+  test('the tile connects again over a VPN that just ended', () async {
+    final harness = _harness();
+    addTearDown(harness.container.dispose);
+    harness.repository.servers = <AvailableServer>[_wireGuardOnlyServer];
+    harness.repository.requestPeerResult = _peerResult();
+    final DevicesController notifier = harness.container.read(
+      devicesControllerProvider.notifier,
+    );
+    await notifier.load();
+    await notifier.connect(_deviceId);
+    expect(harness.tunnel.connectCalls, 1);
+
+    // Android has none any more; the app has not noticed yet.
+    harness.tunnel.vpnOwner = VpnOwner.none;
+    expect(
+      harness.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+    await notifier.connectFromTile(_deviceId);
+    expect(harness.tunnel.connectCalls, 2);
+    expect(
+      harness.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
   });
 
   test('the tile with nothing chosen connects to nothing', () async {
