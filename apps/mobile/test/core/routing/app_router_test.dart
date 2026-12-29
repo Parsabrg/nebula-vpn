@@ -120,11 +120,16 @@ class _UnpairedNotifier extends PairingNotifier {
   Pairing? build() => null;
 }
 
-Widget _appFor(ProviderContainer container, {ThemeData? theme}) {
+Widget _appFor(
+  ProviderContainer container, {
+  ThemeData? theme,
+  Locale? locale,
+}) {
   return UncontrolledProviderScope(
     container: container,
     child: MaterialApp.router(
       theme: theme,
+      locale: locale,
       routerConfig: container.read(routerProvider),
       // The screens read their copy through AppText, which needs these.
       localizationsDelegates: AppText.localizationsDelegates,
@@ -450,6 +455,16 @@ void main() {
       RoutePaths.homeSettings,
       RoutePaths.homeAppearance,
       RoutePaths.homeWarp,
+      RoutePaths.homeAdvanced,
+      RoutePaths.homeDiagnostics,
+      RoutePaths.homeBypassDomains,
+      RoutePaths.homeCleanIp,
+      RoutePaths.homeBackup,
+      RoutePaths.homeDnsTunnelResolvers,
+      RoutePaths.homeDecoySni,
+      RoutePaths.homeConnectionLog,
+      RoutePaths.homeChangePassword,
+      RoutePaths.homeDeleteAccount,
     ];
     const List<String> signedOut = <String>[
       RoutePaths.signIn,
@@ -458,52 +473,76 @@ void main() {
       RoutePaths.passwordReset,
     ];
 
-    for (final MapEntry<String, Size> size in sizes.entries) {
-      for (final double scale in textScales) {
-        testWidgets('${size.key}, text x$scale', (WidgetTester tester) async {
-          tester.view
-            ..devicePixelRatio = 1
-            ..physicalSize = size.value;
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.view.reset);
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    Future<void> sweep(
+      WidgetTester tester,
+      Size size,
+      double scale, {
+      List<NebulaLook> looks = NebulaLook.values,
+      Locale? locale,
+    }) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-          for (final NebulaLook look in NebulaLook.values) {
-            for (final bool authenticated in <bool>[true, false]) {
-              final ProviderContainer container = await _containerWith(
-                authenticated
-                    ? const AuthAuthenticated(tokens: _authenticatedTokens)
-                    : const AuthUnauthenticated(),
-                tunnel: FakeTunnelController(),
-                stored: stored,
-              );
-              await tester.pumpWidget(
-                _appFor(
-                  container,
-                  theme: NebulaTheme.resolve(
-                    Brightness.dark,
-                    AppearanceChoice(look: look),
-                  ),
-                ),
-              );
-              await tester.pumpAndSettle();
-              for (final String path in authenticated ? signedIn : signedOut) {
-                container.read(routerProvider).go(path);
-                await tester.pumpAndSettle();
-                final Object? error = tester.takeException();
-                if (error != null) {
-                  debugPrint(
-                    "SWEEP ${look.name} $path: ${(error as FlutterError).diagnostics.map((d) => d.toString()).join(' | ')}",
-                  );
-                }
-                expect(error, isNull, reason: '${look.name} $path');
-              }
-              await tester.pumpWidget(const SizedBox());
-              container.dispose();
+      final List<String> wrong = <String>[];
+      for (final NebulaLook look in looks) {
+        for (final bool authenticated in <bool>[true, false]) {
+          final ProviderContainer container = await _containerWith(
+            authenticated
+                ? const AuthAuthenticated(tokens: _authenticatedTokens)
+                : const AuthUnauthenticated(),
+            tunnel: FakeTunnelController(),
+            stored: stored,
+          );
+          await tester.pumpWidget(
+            _appFor(
+              container,
+              locale: locale,
+              theme: NebulaTheme.resolve(
+                Brightness.dark,
+                AppearanceChoice(look: look),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          for (final String path in authenticated ? signedIn : signedOut) {
+            container.read(routerProvider).go(path);
+            await tester.pumpAndSettle();
+            final Object? error = tester.takeException();
+            if (error != null) {
+              wrong.add('${look.name} $path: $error');
             }
           }
-        });
+          await tester.pumpWidget(const SizedBox());
+          container.dispose();
+        }
       }
+      expect(wrong, isEmpty);
+    }
+
+    for (final MapEntry<String, Size> size in sizes.entries) {
+      for (final double scale in textScales) {
+        testWidgets(
+          '${size.key}, text x$scale',
+          (WidgetTester tester) => sweep(tester, size.value, scale),
+        );
+      }
+    }
+    // The longest words, and right to left.
+    for (final String language in <String>['de', 'ru', 'fa']) {
+      testWidgets(
+        'small phone, text x2, $language',
+        (WidgetTester tester) => sweep(
+          tester,
+          sizes['small phone']!,
+          2,
+          looks: <NebulaLook>[NebulaLook.values.first],
+          locale: Locale(language),
+        ),
+      );
     }
   });
 }
