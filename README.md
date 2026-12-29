@@ -1,7 +1,7 @@
 # Nebula VPN
 
-Nebula VPN is a free, open-source VPN for filtered networks. It has apps for Android, Windows and Linux, and a server
-that you can run yourself.
+Nebula VPN is an open-source VPN for filtered networks. The apps for Android, Windows and Linux cost nothing. To connect
+you need a server: run your own, use one that somebody gives you access to, or try public servers in Free mode.
 
 **[Download](https://github.com/Parsabrg/nebula-vpn/releases/latest)** · **[Install guide](https://parsabrg.github.io/nebula-vpn/install/)** · **[Run a server](https://parsabrg.github.io/nebula-vpn/server/)** ·
 **[Help](https://parsabrg.github.io/nebula-vpn/help/)**

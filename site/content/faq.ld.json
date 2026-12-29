@@ -7,7 +7,7 @@
       "name": "Is Nebula VPN free?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. The apps and the server are free and open source. You pay only for the VPS you run it on, or use Free mode with public configurations."
+        "text": "The apps and the server software cost nothing and are open source. You do need a server to connect to. You can rent a VPS and run your own, use one that somebody gives you access to, or use public servers in Free mode."
       }
     },
     {

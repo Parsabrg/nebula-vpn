@@ -45,8 +45,8 @@ class Page:
 
 
 PAGES = [
-    Page("", "Nebula VPN – free, open-source VPN for censored networks",
-         "Free, open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux "
+    Page("", "Nebula VPN – open-source VPN for censored networks",
+         "Open-source, self-hosted VPN for filtered networks. Apps for Android, Windows and Linux "
          "with VLESS REALITY, XHTTP, Hysteria2, WireGuard and a DNS tunnel.",
          "content/home.html"),
     Page("install/", "Download Nebula VPN for Android, Windows and Linux",
@@ -62,7 +62,7 @@ PAGES = [
          "WebSocket, Hysteria2, Shadowsocks-2022, WireGuard and a DNS tunnel.",
          "content/protocols.html", nav="protocols/"),
     Page("faq/", "Questions about Nebula VPN",
-         "Answers about Nebula VPN: is it free, does it work on filtered networks, iPhone support, logs, "
+         "Answers about Nebula VPN: what it costs, does it work on filtered networks, iPhone support, logs, "
          "Free mode and running your own server.",
          "content/faq.html", nav="faq/"),
     Page("help/", "VPN connected but no internet, or not connecting",
@@ -73,8 +73,8 @@ PAGES = [
          "What Nebula VPN stores, for how long, and what its apps send where.", "docs/privacy.md"),
     Page("terms.html", "Terms of use",
          "Terms for using the Nebula VPN apps and the servers they reach.", "docs/terms.md"),
-    Page("fa/", "دانلود نبولا وی‌پی‌ان (Nebula VPN)، رایگان و متن‌باز",
-         "نبولا وی‌پی‌ان (Nebula VPN) رایگان و متن‌بازه و روی اندروید، ویندوز و لینوکس کار می‌کنه. VLESS REALITY، XHTTP، "
+    Page("fa/", "دانلود نبولا وی‌پی‌ان (Nebula VPN)، وی‌پی‌ان متن‌باز",
+         "نبولا وی‌پی‌ان (Nebula VPN) یک وی‌پی‌ان متن‌بازه و روی اندروید، ویندوز و لینوکس کار می‌کنه. VLESS REALITY، XHTTP، "
          "Hysteria2، WireGuard و تونل DNS داره.",
          "content/fa/home.html", lang="fa"),
     Page("fa/install/", "دانلود و نصب نبولا وی‌پی‌ان (Nebula VPN)",
@@ -91,7 +91,7 @@ TEXT = {
     "en": {
         "name": "English", "install/": "Install", "server/": "Server", "protocols/": "Protocols", "faq/": "FAQ",
         "help/": "Help", "skip": "Skip to content", "main": "Main", "download": "Download",
-        "about": "A free, open-source VPN for filtered networks.", "use": "Use it",
+        "about": "An open-source VPN for filtered networks.", "use": "Use it",
         "run": "Run a server", "project": "Project", "source": "Source code", "releases": "Releases",
         "changelog": "Changelog", "security": "Security", "legal": "Legal", "privacy": "Privacy policy",
         "terms": "Terms of use", "license": "License (GPL-3.0)", "language": "Language",
@@ -99,7 +99,7 @@ TEXT = {
     "fa": {
         "name": "فارسی", "install/": "نصب", "server/": "سرور", "protocols/": "پروتکل‌ها", "faq/": "سؤال‌ها",
         "help/": "راهنما", "skip": "رفتن به متن", "main": "اصلی", "download": "دانلود",
-        "about": "وی‌پی‌ان رایگان و متن‌باز برای اینترنت فیلترشده.", "use": "استفاده",
+        "about": "وی‌پی‌ان متن‌باز برای اینترنت فیلترشده.", "use": "استفاده",
         "run": "ساخت سرور", "project": "پروژه", "source": "کد منبع", "releases": "نسخه‌ها",
         "changelog": "تغییرات", "security": "امنیت", "legal": "حقوقی", "privacy": "حریم خصوصی",
         "terms": "شرایط استفاده", "license": "مجوز (GPL-3.0)", "language": "زبان",
