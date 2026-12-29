@@ -98,7 +98,7 @@ Map<String, dynamic> _wireGuardOutbound(
           'publicKey': own['publicKey'],
           'preSharedKey': ?own['preSharedKey'],
           'endpoint': '${host.contains(':') ? '[$host]' : host}:${result.port}',
-          'keepAlive': 25,
+          'keepAlive': own['keepAlive'] ?? 25,
         },
       ],
       'mtu': own['mtu'],

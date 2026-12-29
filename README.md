@@ -1,15 +1,56 @@
 # Nebula VPN
 
-**Nebula VPN** is a free, open-source, self-hosted VPN built for networks that
-filter and throttle. One server runs the control plane and the
-VPN; the apps for Android, Windows and Linux connect to it with whichever
-protocol the network lets through (VLESS REALITY, XHTTP, Hysteria2, WireGuard,
-a DNS tunnel), and keep working when the server's own address is blocked.
+**Free, open-source VPN for networks that filter and throttle.** Apps for Android, Windows and Linux, and a server you
+run yourself with one command.
 
-Website: [parsabrg.github.io/nebula-vpn](https://parsabrg.github.io/nebula-vpn/).
+**[Download](https://github.com/Parsabrg/nebula-vpn/releases/latest)** · **[Install guide](https://parsabrg.github.io/nebula-vpn/install/)** · **[Run a server](https://parsabrg.github.io/nebula-vpn/server/)** ·
+**[Help](https://parsabrg.github.io/nebula-vpn/help/)**
 
-Releases are on the [releases page](https://github.com/Parsabrg/nebula-vpn/releases),
-and [CHANGELOG.md](CHANGELOG.md) lists what changed in each.
+<p align="center">
+  <a href="https://github.com/Parsabrg/nebula-vpn/releases/latest"><img src="site/img/app.webp" width="780" alt="The Nebula VPN app on Android: connected, the list of servers, and the protocols of a server"></a>
+</p>
+
+## Get started
+
+1. **Download the app** from the [latest release](https://github.com/Parsabrg/nebula-vpn/releases/latest):
+
+   | Your device | File |
+   |---|---|
+   | Android phone or tablet | `android-arm64.apk`, or `android-universal.apk` if you are not sure |
+   | Windows 10 or 11 | `windows-x64-setup.exe`, or the portable `.zip` |
+   | Linux | `linux-x64.deb`, `.AppImage` or `.tar.gz` |
+
+2. **Open it and choose where to connect.** With a server, enter its address or open the link its administrator sent
+   you. Without one, use *Free mode* with public servers or links of your own.
+3. **Press Connect.** *Automatic* tests the server's protocols on your network and uses one that carries traffic.
+
+On iPhone, iPad and Mac, a link from your server works in any Xray-compatible app: see the
+[install guide](https://parsabrg.github.io/nebula-vpn/install/).
+
+To run your own server, on a fresh VPS with Ubuntu 24.04 or Debian 12, as root:
+
+```bash
+git clone https://github.com/Parsabrg/nebula-vpn nebula && cd nebula && ./install.sh
+```
+
+More under [Install a server](#install-a-server).
+
+## In pictures
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="site/img/app-servers.webp" width="244" alt="Servers and relays"><br><b>Servers and relays</b><br>Pick a server or let Fastest choose. A relay enters in one country and leaves in another, and Cloudflare WARP works without a server.</td>
+    <td width="33%" valign="top"><img src="site/img/app-protocols.webp" width="244" alt="Every protocol, tested"><br><b>Every protocol, tested</b><br>See the delay and speed of each one on your network, or leave it on Automatic.</td>
+    <td width="33%" valign="top"><img src="site/img/app-dns-tunnel.webp" width="244" alt="DNS tunnel"><br><b>DNS tunnel</b><br>Three engines for networks where only DNS gets through. Slow, and never chosen by itself.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><img src="site/img/app-choose-apps.webp" width="244" alt="Choose your apps"><br><b>Choose your apps</b><br>On Android, apps you tick skip the VPN and use your normal connection.</td>
+    <td width="33%" valign="top"><img src="site/img/app-tests.webp" width="244" alt="Built-in tests"><br><b>Built-in tests</b><br>Check for leaks, measure your speed and count lost packets.</td>
+    <td width="33%" valign="top"><img src="site/img/app-looks.webp" width="244" alt="Your look"><br><b>Your look</b><br>Four designs, light and dark, and any accent colour.</td>
+  </tr>
+</table>
+
+The servers and figures in the pictures are examples.
 
 ## What it does
 
@@ -26,7 +67,7 @@ and [CHANGELOG.md](CHANGELOG.md) lists what changed in each.
   configurations verified through Xray), plus any links and subscriptions the
   person adds (VLESS, REALITY, VMess, Trojan, Shadowsocks, Hysteria2).
 - **Routing:** sanctioned services (sites that block your country) through the VPN
-  and everything else direct, Iranian sites direct, local network direct.
+  and everything else direct, your own rules, local network direct.
   Switches apply to a live connection at once.
 - **Protection:** kill switch on Windows and Linux, Android's always-on VPN,
   continuous tunnel health checks with reconnect, DNS through the tunnel.
@@ -97,7 +138,7 @@ docs/             Architecture, threat model, ADRs, runbooks
 On a fresh VPS with Ubuntu 24.04 or Debian 12, or newer (2 GB of memory is enough), as root:
 
 ```bash
-git clone <this repository> nebula && cd nebula && sudo ./install.sh
+git clone https://github.com/Parsabrg/nebula-vpn nebula && cd nebula && sudo ./install.sh
 ```
 
 It asks for a domain, the administrator's email, how to send email, and

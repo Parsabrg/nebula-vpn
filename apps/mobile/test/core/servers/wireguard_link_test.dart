@@ -91,6 +91,24 @@ void main() {
     }
   });
 
+  test('keepalive is 25 seconds unless the connection says otherwise', () {
+    const String link =
+        'wireguard://AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=@'
+        'vpn.example:51820?publickey=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA='
+        '&address=10.0.0.2';
+    Object? every(String extra) {
+      final String? own = parseWireGuardLink('$link$extra')?.client.wireGuard;
+      return own == null
+          ? 'refused'
+          : (jsonDecode(own) as Map<String, dynamic>)['keepAlive'] ?? 25;
+    }
+
+    expect(every(''), 25);
+    expect(every('&keepalive=15'), 15);
+    expect(every('&keepalive=off'), 0);
+    expect(every('&keepalive=-1'), 'refused');
+  });
+
   test('a plus sign in a key survives, escaped or not', () {
     expect(_secret, contains('+'));
     for (final String key in <String>[_secret, Uri.encodeComponent(_secret)]) {

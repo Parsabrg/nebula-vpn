@@ -75,6 +75,7 @@ String? linkFromWireGuardConfig(String text) {
     'address': one(interface, 'address'),
     'presharedkey': one(peer, 'presharedkey'),
     'mtu': one(interface, 'mtu'),
+    'keepalive': one(peer, 'persistentkeepalive'),
     'dns': interface['dns']
         ?.where((String s) => InternetAddress.tryParse(s) != null)
         .join(','),
@@ -150,6 +151,11 @@ ImportedProfile? parseWireGuardLink(String text) {
       ? 1280
       : int.tryParse(query['mtu']!);
   final List<int>? reserved = _reserved(query['reserved'] ?? '');
+  // Seconds between keepalive packets; 0 or `off` sends none.
+  final String every = query['keepalive'] ?? '';
+  final int? keepAlive = every.isEmpty
+      ? 25
+      : (every == 'off' ? 0 : int.tryParse(every));
   if (secret == null ||
       public == null ||
       (shared.isNotEmpty && key(shared) == null) ||
@@ -160,6 +166,9 @@ ImportedProfile? parseWireGuardLink(String text) {
       mtu == null ||
       mtu < 576 ||
       mtu > 9000 ||
+      keepAlive == null ||
+      keepAlive < 0 ||
+      keepAlive > 65535 ||
       reserved == null) {
     return null;
   }
@@ -188,6 +197,7 @@ ImportedProfile? parseWireGuardLink(String text) {
         'publicKey': public,
         if (shared.isNotEmpty) 'preSharedKey': key(shared)!,
         'mtu': mtu,
+        if (keepAlive != 25) 'keepAlive': keepAlive,
         if (reserved.isNotEmpty) 'reserved': reserved,
       }),
     ),
