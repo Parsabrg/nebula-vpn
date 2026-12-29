@@ -189,3 +189,13 @@ a.tile h3::after, .more::after { transition: transform .2s ease; }
 @media (prefers-reduced-transparency: reduce) {
   .glass, .bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: #15141f; }
 }
+
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px 28px; margin: 32px 0; }
+.shots figure { margin: 0; text-align: center; }
+.shots img { width: 100%; max-width: 260px; }
+.shots figcaption { margin-top: 14px; font-size: .95rem; }
+.shots strong { display: block; }
+@media (max-width: 720px) {
+  .shots { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(72%, 260px); gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 12px; }
+  .shots figure { scroll-snap-align: start; }
+}
