@@ -215,6 +215,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 
 ### Apps
 - **WireGuard connections you add** now have a keepalive setting (All options), read from a config file or a link.
+- **When WireGuard cannot get through,** the message now has a button that turns on "Extra help" and connects again.
 - **Rules work with WireGuard.** Block ads, sites that skip the VPN, sanctioned services only and your own
   rules did nothing on a server's WireGuard. With any of them on, it now runs on a client that follows them;
   `ping` gets no answer there. With none on, nothing changes.

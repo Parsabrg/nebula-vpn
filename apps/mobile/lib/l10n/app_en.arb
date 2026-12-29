@@ -493,6 +493,7 @@
   "sniffAutoExplain": "Reads a site's name only when it is needed: for your rules, ad blocking, or a site opened by its IPv6 address.",
   "sniffAlwaysExplain": "Reads the site's name on every connection.",
   "sniffNeverExplain": "Never reads it, so ad blocking stops working. Your own rules still read it.",
+  "extraHelpConnect": "Turn on Extra help and connect",
   "extraHelp": "Extra help",
   "@extraHelp": {"description": "Advanced settings switch: turns on every change that only helps on a network that blocks or slows the VPN."},
   "extraHelpMeta": "For networks that slow or block the VPN. Affects XHTTP and WireGuard",

@@ -353,6 +353,7 @@
   "sniffAutoExplain": "Site adını yalnızca gerektiğinde okur: kuralların, reklam engelleme veya IPv6 adresiyle açılan bir site için.",
   "sniffAlwaysExplain": "Her bağlantıda site adını okur.",
   "sniffNeverExplain": "Hiç okumaz, bu yüzden reklam engelleme çalışmaz. Kendi kuralların yine okur.",
+  "extraHelpConnect": "Ek yardımı aç ve bağlan",
   "extraHelp": "Ek yardım",
   "extraHelpMeta": "VPN'i yavaşlatan veya engelleyen ağlar için. XHTTP ve WireGuard'ı etkiler",
   "preferIpv6": "IPv6’yı tercih et",

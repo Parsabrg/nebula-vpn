@@ -14,6 +14,7 @@ import '../../core/routing/route_paths.dart';
 import '../../core/servers/server_place.dart';
 import '../../core/servers/server_repository.dart';
 import '../../core/settings/advanced_settings_controller.dart';
+import '../../core/storage/advanced_settings_store.dart';
 import '../../core/storage/storage_providers.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
@@ -244,6 +245,25 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// The connect failed the way a network that blocks WireGuard makes it fail,
+/// and WireGuard was tried: picked, or among what Automatic went through.
+/// The other protocols connect the same with Extra help on or off.
+bool extraHelpMayFix(DevicesState state, AppText text) {
+  final String? error = state.actionErrorMessage;
+  final Iterable<AvailableProfile> tried =
+      (state.selectedServer?.profiles ?? const <AvailableProfile>[]).where(
+        (AvailableProfile profile) =>
+            state.selectedProfileCode == null ||
+            profile.code == state.selectedProfileCode,
+      );
+  return !state.tunnelEstablished &&
+      tried.any((AvailableProfile p) => p.protocolCode == 'wireguard') &&
+      (error == text.errorWireguardNoHandshake ||
+          error == text.errorServerUnreachable ||
+          error == text.errorTunnelNoTraffic ||
+          error == text.errorNoProtocolWorked);
+}
+
 /// The status hero and, while connected, the traffic line.
 ///
 /// Public because it is the part worth testing on its own: a pure function
@@ -464,6 +484,25 @@ class ConnectStateBlock extends StatelessWidget {
                   color: error != null ? p.redText : p.textMuted,
                 ),
               ),
+            ),
+          if (onRing != null && error != null && extraHelpMayFix(state, text))
+            Consumer(
+              builder: (BuildContext context, WidgetRef ref, Widget? _) =>
+                  ref.watch(
+                    advancedSettingsControllerProvider.select(
+                      (AdvancedSettings a) => a.extraHelp,
+                    ),
+                  )
+                  ? const SizedBox.shrink()
+                  : NebulaButton.text(
+                      label: text.extraHelpConnect,
+                      onPressed: () async {
+                        await ref
+                            .read(advancedSettingsControllerProvider.notifier)
+                            .setExtraHelp(enabled: true);
+                        onRing!();
+                      },
+                    ),
             ),
           // The two ways out, said rather than taken: Nebula never switches
           // or turns itself off for silence.
