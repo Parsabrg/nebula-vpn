@@ -353,6 +353,7 @@
   "sniffAutoExplain": "Leest de naam van een site alleen als dat nodig is: voor je regels, het blokkeren van advertenties of een site die via zijn IPv6-adres wordt geopend.",
   "sniffAlwaysExplain": "Leest de sitenaam bij elke verbinding.",
   "sniffNeverExplain": "Leest hem nooit, dus advertenties blokkeren werkt niet meer. Je eigen regels lezen hem nog wel.",
+  "extraHelpConnect": "Extra hulp aanzetten en verbinden",
   "extraHelp": "Extra hulp",
   "extraHelpMeta": "Voor netwerken die de VPN vertragen of blokkeren. Geldt voor XHTTP en WireGuard",
   "preferIpv6": "Voorkeur voor IPv6",

@@ -353,6 +353,7 @@
   "sniffAutoExplain": "يقرأ اسم الموقع عند الحاجة فقط: لقواعدك، أو حظر الإعلانات، أو موقع فُتح بعنوان IPv6.",
   "sniffAlwaysExplain": "يقرأ اسم الموقع في كل اتصال.",
   "sniffNeverExplain": "لا يقرؤه أبدًا، فيتوقف حظر الإعلانات. قواعدك الخاصة تقرؤه دائمًا.",
+  "extraHelpConnect": "تشغيل «مساعدة إضافية» والاتصال",
   "extraHelp": "مساعدة إضافية",
   "extraHelpMeta": "للشبكات التي تبطئ VPN أو تحجبه. تؤثر في XHTTP وWireGuard",
   "preferIpv6": "تفضيل IPv6",

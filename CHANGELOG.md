@@ -214,6 +214,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **When WireGuard cannot get through,** the message now has a button that turns on "Extra help" and connects again.
 - **Android, home-screen widget:** shows whether the VPN is on; a tap connects or disconnects. Holding the app's icon
   offers the same.
 - **Android, app lock (Settings):** opening the app asks for a fingerprint or the phone's PIN, again after a minute away.

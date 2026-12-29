@@ -122,6 +122,82 @@ void main() {
     expect(find.text('Unblock the internet'), findsNothing);
   });
 
+  testWidgets('a blocked WireGuard offers Extra help, once, and connects', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    final AppText text = lookupAppText(const Locale('en'));
+    DevicesState failed(String? profile, String error) => DevicesState(
+      loadStatus: DevicesLoadStatus.loaded,
+      servers: const <AvailableServer>[
+        AvailableServer(
+          code: 'de-fra-1',
+          displayName: 'Frankfurt',
+          publicHost: 'fra.example.org',
+          profiles: <AvailableProfile>[
+            AvailableProfile(
+              code: 'wireguard-native',
+              displayName: 'WireGuard',
+              protocolId: 'p1',
+              protocolCode: 'wireguard',
+              adBlock: false,
+            ),
+            AvailableProfile(
+              code: 'vless-xhttp-tls',
+              displayName: 'XHTTP',
+              protocolId: 'p2',
+              protocolCode: 'vless',
+              adBlock: false,
+            ),
+          ],
+        ),
+      ],
+      selectedServerCode: 'de-fra-1',
+      selectedProfileCode: profile,
+      actionErrorMessage: error,
+    );
+    int connects = 0;
+    Future<void> show(DevicesState state) => tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+        child: localisedApp(
+          Scaffold(
+            body: ListView(
+              children: <Widget>[
+                ConnectStateBlock(
+                  view: ConnectView.off,
+                  state: state,
+                  onRing: () => connects++,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final Finder offer = find.text(text.extraHelpConnect);
+
+    // Another protocol, or a reason that is not the network's.
+    await show(failed('vless-xhttp-tls', text.errorServerUnreachable));
+    expect(offer, findsNothing);
+    await show(failed('wireguard-native', text.errorOffline));
+    expect(offer, findsNothing);
+    // Automatic went through WireGuard too.
+    await show(failed(null, text.errorNoProtocolWorked));
+    expect(offer, findsOneWidget);
+
+    await show(failed('wireguard-native', text.errorWireguardNoHandshake));
+    await tester.tap(offer);
+    await tester.pumpAndSettle();
+    expect(connects, 1);
+    expect(
+      preferences.getKeys().any((String k) => k.contains('extra_help')),
+      isTrue,
+    );
+    expect(offer, findsNothing);
+  });
+
   group('a failed attempt', () {
     // Found on a real phone, against the real server. The account's data
     // allowance was spent, the API answered 402, the controller recorded the

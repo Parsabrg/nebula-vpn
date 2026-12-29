@@ -353,6 +353,7 @@
   "sniffAutoExplain": "Liest den Namen einer Seite nur, wenn er gebraucht wird: für deine Regeln, den Werbeblocker oder eine per IPv6-Adresse geöffnete Seite.",
   "sniffAlwaysExplain": "Liest den Seitennamen bei jeder Verbindung.",
   "sniffNeverExplain": "Liest ihn nie, der Werbeblocker funktioniert dann nicht. Deine eigenen Regeln lesen ihn weiterhin.",
+  "extraHelpConnect": "Zusatzhilfe einschalten und verbinden",
   "extraHelp": "Zusatzhilfe",
   "extraHelpMeta": "Für Netze, die das VPN bremsen oder sperren. Betrifft XHTTP und WireGuard",
   "preferIpv6": "IPv6 bevorzugen",
