@@ -332,10 +332,14 @@ class ConnectStateBlock extends StatelessWidget {
         p.amberText,
       ),
       ConnectView.protected => (
-        p.ok,
+        state.unencrypted ? p.amber : p.ok,
         server ?? text.statusConnected,
         stateWord(state, text)!,
-        state.localProxy != null ? p.textPrimary : p.textMax,
+        state.unencrypted
+            ? p.amberText
+            : state.localProxy != null
+            ? p.textPrimary
+            : p.textMax,
       ),
       ConnectView.connecting => (
         p.blue,
@@ -385,6 +389,8 @@ class ConnectStateBlock extends StatelessWidget {
             text.statusSilent,
           ConnectView.protected when state.stall != null =>
             text.statusRecovering,
+          ConnectView.protected when state.unencrypted =>
+            text.statusNotEncrypted,
           ConnectView.protected when state.localProxy != null =>
             text.statusLocalProxy('127.0.0.1:${state.localProxy!.port}'),
           ConnectView.protected when state.sanctionsOnly =>
@@ -417,6 +423,7 @@ class ConnectStateBlock extends StatelessWidget {
           error == null &&
           state.stall == null &&
           state.localProxy == null &&
+          !state.unencrypted &&
           !state.sanctionsOnly;
       // A reason (an error, a stall) goes under the ring in full: it ends
       // in the one thing that fixes it, and the ring had room for three

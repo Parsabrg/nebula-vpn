@@ -229,7 +229,8 @@ class _LinkEditorScreenState extends ConsumerState<LinkEditorScreen> {
       return;
     }
     final String link = _link();
-    if (parseLink(link) == null) {
+    final ImportedProfile? read = parseLink(link);
+    if (read == null) {
       setState(() => _all = true);
       showNebulaSnackbar(context, text.linkCannotConnect);
       return;
@@ -268,6 +269,8 @@ class _LinkEditorScreenState extends ConsumerState<LinkEditorScreen> {
       if (mounted) {
         if (oldCode != null && before.activeProfileCode == oldCode) {
           showNebulaSnackbar(context, text.linkNextConnect);
+        } else if (read.client.unencrypted) {
+          showNebulaSnackbar(context, text.linkNotEncryptedAdded);
         }
         Navigator.of(context).pop(true);
       }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../core/auth/auth_notifier.dart';
 import '../core/auth/auth_state.dart';
 import '../core/free/free_mode.dart';
 import '../core/pairing/app_links.dart';
+import '../core/platform/app_lock.dart';
 import '../core/platform/secure_screen.dart';
 import '../core/routing/app_router.dart';
 import '../core/routing/route_paths.dart';
@@ -115,7 +117,13 @@ class _NebulaAppState extends ConsumerState<NebulaApp> {
     final AppearanceChoice appearance = ref.watch(appearanceProvider);
     final bool hidden = ref.watch(
       protectionControllerProvider.select(
-        (ProtectionPreferences p) => p.hideFromScreenshots,
+        // Locked, but readable in the recent apps, would be no lock.
+        (ProtectionPreferences p) => p.hideFromScreenshots || p.appLock,
+      ),
+    );
+    final bool lock = ref.watch(
+      protectionControllerProvider.select(
+        (ProtectionPreferences p) => p.appLock,
       ),
     );
     // Solid panels on a device too slow for see-through ones.
@@ -149,7 +157,10 @@ class _NebulaAppState extends ConsumerState<NebulaApp> {
       // Liquid glass draws its background once, behind every screen.
       builder: (BuildContext context, Widget? child) => SecureScreen(
         on: hidden,
-        child: GlassBackdrop(child: child ?? const SizedBox.shrink()),
+        child: AppLock(
+          on: lock && defaultTargetPlatform == TargetPlatform.android,
+          child: GlassBackdrop(child: child ?? const SizedBox.shrink()),
+        ),
       ),
       themeMode: themeMode,
       // Null follows the device, which is what almost everybody wants. Only a

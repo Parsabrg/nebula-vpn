@@ -295,6 +295,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                         _ProtocolRow(
                           code: profile.code,
                           title: state.profileLabel(profile.code),
+                          unencrypted: profile.unencrypted,
                           subtitle: delayLabel(
                             text,
                             state.delaysFor(server.code)[profile.code],
@@ -753,6 +754,7 @@ class _ProtocolRow extends StatelessWidget {
     required this.title,
     required this.selected,
     required this.onTap,
+    this.unencrypted = false,
     this.subtitle,
     this.delay,
     this.mark,
@@ -762,6 +764,9 @@ class _ProtocolRow extends StatelessWidget {
 
   final String code;
   final String title;
+
+  /// Said on the row, in amber: it hides nothing on the way.
+  final bool unencrypted;
   final String? subtitle;
 
   /// Whether the decoy goes ahead of this protocol, while it is on.
@@ -785,12 +790,15 @@ class _ProtocolRow extends StatelessWidget {
     // off a phone's edge.
     return NebulaRow(
       title: title,
-      subtitle: switch ((subtitle, mark)) {
-        (final String s, final String m) => '$s · $m',
-        (final String s, null) => s,
-        (null, final String m) => m,
-        (null, null) => null,
+      subtitle: switch (<String>[
+        if (unencrypted) AppText.of(context).linkNotEncrypted,
+        ?subtitle,
+        ?mark,
+      ].join(' · ')) {
+        '' => null,
+        final String said => said,
       },
+      subtitleColor: unencrypted ? p.amberText : null,
       selected: selected,
       onTap: onTap,
       trailing: Row(

@@ -214,10 +214,14 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Android, app lock (Settings):** opening the app asks for a fingerprint or the phone's PIN, again after a minute away.
+  The phone checks it; the app stores no PIN. The VPN, its tile and its notification work as before.
 - **Windows:** a routing change while connected to a server applies without ending the connection, as on Linux. The kill switch stays on throughout.
 - **Cancel stops a WARP or DNS tunnel connect at once.** The search for a way through went on for up to a few minutes,
   and the next connect waited behind it.
 - **Hide from screenshots**, a new choice in Settings on Android, keeps the app out of screenshots, screen recordings and the recent-apps preview. Off by default.
+- **VLESS links without TLS, REALITY or encryption** can be added. The app marks them "Not encrypted", does not call them
+  protected while connected, and Fastest never picks them.
 - **Many more added links connect.** The app refused most VMess links from other apps, REALITY over gRPC,
   VLESS Encryption inside TLS or REALITY, and links whose host name differs from their TLS name. It also reads the
   fingerprint, ALPN, XHTTP and HTTP header settings a link carries; the link editor shows them for VLESS and Trojan.
