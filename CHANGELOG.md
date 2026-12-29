@@ -28,6 +28,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   whose access ends within a week, and who has run out.
 - **A traffic allowance can renew itself every month.** On a user's Traffic page an admin picks the day; on it,
   at 00:00 UTC, the count starts again with the same allowance. It is off until an admin turns it on.
+- **The panel's Overview says how many people are online now,** and can show how much each server carried on
+  each of the last 90 days. The daily totals are off by default (Settings, Traffic per day, or
+  `NEBULA_DAILY_TRAFFIC=on` for the installer), never say whose traffic it was, and are deleted when turned off.
 - **Plainer words in the panel:** "Key check" for reconciliation, "Export the log" for the hash chain.
 - **Installing, updating and changing protocols takes about a minute less.** The installer hands its
   protocol commands over together instead of one by one.
@@ -212,6 +215,14 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 
 ### Apps
 - **Hide from screenshots**, a new choice in Settings on Android, keeps the app out of screenshots, screen recordings and the recent-apps preview. Off by default.
+- **Many more added links connect.** The app refused most VMess links from other apps, REALITY over gRPC,
+  VLESS Encryption inside TLS or REALITY, and links whose host name differs from their TLS name. It also reads the
+  fingerprint, ALPN, XHTTP and HTTP header settings a link carries; the link editor shows them for VLESS and Trojan.
+- **Linux:** a routing change while connected (a rule, ad blocking and the like) applies without ending the connection. The kill switch stays on throughout, and no password is asked for.
+- **Changing several rules or switches in a row while connected** no longer restarts the VPN once for each of them.
+- **Your own rules** take an ending such as `.org`: every website under it.
+- **WARP** looks for another gateway after 12 seconds instead of 30 when one stops answering while connecting.
+- **Connecting over WARP** no longer drops a route that works because one request was lost or one site did not answer.
 - **Rules for a whole service**: choose YouTube, Telegram, Netflix or another from a list, and it skips the VPN, uses it or is blocked.
 - **The chosen option can be seen** on the light Liquid glass look, where it was white on white.
 - **Share your own rules**: copy them as text and paste them on another device. The app says what a pasted list does before adding it.

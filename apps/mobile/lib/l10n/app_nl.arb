@@ -44,7 +44,7 @@
   "rulePort": "Poort {ports}",
   "ruleMoveUp": "Omhoog",
   "bypassDomainsAdd": "Toevoegen",
-  "bypassDomainsInvalid": "Voer een website in zoals example.com, een adres of bereik zoals 203.0.113.0/24, of een poort zoals 25 of 6881-6889.",
+  "bypassDomainsInvalid": "Voer een website in zoals example.com, een extensie zoals .org, een adres of bereik zoals 203.0.113.0/24, of een poort zoals 25 of 6881-6889.",
   "bypassDomainsRemove": "Verwijderen",
   "bypassDomainsNote": "Geldt meteen, voor elk protocol behalve WireGuard, dat geen regels kent: daar gaat alles via de VPN en wordt niets geblokkeerd.",
   "readyRules": "Kant-en-klare regels",

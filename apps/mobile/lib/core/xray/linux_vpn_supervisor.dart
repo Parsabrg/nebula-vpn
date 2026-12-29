@@ -28,7 +28,11 @@ import 'linux_tunnel_config.dart';
 /// Files it leaves for the app, in [linuxSessionOutputs] (root's, not the
 /// person's): xray.pid (the engine, or the helper itself for WireGuard),
 /// routes-ready, handshake (WireGuard's latest, as Unix seconds),
-/// startup.error, runtime.error, stopped.
+/// startup.error, runtime.error, swapped-N, stopped.
+///
+/// A changed routing setting swaps the engine alone (see
+/// [swapLinuxVpnEngine]): the kill switch, the DNS guard and the routing
+/// rules stay, and nothing asks for the password again.
 ///
 /// The .deb installs it root-owned as [linuxInstalledHelper] with a polkit
 /// action of its own, so the prompt names Nebula VPN; that copy runs only
@@ -60,6 +64,9 @@ BYPASS="${8:-}"
 # IPv4 addresses the kill switch lets out besides the server's: the DNS
 # tunnel's resolvers. Its engine runs as the person and cannot mark either.
 ALLOW="${9:-}"
+# A second xray config, for the engine that carries WARP's client out. On its
+# own, so swapping the first leaves WARP connected.
+BRIDGE="${10:-}"
 DEV=nebula
 MARK=51888
 TABLE=51888
@@ -72,8 +79,15 @@ wg_config=""
 dns_mode=""
 guarded=""
 blocking=""
+bridge_child=""
+bridge_config=""
+swapping=""
 
-fail() { printf '%s' "$1" > "$OUT/startup.error"; exit 1; }
+fail() {
+  # Mid-session the kill switch has to hold, as for any tunnel that dies.
+  [ -n "$swapping" ] && tunnel_lost "$1"
+  printf '%s' "$1" > "$OUT/startup.error"; exit 1
+}
 
 # --- checks, before anything runs as root -------------------------------
 [ -d "$STATE" ] && [ ! -L "$STATE" ] || exit 1
@@ -95,13 +109,17 @@ install -d -m 755 -o root -g root "$OUT" || exit 1
 [[ "$OWNER" =~ ^[0-9]+$ ]] && [[ "$OWNER_START" =~ ^[0-9]+$ ]] || exit 1
 [ -f "$CONFIG" ] && [ ! -L "$CONFIG" ] || fail "Linux could not find the VPN configuration."
 [ "$(dirname "$CONFIG")" = "$STATE" ] || fail "Linux refused an unexpected VPN configuration."
+if [ -n "$BRIDGE" ]; then
+  [ -f "$BRIDGE" ] && [ ! -L "$BRIDGE" ] && [ "$(dirname "$BRIDGE")" = "$STATE" ] || fail "Linux refused an unexpected VPN configuration."
+fi
 [ "$KILL" = 0 ] || [ "$KILL" = 1 ] || exit 1
 if [ "$KILL" = 1 ] && ! command -v nft > /dev/null 2>&1; then
   fail "Linux needs nftables for the kill switch. Install nftables, or turn the kill switch off."
 fi
-for d in ${DNS//,/ }; do
-  [[ "$d" =~ ^[0-9a-fA-F:.]+$ ]] || fail "Linux refused a DNS server that is not an address."
-done
+are_addresses() {
+  for d in ${1//,/ }; do [[ "$d" =~ ^[0-9a-fA-F:.]+$ ]] || return 1; done
+}
+are_addresses "$DNS" || fail "Linux refused a DNS server that is not an address."
 # An IPv4 address or range, or an IPv6 address.
 is_address() {
   [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$ || "$1" =~ ^[0-9a-fA-F:.]*:[0-9a-fA-F:.]*$ ]]
@@ -187,6 +205,7 @@ cleanup() {
     kill "$child" 2>/dev/null
     wait "$child" 2>/dev/null
   fi
+  [ -n "$bridge_child" ] && kill "$bridge_child" 2>/dev/null
   if [ -n "$routed" ]; then
     [ -n "$server_ip" ] && around del "$server_ip" 2>/dev/null
     for b in ${BYPASS//,/ }; do around del "$b" 2>/dev/null; done
@@ -201,7 +220,7 @@ cleanup() {
   [ "$dns_mode" = resolvconf ] && give_back_resolv_conf
   [ -n "$guarded" ] && nft delete table inet nebula_vpn 2>/dev/null
   [ -n "$blocking" ] && nft delete table inet nebula_killswitch 2>/dev/null
-  rm -f "$run_config" "$wg_config"
+  rm -f "$run_config" "$wg_config" "$bridge_config"
   # systemd-resolved forgets the interface's DNS when the interface goes.
   touch "$OUT/stopped"
 }
@@ -244,6 +263,38 @@ fi
 as_person="setpriv --reuid $owner_uid --regid $(id -g "$owner_uid") --init-groups --inh-caps=-all,+net_admin --ambient-caps=-all,+net_admin --pdeathsig KILL --"
 
 # --- the interface ------------------------------------------------------
+start_xray() {
+  # pkexec starts in root's home: the geo files are found beside the engine.
+  XRAY_LOCATION_ASSET="$(dirname "$ENGINE")" $as_person "$ENGINE" run -format=json -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
+}
+
+# Waits for the interface of the engine in $child and brings it up.
+interface_up() {
+  printf '%s' "$child" > "$OUT/xray.pid"
+  for _ in $(seq 1 400); do
+    ip link show "$DEV" > /dev/null 2>&1 && break
+    kill -0 "$child" 2>/dev/null || fail "Linux could not connect to the VPN server."
+    sleep 0.05
+  done
+  ip link show "$DEV" > /dev/null 2>&1 || fail "Linux did not create the Nebula VPN interface."
+  if [ "$engine_name" = xray ]; then
+    ip addr add 172.19.0.1/30 dev "$DEV" || fail "Linux could not configure the VPN interface."
+    ip -6 addr add fd00:19::1/64 dev "$DEV" 2>/dev/null
+  fi
+  ip link set "$DEV" up || fail "Linux could not configure the VPN interface."
+}
+
+# The tunnel's routes; they go whenever its interface does.
+add_routes() {
+  v6=""
+  for r in $routes; do
+    if [[ "$r" == *:* ]]; then
+      ip -6 route add "$r" dev "$DEV" table "$TABLE" 2>/dev/null && v6=1
+    else
+      ip route add "$r" dev "$DEV" table "$TABLE" || fail "Linux could not configure the VPN routes."
+    fi
+  done
+}
 if [ "$ENGINE" = wireguard ]; then
   addresses=""; routes=""
   while IFS='=' read -r key value; do
@@ -283,22 +334,17 @@ else
     $as_person "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
   else
     chown "$owner_uid" "$run_config"
-    # pkexec starts in root's home: the geo files are found beside the engine.
-    XRAY_LOCATION_ASSET="$(dirname "$ENGINE")" $as_person "$ENGINE" run -format=json -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
+    if [ -n "$BRIDGE" ]; then
+      bridge_config="$(mktemp --suffix=.json /run/nebula-vpn-XXXXXX)" || fail "Linux could not prepare the VPN configuration."
+      cat "$BRIDGE" > "$bridge_config"
+      chown "$owner_uid" "$bridge_config"
+      $as_person "$ENGINE" run -format=json -c "$bridge_config" > "$OUT/bridge.out" 2> "$OUT/bridge.err" 9>&- &
+      bridge_child=$!
+    fi
+    start_xray
   fi
   child=$!
-  printf '%s' "$child" > "$OUT/xray.pid"
-  for _ in $(seq 1 80); do
-    ip link show "$DEV" > /dev/null 2>&1 && break
-    kill -0 "$child" 2>/dev/null || fail "Linux could not connect to the VPN server."
-    sleep 0.25
-  done
-  ip link show "$DEV" > /dev/null 2>&1 || fail "Linux did not create the Nebula VPN interface."
-  if [ "$engine_name" = xray ]; then
-    ip addr add 172.19.0.1/30 dev "$DEV" || fail "Linux could not configure the VPN interface."
-    ip -6 addr add fd00:19::1/64 dev "$DEV" 2>/dev/null
-  fi
-  ip link set "$DEV" up || fail "Linux could not configure the VPN interface."
+  interface_up
 fi
 
 # --- routes -------------------------------------------------------------
@@ -310,14 +356,13 @@ if [ -n "$routes" ]; then
   for b in ${BYPASS//,/ }; do
     around add "$b" || fail "Linux could not configure the VPN routes."
   done
-  v6=""
-  for r in $routes; do
-    if [[ "$r" == *:* ]]; then
-      ip -6 route add "$r" dev "$DEV" table "$TABLE" 2>/dev/null && v6=1
-    else
-      ip route add "$r" dev "$DEV" table "$TABLE" || fail "Linux could not configure the VPN routes."
-    fi
-  done
+  add_routes
+  # What is left while the engine is swapped: refused, rather than sent out
+  # around the tunnel. Only where the tunnel takes everything anyway.
+  if [ "$engine_name" = xray ]; then
+    ip route add unreachable default metric 4096 table "$TABLE" 2>/dev/null
+    ip -6 route add unreachable default metric 4096 table "$TABLE" 2>/dev/null
+  fi
   # A tunnel without IPv6 still takes it: unreachable, rather than around it.
   [ -z "$v6" ] && ip -6 route add unreachable default table "$TABLE" 2>/dev/null && v6=1
   ip rule add table main suppress_prefixlength 0 priority 9000 || fail "Linux could not configure the VPN routes."
@@ -329,14 +374,17 @@ if [ -n "$routes" ]; then
 fi
 
 # --- DNS ----------------------------------------------------------------
+resolved_dns() {
+  resolvectl dns "$DEV" ${DNS//,/ } && resolvectl domain "$DEV" '~.' \
+    && resolvectl default-route "$DEV" yes 2>/dev/null
+}
 # systemd-resolved only decides lookups when resolv.conf is its stub; WSL and
 # some distros run it beside a resolv.conf of their own.
 if command -v resolvectl > /dev/null 2>&1 \
   && systemctl is-active --quiet systemd-resolved 2>/dev/null \
   && grep -q '^nameserver 127\.0\.0\.53' /etc/resolv.conf 2>/dev/null; then
-  resolvectl dns "$DEV" ${DNS//,/ } && resolvectl domain "$DEV" '~.' \
-    && resolvectl default-route "$DEV" yes 2>/dev/null
   dns_mode=resolved
+  resolved_dns
 else
   dns_mode=resolvconf
 fi
@@ -352,6 +400,9 @@ claim_resolv_conf() {
     cp -P --preserve=all "$CONF" "$KEPT" || return
     [ -L "$CONF" ] && rm -f "$CONF"
   fi
+  write_resolv_conf
+}
+write_resolv_conf() {
   { echo "$CONF_MARK"; for d in ${DNS//,/ }; do echo "nameserver $d"; done; } > "$CONF"
 }
 [ "$dns_mode" = resolvconf ] && claim_resolv_conf
@@ -361,15 +412,16 @@ claim_resolv_conf() {
 # the tunnel is up, DNS may only go to the tunnel's resolvers (and the
 # systemd-resolved stub, which forwards to them); the engines' own marked
 # traffic is theirs. Without nftables this guard is skipped.
-if command -v nft > /dev/null 2>&1; then
-  v4=""; v6=""
+guard_dns() {
+  local v4="" v6="" v6_line="" d
   for d in ${DNS//,/ } ${BYPASS//,/ } 127.0.0.53; do
     if [[ "$d" == *:* ]]; then v6="$v6${v6:+, }$d"; else v4="$v4${v4:+, }$d"; fi
   done
-  v6_line=""
   [ -n "$v6" ] && v6_line="ip6 daddr { $v6 } accept"
-  nft delete table inet nebula_vpn 2>/dev/null
-  if nft -f - <<NFT
+  # In one step, so there is no moment without it when it is replaced.
+  nft -f - <<NFT
+table inet nebula_vpn
+delete table inet nebula_vpn
 table inet nebula_vpn {
   chain output {
     type filter hook output priority 0; policy accept;
@@ -381,10 +433,8 @@ table inet nebula_vpn {
   }
 }
 NFT
-  then
-    guarded=1
-  fi
-fi
+}
+command -v nft > /dev/null 2>&1 && guard_dns && guarded=1
 
 # The kill switch: while the session lasts -- the tunnel up, or gone and
 # waiting for the app to reconnect or disconnect -- nothing leaves except
@@ -439,7 +489,9 @@ tunnel_lost() {
     exec 9> /run/nebula-vpn.lock
     flock -w 2 9 || exit 0
   fi
-  # Now, not after the wait below: by then its pid may be another process's.
+  # The one running now, which a swap may have started. At once, not after
+  # the wait below: by then its pid may be another process's.
+  [ -n "$child" ] && child="$(cat "$OUT/xray.pid" 2>/dev/null)"
   if [ -n "$child" ]; then
     kill "$child" 2>/dev/null
     child=""
@@ -458,10 +510,45 @@ outside_address() {
 }
 outside="$(outside_address)"
 
+# Swaps the engine for one with the config next-N.json and the DNS servers
+# in dns-N; the kill switch, the DNS guard and the routing rules stay. Read
+# as the person: a link put there would otherwise hand them a file only root
+# may read.
+swap_engine() {
+  local dns
+  dns="$(timeout 5 $as_person head -c 2000 "$STATE/dns-$1" 2>/dev/null)"
+  [ -n "$dns" ] && are_addresses "$dns" || return
+  swapping=1
+  if timeout 5 $as_person cat "$STATE/next-$1.json" > "$run_config" 2>/dev/null && [ -s "$run_config" ]; then
+    kill "$child" 2>/dev/null
+    for _ in $(seq 1 40); do kill -0 "$child" 2>/dev/null || break; sleep 0.05; done
+    kill -9 "$child" 2>/dev/null
+    wait "$child" 2>/dev/null
+    for _ in $(seq 1 40); do ip link show "$DEV" > /dev/null 2>&1 || break; sleep 0.05; done
+    start_xray
+    child=$!
+    interface_up
+    add_routes
+    if [ "$dns" != "$DNS" ]; then
+      DNS="$dns"
+      [ -n "$guarded" ] && guard_dns
+      [ "$dns_mode" = resolvconf ] && write_resolv_conf
+    fi
+    [ "$dns_mode" = resolved ] && resolved_dns
+    touch "$OUT/swapped-$1"
+  fi
+  swapping=""
+}
+
+swaps=1
 touch "$OUT/routes-ready"
 while true; do
   [ -e "$STATE/stop" ] && exit 0
   owner_alive || exit 0
+  if [ -e "$STATE/swap-$swaps" ] && [ "$engine_name" = xray ]; then
+    swap_engine "$swaps"
+    swaps=$((swaps + 1))
+  fi
   # On another network, a connection from the old address is dead, but Linux
   # keeps it: transports that share one got nothing through until it timed
   # out (31 s, measured). Ended here, the engine opens a new one at once.
@@ -474,6 +561,9 @@ while true; do
   [ "$dns_mode" = resolvconf ] && claim_resolv_conf
   if [ -n "$child" ]; then
     if ! kill -0 "$child" 2>/dev/null; then
+      tunnel_lost "The VPN engine stopped."
+    fi
+    if [ -n "$bridge_child" ] && ! kill -0 "$bridge_child" 2>/dev/null; then
       tunnel_lost "The VPN engine stopped."
     fi
   else
@@ -535,6 +625,7 @@ Future<void> startLinuxVpnHelper({
   bool killSwitch = false,
   List<String> bypass = const <String>[],
   List<String> killSwitchAllows = const <String>[],
+  File? bridge,
 }) async {
   final Directory state = config.parent;
   final String run =
@@ -572,6 +663,7 @@ Future<void> startLinuxVpnHelper({
       if (killSwitch) '1' else '0',
       bypass.join(','),
       killSwitchAllows.join(','),
+      if (bridge != null) bridge.path,
     ]);
   } on ProcessException {
     throw StateError(
@@ -620,6 +712,32 @@ Future<void> startLinuxVpnHelper({
     );
   }
   throw StateError('Linux did not finish configuring the VPN routes.');
+}
+
+/// Has the helper of [state] run its xray with [config] instead, for the
+/// [number]th time (from 1), and the system ask [dnsServers]. Its kill switch, DNS guard and rules stay all
+/// along. False when it did not: the session is then to be started over.
+Future<bool> swapLinuxVpnEngine(
+  Directory state,
+  int number,
+  String config,
+  List<String> dnsServers,
+) async {
+  final String out = linuxSessionOutputs(state.path);
+  await File('${state.path}/next-$number.json').writeAsString(config);
+  await File('${state.path}/dns-$number').writeAsString(dnsServers.join(','));
+  await File('${state.path}/swap-$number').create();
+  for (int i = 0; i < 100; i++) {
+    if (await File('$out/swapped-$number').exists()) {
+      return true;
+    }
+    if (await File('$out/runtime.error').exists() ||
+        await File('$out/stopped').exists()) {
+      return false;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  return false;
 }
 
 /// Whether the helper of [state], started with the kill switch, has finished

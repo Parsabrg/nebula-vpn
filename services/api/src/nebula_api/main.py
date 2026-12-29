@@ -61,7 +61,7 @@ from nebula_api.pairing import PairingService
 from nebula_api.pairing import router as pairing_router
 from nebula_api.provisioning.reconciliation import ReconciliationSummary, reconcile_now
 from nebula_api.provisioning.service import ProvisioningService
-from nebula_api.relays import RelayCatalog, RelayHealth
+from nebula_api.relays import RelayCatalog, RelayHealth, ServerReads
 from nebula_api.relays import router as relay_report_router
 from nebula_api.request_limits import RequestBodyLimitMiddleware
 from nebula_api.security_status import SecurityStatusService
@@ -80,6 +80,7 @@ from nebula_api.topology_admin.service import TopologyAdminService
 from nebula_api.topology_admin.subscription_link_routes import (
     router as subscription_link_admin_router,
 )
+from nebula_api.traffic_overview import router as traffic_overview_router
 from nebula_api.usage.counters import CounterKeepingAgentClient
 from nebula_api.usage.service import UsageLedger, UsageService
 from nebula_api.user_management.routes import router as user_management_router
@@ -168,7 +169,9 @@ def create_app(
 
         # Every change a server is asked for can reset its traffic counters,
         # so the client that makes them records the counters around each one.
-        usage_ledger = UsageLedger(create_session_factory(database_engine))
+        usage_ledger = UsageLedger(
+            create_session_factory(database_engine), daily_traffic=runtime_settings.daily_traffic
+        )
 
         def agent_client_builder(agent_host: str, agent_port: int) -> AgentClient:
             return CounterKeepingAgentClient(
@@ -264,7 +267,9 @@ def create_app(
         dns_tunnel_sessions = create_session_factory(database_engine)
         dns_tunnel_agents = agent_client_builder
         effective_usage_service = UsageService(
-            create_session_factory(database_engine), key_material
+            create_session_factory(database_engine),
+            key_material,
+            daily_traffic=runtime_settings.daily_traffic,
         )
         # Built from the same pepper ring every other opaque token uses, so
         # an enrolment token is namespaced against them rather than merely
@@ -355,6 +360,9 @@ def create_app(
     application.state.relay_health = (
         RelayHealth(cast(Any, redis_client)) if redis_client is not None else None
     )
+    application.state.server_reads = (
+        ServerReads(cast(Any, redis_client)) if redis_client is not None else None
+    )
     application.state.relay_catalog = relay_catalog
     # DNS tunnels (dns_tunnels.py): the list apps get, and what the admin
     # routes change and push to the servers' agents.
@@ -400,6 +408,7 @@ def create_app(
         email_delivery_router,
         topology_admin_router,
         user_management_router,
+        traffic_overview_router,
         access_router,
         dns_tunnel_admin_router,
         protocols_admin_router,

@@ -11,7 +11,7 @@ import { SettingCard } from "./setting-card";
 
 /**
  * Whether people may ask for an account, the device limit new accounts get,
- * and whether new servers get a DNS tunnel. Each change asks for a fresh code
+ * whether new servers get a DNS tunnel, and whether daily traffic is kept. Each change asks for a fresh code
  * and is in the audit log.
  */
 export function DeploymentSettingsForm({
@@ -31,6 +31,7 @@ export function DeploymentSettingsForm({
   const { shown, leave } = useFieldErrors();
   const open = settings.accountRequestsEnabled;
   const tunnel = settings.newServerDnsTunnel;
+  const daily = settings.dailyTraffic;
 
   return (
     <>
@@ -158,6 +159,36 @@ export function DeploymentSettingsForm({
                 newServerDnsTunnel: !tunnel,
               })
             }
+            onSuccess={setSettings}
+          />
+        </div>
+      </SettingCard>
+
+      <SettingCard
+        id="daily-traffic"
+        title="Traffic per day"
+        intro={
+          daily
+            ? "On: each server's total for each day is kept for 90 days and shown on Overview. It never says whose traffic it was, but on a server with one or two people the total is close to what one person used."
+            : "Off: no daily totals are kept. Turned on, Overview shows how much each server carried each day, for the last 90 days."
+        }
+      >
+        <div className="button-row">
+          <MutationButton
+            triggerLabel={daily ? "Turn off and delete" : "Turn on"}
+            triggerClassName={daily ? "button button--danger" : "button"}
+            confirmTitle={
+              daily ? "Turn off and delete daily traffic" : "Keep daily traffic"
+            }
+            confirmLabel={daily ? "Turn off and delete" : "Turn on"}
+            confirmBody={
+              <p>
+                {daily
+                  ? "Every daily total kept so far is deleted, and this cannot be undone. Backups already made still hold them until they expire, within 30 days. Allowances and each account's usage are not affected."
+                  : "From now on each server's total for each day is kept for 90 days: only the amount, not whose it was or where it went. On a server with one or two people that is close to what one person used."}
+              </p>
+            }
+            action={() => saveDeploymentSettings(settings, !daily)}
             onSuccess={setSettings}
           />
         </div>

@@ -44,7 +44,7 @@
   "rulePort": "Port {ports}",
   "ruleMoveUp": "Nach oben",
   "bypassDomainsAdd": "Hinzufügen",
-  "bypassDomainsInvalid": "Geben Sie eine Website wie example.com ein, eine Adresse oder einen Bereich wie 203.0.113.0/24 oder einen Port wie 25 oder 6881-6889.",
+  "bypassDomainsInvalid": "Geben Sie eine Website wie example.com ein, eine Endung wie .org, eine Adresse oder einen Bereich wie 203.0.113.0/24 oder einen Port wie 25 oder 6881-6889.",
   "bypassDomainsRemove": "Entfernen",
   "bypassDomainsNote": "Gilt sofort, für jedes Protokoll außer WireGuard, das keine Regeln kennt: Dort nutzt alles das VPN und nichts wird blockiert.",
   "readyRules": "Fertige Regeln",

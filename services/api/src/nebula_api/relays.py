@@ -331,6 +331,8 @@ _NOT_RELAYED = ("wireguard", "vless-enc-dns")
 # scanner on the internet (about 19 GB a day measured on one relay).
 REALITY_PROFILES = ("vless-reality-vision", "vless-reality-xhttp")
 BUSY_SECONDS = 3600
+# The usage pass reads every 15 seconds; as long as usage.service.FRESH.
+READ_SECONDS = 120
 
 
 def _in_ranges(port: int, ranges: Iterable[str]) -> bool:
@@ -357,6 +359,24 @@ def relayed_profile(code: str, *, reality: bool = False) -> bool:
     if base_profile(code) in REALITY_PROFILES and not reality:
         return False
     return not code.endswith("-adblock") and not any(code.startswith(n) for n in _NOT_RELAYED)
+
+
+class ServerReads:
+    """Which servers' counters were read lately, so "nobody is online" can be
+    told from "nobody looked". Expires by itself; nothing else is kept."""
+
+    def __init__(self, redis: _Redis) -> None:
+        self._redis = redis
+
+    async def record(self, codes: Iterable[str]) -> None:
+        for code in codes:
+            await self._redis.set(f"nebula:server-read:{code}", "1", ex=READ_SECONDS)
+
+    async def lately(self, codes: list[str]) -> set[str]:
+        if not codes:
+            return set()
+        values = await self._redis.mget([f"nebula:server-read:{code}" for code in codes])
+        return {code for code, value in zip(codes, values, strict=True) if value is not None}
 
 
 class ServerPorts:

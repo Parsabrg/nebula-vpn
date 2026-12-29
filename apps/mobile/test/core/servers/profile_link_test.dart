@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/free/free_mode.dart';
 import 'package:nebula_mobile/core/servers/profile_link.dart';
+import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
@@ -100,8 +101,10 @@ void main() {
       'an XTLS flow': '$base?security=tls&type=ws&flow=xtls-rprx-vision',
       'an encryption this app does not speak':
           '$base?security=tls&type=ws&encryption=mlkem768x25519plus',
-      'a Host that is not the TLS name':
-          '$base?security=tls&type=ws&sni=a.example.com&host=b.example.com',
+      'an ECH name with nowhere to look it up':
+          '$base?security=tls&type=ws&ech=cloudflare-ech.com',
+      'a Host that is no name':
+          '$base?security=tls&type=ws&sni=a.example.com&host=b%20c',
       'not a UUID':
           'vless://password@edge.example.com:443?security=tls&type=ws',
       'no address': 'vless://$_id@:443?security=tls&type=ws',
@@ -364,7 +367,6 @@ void main() {
     test('what the app cannot do is refused', () {
       for (final Map<String, Object> bad in <Map<String, Object>>[
         <String, Object>{...wsPlain, 'aid': '64'},
-        <String, Object>{...wsPlain, 'scy': 'none'},
         <String, Object>{...wsPlain, 'net': 'tcp', 'type': 'srtp'},
         <String, Object>{...wsPlain, 'tls': 'tls', 'allowInsecure': '1'},
         <String, Object>{...wsPlain, 'id': 'not-a-uuid'},
@@ -390,5 +392,180 @@ void main() {
       ),
       isNull,
     );
+  });
+
+  group('a link\'s own transport settings', () {
+    const String base = 'vless://$_id@edge.example.com:443?security=';
+    const LocalProxy proxy = LocalProxy(port: 1, username: 'u', password: 'p');
+
+    Map<String, dynamic> stream(
+      String link, {
+      AdvancedSettings settings = AdvancedSettings.defaults,
+    }) {
+      final ImportedProfile? profile = parseLink(link);
+      expect(profile, isNotNull, reason: link);
+      final Map<String, dynamic> config = jsonDecode(
+        renderXrayClientConfigJson(
+          profile!.client,
+          localProxy: proxy,
+          settings: settings,
+        ),
+      ) as Map<String, dynamic>;
+      return (config['outbounds'] as List<dynamic>)
+              .cast<Map<String, dynamic>>()
+              .firstWhere(
+                (Map<String, dynamic> o) => o['tag'] == 'proxy',
+              )['streamSettings']
+          as Map<String, dynamic>;
+    }
+
+    test('a Host beside another TLS name is sent, and the name checked', () {
+      const String names = '&sni=a.example.com&host=b.example.com';
+      final Map<String, dynamic> ws = stream('${base}tls&type=ws$names');
+      expect(
+        (ws['wsSettings'] as Map<String, dynamic>)['host'],
+        'b.example.com',
+      );
+      expect(
+        (ws['tlsSettings'] as Map<String, dynamic>)['serverName'],
+        'a.example.com',
+      );
+      expect(
+        stream('${base}tls&type=xhttp$names')['xhttpSettings'],
+        containsPair('host', 'b.example.com'),
+      );
+      expect(
+        stream('${base}tls&type=grpc&mode=multi$names')['grpcSettings'],
+        allOf(
+          containsPair('authority', 'b.example.com'),
+          containsPair('multiMode', true),
+        ),
+      );
+      // Raw TCP has nowhere to send one.
+      expect(parseLink('${base}tls&type=tcp$names')?.client.linkExtras, isNull);
+    });
+
+    test('REALITY runs under gRPC', () {
+      final Map<String, dynamic> s = stream(
+        '${base}reality&type=grpc&serviceName=x&pbk=abc&sni=www.example.com',
+      );
+      expect(s['network'], 'grpc');
+      expect(s['realitySettings'], containsPair('publicKey', 'abc'));
+    });
+
+    test('VLESS Encryption keeps the TLS around it', () {
+      final ImportedProfile? profile = parseLink(
+        '${base}tls&type=ws&sni=a.example.com'
+        '&encryption=mlkem768x25519plus.native.0rtt.abc',
+      );
+      expect(profile?.client.transportSecurity, 'tls');
+      expect(profile?.client.encryption, startsWith('mlkem768x25519plus.'));
+    });
+
+    test('XHTTP takes the known settings, and those only', () {
+      final String extra = Uri.encodeQueryComponent(
+        jsonEncode(<String, Object>{
+          'xPaddingBytes': '100-1000',
+          'xmux': <String, Object>{'maxConcurrency': '16-32', 'other': 1},
+          'masterKeyLog': '/tmp/x',
+          'sockopt': <String, Object>{'dialerProxy': 'x'},
+        }),
+      );
+      final String link =
+          '${base}tls&type=xhttp&mode=stream-up&alpn=h3&fp=firefox&extra=$extra';
+      for (final bool help in <bool>[false, true]) {
+        final Map<String, dynamic> s = stream(
+          link,
+          settings: AdvancedSettings.defaults.copyWith(extraHelp: help),
+        );
+        expect(s['xhttpSettings'], <String, dynamic>{
+          'path': '/',
+          'mode': 'stream-up',
+          'xPaddingBytes': '100-1000',
+          'xmux': <String, dynamic>{'maxConcurrency': '16-32'},
+        });
+        expect(s['tlsSettings'], containsPair('fingerprint', 'firefox'));
+        expect(s['tlsSettings'], containsPair('alpn', <String>['h3']));
+        expect(jsonEncode(s), isNot(contains('masterKeyLog')));
+      }
+    });
+
+    test('what the engine would not start with is left out', () {
+      String extras(String mode, Map<String, Object> extra) =>
+          parseLink(
+            '${base}tls&type=xhttp&mode=$mode'
+            '&extra=${Uri.encodeQueryComponent(jsonEncode(extra))}',
+          )!.client.linkExtras ??
+          '';
+      final Map<String, Object> odd = <String, Object>{
+        'downloadSettings': <String, Object>{'address': 'other.example.com'},
+        'xPaddingBytes': '0-100',
+        'xPaddingMethod': 'none-such',
+        'uplinkHTTPMethod': 'GET',
+        'scMaxEachPostBytes': 'lots',
+        'headers': <String, Object>{'Host': 'x', 'A': 1},
+        'xmux': <String, Object>{'maxConcurrency': 1, 'maxConnections': 2},
+      };
+      expect(extras('auto', odd), isEmpty);
+      expect(jsonDecode(extras('packet-up', odd)), <String, dynamic>{
+        'xhttp': <String, dynamic>{
+          'mode': 'packet-up',
+          'uplinkHTTPMethod': 'GET',
+        },
+      });
+    });
+
+    test('a fingerprint the engine does not know leaves the usual one', () {
+      expect(
+        parseLink('${base}tls&type=ws&fp=netscape')?.client.fingerprint,
+        isNull,
+      );
+      expect(
+        parseLink('${base}reality&pbk=abc&sni=www.example.com&fp=unsafe')
+            ?.client
+            .fingerprint,
+        isNull,
+      );
+    });
+
+    test('raw TCP dressed as HTTP reads from a VLESS link too', () {
+      final Map<String, dynamic> s = stream(
+        '${base}reality&type=tcp&headerType=http&host=b.example.com'
+        '&pbk=abc&sni=www.example.com',
+      );
+      expect(
+        jsonEncode(s['tcpSettings']),
+        contains('"Host":["b.example.com"]'),
+      );
+    });
+
+    test('they are kept with the connection', () async {
+      final XrayClientResult client = parseLink(
+        '${base}tls&type=xhttp&mode=stream-up&host=b.example.com'
+        '&sni=a.example.com',
+      )!.client;
+      expect(client.linkExtras, contains('stream-up'));
+      expect(client.linkExtras, contains('b.example.com'));
+      expect(client.atAddress('2001:db8::1').linkExtras, client.linkExtras);
+    });
+
+    test('a VMess link names its mode and any cipher', () {
+      String vmess(Map<String, Object> f) =>
+          'vmess://${base64.encode(utf8.encode(jsonEncode(<String, Object>{'add': 'edge.example.com', 'port': 443, 'id': _id, 'tls': 'tls', ...f})))}';
+      expect(
+        parseLink(vmess(<String, Object>{'net': 'ws', 'type': 'auto'})),
+        isNotNull,
+      );
+      expect(
+        parseLink(vmess(<String, Object>{'net': 'ws', 'scy': 'none'})),
+        isNotNull,
+      );
+      expect(
+        stream(
+          vmess(<String, Object>{'net': 'xhttp', 'type': 'packet-up'}),
+        )['xhttpSettings'],
+        containsPair('mode', 'packet-up'),
+      );
+    });
   });
 }

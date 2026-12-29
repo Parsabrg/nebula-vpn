@@ -57,6 +57,7 @@ const List<String> _every = <String>[
   'block:quic',
   'service:telegram',
   'block:service:youtube',
+  'block:.org',
 ];
 
 void main() {
@@ -65,7 +66,24 @@ void main() {
     expect(normalizeRuleTarget('203.0.113.7'), '203.0.113.7');
     expect(normalizeRuleTarget(' 25 '), 'port:25');
     expect(normalizeRuleTarget('6881 - 6889'), 'port:6881-6889');
-    for (final String bad in <String>['0', '70000', '90-80', '1-', 'word']) {
+    expect(normalizeRuleTarget(' .ORG '), '.org');
+    expect(normalizeRuleTarget('*.org'), '.org');
+    expect(normalizeRuleTarget('.xn--p1ai'), '.xn--p1ai');
+    expect(
+      jsonEncode(_rules(_render(<String>['block:.org']))),
+      contains('"domain:org"'),
+    );
+    for (final String bad in <String>[
+      '.',
+      '.o',
+      '.a b',
+      '.25',
+      '0',
+      '70000',
+      '90-80',
+      '1-',
+      'word',
+    ]) {
       expect(normalizeRuleTarget(bad), isNull, reason: bad);
     }
   });
@@ -144,7 +162,9 @@ void main() {
       'direct',
       'direct',
       'blocked',
+      'blocked',
     ]);
+    expect(own.last['domain'], <String>['domain:org']);
     expect(own.first['domain'], <String>['domain:ads.shop.example']);
     expect(own[4]['ip'], <String>['2001:db8::/32']);
     expect(own[6]['port'], '25');

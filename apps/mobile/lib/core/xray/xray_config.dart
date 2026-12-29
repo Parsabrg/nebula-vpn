@@ -483,7 +483,11 @@ String renderXrayClientConfigJson(
                   'network': 'udp',
                   'port': '443',
                 } else
-                  'domain': <String>['domain:${rule.target}'],
+                  // An ending (`.org`) without its dot: `domain:` matches the
+                  // name and everything under it.
+                  'domain': <String>[
+                    'domain:${rule.target.replaceFirst(RegExp(r'^\.'), '')}',
+                  ],
                 // A pasted DNS tunnel carries no UDP: left to the rule below.
                 if (rule.action == RuleAction.vpn && result.dnsTunnel != null)
                   'network': 'tcp',
@@ -1060,6 +1064,11 @@ Map<String, dynamic> _vlessStreamSettings(
     'network': result.transport,
     'security': result.transportSecurity,
   };
+  // What the link itself says about its transport; checked when it was read.
+  final Map<String, dynamic> own = switch (result.linkExtras) {
+    null => const <String, dynamic>{},
+    final String json => jsonDecode(json) as Map<String, dynamic>,
+  };
   switch (result.transport) {
     case 'xhttp':
       streamSettings['xhttpSettings'] = <String, dynamic>{
@@ -1083,10 +1092,15 @@ Map<String, dynamic> _vlessStreamSettings(
             'hMaxRequestTimes': '600-900',
             'hMaxReusableSecs': '8-12',
           },
+        // Last: the server was set up for these.
+        ...?(own['xhttp'] as Map<String, dynamic>?),
+        'host': ?own['host'],
       };
     case 'grpc':
       streamSettings['grpcSettings'] = <String, dynamic>{
         'serviceName': result.serviceName,
+        'authority': ?own['host'],
+        'multiMode': ?own['multiMode'],
       };
     case 'websocket':
       streamSettings['wsSettings'] = <String, dynamic>{
@@ -1095,7 +1109,9 @@ Map<String, dynamic> _vlessStreamSettings(
         // an imported link reaching a fronted server by its address.
         if (result.transportSecurity == 'none' &&
             result.sni != result.serverAddress)
-          'host': result.sni,
+          'host': result.sni
+        else
+          'host': ?own['host'],
       };
     case 'raw' when result.httpDisguise:
       streamSettings['tcpSettings'] = <String, dynamic>{
@@ -1104,7 +1120,7 @@ Map<String, dynamic> _vlessStreamSettings(
           'request': <String, dynamic>{
             'path': <String>[result.path ?? '/'],
             'headers': <String, dynamic>{
-              'Host': <String>[result.sni],
+              'Host': <String>['${own['host'] ?? result.sni}'],
             },
           },
         },
@@ -1143,6 +1159,7 @@ Map<String, dynamic> _vlessStreamSettings(
       // its own CA, reached by address on a network of its own, where there
       // is nobody to hide from.
       if (ca == null) 'fingerprint': result.fingerprint ?? 'chrome',
+      'alpn': ?own['alpn'],
       if (echConfigListFor(result) case final String ech) 'echConfigList': ech,
       if (ca != null) ...<String, dynamic>{
         'disableSystemRoot': true,
@@ -1579,7 +1596,9 @@ Set<ConnectionTrait> connectionTraits(
       !warpMode && reachesServerThroughWarp(result, settings);
   final bool vision = result.flow == 'xtls-rprx-vision';
   final bool encrypted =
-      result.encryption != null && result.encryption != 'none';
+      result.transportSecurity == 'none' &&
+      result.encryption != null &&
+      result.encryption != 'none';
   return <ConnectionTrait>{
     if (throughWarp) ConnectionTrait.warp,
     if (routesIranDirect(result, settings)) ConnectionTrait.iranDirect,

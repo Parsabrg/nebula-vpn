@@ -502,11 +502,21 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
 
   Future<void>? _routingReconnect;
 
-  /// Queued, so flipping a switch twice ends on the last setting.
+  /// A reconnect is waiting its turn. It reads the settings when it starts,
+  /// so it covers every change made until then.
+  bool _routingReconnectWaits = false;
+
+  /// Queued, so flipping a switch twice ends on the last setting. One waits
+  /// at most: five rules added in a row restarted the VPN five times.
   void _queueRoutingReconnect() {
-    _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
-      (_) => _reconnectForRouting(),
-    );
+    if (_routingReconnectWaits) {
+      return;
+    }
+    _routingReconnectWaits = true;
+    _routingReconnect = (_routingReconnect ?? Future<void>.value()).then((_) {
+      _routingReconnectWaits = false;
+      return _reconnectForRouting();
+    });
   }
 
   /// Set by a reconnect of the running connection (a setting changed, the
@@ -528,6 +538,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         !state.isConnected ||
         state.isSubmitting ||
         state.connectedServerCode != state.selectedServerCode) {
+      return;
+    }
+    if (await _applyRouting?.call() ?? false) {
+      return;
+    }
+    if (!ref.mounted || !state.isConnected || state.isSubmitting) {
       return;
     }
     await disconnect(deviceId);
@@ -1200,6 +1216,10 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   );
   Future<List<CdnDial>> _cdnDialsFor(XrayClientResult result);
 
+  /// Applies the routing settings to the running connection without ending
+  /// it; false when they need a new one. Null while nothing runs.
+  Future<bool> Function()? _applyRouting;
+
   /// The server's own address while the connection goes straight to it and has
   /// a CDN to fall back on; null otherwise, and once that route has stalled.
   DirectRoute? _directRoute;
@@ -1279,6 +1299,40 @@ final tunnelMovesDataProvider =
         );
       },
     );
+
+/// [ask], and again every [step] while the first has said nothing: a request
+/// lost on a fresh connection cost its whole time limit, where the next one
+/// was answered in under a second. No answer when the first has none, so a
+/// dead route is given up as soon as before.
+@visibleForTesting
+Future<bool> askedAgain(
+  Future<bool> Function() ask, {
+  Duration step = const Duration(milliseconds: 1500),
+}) async {
+  final Completer<bool> answer = Completer<bool>();
+  void settle(bool ok) {
+    if (!answer.isCompleted) {
+      answer.complete(ok);
+    }
+  }
+
+  unawaited(ask().then(settle));
+  final Timer again = Timer.periodic(step, (Timer timer) {
+    if (timer.tick >= 2) {
+      timer.cancel();
+    }
+    unawaited(
+      ask().then((bool ok) {
+        if (ok) {
+          settle(true);
+        }
+      }),
+    );
+  });
+  final bool ok = await answer.future;
+  again.cancel();
+  return ok;
+}
 
 /// Both halves of [tunnelMovesDataProvider]. Once [bulk] is down the line is
 /// known to carry data, and [page], a few KB asked for at the same moment,
