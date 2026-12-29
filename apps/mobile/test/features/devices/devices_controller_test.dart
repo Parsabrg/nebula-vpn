@@ -3604,6 +3604,11 @@ void _selectionMemoryTests() {
       await notifier.connect(_deviceId);
       await _killSwitchOnAComputer(harness.container);
       DevicesState state() => harness.container.read(devicesControllerProvider);
+      // Itself such a change: the running connection has no block yet.
+      expect(state().settingsWait, isTrue);
+      await notifier.reconnectForSettings();
+      expect(state().settingsWait, isFalse);
+      expect(harness.xrayTunnel.connectCalls, 2);
 
       await harness.container
           .read(advancedSettingsControllerProvider.notifier)
@@ -3613,10 +3618,10 @@ void _selectionMemoryTests() {
       }
       expect(state().settingsWait, isTrue);
       expect(state().tunnelEstablished, isTrue);
-      expect(harness.xrayTunnel.connectCalls, 1);
+      expect(harness.xrayTunnel.connectCalls, 2);
 
       await notifier.reconnectForSettings();
-      expect(harness.xrayTunnel.connectCalls, 2);
+      expect(harness.xrayTunnel.connectCalls, 3);
       expect(harness.xrayTunnel.lastConnectConfig, contains('openai.com'));
       expect(state().settingsWait, isFalse);
       expect(state().tunnelEstablished, isTrue);

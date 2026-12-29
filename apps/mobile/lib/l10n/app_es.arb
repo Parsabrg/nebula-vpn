@@ -68,7 +68,7 @@
   "killSwitchOpen": "Abrir ajustes de VPN de Android",
   "killSwitchNotNow": "Ahora no",
   "killSwitchCouldNotOpen": "No se pudieron abrir los ajustes de VPN. Están en Ajustes > Redes e internet > VPN.",
-  "settingsWait": "Este ajuste se aplica al reconectar. Al reconectar, el kill switch se desactiva un momento.",
+  "settingsWait": "Un ajuste que cambiaste se aplica al reconectar. Mientras tanto, puede salir tráfico sin la VPN por un momento.",
   "ctaReconnect": "Reconectar",
   "connectionLog": "Registro de conexión",
   "connectionLogMeta": "Errores de la conexión",

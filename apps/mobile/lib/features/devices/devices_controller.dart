@@ -497,6 +497,18 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         }
       },
     );
+    // The block is made with the connection: switched on over a running one,
+    // the switch said "on" and nothing blocked until the next connect.
+    ref.listen<bool>(
+      protectionControllerProvider.select(
+        (ProtectionPreferences p) => p.blockWhenVpnDrops,
+      ),
+      (bool? previous, bool next) {
+        if (previous == false && next && _staysUp) {
+          state = state.copyWith(settingsWait: true);
+        }
+      },
+    );
     return DevicesState.initial;
   }
 
