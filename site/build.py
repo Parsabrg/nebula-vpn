@@ -91,7 +91,7 @@ TEXT = {
     "en": {
         "name": "English", "install/": "Install", "server/": "Server", "protocols/": "Protocols", "faq/": "FAQ",
         "help/": "Help", "skip": "Skip to content", "main": "Main", "download": "Download",
-        "about": "A free, open-source VPN for networks that filter and throttle.", "use": "Use it",
+        "about": "A free, open-source VPN for filtered networks.", "use": "Use it",
         "run": "Run a server", "project": "Project", "source": "Source code", "releases": "Releases",
         "changelog": "Changelog", "security": "Security", "legal": "Legal", "privacy": "Privacy policy",
         "terms": "Terms of use", "license": "License (GPL-3.0)", "language": "Language",
