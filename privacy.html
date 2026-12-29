@@ -84,6 +84,7 @@ Private keys: your WireGuard key never leaves your device.
 </li></ul>
 <p>On the device, the app keeps your session, settings and the links you added, in the platform's secure storage where they are secrets.</p>
 <p>On Windows and Linux the app also keeps a small log of what it did, so a connection that keeps dropping can be looked into: when it connected and disconnected, its connection checks, and errors. Never a site or address you visited, and never a password or key. At most 2 MB, in your own folder: <code>%LOCALAPPDATA%\NebulaVPN\logs</code> on Windows, <code>~/.local/state/nebula-vpn</code> on Linux. It stays on the device; delete it whenever you like.</p>
+<p>The app can keep a connection history: when you connected, to which server and protocol, how much data was used and why the connection ended. It is off until you turn it on, holds no sites and no addresses, stays on the device and out of the settings backup, and is deleted when you turn it off.</p>
 <h2>Your choices</h2>
 <ul><li>
 See and revoke your devices under Devices.
