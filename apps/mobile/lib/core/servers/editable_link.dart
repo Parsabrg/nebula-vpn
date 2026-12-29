@@ -11,6 +11,15 @@ LinkField _text(String key) => (key: key, choices: const <String>[]);
 
 const List<String> _tlsTransports = <String>['tcp', 'ws', 'xhttp', 'grpc'];
 
+/// XHTTP's, then gRPC's; empty is the engine's own choice.
+const List<String> _modes = <String>[
+  '',
+  'packet-up',
+  'stream-up',
+  'stream-one',
+  'multi',
+];
+
 /// The fields of each kind of link beyond its name, address, port and
 /// secret: what [parseLink] reads, no more, as an option it ignores would
 /// look set and do nothing.
@@ -19,22 +28,36 @@ final Map<String, List<LinkField>> linkOptions = <String, List<LinkField>>{
     (key: 'security', choices: const <String>['tls', 'reality', 'none']),
     (key: 'type', choices: _tlsTransports),
     _text('sni'),
+    _text('host'),
     _text('path'),
     _text('serviceName'),
+    (key: 'mode', choices: _modes),
+    (key: 'headerType', choices: const <String>['', 'http']),
     (key: 'flow', choices: const <String>['', 'xtls-rprx-vision']),
     _text('pbk'),
     _text('sid'),
     _text('fp'),
     _text('encryption'),
+    _text('alpn'),
     _text('ech'),
+    _text('extra'),
     _text('fm'),
   ],
   'trojan': <LinkField>[
+    (key: 'security', choices: const <String>['tls', 'reality']),
     (key: 'type', choices: _tlsTransports),
     _text('sni'),
+    _text('host'),
     _text('path'),
     _text('serviceName'),
+    (key: 'mode', choices: _modes),
+    (key: 'headerType', choices: const <String>['', 'http']),
+    _text('pbk'),
+    _text('sid'),
+    _text('fp'),
+    _text('alpn'),
     _text('ech'),
+    _text('extra'),
     _text('fm'),
   ],
   'vmess': <LinkField>[
@@ -97,14 +120,27 @@ bool optionApplies(String scheme, String key, Map<String, String> options) {
       .toLowerCase();
   final bool raw = <String>{'', 'tcp', 'raw'}.contains(transport);
   final bool grpc = transport == 'grpc';
+  final bool xhttp = <String>{'xhttp', 'splithttp'}.contains(transport);
   final String security = (options['security'] ?? '').toLowerCase();
+  // A Trojan link that does not say is under TLS.
+  final bool tls = switch (security) {
+    '' => scheme == 'trojan',
+    'none' => false,
+    _ => true,
+  };
   return switch ((scheme, key)) {
-    ('vless', 'pbk' || 'sid' || 'fp') => security == 'reality',
-    ('vless', 'ech') => security == 'tls',
-    ('vless', 'sni') => security == 'tls' || security == 'reality',
-    ('vless', 'encryption') => security == '' || security == 'none',
+    ('vless' || 'trojan', 'pbk' || 'sid') => security == 'reality',
+    ('vless' || 'trojan', 'ech') => security != 'reality' && tls,
+    ('vless' || 'trojan', 'sni' || 'fp') => tls,
+    ('vless' || 'trojan', 'host') =>
+      !raw || (options['headerType'] ?? '').toLowerCase() == 'http',
+    ('vless' || 'trojan', 'headerType') => raw,
+    ('vless' || 'trojan', 'mode') => grpc || xhttp,
+    ('vless' || 'trojan', 'extra') => xhttp,
+    ('vless' || 'trojan', 'alpn') => xhttp && tls && security != 'reality',
     ('vless', 'flow') => raw,
-    ('vless' || 'trojan', 'path') => !raw && !grpc,
+    ('vless' || 'trojan', 'path') =>
+      !grpc && (!raw || (options['headerType'] ?? '').toLowerCase() == 'http'),
     ('vless' || 'trojan', 'serviceName') => grpc,
     ('vmess', 'type') => raw,
     ('vmess', 'path') =>
@@ -116,7 +152,7 @@ bool optionApplies(String scheme, String key, Map<String, String> options) {
 }
 
 /// Left behind by another choice, these make the whole link refused.
-const Set<String> _refusedElsewhere = <String>{'flow', 'encryption'};
+const Set<String> _refusedElsewhere = <String>{'flow', 'extra'};
 
 /// Other names links use for the same option; kept under the first.
 const Map<String, List<String>> _aliases = <String, List<String>>{
@@ -261,12 +297,23 @@ class EditableLink {
       }
     }
     if (scheme == 'vless' || scheme == 'trojan') {
-      // The same name as the SNI, or the link would be refused: one field.
+      // Given once, it is the name for both; the same twice is one field.
       final String host = options['host'] ?? '';
-      if (host.isNotEmpty && options['security'] != 'reality') {
+      final String sni = options['sni'] ?? '';
+      if (host.isNotEmpty &&
+          !<String>{'reality', 'none'}.contains(options['security']) &&
+          (sni.isEmpty || sni.toLowerCase() == host.toLowerCase())) {
         options.remove('host');
-        if ((options['sni'] ?? '').isEmpty) {
-          options['sni'] = host;
+        options['sni'] = host;
+      }
+      // Several links write out what is the engine's own choice.
+      for (final String key in <String>['mode', 'headerType']) {
+        if (options[key] case final String value
+            when !linkOptions[scheme]!
+                .firstWhere((LinkField f) => f.key == key)
+                .choices
+                .contains(value.toLowerCase())) {
+          options[key] = '';
         }
       }
     }
