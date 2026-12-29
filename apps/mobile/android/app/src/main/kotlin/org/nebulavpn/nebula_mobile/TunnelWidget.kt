@@ -85,9 +85,11 @@ class TunnelWidget : AppWidgetProvider() {
             // upright: the smallest width, the largest height.
             val options = manager.getAppWidgetOptions(id)
             val large = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 200 &&
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) >= 100
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) >= 110
             val up = VpnState.tunnelUp(context)
-            val shown = widgetWords(saved(context), up) { key ->
+            val shown = widgetWords(
+                saved(context), up, System.currentTimeMillis() - savedFile(context).lastModified(),
+            ) { key ->
                 context.getString(
                     when (key) {
                         "wordOn" -> R.string.widget_on
@@ -97,7 +99,15 @@ class TunnelWidget : AppWidgetProvider() {
                     },
                 )
             }
-            val layout = if (large) R.layout.tunnel_widget_large else R.layout.tunnel_widget
+            // Two rows need their height, more of it with large system text.
+            val font = context.resources.configuration.fontScale
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            val tall = large && height >= 74 + 80 * font
+            val layout = when {
+                tall -> R.layout.tunnel_widget_tall
+                large -> R.layout.tunnel_widget_large
+                else -> R.layout.tunnel_widget
+            }
             return RemoteViews(context.packageName, layout).apply {
                 setTextViewText(R.id.widget_state, shown.state)
                 setInt(
@@ -112,11 +122,22 @@ class TunnelWidget : AppWidgetProvider() {
                 )
                 val toggle = PendingIntent.getActivity(context, 3, toggleIntent(context), FLAGS)
                 if (large) {
+                    setTextColor(
+                        R.id.widget_state,
+                        context.getColor(if (shown.safe) R.color.widget_ok else R.color.widget_text),
+                    )
+                    // With large system text the words need the icon's room.
+                    // Beside the button, a narrow one needs it too.
+                    val roomy = font <= 1.1f &&
+                        (tall || options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 340)
+                    setViewVisibility(R.id.widget_icon, if (roomy) View.VISIBLE else View.GONE)
                     setTextViewText(R.id.widget_server, shown.server)
                     setViewVisibility(R.id.widget_server, if (shown.server.isEmpty()) View.GONE else View.VISIBLE)
                     setTextViewText(R.id.widget_protocol, shown.protocol)
                     setViewVisibility(R.id.widget_protocol, if (shown.protocol.isEmpty()) View.GONE else View.VISIBLE)
                     setTextViewText(R.id.widget_button, shown.action)
+                    // Shrunk to fit, a single word must not break in two.
+                    setInt(R.id.widget_button, "setMaxLines", if (' ' in shown.action) 2 else 1)
                     setOnClickPendingIntent(R.id.widget_button, toggle)
                     val open = Intent(context, MainActivity::class.java)
                         .setAction(Intent.ACTION_MAIN)

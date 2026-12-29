@@ -6,15 +6,18 @@
     android:background="@drawable/widget_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:paddingStart="14dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
 
     <ImageView
         android:id="@+id/widget_icon"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:background="@drawable/widget_icon_off"
         android:importantForAccessibility="no"
-        android:padding="7dp"
+        android:padding="9dp"
         android:src="@drawable/ic_stat_nebula" />
 
     <LinearLayout
@@ -28,23 +31,32 @@
         <TextView
             android:id="@+id/widget_state"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="30sp"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="13sp"
+            android:autoSizeMaxTextSize="22sp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textAlignment="viewStart"
             android:textColor="@color/widget_text"
-            android:textSize="16sp"
+            android:textSize="22sp"
             android:textStyle="bold"
+            android:includeFontPadding="false"
             android:text="@string/widget_off" />
         <TextView
             android:id="@+id/widget_server"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="24sp"
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="9sp"
+            android:autoSizeMaxTextSize="17sp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textAlignment="viewStart"
             android:textColor="@color/widget_text"
-            android:textSize="14sp" />
+            android:textSize="17sp" />
         <TextView
             android:id="@+id/widget_protocol"
             android:layout_width="match_parent"
@@ -52,24 +64,27 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textAlignment="viewStart"
-            android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:layout_marginTop="2dp"
+            android:includeFontPadding="false"
+            android:textColor="@color/widget_muted"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/widget_button"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:maxWidth="120dp"
-        android:minHeight="48dp"
+        android:layout_width="112dp"
+        android:layout_height="match_parent"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="12sp"
+        android:autoSizeMaxTextSize="17sp"
         android:background="@drawable/widget_button"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="2"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
         android:text="@string/widget_connect"
         android:textColor="@color/widget_icon_on"
-        android:textSize="14sp"
+        android:textSize="17sp"
         android:textStyle="bold" />
 </LinearLayout>

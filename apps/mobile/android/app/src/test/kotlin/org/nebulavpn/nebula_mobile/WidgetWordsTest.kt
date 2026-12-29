@@ -26,4 +26,11 @@ class WidgetWordsTest {
         assertEquals("connect", down.action)
         assertTrue(widgetWords(emptyMap<String, Any>(), true) { it }.safe)
     }
+
+    @Test
+    fun aConnectTheAppNeverFinishedIsForgotten() {
+        val busy = saved + mapOf("state" to "Connecting", "on" to false, "busy" to true)
+        assertEquals("Connecting", widgetWords(busy, false, 1_000) { it }.state)
+        assertEquals("wordOff", widgetWords(busy, false, 3_600_000) { it }.state)
+    }
 }
