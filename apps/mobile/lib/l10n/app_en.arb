@@ -27,6 +27,10 @@
   "hideFromScreenshotsMeta": "Also blank in recent apps",
   "reconnectAfterRestart": "Auto-reconnect",
   "reconnectAfterRestartMeta": "After a restart, if the VPN was on",
+  "otherApps": "Let other apps control it",
+  "otherAppsMeta": "For automation apps",
+  "otherAppsAsk": "Every app on this phone will be able to connect and disconnect the VPN without asking you. Send one of these to this app:",
+  "otherAppsAllow": "Allow",
   "notificationSpeed": "Show speed",
   "notificationSpeedMeta": "In the notification",
   "allowLocalNetwork": "Allow local network",
@@ -125,6 +129,8 @@
   "killSwitchNotNow": "Not now",
   "killSwitchCouldNotOpen": "Could not open VPN settings. Find them under Settings > Network & internet > VPN.",
 
+  "settingsWait": "A setting you changed applies after you reconnect. While it reconnects, traffic can leave without the VPN for several seconds.",
+  "ctaReconnect": "Reconnect",
   "history": "Connection history",
   "historyKeep": "Keep history",
   "historyKeepMeta": "On this device only. No sites or addresses",
@@ -148,6 +154,9 @@
       }
     }
   },
+  "shareApp": "Share the app",
+  "shareAppMeta": "Sends the installer to a phone nearby, without internet",
+  "shareAppFailed": "The app could not be shared. Is the storage full?",
   "connectionLog": "Connection log",
   "connectionLogMeta": "Errors from the connection",
   "diagnosticsMeta": "What opens, leaks, speed and packet loss",

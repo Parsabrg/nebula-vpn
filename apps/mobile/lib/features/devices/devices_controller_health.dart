@@ -526,6 +526,7 @@ mixin _HealthChecks on _DevicesCore {
   ///
   /// No download here: a slow tunnel that answers is working. Speed is
   /// checked once, at connect.
+  @override
   Future<bool> _tunnelAnswers() async {
     final LocalProxy? proxy = _tunnelProxy;
     if (!await ref.read(tunnelCarriesTrafficProvider)(

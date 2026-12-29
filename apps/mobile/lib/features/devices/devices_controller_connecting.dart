@@ -2358,6 +2358,19 @@ mixin _Connecting on _DevicesCore {
         state.isSubmitting) {
       return;
     }
+    // One that carries traffic is confirmed by that; it used to be taken
+    // down all the same.
+    final bool works = await _tunnelAnswers();
+    if (!ref.mounted || !state.tunnelEstablished || state.isSubmitting) {
+      return;
+    }
+    if (works) {
+      state = state.copyWith(fromSavedCredential: false);
+      return;
+    }
+    if (_staysUp) {
+      return;
+    }
     await disconnect(deviceId);
     _keepServer = true;
     await connect(deviceId);

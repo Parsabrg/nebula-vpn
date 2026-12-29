@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -185,6 +186,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 if (context.mounted) {
                   ref.invalidate(loginItemEnabledProvider);
                 }
+              },
+            ),
+          if (android)
+            toggle(
+              Icons.smart_toy_outlined,
+              text.otherApps,
+              text.otherAppsMeta,
+              also: const <String>['automation'],
+              value: protection.otherApps,
+              onChanged: (bool on) async {
+                // Asked first: the choice opens the VPN to every app.
+                if (on &&
+                    !await showNebulaConfirm(
+                      context,
+                      title: text.otherApps,
+                      body:
+                          '${text.otherAppsAsk}\n\n'
+                          'org.nebulavpn.action.CONNECT\n'
+                          'org.nebulavpn.action.DISCONNECT',
+                      action: text.otherAppsAllow,
+                      cancel: text.cancel,
+                      destructive: true,
+                    )) {
+                  return;
+                }
+                await protect.setOtherApps(enabled: on);
               },
             ),
           if (android)
@@ -489,6 +516,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ref.read(updateChecksProvider.notifier).setEnabled(enabled: on),
           ),
           (<String>[text.version], const VersionRow()),
+          if (android)
+            page(
+              Icons.share_outlined,
+              text.shareApp,
+              text.shareAppMeta,
+              () async {
+                try {
+                  await const NativeTunnelChannel().shareApp(text.shareApp);
+                } on PlatformException {
+                  if (context.mounted) {
+                    showNebulaSnackbar(context, text.shareAppFailed);
+                  }
+                }
+              },
+            ),
           page(
             Icons.description_outlined,
             text.legalDocuments,
