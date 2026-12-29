@@ -7929,6 +7929,37 @@ void _automaticWarpTests() {
     );
   });
 
+  test('a lost request is not waited out', () async {
+    const Duration step = Duration(milliseconds: 20);
+    int asked = 0;
+    final Completer<bool> lost = Completer<bool>();
+    expect(
+      await askedAgain(
+        () => ++asked == 1 ? lost.future : Future<bool>.value(true),
+        step: step,
+      ),
+      isTrue,
+    );
+    expect(asked, 2);
+
+    // The first answers: nothing else is asked.
+    asked = 0;
+    expect(await askedAgain(() async => ++asked == 1, step: step), isTrue);
+    await Future<void>.delayed(step * 3);
+    expect(asked, 1);
+
+    // Nothing gets through: over when the first is, three requests at most.
+    asked = 0;
+    expect(
+      await askedAgain(() {
+        asked++;
+        return Future<bool>.delayed(step * 5, () => false);
+      }, step: step),
+      isFalse,
+    );
+    expect(asked, 3);
+  });
+
   test('one lost request does not give up a route that works', () async {
     int asked = 0;
     final w = await warp(carries: (_) => ++asked != 2);

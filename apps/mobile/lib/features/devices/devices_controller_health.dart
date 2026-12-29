@@ -774,7 +774,9 @@ mixin _HealthChecks on _DevicesCore {
     final Future<bool> Function(LocalProxy?, {bool slow}) carries = ref.read(
       tunnelCarriesTrafficProvider,
     );
-    Future<bool> probe() => carries(viaProxy ? _tunnelProxy : null, slow: slow);
+    Future<bool> ask() => carries(viaProxy ? _tunnelProxy : null, slow: slow);
+    final bool warpExit = state.connectedServerCode == kWarpServerCode;
+    Future<bool> probe() => warpExit ? askedAgain(ask) : ask();
     _lastCheckAnsweredThenStalled = false;
     for (int tried = 0; tried < 3; tried++) {
       if (!ref.mounted || _cancelled(attempt)) {
@@ -866,7 +868,7 @@ mixin _HealthChecks on _DevicesCore {
         // one site that does not answer here answers on no other. Moving on
         // left a working route for ones that could carry nothing.
         if (!moves &&
-            state.connectedServerCode == kWarpServerCode &&
+            warpExit &&
             await ref.read(tunnelMovesBulkDataProvider)(
               viaProxy ? _tunnelProxy : null,
             )) {
