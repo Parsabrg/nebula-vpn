@@ -211,6 +211,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Changing several rules or switches in a row while connected** no longer restarts the VPN once for each of them.
 - **Your own rules** take an ending such as `.org`: every website under it.
 - **WARP** looks for another gateway after 12 seconds instead of 30 when one stops answering while connecting.
 - **Connecting over WARP** no longer drops a route that works because one request was lost or one site did not answer.
