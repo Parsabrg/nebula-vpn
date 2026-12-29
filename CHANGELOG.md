@@ -8,9 +8,6 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
-- **Plainer words in the app, panel, emails, installer and guides.** Persian now
-  reads the way people talk, German says "du" everywhere, and all ten languages
-  use the same word for the same thing.
 - **Someone who registers during the regular key check keeps their access.** Their new key could be taken for
   an unknown one and removed, until the next check up to 15 minutes later.
 - **Websites open on servers without IPv6 even when an app picks the site's IPv6 address,** as browsers
@@ -217,6 +214,11 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Paste whatever you were given on the first screen.** It takes a VPN link, a config or a subscription as
+  well as a server's address. A subscription used to be taken for a server's address, and a link was refused.
+- **Plainer words in the app, panel, emails, installer and guides.** Persian now
+  reads the way people talk, German says "du" everywhere, and all ten languages
+  use the same word for the same thing.
 - **Android, a larger home-screen widget:** 4x2, with the server, the protocol and a connect button; resize it to the
   small one. With app lock on it shows only on or off.
 - **WireGuard connections you add** now have a keepalive setting (All options), read from a config file or a link.
