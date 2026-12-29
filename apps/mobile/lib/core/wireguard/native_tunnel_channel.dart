@@ -189,6 +189,12 @@ class NativeTunnelChannel {
     }
   }
 
+  /// Android only: this app's installer, to the system's share sheet.
+  Future<void> shareApp(String title) => _channel.invokeMethod<void>(
+    'shareApp',
+    <String, Object?>{'title': title},
+  );
+
   /// Android only: the folder an update is downloaded to (in the app's
   /// cache, where the installer can be handed it).
   Future<String> updateDirectory() async {

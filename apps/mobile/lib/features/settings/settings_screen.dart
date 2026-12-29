@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -489,6 +490,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ref.read(updateChecksProvider.notifier).setEnabled(enabled: on),
           ),
           (<String>[text.version], const VersionRow()),
+          if (android)
+            page(
+              Icons.share_outlined,
+              text.shareApp,
+              text.shareAppMeta,
+              () async {
+                try {
+                  await const NativeTunnelChannel().shareApp(text.shareApp);
+                } on PlatformException {
+                  if (context.mounted) {
+                    showNebulaSnackbar(context, text.shareAppFailed);
+                  }
+                }
+              },
+            ),
           page(
             Icons.description_outlined,
             text.legalDocuments,
