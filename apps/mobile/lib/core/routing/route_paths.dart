@@ -31,6 +31,7 @@ abstract final class RoutePaths {
 
   /// Pushed from Settings. Somewhere you go when a connection is not working.
   static const String homeConnectionLog = '/home/settings/log';
+  static const String homeHistory = '/home/settings/history';
   static const String homeDiagnostics = '/home/settings/diagnostics';
 
   /// Pushed from Settings: the knobs that change what the core is told to do.

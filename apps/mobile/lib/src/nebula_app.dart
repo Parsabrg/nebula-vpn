@@ -22,6 +22,7 @@ import '../core/theme/look.dart';
 import '../core/theme/nebula_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../features/devices/devices_controller.dart';
+import '../features/history/history_controller.dart';
 import '../features/pairing/offer_pairing_link.dart';
 import '../l10n/app_localizations.dart';
 
@@ -111,6 +112,9 @@ class _NebulaAppState extends ConsumerState<NebulaApp> {
     final AppearanceChoice appearance = ref.watch(appearanceProvider);
     // Solid panels on a device too slow for see-through ones.
     ref.watch(glassPerformanceGuardProvider);
+    // The connection history follows from here, whatever screen is open. Only
+    // kept alive: what it writes does not rebuild the app.
+    ref.listen(historyProvider, (_, _) {});
     // The session ended: password changed elsewhere, revoked by an admin, the
     // account disabled. Its tunnel must not stay up behind the sign-in
     // screen. Listened to here, the one widget always there: Home is not when
