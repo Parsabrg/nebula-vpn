@@ -209,6 +209,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Rules work with WireGuard.** Block ads, sites that skip the VPN, sanctioned services only and your own
+  rules did nothing on a server's WireGuard. With any of them on, it now runs on a client that follows them;
+  `ping` gets no answer there. With none on, nothing changes.
 - **Iranian sites that only Iran's DNS knows open with the VPN on.** With "Iranian sites skip the VPN", sites on
   the list are looked up on your own network, and no other site is. Two public resolvers were asked before,
   and they did not always know them.

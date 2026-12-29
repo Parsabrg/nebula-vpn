@@ -44,7 +44,7 @@
   "bypassDomainsAdd": "إضافة",
   "bypassDomainsInvalid": "أدخل موقعًا مثل example.com، أو عنوانًا أو نطاقًا مثل 203.0.113.0/24، أو منفذًا مثل 25 أو 6881-6889.",
   "bypassDomainsRemove": "إزالة",
-  "bypassDomainsNote": "تُطبَّق فورًا على كل البروتوكولات ما عدا WireGuard الذي لا يدعم القواعد: فيه يمر كل شيء عبر VPN ولا يُحظر شيء.",
+  "bypassDomainsNote": "تُطبَّق فورًا على كل البروتوكولات.",
   "readyRules": "قواعد جاهزة",
   "blockTorrents": "حظر التورنت",
   "blockTorrentsMeta": "يوقف معظمها. قد يمرّ المشفّر منها",

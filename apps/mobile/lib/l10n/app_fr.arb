@@ -44,7 +44,7 @@
   "bypassDomainsAdd": "Ajouter",
   "bypassDomainsInvalid": "Saisissez un site comme example.com, une adresse ou une plage comme 203.0.113.0/24, ou un port comme 25 ou 6881-6889.",
   "bypassDomainsRemove": "Retirer",
-  "bypassDomainsNote": "S'applique tout de suite, sur tous les protocoles sauf WireGuard, qui n'a pas de règles : tout y passe par le VPN et rien n'est bloqué.",
+  "bypassDomainsNote": "S'applique tout de suite, sur tous les protocoles.",
   "readyRules": "Règles prêtes",
   "blockTorrents": "Bloquer les torrents",
   "blockTorrentsMeta": "En arrête la plupart. Ceux qui sont chiffrés peuvent passer",
