@@ -502,11 +502,21 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
 
   Future<void>? _routingReconnect;
 
-  /// Queued, so flipping a switch twice ends on the last setting.
+  /// A reconnect is waiting its turn. It reads the settings when it starts,
+  /// so it covers every change made until then.
+  bool _routingReconnectWaits = false;
+
+  /// Queued, so flipping a switch twice ends on the last setting. One waits
+  /// at most: five rules added in a row restarted the VPN five times.
   void _queueRoutingReconnect() {
-    _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
-      (_) => _reconnectForRouting(),
-    );
+    if (_routingReconnectWaits) {
+      return;
+    }
+    _routingReconnectWaits = true;
+    _routingReconnect = (_routingReconnect ?? Future<void>.value()).then((_) {
+      _routingReconnectWaits = false;
+      return _reconnectForRouting();
+    });
   }
 
   /// Set by a reconnect of the running connection (a setting changed, the

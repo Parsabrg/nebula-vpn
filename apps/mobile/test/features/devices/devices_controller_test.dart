@@ -3571,6 +3571,39 @@ void _selectionMemoryTests() {
       expect(state.sanctionsOnly, isTrue);
     });
 
+    test('five rules in a row do not restart the VPN five times', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      harness.repository.servers = <AvailableServer>[_xrayOnlyServer];
+      await harness.container.read(devicesControllerProvider.notifier).load();
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      notifier.selectServer('ams-2');
+      notifier.selectProfile('vless-xhttp-tls');
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      await notifier.connect(_deviceId);
+      final AdvancedSettingsController settings = harness.container.read(
+        advancedSettingsControllerProvider.notifier,
+      );
+
+      for (int i = 1; i <= 5; i++) {
+        await settings.addBypassDomain(
+          'site$i.example',
+          action: RuleAction.block,
+        );
+      }
+      await Future<void>.delayed(const Duration(seconds: 4));
+
+      // The one under way at the first change, and one for all the others.
+      expect(harness.xrayTunnel.connectCalls, lessThanOrEqualTo(3));
+      expect(harness.xrayTunnel.lastConnectConfig, contains('site5.example'));
+      expect(
+        harness.container.read(devicesControllerProvider).isConnected,
+        isTrue,
+      );
+    });
+
     test(
       '"Allow local network" while connected reconnects to apply it',
       () async {
