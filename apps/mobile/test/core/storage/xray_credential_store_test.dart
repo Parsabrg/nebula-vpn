@@ -61,6 +61,7 @@ void main() {
         obfsType: 'gecko',
         obfsPacketSize: '900-1200',
         finalMask: '{"tcp":[{"type":"fragment"}]}',
+        linkExtras: '{"host":"b.example.com"}',
       ),
     );
     final XrayClientResult? read = await store.read(
@@ -70,6 +71,7 @@ void main() {
     expect(read?.obfsType, 'gecko');
     expect(read?.obfsPacketSize, '900-1200');
     expect(read?.finalMask, '{"tcp":[{"type":"fragment"}]}');
+    expect(read?.linkExtras, '{"host":"b.example.com"}');
   });
 
   test('a saved credential of another shape reads as none', () async {

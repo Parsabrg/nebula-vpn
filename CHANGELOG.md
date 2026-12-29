@@ -211,6 +211,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Many more added links connect.** The app refused most VMess links from other apps, REALITY over gRPC,
+  VLESS Encryption inside TLS or REALITY, and links whose host name differs from their TLS name. It also reads the
+  fingerprint, ALPN, XHTTP and HTTP header settings a link carries, and the link editor shows them.
 - **"Prefer IPv6",** a new setting, off by default: servers are reached over IPv6 where they and your network have it,
   and over IPv4 when that carries nothing.
 - **Servers with only an IPv6 address connect on Windows and Linux,** with the kill switch on too. Hysteria2 links

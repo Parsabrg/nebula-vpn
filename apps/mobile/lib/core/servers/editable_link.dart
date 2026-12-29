@@ -152,7 +152,7 @@ bool optionApplies(String scheme, String key, Map<String, String> options) {
 }
 
 /// Left behind by another choice, these make the whole link refused.
-const Set<String> _refusedElsewhere = <String>{'flow', 'extra'};
+const Set<String> _refusedElsewhere = <String>{'flow'};
 
 /// Other names links use for the same option; kept under the first.
 const Map<String, List<String>> _aliases = <String, List<String>>{
@@ -407,7 +407,11 @@ class EditableLink {
         _vmessKeys['secret']!: secret.trim(),
         'port': port.trim(),
         for (final MapEntry<String, String> e in _sent.entries)
-          e.key: e.key == 'type' && !optionApplies(scheme, e.key, options)
+          // Off raw TCP it is the mode, which the disguise is not.
+          e.key:
+              e.key == 'type' &&
+                  e.value.trim().toLowerCase() == 'http' &&
+                  !optionApplies(scheme, e.key, options)
               ? 'none'
               : e.value.trim(),
       });
