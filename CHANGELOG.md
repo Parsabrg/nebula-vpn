@@ -215,6 +215,9 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 
 ### Apps
 - **When WireGuard cannot get through,** the message now has a button that turns on "Extra help" and connects again.
+- **Rules work with WireGuard.** Block ads, sites that skip the VPN, sanctioned services only and your own
+  rules did nothing on a server's WireGuard. With any of them on, it now runs on a client that follows them;
+  `ping` gets no answer there. With none on, nothing changes.
 - **Android, home-screen widget:** shows whether the VPN is on; a tap connects or disconnects. Holding the app's icon
   offers the same.
 - **Android, app lock (Settings):** opening the app asks for a fingerprint or the phone's PIN, again after a minute away.
