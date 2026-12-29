@@ -208,3 +208,5 @@ a.tile h3::after, .more::after { transition: transform .2s ease; }
   .shots { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(72%, 260px); gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 12px; }
   .shots figure { scroll-snap-align: start; }
 }
+
+.nb { white-space: nowrap; }
