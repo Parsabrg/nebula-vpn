@@ -1342,7 +1342,11 @@ mixin _Connecting on _DevicesCore {
         _watchTunnel();
         await _recordConnection();
       }
-    } catch (error) {
+    } catch (error, stack) {
+      _mark('connect error: ${error.runtimeType}');
+      if (kDebugLogs) {
+        appLog('$error\n$stack');
+      }
       if (!ref.mounted || _cancelled(attempt)) {
         return;
       }
@@ -2215,7 +2219,11 @@ mixin _Connecting on _DevicesCore {
           );
         }
       }
-    } catch (error) {
+    } catch (error, stack) {
+      _mark('connect error: ${error.runtimeType}');
+      if (kDebugLogs) {
+        appLog('$error\n$stack');
+      }
       if (!ref.mounted || _cancelled(attempt)) {
         return;
       }

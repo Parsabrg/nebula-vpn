@@ -89,16 +89,17 @@ class _WarpTestScreenState extends ConsumerState<WarpTestScreen> {
       _results.clear();
       _stopped = false;
     });
-    // Xray last: it needs the keys and the gateway Aether finds.
+    // Xray right after Aether over HTTP/2: it needs the keys and dials the
+    // gateway Aether found last, which has to be one for HTTP/2.
     for (final WarpRoute route in <WarpRoute>[
       WarpRoute.aetherHttp2,
+      if (offered.contains(WarpRoute.xrayHttp2)) WarpRoute.xrayHttp2,
       WarpRoute.aetherHttp3,
       WarpRoute.aetherWireguard,
-      if (offered.contains(WarpRoute.xrayHttp2)) WarpRoute.xrayHttp2,
     ]) {
       if (route == WarpRoute.xrayHttp2 &&
           await ref.read(warpIdentityReaderProvider)(warp) == null) {
-        break;
+        continue;
       }
       if (!mounted || _stopped) {
         break;
