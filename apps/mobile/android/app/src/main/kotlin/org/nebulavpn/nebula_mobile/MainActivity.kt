@@ -117,6 +117,10 @@ class MainActivity : FlutterActivity() {
                     "saveDocument" -> saveDocument(
                         call.argument<String>("name"), call.argument<ByteArray>("bytes"), result,
                     )
+                    "setWidget" -> {
+                        TunnelWidget.save(this, call.arguments as Map<*, *>)
+                        result.success(null)
+                    }
                     "setSecure" -> {
                         // Keeps links and keys out of screenshots and the
                         // recent-apps preview while such a screen is open.

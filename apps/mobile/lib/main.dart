@@ -2,7 +2,12 @@ import 'dart:async';
 import 'dart:io'
     show Platform, Process, ProcessException, ProcessStartMode, SecurityContext;
 
-import 'package:flutter/foundation.dart' show PlatformDispatcher, kReleaseMode;
+import 'package:flutter/foundation.dart'
+    show
+        PlatformDispatcher,
+        TargetPlatform,
+        defaultTargetPlatform,
+        kReleaseMode;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -24,8 +29,10 @@ import 'core/storage/storage_providers.dart';
 import 'core/tunnel/windows_temp_sweep.dart';
 import 'core/window/desktop_tray_manager.dart';
 import 'core/window/login_item.dart';
+import 'core/wireguard/native_tunnel_channel.dart';
 import 'core/xray/windows_system_proxy.dart';
 import 'features/connect/tray_menu.dart';
+import 'features/connect/widget_content.dart';
 import 'l10n/app_localizations.dart';
 import 'src/nebula_app.dart';
 
@@ -173,6 +180,33 @@ Future<void> main(List<String> arguments) async {
       (_, TrayContent now) => connection(now),
       fireImmediately: true,
     );
+  }
+
+  // The home-screen widget keeps the last words it was given.
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    container.listen<WidgetContent?>(widgetContentProvider, (
+      _,
+      WidgetContent? now,
+    ) {
+      if (now != null) {
+        unawaited(
+          const NativeTunnelChannel().setWidget(<String, Object?>{
+            'state': now.state,
+            'on': now.on,
+            'safe': now.safe,
+            'busy': now.busy,
+            'server': now.server,
+            'protocol': now.protocol,
+            'nextServer': now.nextServer,
+            'nextProtocol': now.nextProtocol,
+            'connect': now.connect,
+            'disconnect': now.disconnect,
+            'wordOn': now.wordOn,
+            'wordOff': now.wordOff,
+          }),
+        );
+      }
+    }, fireImmediately: true);
   }
 
   runApp(

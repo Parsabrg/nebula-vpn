@@ -3,4 +3,6 @@
     <string name="widget_on">Açık</string>
     <string name="widget_off">Kapalı</string>
     <string name="shortcut_toggle">Bağlan veya kes</string>
+    <string name="widget_connect">Bağlan</string>
+    <string name="widget_disconnect">Bağlantıyı kes</string>
 </resources>

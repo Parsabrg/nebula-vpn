@@ -214,6 +214,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Android, a larger home-screen widget:** 4x2, with the server, the protocol and a connect button; resize it to the
+  small one. With app lock on it shows only on or off.
 - **When WireGuard cannot get through,** the message now has a button that turns on "Extra help" and connects again.
 - **Rules work with WireGuard.** Block ads, sites that skip the VPN, sanctioned services only and your own
   rules did nothing on a server's WireGuard. With any of them on, it now runs on a client that follows them;
