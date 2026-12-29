@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebula VPN 下载：开源 VPN</title>
+<meta name="description" content="Nebula VPN 是开源 VPN，支持 Android、Windows 和 Linux，提供 VLESS REALITY、XHTTP、Hysteria2、WireGuard 和 DNS 隧道。">
+<link rel="canonical" href="https://parsabrg.github.io/nebula-vpn/zh/">
+<link rel="alternate" hreflang="en" href="https://parsabrg.github.io/nebula-vpn/">
+<link rel="alternate" hreflang="fa" href="https://parsabrg.github.io/nebula-vpn/fa/">
+<link rel="alternate" hreflang="ru" href="https://parsabrg.github.io/nebula-vpn/ru/">
+<link rel="alternate" hreflang="zh" href="https://parsabrg.github.io/nebula-vpn/zh/">
+<link rel="alternate" hreflang="ar" href="https://parsabrg.github.io/nebula-vpn/ar/">
+<link rel="alternate" hreflang="x-default" href="https://parsabrg.github.io/nebula-vpn/">
+<meta name="theme-color" content="#050508">
+<link rel="icon" type="image/png" href="/nebula-vpn/favicon.png">
+<link rel="preload" href="/nebula-vpn/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/nebula-vpn/style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nebula VPN">
+<meta property="og:title" content="Nebula VPN 下载：开源 VPN">
+<meta property="og:description" content="Nebula VPN 是开源 VPN，支持 Android、Windows 和 Linux，提供 VLESS REALITY、XHTTP、Hysteria2、WireGuard 和 DNS 隧道。">
+<meta property="og:url" content="https://parsabrg.github.io/nebula-vpn/zh/">
+<meta property="og:image" content="https://parsabrg.github.io/nebula-vpn/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nebula VPN app on a phone, connected">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Nebula VPN","applicationCategory":"SecurityApplication","operatingSystem":"Android, Windows, Linux","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/Parsabrg/nebula-vpn/blob/main/LICENSE","url":"https://parsabrg.github.io/nebula-vpn/zh/","inLanguage":"zh","downloadUrl":"https://github.com/Parsabrg/nebula-vpn/releases/latest","codeRepository":"https://github.com/Parsabrg/nebula-vpn","image":"https://parsabrg.github.io/nebula-vpn/og.png","screenshot":"https://parsabrg.github.io/nebula-vpn/img/connect.webp","description":"Nebula VPN 是开源 VPN，支持 Android、Windows 和 Linux，提供 VLESS REALITY、XHTTP、Hysteria2、WireGuard 和 DNS 隧道。"}</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="top">
+  <nav class="bar" aria-label="主菜单">
+    <a class="brand" href="/nebula-vpn/zh/"><img src="/nebula-vpn/favicon.png" alt="" width="28" height="28">Nebula VPN</a>
+    <div class="menu"><a href="/nebula-vpn/zh/install/">安装</a><a href="/nebula-vpn/server/" hreflang="en">服务器</a><a href="/nebula-vpn/protocols/" hreflang="en">协议</a><a href="/nebula-vpn/faq/" hreflang="en">常见问题</a><a href="/nebula-vpn/help/" hreflang="en">帮助</a><a href="https://github.com/Parsabrg/nebula-vpn">GitHub</a></div>
+    <a class="button small primary" href="https://github.com/Parsabrg/nebula-vpn/releases/latest">下载</a>
+  </nav>
+</header>
+<main id="main">
+<section class="hero">
+  <div class="hero-text">
+    <p class="pill">开源 · GPL-3.0</p>
+    <h1>Nebula VPN：用于受限网络的开源&nbsp;VPN</h1>
+    <p class="lede">Nebula VPN 支持 Android、Windows 和 Linux。连接前，它会在你的网络上试几个协议，然后用能连通的那个。应用本身不收费，但连接需要服务器：可以自己租一台，用别人给你开通的，或者在免费模式里试试公共服务器。</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/Parsabrg/nebula-vpn/releases/latest">下载</a>
+      <a class="button" href="/nebula-vpn/zh/install/">安装方法</a>
+    </div>
+    <p class="meta">Android · Windows · Linux</p>
+  </div>
+  <div class="phones" aria-hidden="true">
+    <img class="phone front" src="/nebula-vpn/img/connect.webp" alt="" width="300" height="654" fetchpriority="high">
+  </div>
+</section>
+
+<section class="section">
+  <h2>Nebula 能做什么</h2>
+  <div class="bento">
+    <article class="glass tile wide">
+      <h3>自动选择协议</h3>
+      <p>一台服务器提供多个协议。连接前，应用会在你当前的网络上测试它们，选一个真正能传数据的。协议中途失效时，应用会告诉你原因，不会悄悄换成别的协议。</p>
+      <ul class="probe" aria-label="协议测试示例">
+        <li><span>Hysteria2</span><i class="ok">96 ms</i></li>
+        <li><span>VLESS REALITY</span><i class="ok">143 ms</i></li>
+        <li><span>VLESS XHTTP</span><i class="ok">188 ms</i></li>
+        <li><span>WireGuard</span><i class="bad">无数据</i></li>
+      </ul>
+    </article>
+    <article class="glass tile">
+      <h3>服务器地址被封锁时</h3>
+      <p>应用可以通过 Cloudflare（使用 ECH）或国内的中继服务器连接。新线路由服务器下发，不用为此更新应用。</p>
+    </article>
+    <article class="glass tile">
+      <h3>断网时的 DNS 隧道</h3>
+      <p>有时只有 DNS 还能用。这时 Nebula 可以把流量放进 DNS 查询里传输。速度很慢，但能收发消息、打开简单的网页。</p>
+    </article>
+    <article class="glass tile">
+      <h3>免费模式</h3>
+      <p>没有服务器也可以用公共服务器。你还可以添加自己信任的 vless://、vmess://、trojan://、ss://、hysteria2:// 链接和订阅，并一次测试全部。公共服务器时有时无，也比自己的服务器慢。</p>
+    </article>
+    <article class="glass tile">
+      <h3>iPhone、iPad 和 Mac</h3>
+      <p>目前还没有这些系统的应用。你可以在服务器的网页上拿到一个链接，放进任何兼容 Xray 的应用里使用。</p>
+    </article>
+    <article class="glass tile">
+      <h3>会保存什么</h3>
+      <p>我们不保存连接日志。每个版本都有签名，你可以检查下载的文件是不是真的。</p>
+    </article>
+  </div>
+</section>
+
+<section class="section">
+  <h2>应用截图</h2>
+  <div class="shots" tabindex="0" role="group" aria-label="应用截图">
+    <figure>
+      <img src="/nebula-vpn/img/app-servers.webp" alt="Nebula VPN 应用里的服务器和中继" width="488" height="1048" loading="lazy">
+      <figcaption><strong>服务器和中继</strong> 自己选服务器，或者选“最快”。使用中继时，你从一个国家接入，从另一个国家出去。Cloudflare WARP 不需要服务器。</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-protocols.webp" alt="Nebula VPN 应用里的协议测试" width="488" height="1048" loading="lazy">
+      <figcaption><strong>测试每个协议</strong> 查看每个协议在你网络上的延迟和速度，或者保持“自动”。</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-dns-tunnel.webp" alt="Nebula VPN 应用里的 DNS 隧道" width="488" height="1048" loading="lazy">
+      <figcaption><strong>DNS 隧道</strong> 有三种引擎。它们比较慢，所以只有你选了才会用。</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-choose-apps.webp" alt="在 Nebula VPN 里选择应用" width="488" height="1048" loading="lazy">
+      <figcaption><strong>选择应用</strong> 在 Android 上，勾选的应用不走 VPN，直接用普通网络。</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-tests.webp" alt="Nebula VPN 自带的测试" width="488" height="1048" loading="lazy">
+      <figcaption><strong>自带测试</strong> 测速度和丢包，看看有没有流量绕过 VPN。</figcaption>
+    </figure>
+    <figure>
+      <img src="/nebula-vpn/img/app-looks.webp" alt="Nebula VPN 的外观设置" width="488" height="1048" loading="lazy">
+      <figcaption><strong>外观</strong> 四种设计，浅色和深色，强调色随你选。</figcaption>
+    </figure>
+  </div>
+  <p class="meta">图中的服务器和数字只是示例。应用有中文界面。</p>
+</section>
+
+<section class="section split">
+  <div>
+    <h2>搭建自己的服务器</h2>
+    <p>准备一台 Ubuntu 或 Debian 的 VPS，运行下面的命令。它会装好协议、管理面板、证书和防火墙，每晚做一次加密备份。以后想改设置，再运行一次就行。</p>
+    <ul class="ticks">
+      <li>别人申请，你在面板里批准。没有公开注册。</li>
+      <li>你可以设置每个人能用几台设备，以及什么时候到期。</li>
+      <li>中继和更多服务器也在同一个面板里添加。</li>
+    </ul>
+    <p><a class="more" href="/nebula-vpn/server/" hreflang="en">服务器指南（英文）</a></p>
+  </div>
+  <pre class="glass code" aria-label="安装命令"><code><span class="c"># Ubuntu 24.04+ 或 Debian 12+，使用 root</span>
+git clone https://github.com/Parsabrg/nebula-vpn nebula
+cd nebula &amp;&amp; sudo ./install.sh</code></pre>
+</section>
+
+<section class="section">
+  <h2>下载应用</h2>
+  <div class="platforms">
+    <a class="glass tile" href="https://github.com/Parsabrg/nebula-vpn/releases/latest"><h3>Android</h3><p>arm64 版 APK，或通用 APK。有新版本时应用会提醒你。</p></a>
+    <a class="glass tile" href="https://github.com/Parsabrg/nebula-vpn/releases/latest"><h3>Windows</h3><p>适用于 Windows 10 和 11 的安装程序，或免安装的 .zip。</p></a>
+    <a class="glass tile" href="https://github.com/Parsabrg/nebula-vpn/releases/latest"><h3>Linux</h3><p>Debian 和 Ubuntu 用 .deb，也有 AppImage 和 .tar.gz。</p></a>
+  </div>
+  <p class="center"><a class="more" href="/nebula-vpn/zh/install/">安装步骤和文件校验方法</a></p>
+</section>
+</main>
+<footer class="foot">
+  <div class="cols">
+    <div><b>Nebula VPN</b><p>用于受限网络的开源 VPN。</p></div>
+    <div><b>使用</b><a href="/nebula-vpn/zh/install/">安装</a><a href="/nebula-vpn/server/" hreflang="en">搭建服务器</a><a href="/nebula-vpn/protocols/" hreflang="en">协议</a><a href="/nebula-vpn/faq/" hreflang="en">常见问题</a><a href="/nebula-vpn/help/" hreflang="en">帮助</a></div>
+    <div><b>项目</b><a href="https://github.com/Parsabrg/nebula-vpn">源代码</a><a href="https://github.com/Parsabrg/nebula-vpn/releases">版本</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/CHANGELOG.md">更新日志</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/SECURITY.md">安全</a></div>
+    <div><b>法律</b><a href="/nebula-vpn/privacy.html" hreflang="en">隐私政策</a><a href="/nebula-vpn/terms.html" hreflang="en">使用条款</a><a href="https://github.com/Parsabrg/nebula-vpn/blob/main/LICENSE">许可证（GPL-3.0）</a></div>
+    <div><b>语言</b><a href="/nebula-vpn/" lang="en" hreflang="en">English</a><a href="/nebula-vpn/fa/" lang="fa" hreflang="fa">فارسی</a><a href="/nebula-vpn/ru/" lang="ru" hreflang="ru">Русский</a><a href="/nebula-vpn/ar/" lang="ar" hreflang="ar">العربية</a></div>
+  </div>
+</footer>
+</body>
+</html>

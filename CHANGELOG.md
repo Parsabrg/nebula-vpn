@@ -223,6 +223,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   WARP the first time, a local proxy, WireGuard on Windows) says so there, next to "Unblock the internet".
 - **Windows:** the kill switch works with Cloudflare WARP left on automatic. It stayed off without saying so when WARP
   did not start inside Xray. With it on, WARP uses IPv4 addresses only.
+- **Android, a larger home-screen widget:** 4x2, with the server, the protocol and a connect button; resize it to the
+  small one. With app lock on it shows only on or off.
 - **WireGuard connections you add** now have a keepalive setting (All options), read from a config file or a link.
 - **Windows and Linux, kill switch on:** the app no longer ends a connection by itself. A setting that needs a reconnect
   waits for a "Reconnect" button on the Connect page; ended access is said while the connection stays up.

@@ -1,0 +1,35 @@
+<h1>Скачать и установить Nebula VPN</h1>
+<p class="lede">Nebula VPN есть для Android, Windows и Linux, платить за приложение не нужно. Все файлы лежат на <a href="https://github.com/Parsabrg/nebula-vpn/releases/latest">странице последнего выпуска на GitHub</a>.</p>
+
+<img src="/nebula-vpn/img/app.webp" width="1560" height="1048" loading="lazy" alt="Nebula VPN на Android: подключение, список серверов и протоколы сервера">
+
+<h2>Android</h2>
+<ol>
+  <li>Откройте на телефоне <a href="https://github.com/Parsabrg/nebula-vpn/releases/latest">последний выпуск</a> и скачайте <code dir="ltr">nebula-vpn-…-android-arm64.apk</code>. Он подходит почти ко всем телефонам последних восьми лет. Если не уверены, берите <code>universal</code>: он ставится на любой.</li>
+  <li>Откройте файл. Android спросит, можно ли устанавливать из этого источника. Разрешите.</li>
+  <li>Откройте Nebula VPN. О новых версиях приложение сообщит само.</li>
+</ol>
+
+<h2>Windows</h2>
+<ol>
+  <li>Скачайте <code dir="ltr">nebula-vpn-…-windows-x64-setup.exe</code> и запустите. Если программы ставить нельзя, возьмите <code>.zip</code>: он работает без установки.</li>
+  <li>При первом подключении Windows один раз попросит права администратора, чтобы создать сетевой адаптер VPN.</li>
+  <li>Kill switch, запуск вместе с компьютером и значок в трее находятся в настройках.</li>
+</ol>
+
+<h2>Linux</h2>
+<ol>
+  <li>На Debian и Ubuntu скачайте <code>.deb</code> и выполните <code dir="ltr">sudo apt install ./nebula-vpn-…-linux-x64.deb</code>.</li>
+  <li>На других дистрибутивах запустите <code>.AppImage</code> или распакуйте <code>.tar.gz</code>.</li>
+  <li>При подключении система попросит пароль (polkit). Kill switch работает через nftables.</li>
+</ol>
+
+<h2>Как проверить файл</h2>
+<p>В каждом выпуске есть <code>SHA256SUMS.txt</code> с суммами всех файлов. Он подписан ключом проекта, а сам ключ лежит в репозитории, в <code>docs/release-signers</code>. Файлы для Windows и Linux можно проверить и такой командой: <code dir="ltr">gh attestation verify &lt;file&gt; -R Parsabrg/nebula-vpn</code></p>
+
+<h2>Как подключиться</h2>
+<ul>
+  <li><strong>Сервер есть:</strong> выберите «Подключение к серверу» и вставьте адрес, который показал установщик, или ссылку от администратора. <a href="/nebula-vpn/server/" hreflang="en">Инструкция по серверу (на английском)</a></li>
+  <li><strong>Сервера нет:</strong> в бесплатном режиме уже есть публичная подписка с проверенными серверами. Можно добавить и свои ссылки или подписки vless://, vmess://, trojan://, ss://, hysteria2://. Берите их только у тех, кому доверяете.</li>
+  <li><strong>iPhone, iPad и Mac:</strong> приложения пока нет. Откройте ссылку вашего сервера в браузере: там можно попросить аккаунт, активировать его и получить ссылку подписки для любого приложения с поддержкой Xray. У сервера должен быть домен.</li>
+</ul>

@@ -3,4 +3,6 @@
     <string name="widget_on">已开启</string>
     <string name="widget_off">已关闭</string>
     <string name="shortcut_toggle">连接或断开</string>
+    <string name="widget_connect">连接</string>
+    <string name="widget_disconnect">断开</string>
 </resources>
