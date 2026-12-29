@@ -5,6 +5,10 @@ import 'package:flutter/services.dart';
 import '../tunnel/tunnel_traffic.dart';
 import 'tunnel_controller.dart' show TunnelRequest;
 
+/// The answer to the phone's own unlock question; [none] where the phone has
+/// no lock to ask with.
+enum OwnerCheck { yes, no, none }
+
 /// Bridges to each platform's real tunnel bring-up: Android's
 /// [MainActivity] (the official WireGuard Android library via JNI) over this
 /// channel, or (on Windows) a direct `dart:io` shell-out to the official
@@ -50,6 +54,15 @@ class NativeTunnelChannel {
       'text': text,
     });
   }
+
+  /// Asks for the phone's own unlock, with [title] over it.
+  Future<OwnerCheck> confirmOwner(String title) async =>
+      OwnerCheck.values.byName(
+        await _channel.invokeMethod<String>('confirmOwner', <String, Object?>{
+              'title': title,
+            }) ??
+            'no',
+      );
 
   /// Android only: blocks screenshots and the recent-apps preview while
   /// [secure]. See SecureScreen.

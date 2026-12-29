@@ -282,6 +282,9 @@ class DevicesState {
 
   bool get isConnected => peer != null || xrayClient != null;
 
+  /// Connected through a link that encrypts nothing.
+  bool get unencrypted => xrayClient?.unencrypted ?? false;
+
   /// Off: no credential, no tunnel, and nothing said about one. The one
   /// definition of it, so an end of a connection cannot leave a field of the
   /// last one behind (a stall did: the next connection opened "recovering").

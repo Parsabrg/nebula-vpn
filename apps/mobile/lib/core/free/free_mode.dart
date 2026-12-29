@@ -525,6 +525,7 @@ class LocalServerRepository implements ServerRepository {
       requiredPort: profile.client.port,
       requiresUdp:
           profile.client.ownDial || profile.client.transport == 'hysteria',
+      unencrypted: profile.client.unencrypted,
     );
     final List<FreeProfile> byHand = <FreeProfile>[
       for (final FreeProfile p in profiles)
@@ -579,6 +580,7 @@ class LocalServerRepository implements ServerRepository {
                     : profile.client.protocol,
                 adBlock: false,
                 requiredPort: profile.client.port,
+                unencrypted: profile.client.unencrypted,
               ),
             ],
           ),

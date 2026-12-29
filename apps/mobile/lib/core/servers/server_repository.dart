@@ -27,6 +27,7 @@ class AvailableProfile {
     this.host,
     this.requiredPort,
     this.requiresUdp = false,
+    this.unencrypted = false,
   });
 
   final String code;
@@ -57,6 +58,10 @@ class AvailableProfile {
   /// reported unmeasured rather than fast.
   final bool requiresUdp;
 
+  /// A link of the device's own that encrypts nothing
+  /// ([XrayClientResult.unencrypted]).
+  final bool unencrypted;
+
   /// The direct, self-encrypted profiles (Shadowsocks-2022, VLESS
   /// Encryption, VMess). They pass a quick check, but some networks cut each
   /// of their connections after a few KB, so a page hangs while the app says
@@ -67,9 +72,10 @@ class AvailableProfile {
       protocolCode == 'vmess' ||
       code.startsWith('vless-enc');
 
-  /// Not Automatic's to pick unasked: a DNS tunnel, and what
-  /// [needsDownloadTest] until it passed one.
-  bool get manualOnly => protocolCode == kOwnDnsTunnel || needsDownloadTest;
+  /// Not Automatic's to pick unasked: a DNS tunnel, one that encrypts
+  /// nothing, and what [needsDownloadTest] until it passed one.
+  bool get manualOnly =>
+      protocolCode == kOwnDnsTunnel || unencrypted || needsDownloadTest;
 }
 
 class AvailableServer {
@@ -255,6 +261,14 @@ class XrayClientResult {
   /// Whether this connection dials in a way of its own: no setting about how
   /// a TCP or TLS connection is made applies to it.
   bool get ownDial => wireGuard != null || dnsTunnel != null;
+
+  /// VLESS with neither TLS, REALITY nor its own encryption: networks on the
+  /// way see what it carries, site names included.
+  bool get unencrypted =>
+      protocol == 'vless' &&
+      transportSecurity == 'none' &&
+      (encryption ?? 'none') == 'none' &&
+      const <String>{'raw', 'websocket', 'xhttp', 'grpc'}.contains(transport);
 
   final String clientId;
   final String uuid;

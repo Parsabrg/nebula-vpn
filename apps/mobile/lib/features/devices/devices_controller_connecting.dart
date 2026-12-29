@@ -207,9 +207,14 @@ mixin _Connecting on _DevicesCore {
     final List<AvailableProfile> pickable = server.profiles
         .where((AvailableProfile p) => automaticMayPick(p, measured[p.code]))
         .toList(growable: false);
-    final List<AvailableProfile> candidates = pickable.isEmpty
-        ? server.profiles
-        : pickable;
+    final List<AvailableProfile> encrypted = server.profiles
+        .where((AvailableProfile p) => !p.unencrypted)
+        .toList(growable: false);
+    final List<AvailableProfile> candidates = pickable.isNotEmpty
+        ? pickable
+        : encrypted.isNotEmpty
+        ? encrypted
+        : server.profiles;
     String? lastWorked;
     try {
       final ConnectionRecord? record = await _records.read();

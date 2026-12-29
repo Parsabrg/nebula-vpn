@@ -35,6 +35,10 @@ class ProtectionController extends Notifier<ProtectionPreferences> {
     return _write(state.copyWith(blockWhenVpnDrops: enabled));
   }
 
+  Future<void> setAppLock({required bool enabled}) {
+    return _write(state.copyWith(appLock: enabled));
+  }
+
   Future<void> setHideFromScreenshots({required bool enabled}) {
     return _write(state.copyWith(hideFromScreenshots: enabled));
   }

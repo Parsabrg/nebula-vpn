@@ -491,8 +491,10 @@ final RegExp _vlessEncryption = RegExp(
   r'^mlkem768x25519plus\.(native|xorpub|random)\.(0rtt|1rtt)\.[A-Za-z0-9._-]+$',
 );
 
-/// Reads a `vless://` link: inside TLS or REALITY, or encrypting on its own
-/// (VLESS Encryption), with or without either around it.
+/// Reads a `vless://` link: inside TLS or REALITY, encrypting on its own
+/// (VLESS Encryption), or with neither. The last hides nothing on the way
+/// (see [XrayClientResult.unencrypted]): the app says so wherever it shows
+/// one, and Fastest and Automatic leave it alone.
 ImportedProfile? parseVlessLink(String text) {
   final Uri? link = Uri.tryParse(text.trim());
   if (link == null || link.scheme.toLowerCase() != 'vless') {
@@ -515,13 +517,15 @@ ImportedProfile? parseVlessLink(String text) {
   };
   final bool encrypted = encryption != 'none';
   final String flow = query['flow'] ?? '';
-  if (!<String>{'tls', 'reality', if (encrypted) 'none'}.contains(security) ||
+  if (!<String>{'tls', 'reality', 'none'}.contains(security) ||
       (encrypted && !_vlessEncryption.hasMatch(encryption))) {
     return null;
   }
   final _Stream? stream = _streamOf(query, address, security);
   if (stream == null ||
-      // Vision runs on raw TCP only; any other flow is refused.
+      // Vision runs on raw TCP only, over some encryption; any other flow is
+      // refused.
+      (flow.isNotEmpty && security == 'none' && !encrypted) ||
       (flow.isNotEmpty &&
           (flow != 'xtls-rprx-vision' || stream.transport != 'raw'))) {
     return null;
