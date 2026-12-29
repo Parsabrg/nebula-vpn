@@ -478,6 +478,9 @@
   "freeSubscriptionRefused": "被拒绝；保留上次的列表",
   "freeSubscriptionTooLarge": "列表太大，无法读取",
   "freeSubscriptionEmpty": "其中没有本应用可用的连接",
+  "freeSubscriptionLeft": "剩余 {amount}",
+  "freeSubscriptionUntil": "有效期至 {date}",
+  "freeSubscriptionEnded": "已于 {date} 到期",
   "freeSubscriptionNotYet": "尚未获取",
 
   "change": "更改",

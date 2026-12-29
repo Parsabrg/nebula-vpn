@@ -478,6 +478,9 @@
   "freeSubscriptionRefused": "رُفض الطلب؛ احتُفظ بالقائمة السابقة",
   "freeSubscriptionTooLarge": "القائمة أكبر من أن تُقرأ",
   "freeSubscriptionEmpty": "لا يوجد فيها اتصال يمكن لهذا التطبيق استخدامه",
+  "freeSubscriptionLeft": "المتبقي {amount}",
+  "freeSubscriptionUntil": "حتى {date}",
+  "freeSubscriptionEnded": "انتهى في {date}",
   "freeSubscriptionNotYet": "لم يُجلب بعد",
 
   "change": "تغيير",

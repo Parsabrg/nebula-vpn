@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/format/bytes.dart';
 import '../../core/free/free_mode.dart';
 import '../../core/free/subscriptions.dart';
 import '../../core/network/error_copy.dart';
@@ -187,6 +189,18 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
     final List<String> parts = <String>[
       if (s.links.isNotEmpty || failure == null)
         text.freeSubscriptionCount(s.links.length),
+      if (s.info case (
+        total: final int total,
+        :final int? used,
+        ends: _,
+        title: _,
+        hours: _,
+      ))
+        text.freeSubscriptionLeft(formatBytes(max(0, total - (used ?? 0)))),
+      if (s.info?.ends?.toLocal() case final DateTime ends)
+        ends.isAfter(DateTime.now())
+            ? text.freeSubscriptionUntil(local.formatShortDate(ends))
+            : text.freeSubscriptionEnded(local.formatShortDate(ends)),
       if (at != null)
         text.freeSubscriptionUpdated(
           '${local.formatShortDate(at)} '

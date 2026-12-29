@@ -478,6 +478,9 @@
   "freeSubscriptionRefused": "Lo rechazó; se conserva la última lista",
   "freeSubscriptionTooLarge": "La lista es demasiado grande para leerla",
   "freeSubscriptionEmpty": "No contiene ninguna conexión que esta app pueda usar",
+  "freeSubscriptionLeft": "quedan {amount}",
+  "freeSubscriptionUntil": "hasta el {date}",
+  "freeSubscriptionEnded": "terminó el {date}",
   "freeSubscriptionNotYet": "Aún no descargada",
 
   "change": "Cambiar",

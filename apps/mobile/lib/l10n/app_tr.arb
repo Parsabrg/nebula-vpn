@@ -478,6 +478,9 @@
   "freeSubscriptionRefused": "Reddedildi; son liste korunuyor",
   "freeSubscriptionTooLarge": "Liste okunamayacak kadar büyük",
   "freeSubscriptionEmpty": "İçinde bu uygulamanın kullanabileceği bağlantı yok",
+  "freeSubscriptionLeft": "{amount} kaldı",
+  "freeSubscriptionUntil": "{date} tarihine kadar",
+  "freeSubscriptionEnded": "{date} tarihinde bitti",
   "freeSubscriptionNotYet": "Henüz alınmadı",
 
   "change": "Değiştir",
