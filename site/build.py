@@ -73,13 +73,12 @@ PAGES = [
          "What Nebula VPN stores, for how long, and what its apps send where.", "docs/privacy.md"),
     Page("terms.html", "Terms of use",
          "Terms for using the Nebula VPN apps and the servers they reach.", "docs/terms.md"),
-    Page("fa/", "دانلود نبولا وی‌پی‌ان (Nebula VPN)، وی‌پی‌ان رایگان و متن‌باز",
-         "نبولا وی‌پی‌ان (Nebula VPN): وی‌پی‌ان رایگان و متن‌باز برای شبکه‌های فیلترشده، با برنامهٔ اندروید، ویندوز و "
-         "لینوکس و پروتکل‌های VLESS REALITY، XHTTP، Hysteria2، WireGuard و تونل DNS.",
+    Page("fa/", "دانلود نبولا وی‌پی‌ان (Nebula VPN)، رایگان و متن‌باز",
+         "نبولا وی‌پی‌ان (Nebula VPN) رایگان و متن‌بازه و روی اندروید، ویندوز و لینوکس کار می‌کنه. VLESS REALITY، XHTTP، "
+         "Hysteria2، WireGuard و تونل DNS داره.",
          "content/fa/home.html", lang="fa"),
     Page("fa/install/", "دانلود و نصب نبولا وی‌پی‌ان (Nebula VPN)",
-         "آموزش دانلود و نصب نبولا وی‌پی‌ان (Nebula VPN) روی اندروید، ویندوز و لینوکس، و بررسی درستی فایل "
-         "دانلودشده.",
+         "چطور نبولا وی‌پی‌ان (Nebula VPN) رو روی اندروید، ویندوز و لینوکس دانلود و نصب کنید.",
          "content/fa/install.html", nav="install/", lang="fa"),
     Page("404.html", "Page not found", "This page does not exist on the Nebula VPN website.",
          "content/404.html", index=False),
@@ -98,11 +97,11 @@ TEXT = {
         "terms": "Terms of use", "license": "License (GPL-3.0)", "language": "Language",
     },
     "fa": {
-        "name": "فارسی", "install/": "نصب", "server/": "سرور", "protocols/": "پروتکل‌ها", "faq/": "پرسش‌ها",
+        "name": "فارسی", "install/": "نصب", "server/": "سرور", "protocols/": "پروتکل‌ها", "faq/": "سؤال‌ها",
         "help/": "راهنما", "skip": "رفتن به متن", "main": "اصلی", "download": "دانلود",
-        "about": "وی‌پی‌ان رایگان و متن‌باز برای شبکه‌هایی که فیلتر می‌کنند و سرعت را کم می‌کنند.", "use": "استفاده",
-        "run": "راه‌اندازی سرور", "project": "پروژه", "source": "کد منبع", "releases": "نسخه‌ها",
-        "changelog": "تغییرات", "security": "امنیت", "legal": "حقوقی", "privacy": "سیاست حریم خصوصی",
+        "about": "وی‌پی‌ان رایگان و متن‌باز برای اینترنت فیلترشده.", "use": "استفاده",
+        "run": "ساخت سرور", "project": "پروژه", "source": "کد منبع", "releases": "نسخه‌ها",
+        "changelog": "تغییرات", "security": "امنیت", "legal": "حقوقی", "privacy": "حریم خصوصی",
         "terms": "شرایط استفاده", "license": "مجوز (GPL-3.0)", "language": "زبان",
     },
 }

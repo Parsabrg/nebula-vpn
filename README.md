@@ -41,7 +41,7 @@ More under [Install a server](#install-a-server).
   <tr>
     <td width="33%" valign="top"><img src="site/img/app-servers.webp" width="244" alt="Servers and relays"><br><b>Servers and relays</b><br>Pick a server or let Fastest choose. A relay enters in one country and leaves in another, and Cloudflare WARP works without a server.</td>
     <td width="33%" valign="top"><img src="site/img/app-protocols.webp" width="244" alt="Every protocol, tested"><br><b>Every protocol, tested</b><br>See the delay and speed of each one on your network, or leave it on Automatic.</td>
-    <td width="33%" valign="top"><img src="site/img/app-dns-tunnel.webp" width="244" alt="DNS tunnel"><br><b>DNS tunnel</b><br>Three engines for networks where only DNS gets through. Slow, and never chosen by itself.</td>
+    <td width="33%" valign="top"><img src="site/img/app-dns-tunnel.webp" width="244" alt="DNS tunnel"><br><b>DNS tunnel</b><br>There are three engines. They are slow, so the app only uses one if you pick it.</td>
   </tr>
   <tr>
     <td width="33%" valign="top"><img src="site/img/app-choose-apps.webp" width="244" alt="Choose your apps"><br><b>Choose your apps</b><br>On Android, apps you tick skip the VPN and use your normal connection.</td>
