@@ -14,6 +14,7 @@ class ProtectionPreferences {
     this.reconnectAfterRestart = false,
     this.blockWhenVpnDrops = false,
     this.hideFromScreenshots = false,
+    this.appLock = false,
   });
 
   /// Reconnect to the last used server when the app starts.
@@ -61,6 +62,10 @@ class ProtectionPreferences {
   /// report a problem.
   final bool hideFromScreenshots;
 
+  /// Android: opening the app asks for the phone's own unlock. Not in the
+  /// settings backup: it belongs to this phone.
+  final bool appLock;
+
   /// Both on. The design draws both toggles on, and both are the safer
   /// default: a VPN that reconnects itself and says so in the shade is
   /// harder to be wrong about than one that quietly does neither.
@@ -77,6 +82,7 @@ class ProtectionPreferences {
     bool? reconnectAfterRestart,
     bool? blockWhenVpnDrops,
     bool? hideFromScreenshots,
+    bool? appLock,
   }) {
     return ProtectionPreferences(
       connectOnLaunch: connectOnLaunch ?? this.connectOnLaunch,
@@ -86,6 +92,7 @@ class ProtectionPreferences {
           reconnectAfterRestart ?? this.reconnectAfterRestart,
       blockWhenVpnDrops: blockWhenVpnDrops ?? this.blockWhenVpnDrops,
       hideFromScreenshots: hideFromScreenshots ?? this.hideFromScreenshots,
+      appLock: appLock ?? this.appLock,
     );
   }
 
@@ -97,7 +104,8 @@ class ProtectionPreferences {
         other.bypassLocalNetwork == bypassLocalNetwork &&
         other.reconnectAfterRestart == reconnectAfterRestart &&
         other.blockWhenVpnDrops == blockWhenVpnDrops &&
-        other.hideFromScreenshots == hideFromScreenshots;
+        other.hideFromScreenshots == hideFromScreenshots &&
+        other.appLock == appLock;
   }
 
   @override
@@ -108,6 +116,7 @@ class ProtectionPreferences {
     reconnectAfterRestart,
     blockWhenVpnDrops,
     hideFromScreenshots,
+    appLock,
   );
 }
 
@@ -127,6 +136,7 @@ class SharedPreferencesProtectionStore implements ProtectionPreferenceStore {
   static const String _reconnectKey = 'nebula.reconnect_after_restart';
   static const String _blockWhenVpnDropsKey = 'nebula.block_when_vpn_drops';
   static const String _hideKey = 'nebula.hide_from_screenshots';
+  static const String _lockKey = 'nebula.app_lock';
 
   final SharedPreferences _preferences;
 
@@ -150,6 +160,7 @@ class SharedPreferencesProtectionStore implements ProtectionPreferenceStore {
           ProtectionPreferences.defaults.reconnectAfterRestart,
       blockWhenVpnDrops: _preferences.getBool(_blockWhenVpnDropsKey) ?? false,
       hideFromScreenshots: _preferences.getBool(_hideKey) ?? false,
+      appLock: _preferences.getBool(_lockKey) ?? false,
     );
   }
 
@@ -167,6 +178,7 @@ class SharedPreferencesProtectionStore implements ProtectionPreferenceStore {
       preferences.blockWhenVpnDrops,
     );
     await _preferences.setBool(_hideKey, preferences.hideFromScreenshots);
+    await _preferences.setBool(_lockKey, preferences.appLock);
   }
 }
 
