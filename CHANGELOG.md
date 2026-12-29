@@ -214,6 +214,10 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Windows and Linux, kill switch on:** the internet stays blocked while the app connects again: after Reconnect, after
+  picking another server or protocol, and on Connect while the screen says "Blocked". A connect that fails or is
+  cancelled ends at "Blocked" too. A connection that needs the internet first (a server never used on this computer,
+  WARP the first time, a local proxy, WireGuard on Windows) says so there, next to "Unblock the internet".
 - **Windows and Linux, kill switch on:** the app no longer ends a connection by itself. A setting that needs a reconnect
   waits for a "Reconnect" button on the Connect page; ended access is said while the connection stays up.
   Switching the kill switch on while connected asks for the same reconnect, since it starts with the next connection.
