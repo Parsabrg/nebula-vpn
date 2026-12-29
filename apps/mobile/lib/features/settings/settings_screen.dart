@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/dates.dart';
+import '../../core/history/connection_history.dart';
 import '../../core/network/dns_tunnel_resolvers.dart';
 import '../../core/platform/app_lock.dart';
 import '../../core/routing/local_sites_update.dart';
@@ -33,6 +34,7 @@ import '../../core/xray/xray_config.dart' show decoySniPlatform;
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../devices/devices_state.dart';
+import '../history/history_controller.dart';
 import 'appearance_screen.dart';
 import 'legal_document_screen.dart';
 import 'settings_sections.dart';
@@ -369,6 +371,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               text.speedTest,
               text.packetLoss,
             ],
+          ),
+          page(
+            Icons.history,
+            text.history,
+            ref.watch(
+                  historyProvider.select((ConnectionHistory? h) => h != null),
+                )
+                ? text.on
+                : text.off,
+            to(RoutePaths.homeHistory),
+            also: <String>[text.historyDataUsed],
           ),
           page(
             Icons.receipt_long_outlined,

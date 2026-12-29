@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_on">Aan</string>
+    <string name="widget_off">Uit</string>
+    <string name="shortcut_toggle">Verbinden of verbreken</string>
+</resources>

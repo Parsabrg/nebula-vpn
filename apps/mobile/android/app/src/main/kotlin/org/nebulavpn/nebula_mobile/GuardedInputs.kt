@@ -12,6 +12,9 @@ object GuardedInputs {
     /** What the notification's button and the tile ask the activity for. */
     const val DISCONNECT_ACTION = "FROM_DISCONNECT_BTN"
     const val CONNECT_ACTION = "org.nebulavpn.CONNECT"
+
+    /** The widget's and the icon menu's: whichever of the two applies. */
+    const val TOGGLE_ACTION = "org.nebulavpn.TOGGLE"
     const val TOKEN_EXTRA = "NEBULA_DISCONNECT_TOKEN"
 
     /** Where the token lives (V2rayCoreManager.disconnectToken writes it too). */
