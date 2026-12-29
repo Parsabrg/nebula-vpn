@@ -211,6 +211,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Hysteria2 links with a single password connect.** The app sent the password twice, as our own servers
+  expect, and other servers refused it.
 - **Iranian sites that only Iran's DNS knows open with the VPN on.** With "Iranian sites skip the VPN", sites on
   the list are looked up on your own network, and no other site is. Two public resolvers were asked before,
   and they did not always know them.
