@@ -410,7 +410,7 @@ Future<void> _renameDevice(
       ],
     ),
   );
-  field.dispose();
+  // field is not disposed: the dialog still draws it while it closes.
   final String? trimmed = name?.trim();
   if (trimmed == null || trimmed.isEmpty || trimmed == device.name) {
     return;

@@ -299,7 +299,8 @@ void main() {
       // Dropping every entry would leave an empty list, and no resolver does
       // not mean "no DNS" -- it means the network's own.
       final AdvancedSettings ipv6Only = AdvancedSettings.defaults.copyWith(
-        dnsServers: <String>['2606:4700:4700::1111'],
+        // One typed before it was checked is no choice either.
+        dnsServers: <String>['2606:4700:4700::1111', '1.1.1'],
       );
 
       expect(_dnsServers(_config(_client(), settings: ipv6Only)), <String>[
@@ -332,6 +333,21 @@ void main() {
       await container
           .read(advancedSettingsControllerProvider.notifier)
           .setDnsServers(<String>[' ', '1.1.1.1 ', '']);
+      // Nothing of a list with a mistake in it.
+      for (final String wrong in <String>[
+        '1.1.1',
+        '1.1.1.256',
+        'dns.example.com',
+        '2606:4700:4700::1111',
+      ]) {
+        expect(
+          await container
+              .read(advancedSettingsControllerProvider.notifier)
+              .setDnsServers(<String>['9.9.9.9', wrong]),
+          isFalse,
+          reason: wrong,
+        );
+      }
 
       expect(
         container.read(advancedSettingsControllerProvider).dnsServers,

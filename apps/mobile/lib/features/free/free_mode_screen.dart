@@ -15,6 +15,7 @@ import '../../core/network/error_copy.dart';
 import '../../core/platform/secure_screen.dart';
 import '../../core/platform/sensitive_clipboard.dart';
 import '../../core/routing/route_paths.dart';
+import '../../core/servers/profile_link.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
@@ -159,7 +160,7 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
         ],
       ),
     );
-    field.dispose();
+    // field is not disposed: the dialog still draws it while it closes.
     if (name == null || !mounted) {
       return;
     }
@@ -168,6 +169,80 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
         .read(subscriptionsProvider.notifier)
         .rename(subscription.url, name);
     await devices.load();
+  }
+
+  /// Which of its connections are listed, by words in their names.
+  Future<void> _filterSubscription(Subscription subscription) async {
+    final AppText text = AppText.of(context);
+    // Not disposed: the dialog still draws it while it closes.
+    final TextEditingController field = TextEditingController(
+      text: subscription.filter ?? '',
+    );
+    bool none = false;
+    final String? filter = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setState) {
+          void save() {
+            final Subscription asked = subscription.withChoices(
+              label: subscription.label,
+              filter: field.text,
+              off: subscription.off,
+            );
+            // Said here: afterwards the connections would only be missing.
+            if (asked.links.isEmpty ||
+                asked.links.any(
+                  (String link) => asked.lists(parseLink(link)?.name ?? ''),
+                )) {
+              Navigator.of(context).pop(field.text);
+            } else {
+              setState(() => none = true);
+            }
+          }
+
+          return NebulaDialog(
+            title: text.subscriptionFilter,
+            body: text.subscriptionFilterHelp,
+            content: NebulaField(
+              label: text.subscriptionFilter,
+              labelVisible: false,
+              controller: field,
+              autofocus: true,
+              autocorrect: false,
+              errorText: none ? text.subscriptionFilterNone : null,
+              onSubmitted: (_) => save(),
+            ),
+            actions: <Widget>[
+              NebulaButton.secondary(
+                label: text.cancel,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              NebulaButton(label: text.save, onPressed: save),
+            ],
+          );
+        },
+      ),
+    );
+    if (filter == null || !mounted) {
+      return;
+    }
+    final DevicesController devices = _devices;
+    await ref
+        .read(subscriptionsProvider.notifier)
+        .setFilter(subscription.url, filter);
+    await devices.load();
+  }
+
+  Future<void> _switchSubscription(Subscription subscription) async {
+    final DevicesController devices = _devices;
+    await ref
+        .read(subscriptionsProvider.notifier)
+        .setOff(subscription.url, off: !subscription.off);
+    await devices.load();
+    if (subscription.off && mounted) {
+      // It was not fetched while it was off.
+      await _refreshSubscriptions(force: false);
+    }
   }
 
   Future<void> _removeSubscription(Subscription subscription) async {
@@ -186,9 +261,13 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
     };
     final MaterialLocalizations local = MaterialLocalizations.of(context);
     final DateTime? at = s.checkedAt?.toLocal();
+    if (s.off) {
+      return text.off;
+    }
     final List<String> parts = <String>[
       if (s.links.isNotEmpty || failure == null)
         text.freeSubscriptionCount(s.links.length),
+      if (s.filter case final String words) text.subscriptionFiltered(words),
       if (s.info case (
         total: final int total,
         :final int? used,
@@ -437,16 +516,26 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
     }
   }
 
-  /// A subscription's row opens its two actions.
+  /// A subscription's row opens its actions.
   Future<void> _subscriptionActions(Subscription subscription) async {
     final AppText text = AppText.of(context);
     final String? action = await _actions(<(String, IconData, String)>[
       ('rename', Icons.edit_outlined, text.subscriptionRename),
+      ('filter', Icons.filter_alt_outlined, text.subscriptionFilter),
+      (
+        'switch',
+        Icons.power_settings_new,
+        subscription.off ? text.subscriptionTurnOn : text.subscriptionTurnOff,
+      ),
       ('remove', Icons.close, text.freeRemove),
     ]);
     switch (action) {
       case 'rename':
         await _renameSubscription(subscription);
+      case 'filter':
+        await _filterSubscription(subscription);
+      case 'switch':
+        await _switchSubscription(subscription);
       case 'remove':
         await _removeSubscription(subscription);
     }
@@ -524,7 +613,9 @@ class _FreeModeScreenState extends ConsumerState<FreeModeScreen> {
             for (final Subscription subscription in subscriptions)
               NebulaRow(
                 leading: _StatusDot(
-                  color: subscription.failure != null
+                  color: subscription.off
+                      ? p.dotOff
+                      : subscription.failure != null
                       ? p.red
                       : subscription.checkedAt == null
                       ? p.dotOff
