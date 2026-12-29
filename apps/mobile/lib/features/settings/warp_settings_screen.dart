@@ -12,6 +12,7 @@ import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../l10n/app_localizations.dart';
+import 'warp_test_screen.dart';
 
 /// Everything Cloudflare WARP (Aether) can be told, in the words of what it
 /// changes. The defaults are what gets through most often in Iran: MASQUE
@@ -237,6 +238,16 @@ class WarpSettingsScreen extends ConsumerWidget {
                 ],
                 warp.auto,
                 (bool v) => save(warp.copyWith(auto: v)),
+              ),
+            ),
+            NebulaRow(
+              title: text.warpTest,
+              subtitle: text.warpTestMeta,
+              trailing: NebulaRowTrailing.chevron(context),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext _) => const WarpTestScreen(),
+                ),
               ),
             ),
           ],
