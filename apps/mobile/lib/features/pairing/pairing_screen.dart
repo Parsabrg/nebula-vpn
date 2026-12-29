@@ -103,11 +103,12 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
               const SizedBox(height: 8),
             ],
             // The other way in: no server at all.
-            TextButton(
+            PanelCta(
+              label: text.freeEnter,
+              style: CtaStyle.secondary,
               onPressed: inProgress
                   ? null
                   : () => ref.read(freeModeProvider.notifier).enter(),
-              child: Text(text.freeEnter),
             ),
           ],
         ),

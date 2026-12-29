@@ -8,6 +8,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ## Unreleased
 
 ### Servers
+- **Paste whatever you were given on the first screen.** It takes a VPN link, a config or a subscription as
+  well as a server's address. A subscription used to be taken for a server's address, and a link was refused.
 - **Plainer words in the app, panel, emails, installer and guides.** Persian now
   reads the way people talk, German says "du" everywhere, and all ten languages
   use the same word for the same thing.
