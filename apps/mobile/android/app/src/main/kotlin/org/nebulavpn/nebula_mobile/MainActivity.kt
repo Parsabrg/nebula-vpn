@@ -155,6 +155,10 @@ class MainActivity : FlutterActivity() {
                     "aetherDirectory" -> result.success(
                         java.io.File(filesDir, "aether").absolutePath,
                     )
+                    "shareApp" -> inBackground(result, "share_failed") {
+                        shareApp(call.argument<String>("title"))
+                        null
+                    }
                     "installApk" -> installApk(call.argument("path"), result)
                     "installedApps" -> inBackground(result, "unreadable") { installedApps() }
                     "onWifi" -> result.success(DnsTunnelNative.onWifi(this))
@@ -407,6 +411,28 @@ class MainActivity : FlutterActivity() {
         } catch (error: Exception) {
             result.success(false)
         }
+    }
+
+    /**
+     * Hands this app's own installer to the system's share sheet: Bluetooth,
+     * nearby sharing, a chat. Copied first, under a name that says what it is;
+     * the next share replaces it, and Android may clear the cache.
+     */
+    private fun shareApp(title: String?) {
+        val version = packageManager.getPackageInfo(packageName, 0).versionName
+        val copy = java.io.File(cacheDir, "updates").also { it.mkdirs() }
+            .resolve("nebula-vpn-$version-share.apk")
+        java.io.File(applicationInfo.sourceDir).copyTo(copy, overwrite = true)
+        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", copy)
+        startActivity(
+            Intent.createChooser(
+                Intent(Intent.ACTION_SEND)
+                    .setType("application/vnd.android.package-archive")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                title,
+            ),
+        )
     }
 
     /** Opens an https page in the browser. The caller has already checked
