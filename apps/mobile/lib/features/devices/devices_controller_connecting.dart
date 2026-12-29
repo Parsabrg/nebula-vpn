@@ -60,6 +60,7 @@ mixin _Connecting on _DevicesCore {
       // Begun behind the kill switch's block, it ends connected or behind it
       // still: nothing on the way lifts it.
       _block.keep = state.internetBlocked || _block.standing;
+      _neededNetwork = false;
       if (_block.keep) {
         state = state.copyWith(internetBlocked: false);
         // A session whose tunnel died holds the block itself until now.
@@ -131,13 +132,18 @@ mixin _Connecting on _DevicesCore {
     final AppText text = ref.read(appTextProvider);
     state = state.copyWith(
       internetBlocked: true,
-      // Without the tests and lookups an open network has, "none works" is
-      // more than this connect found out.
-      actionErrorMessage: state.actionErrorMessage == text.errorNoProtocolWorked
+      // Where one of the protocols could not be tried for want of the network,
+      // "none works" is more than this connect found out.
+      actionErrorMessage:
+          _neededNetwork &&
+              state.actionErrorMessage == text.errorNoProtocolWorked
           ? () => text.errorBlockedNeedsNetwork
           : null,
     );
   }
+
+  /// Whether a try of this connect stopped at [BlockedByKillSwitch].
+  bool _neededNetwork = false;
 
   Future<void> _connectProfile({
     required int attempt,
@@ -164,6 +170,10 @@ mixin _Connecting on _DevicesCore {
     if (!ref.mounted || _cancelled(attempt)) {
       return;
     }
+    _neededNetwork =
+        _neededNetwork ||
+        state.actionErrorMessage ==
+            ref.read(appTextProvider).errorBlockedNeedsNetwork;
     if (state.tunnelEstablished) {
       await _recordProtocol(serverCode, profileCode, ProtocolOutcome.success);
     } else if (!_block.standing &&

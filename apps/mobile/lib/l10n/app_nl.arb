@@ -225,7 +225,7 @@
   "hidePassword": "Wachtwoord verbergen",
 
   "errorOffline": "Je bent offline. Controleer je verbinding en probeer het opnieuw.",
-  "errorBlockedNeedsNetwork": "De kill switch blokkeert het internet, en deze verbinding heeft het eerst nodig. Geef het internet vrij en maak dan verbinding.",
+  "errorBlockedNeedsNetwork": "Deze verbinding heeft eerst internet nodig. Geef het internet vrij en maak dan verbinding.",
   "errorRateLimited": "Te veel pogingen. Wacht even en probeer het opnieuw.",
   "errorQuotaExhausted": "Datalimiet bereikt. Vraag je beheerder om meer data.",
   "errorDeviceLimitReached": "Dit account is al aangemeld op het maximale aantal apparaten. Meld je af op een apparaat dat je niet meer gebruikt, of vraag je beheerder de limiet te verhogen.",

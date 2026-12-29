@@ -225,7 +225,7 @@
   "hidePassword": "Ocultar contraseña",
 
   "errorOffline": "No tienes conexión. Comprueba tu conexión e inténtalo de nuevo.",
-  "errorBlockedNeedsNetwork": "El kill switch está bloqueando internet, y esta conexión lo necesita abierto primero. Desbloquea internet y luego conéctate.",
+  "errorBlockedNeedsNetwork": "Esta conexión necesita internet primero. Desbloquea internet y luego conéctate.",
   "errorRateLimited": "Demasiados intentos. Espera e inténtalo de nuevo.",
   "errorQuotaExhausted": "Límite de datos alcanzado. Pide más datos a tu administrador.",
   "errorDeviceLimitReached": "Esta cuenta ya tiene sesión iniciada en todos los dispositivos que permite. Cierra sesión en un dispositivo que ya no uses o pide a tu administrador que aumente el límite.",

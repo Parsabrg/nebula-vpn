@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/tunnel/kill_switch_block.dart';
+import 'package:nebula_mobile/core/warp/warp_settings.dart';
 import 'package:nebula_mobile/core/xray/linux_xray_tunnel.dart';
 import 'package:nebula_mobile/core/xray/windows_tunnel_config.dart';
 import 'package:nebula_mobile/core/xray/windows_xray_tunnel.dart';
@@ -81,5 +82,30 @@ void main() {
         ...windowsAllIpv6,
       ], everyElement(matches(range)));
     }
+  });
+
+  test('Automatic WARP on Windows keeps to what the kill switch covers', () {
+    final List<String> asked = aetherArguments(
+      warpRouteSettings(WarpSettings.defaults, WarpRoute.aetherHttp3),
+      1,
+    );
+    String ip(bool on) {
+      final List<String> args = WindowsXrayRuntime.aetherArgsFor(
+        asked,
+        killSwitch: on,
+      );
+      expect(args, hasLength(asked.length));
+      return args[args.indexOf('--ip') + 1];
+    }
+
+    expect(ip(false), 'both');
+    expect(ip(true), 'v4');
+    expect(
+      WindowsXrayRuntime.aetherArgsFor(<String>[
+        '--ip',
+        'v6',
+      ], killSwitch: true),
+      <String>['--ip', 'v6'],
+    );
   });
 }

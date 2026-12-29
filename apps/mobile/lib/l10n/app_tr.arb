@@ -225,7 +225,7 @@
   "hidePassword": "Parolayı gizle",
 
   "errorOffline": "Çevrimdışısınız. Bağlantınızı kontrol edip tekrar deneyin.",
-  "errorBlockedNeedsNetwork": "Kill switch interneti engelliyor ve bu bağlantı için önce internetin açık olması gerekiyor. İnternetin engelini kaldırın, sonra bağlanın.",
+  "errorBlockedNeedsNetwork": "Bu bağlantı için önce internet gerekiyor. İnternetin engelini kaldırın, sonra bağlanın.",
   "errorRateLimited": "Çok fazla deneme. Biraz bekleyip tekrar deneyin.",
   "errorQuotaExhausted": "Veri sınırına ulaşıldı. Daha fazla veri için yöneticinize başvurun.",
   "errorDeviceLimitReached": "Bu hesap, izin verilen en fazla cihazda zaten oturum açmış durumda. Artık kullanmadığınız bir cihazda oturumu kapatın ya da yöneticinizden sınırı artırmasını isteyin.",

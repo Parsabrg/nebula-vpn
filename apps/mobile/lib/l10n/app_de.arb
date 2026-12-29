@@ -225,7 +225,7 @@
   "hidePassword": "Passwort verbergen",
 
   "errorOffline": "Sie sind offline. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
-  "errorBlockedNeedsNetwork": "Der Kill Switch blockiert das Internet, und diese Verbindung braucht es zuerst offen. Geben Sie das Internet frei und verbinden Sie sich dann.",
+  "errorBlockedNeedsNetwork": "Diese Verbindung braucht zuerst das Internet. Geben Sie das Internet frei und verbinden Sie sich dann.",
   "errorRateLimited": "Zu viele Versuche. Bitte warten Sie und versuchen Sie es erneut.",
   "errorQuotaExhausted": "Datenlimit erreicht. Bitten Sie Ihren Administrator um mehr Datenvolumen.",
   "errorDeviceLimitReached": "Dieses Konto ist bereits auf so vielen Geräten angemeldet, wie es erlaubt. Melden Sie sich auf einem Gerät ab, das Sie nicht mehr nutzen, oder bitten Sie Ihren Administrator, das Limit zu erhöhen.",

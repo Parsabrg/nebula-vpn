@@ -225,7 +225,7 @@
   "hidePassword": "隐藏密码",
 
   "errorOffline": "你已离线。请检查网络连接后重试。",
-  "errorBlockedNeedsNetwork": "断网保护正在阻止上网，而此连接需要先联网。请先解除阻止，然后再连接。",
+  "errorBlockedNeedsNetwork": "此连接需要先联网。请先解除阻止，然后再连接。",
   "errorRateLimited": "尝试次数过多。请稍后再试。",
   "errorQuotaExhausted": "流量已用完。请联系管理员增加流量。",
   "errorDeviceLimitReached": "此账户登录的设备数已达上限。请在不再使用的设备上退出登录，或请管理员提高上限。",

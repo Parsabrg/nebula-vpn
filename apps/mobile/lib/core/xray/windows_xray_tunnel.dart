@@ -12,6 +12,7 @@ import '../tunnel/kill_switch_block.dart';
 import '../tunnel/tunnel_traffic.dart';
 import '../tunnel/windows_process.dart';
 import '../warp/desktop_aether.dart';
+import '../warp/warp_settings.dart';
 import 'local_proxy.dart';
 import 'windows_network_monitor.dart';
 import 'windows_tunnel_config.dart';
@@ -188,10 +189,10 @@ class WindowsXrayRuntime {
       // dialling out through the bridge; as a local proxy, before Xray.
       final Map<String, dynamic>? aether =
           source.remove('nebulaAether') as Map<String, dynamic>?;
-      final List<String> aetherArgs = <String>[
+      final List<String> aetherArgs = aetherArgsFor(<String>[
         for (final dynamic arg in (aether?['args'] as List<dynamic>?) ?? [])
           arg as String,
-      ];
+      ], killSwitch: killSwitch && !proxyOnly);
       final String aetherReady =
           aether?['ready'] as String? ?? 'socks5 server listening';
       final String? aetherEngine = aether == null
@@ -744,6 +745,20 @@ class WindowsXrayRuntime {
       : windowsXrayTunConfig(config, localNetworkDirect: localNetworkDirect);
 
   /// The IP version Aether's arguments ask for: v4 unless `--ip` says.
+  /// [args], with either IP version narrowed to IPv4 under the kill switch:
+  /// it knows WARP's IPv4 gateways, and would be off for the other. Automatic
+  /// asks for either, so with it the kill switch never came on.
+  @visibleForTesting
+  static List<String> aetherArgsFor(
+    List<String> args, {
+    required bool killSwitch,
+  }) => killSwitch && _aetherIpVersion(args) == WarpIpVersion.both.core
+      ? <String>[
+          for (final (int i, String arg) in args.indexed)
+            i > 0 && args[i - 1] == '--ip' ? WarpIpVersion.v4.core : arg,
+        ]
+      : args;
+
   static String _aetherIpVersion(List<String> args) {
     final int at = args.indexOf('--ip');
     return at < 0 || at + 1 >= args.length ? 'v4' : args[at + 1];

@@ -225,7 +225,7 @@
   "hidePassword": "Masquer le mot de passe",
 
   "errorOffline": "Vous êtes hors ligne. Vérifiez votre connexion et réessayez.",
-  "errorBlockedNeedsNetwork": "Le kill switch bloque internet, et cette connexion en a d'abord besoin. Débloquez internet, puis connectez-vous.",
+  "errorBlockedNeedsNetwork": "Cette connexion a d'abord besoin d'internet. Débloquez internet, puis connectez-vous.",
   "errorRateLimited": "Trop de tentatives. Patientez puis réessayez.",
   "errorQuotaExhausted": "Limite de données atteinte. Demandez davantage de données à votre administrateur.",
   "errorDeviceLimitReached": "Ce compte est déjà connecté sur le nombre maximal d'appareils autorisé. Déconnectez-vous d'un appareil que vous n'utilisez plus, ou demandez à votre administrateur d'augmenter la limite.",

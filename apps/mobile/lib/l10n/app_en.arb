@@ -322,7 +322,7 @@
   "showPassword": "Show password",
   "hidePassword": "Hide password",
   "errorOffline": "You're offline. Check your connection and try again.",
-  "errorBlockedNeedsNetwork": "The kill switch is blocking the internet, and this connection needs it open first. Unblock the internet, then connect.",
+  "errorBlockedNeedsNetwork": "This connection needs the internet first. Unblock the internet, then connect.",
   "errorRateLimited": "Too many attempts. Please wait and try again.",
   "errorQuotaExhausted": "Data limit reached. Ask your administrator for more data.",
   "@errorQuotaExhausted": {"description": "Worded for the person who cannot connect. Retrying will not help; asking the administrator will."},
