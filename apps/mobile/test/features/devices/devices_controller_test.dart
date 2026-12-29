@@ -1790,6 +1790,30 @@ void main() {
         },
       );
 
+      test('with the kill switch on, the refusal is only said', () async {
+        final harness = _harness();
+        addTearDown(harness.container.dispose);
+        await _killSwitchOnAComputer(harness.container);
+        final DevicesController notifier = await saved(harness);
+        harness.repository.requestXrayClientError = const NebulaApiException(
+          statusCode: 402,
+          detail: 'quota',
+        );
+        DevicesState state() =>
+            harness.container.read(devicesControllerProvider);
+
+        await notifier.connect(_deviceId);
+        for (int i = 0; i < 60 && state().actionErrorMessage == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+
+        expect(
+          state().actionErrorMessage,
+          harness.container.read(appTextProvider).errorQuotaExhausted,
+        );
+        expect(state().tunnelEstablished, isTrue);
+      });
+
       test('a sign-in that cannot be renewed leaves the tunnel up', () async {
         // A token refresh that fails on a flaky network, followed by a 401,
         // must not be taken for a refusal: that dropped a working tunnel
