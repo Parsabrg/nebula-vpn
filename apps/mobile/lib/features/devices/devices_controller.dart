@@ -1280,6 +1280,40 @@ final tunnelMovesDataProvider =
       },
     );
 
+/// [ask], and again every [step] while the first has said nothing: a request
+/// lost on a fresh connection cost its whole time limit, where the next one
+/// was answered in under a second. No answer when the first has none, so a
+/// dead route is given up as soon as before.
+@visibleForTesting
+Future<bool> askedAgain(
+  Future<bool> Function() ask, {
+  Duration step = const Duration(milliseconds: 1500),
+}) async {
+  final Completer<bool> answer = Completer<bool>();
+  void settle(bool ok) {
+    if (!answer.isCompleted) {
+      answer.complete(ok);
+    }
+  }
+
+  unawaited(ask().then(settle));
+  final Timer again = Timer.periodic(step, (Timer timer) {
+    if (timer.tick >= 2) {
+      timer.cancel();
+    }
+    unawaited(
+      ask().then((bool ok) {
+        if (ok) {
+          settle(true);
+        }
+      }),
+    );
+  });
+  final bool ok = await answer.future;
+  again.cancel();
+  return ok;
+}
+
 /// Both halves of [tunnelMovesDataProvider]. Once [bulk] is down the line is
 /// known to carry data, and [page], a few KB asked for at the same moment,
 /// gets [grace] more: on a server that cannot reach it, waiting out its own

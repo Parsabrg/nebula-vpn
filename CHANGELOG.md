@@ -212,6 +212,7 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 
 ### Apps
 - **WARP** looks for another gateway after 12 seconds instead of 30 when one stops answering while connecting.
+- **Connecting over WARP** no longer drops a route that works because one request was lost or one site did not answer.
 - **Rules for a whole service**: choose YouTube, Telegram, Netflix or another from a list, and it skips the VPN, uses it or is blocked.
 - **The chosen option can be seen** on the light Liquid glass look, where it was white on white.
 - **Share your own rules**: copy them as text and paste them on another device. The app says what a pasted list does before adding it.
