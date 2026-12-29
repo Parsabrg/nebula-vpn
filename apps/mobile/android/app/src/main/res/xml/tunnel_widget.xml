@@ -4,7 +4,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/tunnel_widget"
     android:previewLayout="@layout/tunnel_widget"
-    android:previewImage="@drawable/ic_stat_nebula"
+    android:previewImage="@mipmap/ic_launcher"
     android:minWidth="110dp"
     android:minHeight="40dp"
     android:minResizeWidth="110dp"
