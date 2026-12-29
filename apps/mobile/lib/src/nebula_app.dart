@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../core/auth/auth_notifier.dart';
 import '../core/auth/auth_state.dart';
 import '../core/free/free_mode.dart';
 import '../core/pairing/app_links.dart';
+import '../core/platform/app_lock.dart';
 import '../core/platform/secure_screen.dart';
 import '../core/routing/app_router.dart';
 import '../core/routing/route_paths.dart';
@@ -25,6 +27,7 @@ import '../core/theme/look.dart';
 import '../core/theme/nebula_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../features/devices/devices_controller.dart';
+import '../features/history/history_controller.dart';
 import '../features/pairing/offer_pairing_link.dart';
 import '../l10n/app_localizations.dart';
 
@@ -114,11 +117,20 @@ class _NebulaAppState extends ConsumerState<NebulaApp> {
     final AppearanceChoice appearance = ref.watch(appearanceProvider);
     final bool hidden = ref.watch(
       protectionControllerProvider.select(
-        (ProtectionPreferences p) => p.hideFromScreenshots,
+        // Locked, but readable in the recent apps, would be no lock.
+        (ProtectionPreferences p) => p.hideFromScreenshots || p.appLock,
+      ),
+    );
+    final bool lock = ref.watch(
+      protectionControllerProvider.select(
+        (ProtectionPreferences p) => p.appLock,
       ),
     );
     // Solid panels on a device too slow for see-through ones.
     ref.watch(glassPerformanceGuardProvider);
+    // The connection history follows from here, whatever screen is open. Only
+    // kept alive: what it writes does not rebuild the app.
+    ref.listen(historyProvider, (_, _) {});
     // The session ended: password changed elsewhere, revoked by an admin, the
     // account disabled. Its tunnel must not stay up behind the sign-in
     // screen. Listened to here, the one widget always there: Home is not when
@@ -145,7 +157,10 @@ class _NebulaAppState extends ConsumerState<NebulaApp> {
       // Liquid glass draws its background once, behind every screen.
       builder: (BuildContext context, Widget? child) => SecureScreen(
         on: hidden,
-        child: GlassBackdrop(child: child ?? const SizedBox.shrink()),
+        child: AppLock(
+          on: lock && defaultTargetPlatform == TargetPlatform.android,
+          child: GlassBackdrop(child: child ?? const SizedBox.shrink()),
+        ),
       ),
       themeMode: themeMode,
       // Null follows the device, which is what almost everybody wants. Only a

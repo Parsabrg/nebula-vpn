@@ -7,7 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/dates.dart';
+import '../../core/history/connection_history.dart';
 import '../../core/network/dns_tunnel_resolvers.dart';
+import '../../core/platform/app_lock.dart';
 import '../../core/routing/local_sites_update.dart';
 import '../../core/routing/route_paths.dart';
 import '../../core/settings/advanced_settings_controller.dart';
@@ -23,13 +25,16 @@ import '../../core/updates/update_check.dart';
 import '../../core/warp/warp_settings.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
+import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../core/window/login_item.dart';
+import '../../core/wireguard/native_tunnel_channel.dart';
 import '../../core/xray/xray_config.dart' show decoySniPlatform;
 import '../../l10n/app_localizations.dart';
 import '../devices/devices_controller.dart';
 import '../devices/devices_state.dart';
+import '../history/history_controller.dart';
 import 'appearance_screen.dart';
 import 'legal_document_screen.dart';
 import 'settings_sections.dart';
@@ -313,6 +318,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           if (android)
             toggle(
+              Icons.lock_outline,
+              text.appLock,
+              text.appLockMeta,
+              also: const <String>['PIN', 'fingerprint', 'privacy'],
+              value: protection.appLock,
+              onChanged: (bool on) async {
+                // Both ways: whoever holds an open app should not be able to
+                // take its lock off either.
+                final OwnerCheck owner = await ref.read(ownerCheckProvider)(
+                  text.appLock,
+                );
+                if (owner == OwnerCheck.none && on) {
+                  if (context.mounted) {
+                    showNebulaSnackbar(context, text.appLockNoScreenLock);
+                  }
+                } else if (owner != OwnerCheck.no) {
+                  await protect.setAppLock(enabled: on);
+                }
+              },
+            ),
+          if (android)
+            toggle(
               Icons.visibility_off_outlined,
               text.hideFromScreenshots,
               text.hideFromScreenshotsMeta,
@@ -344,6 +371,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               text.speedTest,
               text.packetLoss,
             ],
+          ),
+          page(
+            Icons.history,
+            text.history,
+            ref.watch(
+                  historyProvider.select((ConnectionHistory? h) => h != null),
+                )
+                ? text.on
+                : text.off,
+            to(RoutePaths.homeHistory),
+            also: <String>[text.historyDataUsed],
           ),
           page(
             Icons.receipt_long_outlined,

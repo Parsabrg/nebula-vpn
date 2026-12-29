@@ -352,6 +352,38 @@ Object? tunSniffing(Map<String, dynamic> config) {
       : null;
 }
 
+/// Whether [next] is [running] with other rules: other DNS, routing, reading
+/// of names, and outbounds that only drop, pass on or send out directly. The
+/// supervisor takes exactly this into a running session (`Read-Swap` there).
+bool windowsOnlyRulesDiffer(
+  Map<String, dynamic> running,
+  Map<String, dynamic> next,
+) {
+  const Set<String> plain = <String>{'blackhole', 'freedom', 'loopback', 'dns'};
+  bool isPlain(dynamic o) => plain.contains((o as Map)['protocol']);
+  // What no rule matches leaves by the first, so that one has to stay first.
+  if (isPlain((running['outbounds'] as List<dynamic>).first) ||
+      isPlain((next['outbounds'] as List<dynamic>).first)) {
+    return false;
+  }
+  String rest(Map<String, dynamic> config) {
+    final Map<String, dynamic> copy =
+        jsonDecode(jsonEncode(config)) as Map<String, dynamic>
+          ..remove('dns')
+          ..remove('routing');
+    (copy['outbounds'] as List<dynamic>).removeWhere(isPlain);
+    for (final dynamic inbound in copy['inbounds'] as List<dynamic>) {
+      if ((inbound as Map<String, dynamic>)['tag'] == 'tun-in') {
+        inbound.remove('sniffing');
+        (inbound['settings'] as Map<String, dynamic>).remove('dns');
+      }
+    }
+    return jsonEncode(copy);
+  }
+
+  return rest(running) == rest(next);
+}
+
 /// Reuse the profile's normal/ad-block/custom DNS selection on Windows.
 /// Passing these literal addresses to the elevated helper avoids any command
 /// or hostname interpretation and makes resolver routes independently testable.

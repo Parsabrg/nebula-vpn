@@ -497,6 +497,35 @@ void _trafficTests() {
     expect(find.textContaining('sanctioned services only'), findsOneWidget);
   });
 
+  testWidgets('a link that encrypts nothing is not called protected', (
+    WidgetTester tester,
+  ) async {
+    await _pump(
+      tester,
+      ConnectView.protected,
+      const DevicesState(
+        loadStatus: DevicesLoadStatus.loaded,
+        servers: <AvailableServer>[_frankfurt],
+        selectedServerCode: 'de-fra-1',
+        xrayClient: XrayClientResult(
+          clientId: 'imported',
+          uuid: '0f1e2d3c-4b5a-4968-8776-655443322110',
+          serverAddress: '203.0.113.7',
+          port: 80,
+          sni: '',
+          transport: 'websocket',
+          transportSecurity: 'none',
+          adBlock: false,
+        ),
+        tunnelEstablished: true,
+      ),
+    );
+
+    expect(find.text('Protected'), findsNothing);
+    expect(find.text('On'), findsOneWidget);
+    expect(find.textContaining('not encrypted'), findsOneWidget);
+  });
+
   testWidgets('the protocol has its own row where there is one to choose', (
     WidgetTester tester,
   ) async {
