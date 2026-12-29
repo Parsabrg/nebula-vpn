@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_on">Включено</string>
+    <string name="widget_off">Выключено</string>
+    <string name="shortcut_toggle">Подключить или отключить</string>
+</resources>

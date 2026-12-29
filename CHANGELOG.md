@@ -214,6 +214,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Android, home-screen widget:** shows whether the VPN is on; a tap connects or disconnects. Holding the app's icon
+  offers the same.
 - **Android, app lock (Settings):** opening the app asks for a fingerprint or the phone's PIN, again after a minute away.
   The phone checks it; the app stores no PIN. The VPN, its tile and its notification work as before.
 - **Windows:** a routing change while connected to a server applies without ending the connection, as on Linux. The kill switch stays on throughout.

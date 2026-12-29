@@ -667,10 +667,22 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     if (state.loadStatus != DevicesLoadStatus.loaded) {
       await load();
     }
-    if (deviceId == null ||
-        state.loadStatus != DevicesLoadStatus.loaded ||
-        state.tunnelEstablished ||
-        state.isSubmitting) {
+    if (deviceId == null || state.loadStatus != DevicesLoadStatus.loaded) {
+      return;
+    }
+    // The tile and the widget saw no VPN. One that ended a moment ago is
+    // still "on" here until the watch notices: the tap was dropped, and only
+    // a second one connected.
+    if (state.tunnelEstablished &&
+        !state.isSubmitting &&
+        state.localProxy == null) {
+      final VpnOwner? now = await _tunnel.activeVpn();
+      if (now == VpnOwner.none || now == VpnOwner.other) {
+        _stopWatchingTunnel();
+        await disconnect(deviceId);
+      }
+    }
+    if (!ref.mounted || state.tunnelEstablished || state.isSubmitting) {
       return;
     }
     await connect(deviceId);
