@@ -122,8 +122,7 @@ class DeviceProtocolCredential(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # Which key actually encrypted this, as a non-secret digest. `key_version`
     # cannot answer that on its own: a key can be replaced while its version
     # stays the same, and nothing in the ciphertext records which one wrote
-    # it. That is not hypothetical -- it happened here, and the only evidence
-    # was credentials that quietly stopped decrypting. NULL on rows written
+    # it. Without this, the only sign is credentials that stop decrypting. NULL on rows written
     # before this column existed.
     key_fingerprint: Mapped[str | None] = mapped_column(String(32))
 

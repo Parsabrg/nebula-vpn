@@ -26,7 +26,7 @@ const NAMES: Record<string, string> = {
 const JOB: Record<string, string> = {
   pending: "A change is waiting to be made on the server.",
   running:
-    "The server is making the change; it takes a few minutes. Refresh to see when it is done.",
+    "The server is making the change. It takes a few minutes. Refresh to see when it is done.",
   done: "The last change was made. Moved ports reach apps the next time they load the server list.",
 };
 
@@ -100,7 +100,7 @@ export function ProtocolsControl({
       ) : null}
       {sent ? (
         <p role="status">
-          Sent. The server is making the change; refresh in a few minutes.
+          Sent. The server is making the change. Refresh in a few minutes.
         </p>
       ) : null}
       <div className="table-wrap">
@@ -244,12 +244,12 @@ export function ProtocolsControl({
               <>
                 <p>
                   The server runs its installer with these settings: it opens
-                  and closes ports and restarts its VPN services, so tunnels on
-                  it drop for a moment.
+                  and closes ports and restarts its VPN services, so people
+                  connected to it drop for a moment.
                 </p>
                 <p>
                   A moved port reaches apps the next time they load the server
-                  list; until then they try the old one. A protocol turned off
+                  list. Until then they try the old one. A protocol turned off
                   stops being offered here.
                 </p>
               </>
@@ -303,7 +303,7 @@ export function ServerCdnControl({
     <div className="auth-form">
       <p>
         A second way to this server, through Cloudflare, for networks that block
-        its address. It carries XHTTP, WebSocket and gRPC. Which way apps try
+        its address. It works with XHTTP, WebSocket and gRPC. Which way apps try
         first is on the <Link href="/server-health/cdn">CDN page</Link>.
       </p>
       <p role="status">
@@ -311,7 +311,7 @@ export function ServerCdnControl({
           ? "Off. Apps use this server's own address only."
           : cdn.ready
             ? `On: ${cdn.host}. The server answers there, and apps have it.`
-            : `${cdn.host} does not answer yet, so apps do not have it. This can take a few minutes; refresh to see.`}
+            : `${cdn.host} does not answer yet, so apps do not have it. This can take a few minutes. Refresh to see.`}
       </p>
       {!on && cdn.problem ? (
         <p>{CDN_PROBLEMS[cdn.problem] ?? cdn.problem}</p>
@@ -327,7 +327,7 @@ export function ServerCdnControl({
               <p>
                 This makes a name at Cloudflare and adds it to the server&apos;s
                 certificate. The server runs its installer and restarts its VPN
-                services, so tunnels on it drop for a moment.
+                services, so people connected to it drop for a moment.
               </p>
             }
             action={() => setServerCdn(serverId, true)}
@@ -375,7 +375,7 @@ export function DnsUpstreamsControl({
     return (
       <p className="muted">
         This server answers its tunnels&apos; DNS with the main server&apos;s
-        own resolver; its upstreams are not changed here.
+        own resolver. Its upstreams are not changed here.
       </p>
     );
   }
@@ -430,9 +430,9 @@ export function DnsUpstreamsControl({
             confirmLabel="Save"
             confirmBody={
               <p>
-                The server&apos;s resolver restarts with these upstreams; DNS in
-                its tunnels pauses for a second. If it does not start with them,
-                the old ones are put back.
+                The server&apos;s resolver restarts with these upstreams, and
+                DNS pauses for a second for people connected to it. If it does
+                not start with them, the old ones are put back.
               </p>
             }
             action={() => setServerDnsUpstreams(serverId, upstreams)}

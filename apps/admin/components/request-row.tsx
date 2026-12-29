@@ -175,7 +175,7 @@ export function RequestRow({ request }: { request: AccountRequestListItem }) {
             />
           </div>
           <p>
-            {request.email} gets a short &ldquo;not approved&rdquo; email; the
+            {request.email} gets a short &ldquo;not approved&rdquo; email. The
             note is kept with the request and is not sent.
           </p>
         </ConfirmDialog>

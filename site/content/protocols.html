@@ -1,33 +1,31 @@
 <h1>Protocols in Nebula VPN</h1>
-<p class="lede">Filtered networks block different things on different days. Nebula VPN offers several
-protocols on one server, tests them on the network you are on, and shows which ones carry real data.</p>
+<p class="lede">A protocol that works on one network can be blocked on another. A Nebula VPN server offers several,
+and the app tests them on your network and shows which ones carry data.</p>
 
 <h2>VLESS with REALITY</h2>
-<p>Looks like a visit to a well-known website: the TLS handshake borrows another site's certificate,
-so there is no domain of yours to block. Often the first to work when everything else is filtered.</p>
+<p>To the network it looks like a visit to a well-known website, because the TLS handshake uses that site's
+certificate. You need no domain, so there is none to block. It is a good one to try first on a filtered network.</p>
 
 <h2>VLESS over XHTTP, gRPC and WebSocket</h2>
-<p>Ordinary HTTPS traffic to your own domain. Because it is plain HTTP, it can travel through
-Cloudflare or another CDN, so it keeps working when your server's address is blocked.</p>
+<p>These look like normal HTTPS traffic to your own domain. They can go through Cloudflare or another CDN, so they
+keep working when your server's address is blocked.</p>
 
 <h2>Hysteria2</h2>
-<p>QUIC over UDP, built for lossy and throttled lines: fast where TCP crawls. With port hopping it
-moves between ports so a single blocked port does not stop it. Some networks drop UDP; then use one of
-the TCP protocols.</p>
+<p>Hysteria2 uses QUIC over UDP and stays fast on lines that lose packets. It can switch between ports (port
+hopping), so one blocked port does not stop it. Some networks drop UDP. Use one of the TCP protocols there.</p>
 
 <h2>Shadowsocks-2022 and VLESS Encryption</h2>
-<p>Encrypted streams with no TLS at all: nothing for a filter to read in the handshake. Fast on lines
-that leave them alone.</p>
+<p>These are encrypted from the first byte and have no TLS handshake for a filter to read. They are fast where the
+network leaves them alone.</p>
 
 <h2>WireGuard</h2>
-<p>The simplest and fastest where it is allowed. Easy for filters to recognise, so on filtered networks it often is not.</p>
+<p>WireGuard is simple and fast, but filters recognise it easily, so many filtered networks block it.</p>
 
 <h2>DNS tunnel</h2>
-<p>The last resort, for shutdowns when only DNS gets through. It carries traffic inside DNS queries
-to public resolvers: slow (tens of KB/s), but enough for messages and plain pages. The app tests
-resolvers on your network and keeps the ones that work.</p>
+<p>Use this when only DNS works. It sends your traffic inside DNS queries to public resolvers. Expect tens of KB/s,
+which is enough for messages and plain pages. The app tests resolvers on your network and keeps the ones that work.</p>
 
 <h2>Automatic</h2>
-<p>Automatic tries the protocols on your network and keeps a score per protocol and server. A
-connection is called Protected only after real data has moved through it, and a protocol that stops
-working is turned off with the reason shown, never swapped behind your back.</p>
+<p>Automatic tests the protocols on your network and remembers which ones worked for each server. The app says
+Protected only after data has moved through the connection. If a protocol stops working, the app tells you why and
+does not switch to another one without telling you.</p>

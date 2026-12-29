@@ -80,7 +80,7 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
         <>
           <p className="setting-note">
             Any S3-compatible storage: Backblaze B2 (Buckets &gt; Create a
-            Bucket, private; then Application Keys &gt; Add a New Application
+            Bucket, private, then Application Keys &gt; Add a New Application
             Key for that bucket), AWS S3, Cloudflare R2 and others. Copies older
             than 30 days are deleted from it.
           </p>
@@ -128,7 +128,7 @@ export function BackupsControl({ initial }: { initial: BackupSettings }) {
             hint={
               keepsSecret
                 ? "Saved (encrypted). Leave empty to keep it."
-                : "Shown once by your provider when the key is made. Stored encrypted; never shown again."
+                : "Shown once by your provider when the key is made. Stored encrypted and never shown again."
             }
             error={shown("secret", errors.secret)}
           >

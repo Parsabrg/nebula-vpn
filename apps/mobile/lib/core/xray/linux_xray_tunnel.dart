@@ -499,8 +499,8 @@ class LinuxXrayRuntime {
         }
 
         // Twice over the same proxy, two seconds apart: a route that
-        // carries the first request and drops what follows (WireGuard from
-        // Iran, 2026-11-11) reads -1, not the first request's delay.
+        // carries the first request and drops what follows (WireGuard on
+        // some networks) reads -1, not the first request's delay.
         final int? first = await once();
         if (first == null || first < 0) {
           return -1;

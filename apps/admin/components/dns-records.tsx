@@ -92,7 +92,7 @@ export function DnsRecordsView() {
       {items && (
         <p className="field__help">
           {items.length === 0
-            ? "This deployment uses no names of its own."
+            ? "Your servers use no names of their own."
             : toFix.length === 0
               ? "Every record is in place."
               : `${toFix.length} of ${items.length} need fixing at your DNS provider.`}

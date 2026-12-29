@@ -30,7 +30,7 @@ export function AdminAllowControl({ initial }: { initial: AdminAllow }) {
   return (
     <div className="auth-form">
       <p className="section-note">
-        Addresses or ranges that may open this panel and the admin API; the apps
+        Addresses or ranges that may open this panel and the admin API. The apps
         are not affected. Your address here is{" "}
         <strong>{initial.your_address ?? "unknown"}</strong>, and a list without
         it is refused. Locked out anyway (a new address)? On the server: sudo
@@ -99,7 +99,7 @@ export function AdminAllowControl({ initial }: { initial: AdminAllow }) {
               <p>
                 {open
                   ? "Anyone who knows the address can reach the sign-in page again."
-                  : `Only ${allow} can open the panel and the admin API; everyone else gets an error page.`}
+                  : `Only ${allow} can open the panel and the admin API. Everyone else gets an error page.`}
               </p>
             }
             action={() => saveAdminAllow(allow)}

@@ -1,10 +1,9 @@
 # Privacy policy
 
 What a Nebula VPN server stores about the people who use it, for how long,
-and what the apps (Android, Windows, Linux) send where. Written from the
-code and checked against the live deployment on 2026-10-17; WARP, free mode
-and the connection checks added from the code on 2026-11-14. If something
-here stops being true, it is a bug in the software or in this page.
+and what the apps (Android, Windows, Linux) send where. Checked against
+the code on 2026-11-14. If something here stops being true, it is a bug in the
+software or in this page.
 
 Nebula is self-hosted: whoever runs a Nebula server is the one holding this
 data, and the one to ask about it. The terms of use are in
@@ -72,7 +71,7 @@ backups keep their copy until they expire.
   traffic: it sees your IP address and the addresses you connect to, and
   the contents of anything not already encrypted (most sites use HTTPS).
   Its own privacy policy for WARP applies to what it does with that.
-  Through WARP to one of our servers, Cloudflare sees only that you reach
+  Through WARP to a Nebula server, Cloudflare sees only that you reach
   that server, and the server sees a Cloudflare address instead of yours.
 - **Through Psiphon** ("Leave outside Iran", Cloudflare WARP server only):
   WARP carries you to Psiphon's network and your traffic leaves from a

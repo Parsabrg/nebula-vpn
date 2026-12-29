@@ -138,9 +138,8 @@ typedef TrafficMark = ({int rx, int tx, DateTime at});
 
 /// Whether apps are sending into the tunnel and getting nothing back: at
 /// least 4 KB sent since anything was last received, 15 s ago or more. How a
-/// route that throttles bigger transfers looks between the minute checks --
-/// direct to Germany from Iran answered small requests and then stalled
-/// pages and video.
+/// route that slows bigger transfers looks between the minute checks: small
+/// requests get answers, pages and video stall.
 bool trafficStalled(TunnelTraffic reading, TrafficMark? last, DateTime now) {
   if (last == null || reading.rxBytes > last.rx) {
     return false;
@@ -1358,18 +1357,15 @@ final trafficCheckIntervalProvider = Provider<Duration>(
 );
 
 /// Whether a [dataProbeBytes] download completes through the tunnel; see
-/// DevicesController._tunnelAnswers. Cloudflare's speed endpoint answered
-/// from both an Iranian and a German exit.
+/// DevicesController._tunnelAnswers.
 const int dataProbeBytes = 131072;
 
 /// What the YouTube half of the data check must receive when it gets the page.
 const int _pageProbeBytes = 32768;
 
 /// Whether real data moves through the tunnel: 128 KB from Cloudflare *and*
-/// the YouTube home page, at once. Cloudflare alone was not enough: direct to
-/// Germany from Iran it kept downloading while YouTube failed to play and
-/// Google, Telegram and GitHub stalled, and the screen said Protected
-///. A redirect from YouTube (a consent page) still counts as an
+/// the YouTube home page, at once. Cloudflare alone is not enough: some
+/// networks let its downloads through while other sites stall. A redirect from YouTube (a consent page) still counts as an
 /// answer, so a working tunnel is never turned off over one.
 final tunnelMovesDataProvider =
     Provider<Future<bool> Function(LocalProxy? through)>(

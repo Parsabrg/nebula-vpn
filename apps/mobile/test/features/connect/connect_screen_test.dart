@@ -368,14 +368,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('No tunnel'), findsOneWidget);
+      expect(find.text('VPN off'), findsOneWidget);
       expect(find.textContaining('Peer'), findsNothing);
       expect(find.text('Registered on'), findsNothing);
     });
 
     testWidgets('the status line names the cause', (WidgetTester tester) async {
       await _pump(tester, ConnectView.notProtected, _state(connected: true));
-      expect(find.text('Peer only · no tunnel'), findsOneWidget);
+      expect(find.text('Key registered · VPN off'), findsOneWidget);
     });
 
     testWidgets('the word is amber, never the success colours', (

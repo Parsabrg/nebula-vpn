@@ -1,6 +1,6 @@
 """Relays: a server that forwards some of its ports to another (the exit).
 
-The app lists a relay as a server of its own ("Germany via Tehran") with the
+The app lists a relay as a server of its own ("Main server via relay") with the
 exit's profiles it forwards, at the relay's address and ports. A credential
 asked for it is the device's credential on the exit -- the same one the exit
 entry hands out -- so device limits, usage and revocation stay the exit's. It

@@ -50,8 +50,8 @@ export default async function SettingsPage() {
       <section className="page-heading" aria-labelledby="settings-title">
         <h1 id="settings-title">Settings</h1>
         <p>
-          How this deployment takes new people, sends email, raises alerts and
-          keeps backups. Only owners can change these.
+          How Nebula takes new people, sends email, raises alerts and keeps
+          backups. Only owners can change these.
         </p>
       </section>
       <div className="settings-layout">
@@ -96,7 +96,7 @@ export default async function SettingsPage() {
           <SettingCard
             id="admin-email"
             title="Admin email"
-            intro="This deployment's contact address."
+            intro="The contact address for certificates."
           >
             <AdminEmailControl initial={adminEmail} />
           </SettingCard>
