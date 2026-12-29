@@ -213,6 +213,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 ### Apps
 - **Hysteria2 links with a single password connect.** The app sent the password twice, as our own servers
   expect, and other servers refused it.
+- **"Block ads" stops most known phishing sites too, on WARP as well,** and Settings says so. On the other
+  protocols it already did.
 - **Iranian sites that only Iran's DNS knows open with the VPN on.** With "Iranian sites skip the VPN", sites on
   the list are looked up on your own network, and no other site is. Two public resolvers were asked before,
   and they did not always know them.

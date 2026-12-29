@@ -31,7 +31,7 @@
   "localSitesNewest": "От {date}, самый новый",
   "localSitesFailed": "Не обновлён. Остаётся список от {date}",
   "blockAds": "Блокировать рекламу",
-  "blockAdsMeta": "Блокирует и трекеры",
+  "blockAdsMeta": "А также трекеры и большинство известных фишинговых сайтов",
   "bypassDomains": "Свои правила",
   "bypassDomainsNone": "Нет",
   "bypassDomainsCount": "{count, plural, =1{1 правило} few{{count} правила} many{{count} правил} other{{count} правила}}",

@@ -31,7 +31,7 @@
   "localSitesNewest": "بتاريخ {date}، وهي الأحدث",
   "localSitesFailed": "لم تُحدَّث. تبقى قائمة {date}",
   "blockAds": "حجب الإعلانات",
-  "blockAdsMeta": "يحظر المتتبعات أيضًا",
+  "blockAdsMeta": "وأيضًا المتتبعات ومعظم مواقع التصيّد المعروفة",
   "bypassDomains": "قواعدك الخاصة",
   "bypassDomainsNone": "لا شيء",
   "bypassDomainsCount": "{count, plural, =1{قاعدة واحدة} other{{count} قواعد}}",

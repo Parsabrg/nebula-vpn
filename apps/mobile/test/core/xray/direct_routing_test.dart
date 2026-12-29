@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nebula_mobile/core/network/own_resolver.dart';
@@ -216,6 +217,13 @@ void main() {
       // Not looked for where nothing asks for it.
       expect(await withOwnResolver('{}', find: () => fail('asked')), '{}');
     });
+
+    test('Windows names the resolver of its network', () async {
+      final String used = await withOwnResolver('"$ownResolver"');
+      expect(InternetAddress.tryParse(used.replaceAll('"', '')), isNotNull);
+      // Not one of those asked where the network names none.
+      expect(iranFallbackResolvers, isNot(contains(used.replaceAll('"', ''))));
+    }, skip: Platform.isWindows ? false : 'Windows only');
 
     test('the first resolver that is not this computer', () {
       expect(
