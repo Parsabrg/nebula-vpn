@@ -211,6 +211,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Cancel stops a WARP or DNS tunnel connect at once.** The search for a way through went on for up to a few minutes,
+  and the next connect waited behind it.
 - **Windows:** when the system refuses the VPN adapter its address for a moment, the app tries again instead of failing
   the connect.
 - **Subscriptions show the data left and when they end,** where the provider says so. They also take the

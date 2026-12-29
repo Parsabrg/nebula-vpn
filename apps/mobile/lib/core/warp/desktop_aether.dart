@@ -189,12 +189,14 @@ Future<void> registerAether(
 /// Starts Aether and returns it once it serves SOCKS5, which it does only
 /// after its scan and data check (typically 20-25 s); its port
 /// accepts connections before that, so the port is no sign. [upstream] is
-/// the bridge, in a full-device tunnel.
+/// the bridge, in a full-device tunnel. Once [abandoned] says so it is
+/// stopped instead, however long its scan still had.
 Future<Process> startAether(
   String engine,
   List<String> args,
   String readyLine,
   void Function(String line) log, {
+  required bool Function() abandoned,
   String? upstream,
 }) async {
   final (
@@ -248,10 +250,16 @@ Future<Process> startAether(
         .transform(const LineSplitter())
         .listen(onLine, onDone: onDone, onError: (Object _) {});
   }
+  final Timer cancel = Timer.periodic(const Duration(milliseconds: 200), (_) {
+    if (abandoned() && !serving.isCompleted) {
+      serving.complete(false);
+    }
+  });
   final bool ok = await serving.future.timeout(
     aetherReadyWithin(args),
     onTimeout: () => false,
   );
+  cancel.cancel();
   if (!ok) {
     process.kill();
     throw StateError('Cloudflare WARP found no way through this network.');
@@ -294,6 +302,7 @@ Future<int> startAetherHidden(
   List<String> args,
   String readyLine,
   void Function(String line) log, {
+  required bool Function() abandoned,
   String? upstream,
 }) async {
   // Start-Process passes PowerShell's environment on to Aether.
@@ -344,7 +353,7 @@ Future<int> startAetherHidden(
   }
   final Map<File, int> read = <File, int>{out: 0, err: 0};
   final DateTime deadline = DateTime.now().add(aetherReadyWithin(args));
-  while (DateTime.now().isBefore(deadline)) {
+  while (!abandoned() && DateTime.now().isBefore(deadline)) {
     for (final File file in read.keys.toList()) {
       try {
         final String text = await file.readAsString();

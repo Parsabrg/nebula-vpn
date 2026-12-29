@@ -120,6 +120,12 @@ class AndroidXrayTunnelController implements XrayTunnelController {
   /// This connect's engine has said that it is starting.
   bool _starting = false;
 
+  /// Whether this connect's engine may search for minutes before it serves.
+  bool _slowStart = false;
+
+  /// Stopping the engine of a connect that was abandoned.
+  Future<void>? _abandoning;
+
   /// Broadcast: the connect screen subscribes and unsubscribes as it is
   /// shown and hidden, and the controller outlives it.
   final StreamController<TunnelTraffic> _traffic =
@@ -217,6 +223,9 @@ class AndroidXrayTunnelController implements XrayTunnelController {
     // unhandled error, the wait after it sees it.
     completer.future.ignore();
     _starting = false;
+    _slowStart =
+        xrayConfigJson.contains('"nebulaAether"') ||
+        xrayConfigJson.contains('"nebulaDnsTunnel"');
     _connectCompleter = completer;
     try {
       await _v2ray.startV2Ray(
@@ -248,11 +257,21 @@ class AndroidXrayTunnelController implements XrayTunnelController {
       );
     } finally {
       _connectCompleter = null;
+      // The next connect must not meet this one's engine still stopping.
+      await _abandoning;
+      _abandoning = null;
     }
   }
 
   @override
-  void abandonStart() {}
+  void abandonStart() {
+    final Completer<void>? connecting = _connectCompleter;
+    if (connecting == null || connecting.isCompleted || !_slowStart) {
+      return;
+    }
+    _abandoning = _v2ray.stopV2Ray().catchError((Object _) {});
+    connecting.completeError(const TunnelStartTimeout());
+  }
 
   @override
   Future<void> disconnect() => _v2ray.stopV2Ray();

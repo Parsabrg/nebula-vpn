@@ -190,6 +190,7 @@ class WindowsXrayRuntime {
             aetherArgs,
             aetherReady,
             _log,
+            abandoned: () => _abandoned,
           );
         }
       }
@@ -355,6 +356,7 @@ class WindowsXrayRuntime {
           aetherArgs,
           aetherReady,
           _log,
+          abandoned: () => _abandoned,
           upstream: bridge!.upstream,
         );
       }
