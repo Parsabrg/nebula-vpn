@@ -8,6 +8,7 @@ import '../../core/app_info.dart';
 import '../../core/diagnostics/diagnostics_report.dart';
 import '../../core/diagnostics/leak_test.dart';
 import '../../core/diagnostics/packet_loss.dart';
+import '../../core/diagnostics/site_test.dart';
 import '../../core/diagnostics/speed_test.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/theme/look.dart';
@@ -56,6 +57,12 @@ final speedTestProvider = Provider<SpeedTest>((Ref ref) {
     proxy: route == null ? null : httpProxyDirective(route.proxy),
   );
 });
+final siteTestProvider = Provider<SiteTest>((Ref ref) {
+  final route = ref.watch(measurementRouteProvider);
+  return SiteTest(
+    proxy: route == null ? null : httpProxyDirective(route.proxy),
+  );
+});
 final packetLossTestProvider = Provider<PacketLossTest>(
   (Ref ref) =>
       PacketLossTest(through: ref.watch(measurementRouteProvider)?.proxy),
@@ -81,6 +88,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
   bool _measuringSpeed = false;
   LossReport? _loss;
   bool _measuringLoss = false;
+  Map<String, SiteAnswer>? _sites;
+  bool _askingSites = false;
   Duration? _handshakeAge;
 
   @override
@@ -139,6 +148,19 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
     }
   }
 
+  Future<void> _runSiteTest() async {
+    setState(() => _askingSites = true);
+    final Map<String, SiteAnswer> sites = await ref
+        .read(siteTestProvider)
+        .run();
+    if (mounted) {
+      setState(() {
+        _sites = sites;
+        _askingSites = false;
+      });
+    }
+  }
+
   int? _lastTestMs(DevicesState state) {
     final String? profile = state.activeProfileCode;
     return profile == null
@@ -168,6 +190,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
           leaks: _report,
           speed: _speed,
           loss: _loss,
+          sites: _sites,
         ),
       ),
     );
@@ -238,6 +261,30 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
             ],
           ],
         ),
+        NebulaSectionLabel(text.siteTest),
+        _Small(text.siteTestIntro),
+        if (_sites case final Map<String, SiteAnswer> sites) ...<Widget>[
+          const SizedBox(height: 20),
+          NebulaRowGroup(
+            children: <Widget>[
+              for (final MapEntry<String, SiteAnswer> site in sites.entries)
+                _Row(
+                  label: site.key,
+                  value: switch (site.value) {
+                    SiteAnswer.opens => text.siteOpens,
+                    SiteAnswer.refusesLocation => text.siteRefusesLocation,
+                    SiteAnswer.closed => text.siteClosed,
+                  },
+                  color: switch (site.value) {
+                    SiteAnswer.opens => palette.blueText,
+                    SiteAnswer.refusesLocation => palette.amberText,
+                    SiteAnswer.closed => palette.redText,
+                  },
+                ),
+            ],
+          ),
+        ],
+        runButton(text.siteTestRun, busy: _askingSites, run: _runSiteTest),
         NebulaSectionLabel(text.leakTest),
         _Small(text.leakTestIntro),
         if (!connected) ...<Widget>[

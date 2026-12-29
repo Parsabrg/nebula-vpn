@@ -298,14 +298,13 @@ class NebulaSegmented<T> extends StatelessWidget {
           );
         case NebulaLook.glass:
         case NebulaLook.soft:
-          fg = p.textPrimary;
-          radius = BorderRadius.circular(p.radiusMd - 4);
           final bool glass = p.look == NebulaLook.glass;
+          fg = on && glass ? p.onAccent : p.textPrimary;
+          radius = BorderRadius.circular(p.radiusMd - 4);
           decoration = BoxDecoration(
             borderRadius: radius,
-            color: on
-                ? (glass ? p.filmSelected : p.surface)
-                : Colors.transparent,
+            // A light film on glass is white on white in light mode.
+            color: on ? (glass ? p.blue : p.surface) : Colors.transparent,
             boxShadow: on && !glass
                 ? <BoxShadow>[
                     BoxShadow(

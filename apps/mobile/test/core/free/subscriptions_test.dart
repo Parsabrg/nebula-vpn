@@ -80,6 +80,22 @@ class _Storage extends Fake implements FlutterSecureStorage {
 }
 
 void main() {
+  test('a list kept by an older reader is asked for whole, and at once', () {
+    final DateTime later = DateTime(2100);
+    final Map<String, dynamic> kept = Subscription(
+      url: 'https://a.example.com',
+      links: const <String>['x'],
+      etag: 'e',
+      lastModified: 'm',
+      nextAt: later,
+    ).toJson();
+    expect(Subscription.fromJson(kept).etag, 'e');
+    expect(Subscription.fromJson(kept).nextAt, later);
+    final Subscription old = Subscription.fromJson(kept..remove('reader'));
+    expect((old.etag, old.lastModified, old.nextAt), (null, null, null));
+    expect(old.links, <String>['x']);
+  });
+
   group('what a provider says beside its list', () {
     SubscriptionInfo? read(Map<String, String> headers) =>
         subscriptionInfo((String name) => headers[name]);
@@ -646,5 +662,36 @@ void main() {
     final Subscription back = Subscription.fromJson(named.toJson());
     expect(back.name, 'WhiteDNS');
     expect(back.label, 'WhiteDNS');
+  });
+
+  test('a filter lists by words in the name, and is stored', () {
+    Subscription filtered(String filter) => Subscription.fromJson(
+      const Subscription(url: 'u')
+          .withChoices(label: null, filter: filter, off: true)
+          .toJson(),
+    );
+    expect(filtered('').filter, isNull);
+    expect(filtered('').off, isTrue);
+    expect(filtered(' , -').lists('anything'), isTrue);
+    expect(filtered('one, Two').lists('Server TWO'), isTrue);
+    expect(filtered('one\u060C two').lists('two'), isTrue);
+    expect(filtered('one, two').lists('three'), isFalse);
+    expect(filtered('-test').lists('two'), isTrue);
+    expect(filtered('two, -test').lists('two test'), isFalse);
+  });
+
+  test('one turned off is kept but not fetched, whatever is due', () async {
+    final InMemorySubscriptionStore store = InMemorySubscriptionStore(
+      <Subscription>[const Subscription(url: 'https://x.invalid/a', off: true)],
+    );
+    final ProviderContainer container = ProviderContainer(
+      overrides: [subscriptionStoreProvider.overrideWithValue(store)],
+    );
+    addTearDown(container.dispose);
+    await container.read(subscriptionsProvider.notifier).refresh(force: true);
+    final Subscription kept = (await store.read()).single;
+    expect(kept.off, isTrue);
+    // A fetch would have failed and counted.
+    expect(kept.failures, 0);
   });
 }

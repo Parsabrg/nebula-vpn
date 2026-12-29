@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nebula_mobile/core/routing/rule_services.dart';
 import 'package:nebula_mobile/core/servers/server_repository.dart';
 import 'package:nebula_mobile/core/storage/advanced_settings_store.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
@@ -54,6 +55,9 @@ const List<String> _every = <String>[
   'block:port:25',
   'block:bittorrent',
   'block:quic',
+  'service:telegram',
+  'block:service:youtube',
+  'block:.org',
 ];
 
 void main() {
@@ -62,8 +66,66 @@ void main() {
     expect(normalizeRuleTarget('203.0.113.7'), '203.0.113.7');
     expect(normalizeRuleTarget(' 25 '), 'port:25');
     expect(normalizeRuleTarget('6881 - 6889'), 'port:6881-6889');
-    for (final String bad in <String>['0', '70000', '90-80', '1-', 'word']) {
+    expect(normalizeRuleTarget(' .ORG '), '.org');
+    expect(normalizeRuleTarget('*.org'), '.org');
+    expect(normalizeRuleTarget('.xn--p1ai'), '.xn--p1ai');
+    expect(
+      jsonEncode(_rules(_render(<String>['block:.org']))),
+      contains('"domain:org"'),
+    );
+    for (final String bad in <String>[
+      '.',
+      '.o',
+      '.a b',
+      '.25',
+      '0',
+      '70000',
+      '90-80',
+      '1-',
+      'word',
+    ]) {
       expect(normalizeRuleTarget(bad), isNull, reason: bad);
+    }
+  });
+
+  test('a service is matched by name, and by address where it has some', () {
+    expect(normalizeRuleTarget('service:telegram'), 'service:telegram');
+    expect(normalizeRuleTarget('service:nothing'), isNull);
+    final List<Map<String, dynamic>> rules = _rules(
+      _render(<String>['block:service:telegram', 'service:youtube']),
+    );
+    final List<Map<String, dynamic>> telegram = <Map<String, dynamic>>[
+      for (final Map<String, dynamic> r in rules)
+        if (r['outboundTag'] == 'blocked') r,
+    ];
+    expect(telegram, hasLength(2));
+    // Never both in one rule: Xray would then ask for both at once.
+    expect(telegram[0]['domain'], contains('domain:t.me'));
+    expect(telegram[0].containsKey('ip'), isFalse);
+    expect(telegram[1]['ip'], contains('149.154.160.0/20'));
+    expect(telegram[1].containsKey('domain'), isFalse);
+    expect(
+      rules.where(
+        (Map<String, dynamic> r) =>
+            r['outboundTag'] == 'direct' &&
+            '${r['domain']}'.contains('domain:youtube.com'),
+      ),
+      hasLength(1),
+    );
+  });
+
+  test('no service claims an address of another', () {
+    final List<String> all = <String>[
+      for (final RuleService s in ruleServices.values) ...s.domains,
+    ];
+    expect(all.toSet(), hasLength(all.length));
+    for (final String d in all) {
+      expect(normalizeBypassDomain(d), d);
+    }
+    for (final RuleService s in ruleServices.values) {
+      for (final String a in s.addresses) {
+        expect(normalizeBypassAddress(a), a);
+      }
     }
   });
 
@@ -96,7 +158,13 @@ void main() {
       'blocked',
       'blocked',
       'blocked',
+      // One service known by name and by address, one by name.
+      'direct',
+      'direct',
+      'blocked',
+      'blocked',
     ]);
+    expect(own.last['domain'], <String>['domain:org']);
     expect(own.first['domain'], <String>['domain:ads.shop.example']);
     expect(own[4]['ip'], <String>['2001:db8::/32']);
     expect(own[6]['port'], '25');

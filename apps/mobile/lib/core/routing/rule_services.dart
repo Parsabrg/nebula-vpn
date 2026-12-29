@@ -1,0 +1,180 @@
+/// A service a rule can name in place of its addresses: `service:youtube`.
+class RuleService {
+  const RuleService(this.name, this.domains, [this.addresses = const []]);
+
+  final String name;
+
+  /// Its own websites with everything under them, never a shared host: a
+  /// rule for one service must not move another.
+  final List<String> domains;
+
+  /// The ranges it is reached at by address, for apps that look up no name.
+  final List<String> addresses;
+}
+
+/// By the name kept in a rule, which must not change. Written here and not
+/// read from geosite.dat: the lists updated on the device replace that file,
+/// and a rule naming a list it lacks stops the engine from starting.
+const Map<String, RuleService> ruleServices = <String, RuleService>{
+  'youtube': RuleService('YouTube', <String>[
+    'youtube.com',
+    'youtu.be',
+    'yt.be',
+    'googlevideo.com',
+    'ytimg.com',
+    'ggpht.com',
+    'youtube-nocookie.com',
+    'youtubekids.com',
+    'youtubei.googleapis.com',
+    'youtube.googleapis.com',
+  ]),
+  'telegram': RuleService(
+    'Telegram',
+    <String>[
+      'telegram.org',
+      'telegram.me',
+      'telegram.dog',
+      't.me',
+      'tx.me',
+      'telesco.pe',
+      'tg.dev',
+      'telegra.ph',
+      'graph.org',
+      'cdn-telegram.org',
+      'telegram-cdn.org',
+      'tdesktop.com',
+      'stel.com',
+      'comments.app',
+      'fragment.com',
+    ],
+    <String>[
+      '91.105.192.0/23',
+      '91.108.4.0/22',
+      '91.108.8.0/22',
+      '91.108.12.0/22',
+      '91.108.16.0/22',
+      '91.108.20.0/22',
+      '91.108.56.0/22',
+      '149.154.160.0/20',
+      '185.76.151.0/24',
+      '2001:67c:4e8::/48',
+      '2001:b28:f23c::/48',
+      '2001:b28:f23d::/48',
+      '2001:b28:f23f::/48',
+      '2a0a:f280::/32',
+    ],
+  ),
+  'whatsapp': RuleService('WhatsApp', <String>[
+    'whatsapp.com',
+    'whatsapp.net',
+    'wa.me',
+  ]),
+  'instagram': RuleService('Instagram', <String>[
+    'instagram.com',
+    'cdninstagram.com',
+    'ig.me',
+  ]),
+  'facebook': RuleService('Facebook', <String>[
+    'facebook.com',
+    'facebook.net',
+    'fbcdn.net',
+    'fb.com',
+    'fb.me',
+    'fbsbx.com',
+    'messenger.com',
+    'm.me',
+  ]),
+  'x': RuleService('X', <String>[
+    'x.com',
+    'twitter.com',
+    't.co',
+    'twimg.com',
+    'pscp.tv',
+    'periscope.tv',
+  ]),
+  'tiktok': RuleService('TikTok', <String>[
+    'tiktok.com',
+    'tiktokv.com',
+    'tiktokv.us',
+    'tiktokv.eu',
+    'tiktokcdn.com',
+    'tiktokcdn-us.com',
+    'tiktokcdn-eu.com',
+    'tiktokw.us',
+    'tiktokw.eu',
+    'ttwstatic.com',
+    'ttlivecdn.com',
+    'muscdn.com',
+    'musical.ly',
+  ]),
+  'discord': RuleService('Discord', <String>[
+    'discord.com',
+    'discord.gg',
+    'discord.media',
+    'discord.co',
+    'discordapp.com',
+    'discordapp.net',
+    'discordcdn.com',
+  ]),
+  'reddit': RuleService('Reddit', <String>[
+    'reddit.com',
+    'redd.it',
+    'redditmedia.com',
+    'redditstatic.com',
+    'redditspace.com',
+  ]),
+  'netflix': RuleService('Netflix', <String>[
+    'netflix.com',
+    'netflix.net',
+    'nflxext.com',
+    'nflximg.com',
+    'nflximg.net',
+    'nflxso.net',
+    'nflxvideo.net',
+    'nflxsearch.net',
+    'fast.com',
+  ]),
+  'spotify': RuleService('Spotify', <String>[
+    'spotify.com',
+    'spotifycdn.com',
+    'spotifycdn.net',
+    'scdn.co',
+    'pscdn.co',
+    'spoti.fi',
+    'spotify.link',
+  ]),
+  'twitch': RuleService('Twitch', <String>[
+    'twitch.tv',
+    'twitchcdn.net',
+    'twitchsvc.net',
+    'ttvnw.net',
+    'jtvnw.net',
+    'live-video.net',
+    'ext-twitch.tv',
+  ]),
+  'steam': RuleService('Steam', <String>[
+    'steampowered.com',
+    'steamcommunity.com',
+    'steamstatic.com',
+    'steamcontent.com',
+    'steamusercontent.com',
+    'steamserver.net',
+    'steam-chat.com',
+    'steamgames.com',
+    's.team',
+  ]),
+  'chatgpt': RuleService('ChatGPT', <String>[
+    'chatgpt.com',
+    'openai.com',
+    'oaistatic.com',
+    'oaiusercontent.com',
+    'chat.com',
+    'sora.com',
+  ]),
+  'claude': RuleService('Claude', <String>[
+    'claude.ai',
+    'claude.com',
+    'anthropic.com',
+    'claudeusercontent.com',
+  ]),
+};

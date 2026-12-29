@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/free/free_mode.dart';
+import '../../core/free/kept_on_top.dart';
 import '../../core/network/dns_tunnel_engine.dart';
 import '../../core/servers/server_latency.dart';
 import '../../core/servers/server_place.dart';
@@ -41,7 +42,8 @@ bool testsGoDirect(DevicesState state, TargetPlatform platform) =>
     (platform == TargetPlatform.android &&
         state.activeProtocolCode != wireguardProtocolCode);
 
-/// Locations past this many get a search field; fewer fit on one screen.
+/// Locations, or the connections of a subscription, past this many get a
+/// search field; fewer fit on one screen.
 const int _searchFrom = 7;
 
 /// Where to connect: Fastest on top, then every location with its flag,
@@ -192,6 +194,28 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         state.protocolDelaysServer == server.code;
 
     if (widget.protocols) {
+      // A list of the person's own can hold hundreds: searched by name, and
+      // the good ones kept on top. A server has a dozen protocols at most.
+      final bool own = server != null && isOwnLinkCode(server.code);
+      final Set<String> kept = own
+          ? ref.watch(keptOnTopProvider)
+          : const <String>{};
+      final List<AvailableProfile> shown = <AvailableProfile>[
+        if (server != null)
+          for (final AvailableProfile profile in orderedProfiles(
+            server.profiles,
+            state.delaysFor(server.code),
+            pinging: pinging,
+          ))
+            if ((!isDnsTunnelProfile(profile.code) ||
+                    isOwnDnsTunnel(profile.code)) &&
+                (query.isEmpty ||
+                    state
+                        .profileLabel(profile.code)
+                        .toLowerCase()
+                        .contains(query)))
+              profile,
+      ];
       return NebulaPage(
         title: text.rowProtocol,
         children: <Widget>[
@@ -234,6 +258,19 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                     );
               },
             ),
+            if (own && server.profiles.length >= _searchFrom) ...<Widget>[
+              NebulaField(
+                label: text.linksSearch,
+                labelVisible: false,
+                hint: text.linksSearch,
+                prefixIcon: Icons.search,
+                autocorrect: false,
+                textInputAction: TextInputAction.search,
+                onChanged: (String value) => setState(() => _query = value),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (shown.isEmpty && query.isNotEmpty) _NoMatch(text.linksNoMatch),
             RadioGroup<String>(
               groupValue: profileCode,
               onChanged: (String? code) {
@@ -252,31 +289,31 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                     onTap: () =>
                         _pickProtocol(server.code, automaticProfileCode),
                   ),
-                  for (final AvailableProfile profile in orderedProfiles(
-                    server.profiles,
-                    state.delaysFor(server.code),
-                    pinging: pinging,
-                  ))
-                    if (!isDnsTunnelProfile(profile.code) ||
-                        isOwnDnsTunnel(profile.code))
-                      _ProtocolRow(
-                        code: profile.code,
-                        title: state.profileLabel(profile.code),
-                        subtitle: delayLabel(
-                          text,
-                          state.delaysFor(server.code)[profile.code],
+                  for (final bool top in const <bool>[true, false])
+                    for (final AvailableProfile profile in shown)
+                      if (kept.contains(profile.code) == top)
+                        _ProtocolRow(
+                          code: profile.code,
+                          title: state.profileLabel(profile.code),
+                          subtitle: delayLabel(
+                            text,
+                            state.delaysFor(server.code)[profile.code],
+                          ),
+                          delay: state.delaysFor(server.code)[profile.code],
+                          mark: !decoyOn
+                              ? null
+                              : switch (_decoyMarks[profile.code]) {
+                                  true => text.traitDecoySite,
+                                  false => text.decoyNotApplied,
+                                  null => null,
+                                },
+                          selected: profile.code == profileCode,
+                          onTap: () => _pickProtocol(server.code, profile.code),
+                          kept: own && server.profiles.length > 1 ? top : null,
+                          onKeep: () => ref
+                              .read(keptOnTopProvider.notifier)
+                              .toggle(profile.code),
                         ),
-                        delay: state.delaysFor(server.code)[profile.code],
-                        mark: !decoyOn
-                            ? null
-                            : switch (_decoyMarks[profile.code]) {
-                                true => text.traitDecoySite,
-                                false => text.decoyNotApplied,
-                                null => null,
-                              },
-                        selected: profile.code == profileCode,
-                        onTap: () => _pickProtocol(server.code, profile.code),
-                      ),
                   // The DNS tunnel's engines as one family, folded: each is
                   // slow and for when nothing else gets through.
                   ..._dnsTunnelRows(text, server, profileCode),
@@ -719,6 +756,8 @@ class _ProtocolRow extends StatelessWidget {
     this.subtitle,
     this.delay,
     this.mark,
+    this.kept,
+    this.onKeep,
   });
 
   final String code;
@@ -731,6 +770,10 @@ class _ProtocolRow extends StatelessWidget {
   /// The last test, for the dot's colour.
   final ProtocolDelay? delay;
   final bool selected;
+
+  /// Whether it is kept on top; null where that is not offered.
+  final bool? kept;
+  final VoidCallback? onKeep;
   final VoidCallback onTap;
 
   @override
@@ -755,6 +798,18 @@ class _ProtocolRow extends StatelessWidget {
         children: <Widget>[
           if (subtitle != null)
             _Dot(color: (delay?.milliseconds ?? -1) > 0 ? p.ok : p.red),
+          if (kept case final bool kept)
+            IconButton(
+              tooltip: kept
+                  ? AppText.of(context).linkKeepStop
+                  : AppText.of(context).linkKeep,
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              onPressed: onKeep,
+              icon: Icon(
+                kept ? Icons.star : Icons.star_border,
+                color: kept ? p.blue : p.textMuted,
+              ),
+            ),
           Radio<String>(value: code, activeColor: p.blue),
         ],
       ),

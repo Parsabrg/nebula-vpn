@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/backup/settings_backup.dart';
 import '../../core/free/free_mode.dart';
+import '../../core/free/kept_on_top.dart';
 import '../../core/free/subscriptions.dart';
 import '../../core/network/error_copy.dart';
 import '../../core/platform/secure_screen.dart';
@@ -95,10 +96,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final String file = await sealBackup((
         settings: backupSettings(ref.read(sharedPreferencesProvider)),
         links: await ref.read(freeLinkStoreProvider).read(),
-        subscriptions: <({String url, String? label})>[
+        subscriptions: <BackedUpSubscription>[
           for (final Subscription s
               in await ref.read(subscriptionStoreProvider).read())
-            (url: s.url, label: s.label),
+            (url: s.url, label: s.label, filter: s.filter, off: s.off),
         ],
       ), password);
       final String day = DateTime.now().toIso8601String().substring(0, 10);
@@ -163,9 +164,14 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       for (final Subscription s in here) s.url,
     };
     final List<Subscription> added = <Subscription>[
-      for (final (:String url, :String? label) in contents.subscriptions)
-        if (isSubscriptionAddress(url) && known.add(url))
-          Subscription(url: url, label: label),
+      for (final BackedUpSubscription s in contents.subscriptions)
+        if (isSubscriptionAddress(s.url) && known.add(s.url))
+          Subscription(
+            url: s.url,
+            label: s.label,
+            filter: s.filter,
+            off: s.off,
+          ),
     ];
     if (added.isNotEmpty) {
       await store.write(<Subscription>[...here, ...added]);
@@ -176,6 +182,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
     ref
       ..invalidate(subscriptionsProvider)
+      ..invalidate(keptOnTopProvider)
       ..invalidate(advancedSettingsControllerProvider)
       ..invalidate(protectionControllerProvider)
       ..invalidate(splitTunnelControllerProvider)

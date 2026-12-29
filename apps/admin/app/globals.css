@@ -3633,7 +3633,7 @@ html {
   gap: 8px;
 }
 
-.quick-filters a {
+.quick-filters :is(a, button) {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -3646,7 +3646,7 @@ html {
   white-space: nowrap;
 }
 
-.quick-filters a[aria-current] {
+.quick-filters :is(a[aria-current], button[aria-pressed="true"]) {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
@@ -3674,4 +3674,148 @@ html {
 
 .nowrap {
   white-space: nowrap;
+}
+
+/* Two tiles a row on a phone: a last one alone takes the whole row. */
+@media (max-width: 599px) {
+  .status-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Traffic per day on Overview: one bar a day, one colour. */
+.traffic-chart__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* The row's own gaps are enough. */
+.traffic-chart__controls .quick-filters {
+  margin: 0;
+}
+
+.quick-filters button {
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* A long server name must not widen it past the card. */
+.traffic-chart__controls .field {
+  flex: 0 1 16rem;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+.traffic-chart__readout {
+  min-height: 3em;
+  margin: 1rem 0 0.5rem;
+  color: var(--muted);
+}
+
+.traffic-chart__readout strong {
+  color: var(--text);
+  font-size: 1.25rem;
+}
+
+.traffic-chart {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.traffic-chart__scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* Each label's middle on its line. */
+  margin-block: -0.65em;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.traffic-chart__plot {
+  display: flex;
+  height: 12rem;
+  border-bottom: 1px solid var(--border-strong);
+  background:
+    linear-gradient(var(--border), var(--border)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--border), var(--border)) 0 50% / 100% 1px no-repeat;
+  touch-action: pan-y;
+}
+
+/* The whole column answers the pointer, not only the bar in it. */
+.traffic-chart__day {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+}
+
+.traffic-chart__day > span {
+  width: 80%;
+  max-width: 24px;
+  /* A day with next to nothing, or nothing, still shows it was read. */
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+
+.traffic-chart__day[data-today] > span {
+  opacity: 0.55;
+}
+
+.traffic-chart__day[data-none] {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+
+.traffic-chart__day[data-none] > span {
+  display: none;
+}
+
+.traffic-chart__day[data-picked] {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.traffic-chart__dates {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.traffic-chart__note {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.traffic-chart__table {
+  margin-top: 1rem;
+}
+
+.traffic-chart__table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.traffic-chart__table :is(th, td) {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+}
+
+.traffic-chart__table thead th {
+  color: var(--muted);
 }

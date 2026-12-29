@@ -311,6 +311,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               value: protection.notificationSpeed,
               onChanged: (bool on) => protect.setNotificationSpeed(enabled: on),
             ),
+          if (android)
+            toggle(
+              Icons.visibility_off_outlined,
+              text.hideFromScreenshots,
+              text.hideFromScreenshotsMeta,
+              also: const <String>['screenshot', 'privacy'],
+              value: protection.hideFromScreenshots,
+              onChanged: (bool on) =>
+                  protect.setHideFromScreenshots(enabled: on),
+            ),
           page(
             Icons.settings_backup_restore,
             text.backupTitle,
@@ -328,7 +338,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             text.sectionDiagnostics,
             text.diagnosticsMeta,
             to(RoutePaths.homeDiagnostics),
-            also: <String>[text.leakTest, text.speedTest, text.packetLoss],
+            also: <String>[
+              text.siteTest,
+              text.leakTest,
+              text.speedTest,
+              text.packetLoss,
+            ],
           ),
           page(
             Icons.receipt_long_outlined,

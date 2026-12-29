@@ -19,6 +19,11 @@ import '../servers/xray_json.dart';
 /// through the same strict reader as one pasted by hand, and a fetch that
 /// fails or comes back unreadable never replaces the last good copy.
 
+/// Raised when the app learns to read links it left out before. A list kept
+/// by an older reader is then asked for whole and at once: told "not
+/// modified", it would stay without them.
+const int _linkReader = 2;
+
 /// What a provider says about a subscription beside its list, in the headers
 /// most of them send: the data used and allowed in bytes, when it ends, a
 /// name for it, and how many hours to leave between refreshes. Null for what
@@ -83,11 +88,14 @@ class Subscription {
     this.nextAt,
     this.label,
     this.info,
+    this.off = false,
+    this.filter,
   });
 
   factory Subscription.fromJson(Map<String, dynamic> json) {
     DateTime? at(String key) =>
         json[key] == null ? null : DateTime.tryParse(json[key] as String);
+    final bool current = json['reader'] == _linkReader;
     return Subscription(
       url: json['url'] as String,
       links: (json['links'] as List<Object?>? ?? const <Object?>[])
@@ -99,12 +107,14 @@ class Subscription {
       ),
       fetchedAt: at('fetchedAt'),
       checkedAt: at('checkedAt'),
-      etag: json['etag'] as String?,
-      lastModified: json['lastModified'] as String?,
+      etag: current ? json['etag'] as String? : null,
+      lastModified: current ? json['lastModified'] as String? : null,
       error: json['error'] as String?,
       failures: json['failures'] as int? ?? 0,
-      nextAt: at('nextAt'),
+      nextAt: current ? at('nextAt') : null,
       label: json['label'] as String?,
+      off: json['off'] == true,
+      filter: json['filter'] as String?,
       info: switch (json['info']) {
         final Map<String, dynamic> i => (
           used: i['used'] as int?,
@@ -128,9 +138,43 @@ class Subscription {
   /// What its provider last said about it.
   final SubscriptionInfo? info;
 
+  /// Kept, but neither listed nor fetched.
+  final bool off;
+
+  /// Words a connection's name must have to be listed, separated by commas;
+  /// one with a minus leaves out the names that have it. Null for all.
+  final String? filter;
+
+  /// Whether [filter] lists a connection called [name].
+  bool lists(String name) {
+    final Iterable<String> words = (filter ?? '')
+        .toLowerCase()
+        .split(RegExp('[,;\u060C\u061B\u3001\uFF0C]'))
+        .map((String word) => word.trim())
+        .where((String word) => word.isNotEmpty && word != '-');
+    final String inName = name.toLowerCase();
+    final Iterable<String> wanted = words.where(
+      (String word) => !word.startsWith('-'),
+    );
+    return (wanted.isEmpty || wanted.any(inName.contains)) &&
+        !words.any(
+          (String word) =>
+              word.startsWith('-') && inName.contains(word.substring(1).trim()),
+        );
+  }
+
   /// The same, under [label] -- empty for none.
-  Subscription withLabel(String? label) {
-    final String? trimmed = label?.trim();
+  Subscription withLabel(String? label) =>
+      withChoices(label: label, filter: filter, off: off);
+
+  /// The same list with what the person chose about it; empty text for none.
+  Subscription withChoices({
+    required String? label,
+    required String? filter,
+    required bool off,
+  }) {
+    String? given(String? text) =>
+        text == null || text.trim().isEmpty ? null : text.trim();
     return Subscription(
       url: url,
       links: links,
@@ -142,8 +186,10 @@ class Subscription {
       error: error,
       failures: failures,
       nextAt: nextAt,
-      label: trimmed == null || trimmed.isEmpty ? null : trimmed,
+      label: given(label),
       info: info,
+      off: off,
+      filter: given(filter),
     );
   }
 
@@ -179,6 +225,7 @@ class Subscription {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'url': url,
+    'reader': _linkReader,
     'links': links,
     'skipped': skipped,
     if (fetchedAt != null) 'fetchedAt': fetchedAt!.toIso8601String(),
@@ -189,6 +236,8 @@ class Subscription {
     'failures': failures,
     if (nextAt != null) 'nextAt': nextAt!.toIso8601String(),
     'label': ?label,
+    if (off) 'off': true,
+    'filter': ?filter,
     if (info case final SubscriptionInfo i)
       'info': <String, dynamic>{
         'used': ?i.used,

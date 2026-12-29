@@ -3571,6 +3571,77 @@ void _selectionMemoryTests() {
       expect(state.sanctionsOnly, isTrue);
     });
 
+    test('a rule is applied without ending the connection where the engine '
+        'can be swapped, and with a new one where it cannot', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      harness.xrayTunnel.swaps = true;
+      harness.repository.servers = <AvailableServer>[_xrayOnlyServer];
+      await harness.container.read(devicesControllerProvider.notifier).load();
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      notifier.selectServer('ams-2');
+      notifier.selectProfile('vless-xhttp-tls');
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      await notifier.connect(_deviceId);
+      final AdvancedSettingsController settings = harness.container.read(
+        advancedSettingsControllerProvider.notifier,
+      );
+
+      await settings.setRoutingMode(RoutingMode.sanctionedOnly);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(harness.xrayTunnel.swapCalls, 1);
+      expect(harness.xrayTunnel.disconnectCalls, 0);
+      expect(harness.xrayTunnel.connectCalls, 1);
+      expect(harness.xrayTunnel.lastConnectConfig, contains('openai.com'));
+      expect(
+        harness.container.read(devicesControllerProvider).sanctionsOnly,
+        isTrue,
+      );
+
+      // It dials another address: a new connection, never a swap.
+      await settings.setPreferIpv6(enabled: true);
+      for (int i = 0; i < 40 && harness.xrayTunnel.connectCalls < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(harness.xrayTunnel.swapCalls, 1);
+      expect(harness.xrayTunnel.connectCalls, 2);
+    });
+
+    test('five rules in a row do not restart the VPN five times', () async {
+      final harness = _harness();
+      addTearDown(harness.container.dispose);
+      harness.repository.servers = <AvailableServer>[_xrayOnlyServer];
+      await harness.container.read(devicesControllerProvider.notifier).load();
+      final DevicesController notifier = harness.container.read(
+        devicesControllerProvider.notifier,
+      );
+      notifier.selectServer('ams-2');
+      notifier.selectProfile('vless-xhttp-tls');
+      harness.repository.requestXrayClientResult = _xrayClientResult();
+      await notifier.connect(_deviceId);
+      final AdvancedSettingsController settings = harness.container.read(
+        advancedSettingsControllerProvider.notifier,
+      );
+
+      for (int i = 1; i <= 5; i++) {
+        await settings.addBypassDomain(
+          'site$i.example',
+          action: RuleAction.block,
+        );
+      }
+      await Future<void>.delayed(const Duration(seconds: 4));
+
+      // The one under way at the first change, and one for all the others.
+      expect(harness.xrayTunnel.connectCalls, lessThanOrEqualTo(3));
+      expect(harness.xrayTunnel.lastConnectConfig, contains('site5.example'));
+      expect(
+        harness.container.read(devicesControllerProvider).isConnected,
+        isTrue,
+      );
+    });
+
     test(
       '"Allow local network" while connected reconnects to apply it',
       () async {
@@ -7929,6 +8000,63 @@ void _automaticWarpTests() {
     );
   });
 
+  test('a lost request is not waited out', () async {
+    const Duration step = Duration(milliseconds: 20);
+    int asked = 0;
+    final Completer<bool> lost = Completer<bool>();
+    expect(
+      await askedAgain(
+        () => ++asked == 1 ? lost.future : Future<bool>.value(true),
+        step: step,
+      ),
+      isTrue,
+    );
+    expect(asked, 2);
+
+    // The first answers: nothing else is asked.
+    asked = 0;
+    expect(await askedAgain(() async => ++asked == 1, step: step), isTrue);
+    await Future<void>.delayed(step * 3);
+    expect(asked, 1);
+
+    // Nothing gets through: over when the first is, three requests at most.
+    asked = 0;
+    expect(
+      await askedAgain(() {
+        asked++;
+        return Future<bool>.delayed(step * 5, () => false);
+      }, step: step),
+      isFalse,
+    );
+    expect(asked, 3);
+  });
+
+  test('one lost request does not give up a route that works', () async {
+    int asked = 0;
+    final w = await warp(carries: (_) => ++asked != 2);
+
+    await w.notifier.connect(freeDeviceId);
+
+    expect(w.ran, <String>['h3']);
+    expect(w.xray.connectCalls, 1);
+    expect(
+      w.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
+  });
+
+  test('a route that keeps losing the second request is given up', () async {
+    int asked = 0;
+    final w = await warp(
+      carries: (String carrier) => carrier == 'h2' || (++asked).isOdd,
+    );
+
+    await w.notifier.connect(freeDeviceId);
+
+    expect(w.ran, <String>['h3', 'h2']);
+    expect(asked, 4);
+  });
+
   test('answered then stalled: the next name on the same carrier', () async {
     // New installs over mobile data: HTTP/3 with www.cloudflare.com answered
     // two small requests and then stalled on data. Before, that moved on to
@@ -7960,8 +8088,14 @@ void _automaticWarpTests() {
 
     await w.notifier.connect(freeDeviceId);
 
-    // The next route, not the next name on the same one.
-    expect(w.ran.take(2), <String>['h3', 'h2']);
+    // Neither the next name nor the next route: all of them leave through
+    // Cloudflare, and this one carries data.
+    expect(w.ran, <String>['h3']);
+    expect(w.xray.connectCalls, 1);
+    expect(
+      w.container.read(devicesControllerProvider).tunnelEstablished,
+      isTrue,
+    );
   });
 
   test(
@@ -7986,6 +8120,130 @@ void _automaticWarpTests() {
       );
     },
   );
+
+  group('testing one route', () {
+    Map<String, Object?> saved(SharedPreferences p) => <String, Object?>{
+      for (final String key in p.getKeys()) key: p.get(key),
+    };
+
+    test('runs only that route, from Manual too, and saves nothing', () async {
+      final w = await warp(carries: (String carrier) => carrier == 'wg');
+      await w.container
+          .read(advancedSettingsControllerProvider.notifier)
+          .setWarp(
+            WarpSettings.defaults.copyWith(
+              auto: false,
+              protocol: WarpProtocol.masqueInMasque,
+            ),
+          );
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final Map<String, Object?> before = saved(preferences);
+      final DevicesState was = w.container.read(devicesControllerProvider);
+      final WarpSettings warpWas = w.container
+          .read(advancedSettingsControllerProvider)
+          .warp;
+
+      final up = await w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherWireguard,
+        () async =>
+            w.container.read(devicesControllerProvider).tunnelEstablished,
+      );
+      expect((up?.up, up?.measured), (true, true));
+      expect(w.ran, <String>['wg']);
+
+      final failed = await w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherHttp3,
+        () async => true,
+      );
+      expect((failed?.up, failed?.stalled), (false, false));
+      expect(w.ran.toSet(), <String>{'wg', 'h3'});
+
+      final DevicesState now = w.container.read(devicesControllerProvider);
+      expect(now.isConnected, isFalse);
+      expect(
+        (now.selectedServerCode, now.selectedProfileCode, now.autoServer),
+        (was.selectedServerCode, was.selectedProfileCode, was.autoServer),
+      );
+      expect(now.actionErrorMessage, was.actionErrorMessage);
+      expect(now.automaticReport ?? '', was.automaticReport ?? '');
+      expect(
+        w.container.read(advancedSettingsControllerProvider).warp,
+        warpWas,
+      );
+      expect(saved(preferences), before);
+      expect(
+        w.container
+            .read(protocolHistoryStoreProvider)
+            .forServer(kWarpServerCode),
+        isEmpty,
+      );
+    });
+
+    test('WireGuard that fails is not answered for by HTTP/2', () async {
+      final w = await warp(carries: (String carrier) => carrier == 'h2');
+
+      final tried = await w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherWireguard,
+        () async => true,
+      );
+
+      expect(tried?.up, isFalse);
+      expect(w.ran, <String>['wg']);
+    });
+
+    test('answered and lost the data; the working name is reported', () async {
+      final lost = await warp(carries: (_) => true, movesData: (_) => false);
+      final tried = await lost.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherHttp3,
+        () async => true,
+      );
+      expect((tried?.up, tried?.stalled), (false, true));
+
+      final w = await warp(
+        carries: (_) => true,
+        movesData: (String config) => !config.contains('"www.cloudflare.com"'),
+      );
+      final named = await w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherHttp3,
+        () async => true,
+      );
+      expect(named?.up, isTrue);
+      expect(named?.sni, isNot(anyOf(isNull, 'www.cloudflare.com')));
+      expect(
+        w.container.read(advancedSettingsControllerProvider).warp.masqueSni,
+        WarpSettings.defaults.masqueSni,
+      );
+    });
+
+    test('stopped while measuring: off at once, and no result', () async {
+      final w = await warp(carries: (_) => true);
+      final Completer<bool> measuring = Completer<bool>();
+      final Completer<void> started = Completer<void>();
+      final trying = w.notifier.tryWarpRoute(
+        freeDeviceId,
+        WarpRoute.aetherHttp2,
+        () {
+          started.complete();
+          return measuring.future;
+        },
+      );
+      await started.future;
+      await w.notifier.stopWarpTry(freeDeviceId);
+      expect(w.container.read(devicesControllerProvider).isConnected, isFalse);
+      measuring.complete(true);
+      expect(await trying, isNull);
+
+      // The next connect is an ordinary one again.
+      await w.notifier.connect(freeDeviceId);
+      expect(w.container.read(lastWarpRouteProvider).read(''), isNotNull);
+    });
+  });
 
   test('ends after the last route and name', () async {
     // Nothing carries: the three routes, then the four other names over

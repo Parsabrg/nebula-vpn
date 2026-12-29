@@ -1,14 +1,17 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/routing/rule_services.dart';
 import '../../core/settings/advanced_settings_controller.dart';
 import '../../core/settings/protection_controller.dart';
 import '../../core/storage/advanced_settings_store.dart';
 import '../../core/theme/color_tokens.dart';
 import '../../core/widgets/nebula/nebula_controls.dart';
 import '../../core/widgets/nebula/nebula_data.dart';
+import '../../core/widgets/nebula/nebula_feedback.dart';
 import '../../core/widgets/nebula/nebula_page.dart';
 import '../../core/widgets/nebula/nebula_rows.dart';
 import '../../l10n/app_localizations.dart';
@@ -52,6 +55,90 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
     }
   }
 
+  /// A service takes the action chosen above, as a typed website does.
+  Future<void> _addService() async {
+    final AppText text = AppText.of(context);
+    final String? id = await showNebulaChoice<String?>(
+      context,
+      title: text.ruleAddService,
+      subtitle: _label(text, _action),
+      selected: null,
+      options: <(String?, String)>[
+        for (final MapEntry<String, RuleService> s in ruleServices.entries)
+          (s.key, s.value.name),
+      ],
+    );
+    if (id != null && mounted) {
+      await ref
+          .read(advancedSettingsControllerProvider.notifier)
+          .addBypassDomain('${TrafficRule.servicePrefix}$id', action: _action);
+    }
+  }
+
+  static String _label(AppText text, RuleAction action) => switch (action) {
+    RuleAction.direct => text.ruleDirect,
+    RuleAction.vpn => text.ruleVpn,
+    RuleAction.block => text.ruleBlock,
+  };
+
+  void _say(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _copy(List<TrafficRule> rules) async {
+    await Clipboard.setData(ClipboardData(text: TrafficRule.toText(rules)));
+    if (mounted) {
+      _say(AppText.of(context).copiedToClipboard);
+    }
+  }
+
+  /// Asks first, with what the rules do: a list from someone else can make
+  /// websites skip the VPN.
+  Future<void> _paste() async {
+    final String clip =
+        (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    if (!mounted) {
+      return;
+    }
+    final AppText text = AppText.of(context);
+    final ({List<TrafficRule> rules, int unread}) read = TrafficRule.fromText(
+      clip,
+      bare: _action,
+    );
+    final Set<String> listed = <String>{
+      for (final TrafficRule r in TrafficRule.listOf(
+        ref.read(advancedSettingsControllerProvider),
+      ))
+        r.target,
+    };
+    final List<TrafficRule> fresh = <TrafficRule>[
+      for (final TrafficRule r in read.rules)
+        if (!listed.contains(r.target)) r,
+    ];
+    if (fresh.isEmpty) {
+      _say(text.rulesPasteNone);
+      return;
+    }
+    final bool go = await showNebulaConfirm(
+      context,
+      title: text.rulesPasteTitle(fresh.length),
+      body: <String>[
+        for (final RuleAction a in RuleAction.values)
+          if (fresh.where((TrafficRule r) => r.action == a).length
+              case final int n when n > 0)
+            '${_label(text, a)}: $n',
+        if (read.unread > 0) text.rulesPasteUnread(read.unread),
+      ].join('\n'),
+      action: text.bypassDomainsAdd,
+      cancel: text.cancel,
+    );
+    if (go && mounted) {
+      await ref
+          .read(advancedSettingsControllerProvider.notifier)
+          .addRules(fresh);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final NebulaPalette palette = context.palette;
@@ -66,11 +153,7 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
     final AdvancedSettingsController controller = ref.read(
       advancedSettingsControllerProvider.notifier,
     );
-    String label(RuleAction action) => switch (action) {
-      RuleAction.direct => text.ruleDirect,
-      RuleAction.vpn => text.ruleVpn,
-      RuleAction.block => text.ruleBlock,
-    };
+    String label(RuleAction action) => _label(text, action);
 
     Widget readyMade(IconData icon, String title, String meta, String target) {
       final String entry = TrafficRule(RuleAction.block, target).entry;
@@ -87,6 +170,22 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
 
     return NebulaPage(
       title: text.bypassDomains,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (all.isNotEmpty)
+            IconButton(
+              tooltip: text.rulesCopy,
+              icon: const Icon(Icons.copy_outlined),
+              onPressed: () => _copy(all),
+            ),
+          IconButton(
+            tooltip: text.rulesPaste,
+            icon: const Icon(Icons.content_paste_outlined),
+            onPressed: _paste,
+          ),
+        ],
+      ),
       children: <Widget>[
         const SizedBox(height: 8),
         Text(
@@ -119,15 +218,29 @@ class _BypassDomainsScreenState extends ConsumerState<BypassDomainsScreen> {
           addLabel: text.bypassDomainsAdd,
           onAdd: _add,
         ),
+        const SizedBox(height: 12),
+        NebulaRowGroup(
+          children: <Widget>[
+            NebulaRow(
+              icon: Icons.apps_outlined,
+              title: text.ruleAddService,
+              subtitle: text.ruleAddServiceMeta,
+              trailing: Icon(Icons.add, color: palette.textMuted),
+              onTap: _addService,
+            ),
+          ],
+        ),
         if (rules.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
           NebulaRowGroup(
             children: <Widget>[
               for (final (int i, TrafficRule rule) in rules.indexed)
                 NebulaRow(
-                  title: rule.ports == null
-                      ? rule.target
-                      : text.rulePort(rule.ports!),
+                  title:
+                      rule.service?.name ??
+                      (rule.ports == null
+                          ? rule.target
+                          : text.rulePort(rule.ports!)),
                   subtitle: label(rule.action),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,

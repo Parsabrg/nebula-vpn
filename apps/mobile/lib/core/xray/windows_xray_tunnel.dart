@@ -52,6 +52,9 @@ class WindowsXrayTunnelController implements XrayTunnelController {
   );
 
   @override
+  Future<bool> swapConfig(String xrayConfigJson) async => false;
+
+  @override
   void abandonStart() => _runtime.abandonStart();
 
   @override

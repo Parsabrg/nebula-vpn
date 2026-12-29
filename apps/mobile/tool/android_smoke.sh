@@ -54,6 +54,13 @@ fail() {
   exit 1
 }
 
+# With a limit: on an emulator that draws nothing, `am start -W` waits for a
+# first frame that never comes, and took the job's half hour with it.
+open_app() {
+  timeout 90 adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+  [ $? -ne 124 ] || fail "the app's screen did not come up in 90 seconds"
+}
+
 adb logcat -c
 # Booted is not ready: the package service can still refuse an install
 # ("Broken pipe") for a while after boot.
@@ -67,7 +74,7 @@ for _ in 1 2 3; do
   sleep 10
 done
 [ -n "$installed" ] || fail "the APK did not install"
-adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+open_app
 sleep 20
 shot started
 crashed && fail "the app crashed on start: $(head -3 "$OUT/api$api-crash.txt" | tr '\n' ' ')"
@@ -87,7 +94,7 @@ adb shell dumpsys connectivity | grep -qE "VPN.*$PKG|VPN CONNECTED" && echo "a V
 # Leave and come back, as a person switching apps would.
 adb shell input keyevent KEYCODE_HOME
 sleep 3
-adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+open_app
 sleep 6
 shot resumed
 crashed && fail "the app crashed on resume: $(head -3 "$OUT/api$api-crash.txt" | tr '\n' ' ')"

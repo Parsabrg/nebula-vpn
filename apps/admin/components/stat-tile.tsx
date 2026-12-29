@@ -2,7 +2,7 @@ import Link from "next/link";
 
 type StatTileProps = Readonly<{
   label: string;
-  value: number;
+  value: number | string;
   href: string;
   /** A line under the label in the warning colour ("Waiting for a
    * decision"). */
