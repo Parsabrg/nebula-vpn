@@ -44,7 +44,7 @@ class LinuxXrayTunnelController implements XrayTunnelController {
   );
 
   @override
-  void abandonStart() {}
+  void abandonStart() => _runtime.abandonStart();
 
   @override
   Future<bool> swapConfig(String xrayConfigJson) =>
@@ -126,12 +126,19 @@ class LinuxXrayRuntime {
     }
   }
 
+  /// A start under way is not wanted any more: the engines that search for
+  /// minutes stop searching, and [start] then fails and clears up.
+  bool _abandoned = false;
+
+  void abandonStart() => _abandoned = true;
+
   Future<void> start(
     String encodedConfig, {
     required bool proxyOnly,
     bool killSwitch = false,
     List<String>? routes,
   }) async {
+    _abandoned = false;
     await stop();
     _ownResolver = await networkResolver();
     final Map<String, dynamic> source = jsonDecode(
@@ -216,13 +223,19 @@ class LinuxXrayRuntime {
         await _runtimeBinary('psiphon-tunnel-core');
       }
       if (aetherEngine != null) {
-        await registerAether(aetherEngine, aetherArgs, _log);
+        await registerAether(
+          aetherEngine,
+          aetherArgs,
+          _log,
+          abandoned: () => _abandoned,
+        );
         if (proxyOnly) {
           _aether = await startAether(
             aetherEngine,
             aetherArgs,
             aetherReady,
             _log,
+            abandoned: () => _abandoned,
           );
         }
       }
@@ -287,6 +300,7 @@ class LinuxXrayRuntime {
           aetherArgs,
           aetherReady,
           _log,
+          abandoned: () => _abandoned,
           upstream: bridge!.upstream,
         );
       }
@@ -606,7 +620,7 @@ class LinuxXrayRuntime {
     );
     final int port = tunnel['port'] as int;
     final DateTime deadline = DateTime.now().add(const Duration(seconds: 90));
-    while (DateTime.now().isBefore(deadline)) {
+    while (!_abandoned && DateTime.now().isBefore(deadline)) {
       try {
         final Socket socket = await Socket.connect(
           InternetAddress.loopbackIPv4,
