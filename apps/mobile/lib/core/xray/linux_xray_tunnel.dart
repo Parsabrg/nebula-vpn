@@ -206,7 +206,12 @@ class LinuxXrayRuntime {
         await _runtimeBinary('psiphon-tunnel-core');
       }
       if (aetherEngine != null) {
-        await registerAether(aetherEngine, aetherArgs, _log);
+        await registerAether(
+          aetherEngine,
+          aetherArgs,
+          _log,
+          abandoned: () => _abandoned,
+        );
         if (proxyOnly) {
           _aether = await startAether(
             aetherEngine,

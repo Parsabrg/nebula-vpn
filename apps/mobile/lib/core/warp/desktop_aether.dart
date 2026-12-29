@@ -147,8 +147,9 @@ Map<String, dynamic> withAetherBridge(
 Future<void> registerAether(
   String engine,
   List<String> args,
-  void Function(String line) log,
-) async {
+  void Function(String line) log, {
+  required bool Function() abandoned,
+}) async {
   final (List<String> plain, Map<String, String> environment) =
       aetherSecretsToEnvironment(args);
   final (String command, List<String> arguments) = ownedCommand(
@@ -162,6 +163,11 @@ Future<void> registerAether(
     workingDirectory: aetherHome().path,
     mode: ProcessStartMode.detachedWithStdio,
   );
+  final Timer cancel = Timer.periodic(const Duration(milliseconds: 200), (_) {
+    if (abandoned()) {
+      process.kill();
+    }
+  });
   bool ready = false;
   try {
     await Future.wait(<Future<void>>[
@@ -180,8 +186,10 @@ Future<void> registerAether(
     ]).timeout(const Duration(seconds: 60));
   } on TimeoutException {
     process.kill();
+  } finally {
+    cancel.cancel();
   }
-  if (!ready) {
+  if (!ready || abandoned()) {
     throw StateError('Cloudflare WARP could not register this device.');
   }
 }
