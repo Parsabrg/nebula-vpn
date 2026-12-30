@@ -802,6 +802,7 @@ mixin _SpeedTests on _DevicesCore {
   /// fresh one from the server, which is then saved. Null when there is
   /// none -- including when the server cannot be reached, in which case
   /// nothing reached through it works either.
+  @override
   Future<XrayClientResult?> _testCredential({
     required String deviceId,
     required String serverCode,

@@ -8,9 +8,11 @@ import '../diagnostics/debug_log.dart';
 import '../network/dns_tunnel_engine.dart';
 import '../network/own_resolver.dart';
 import '../routing/tunnel_routes.dart';
+import '../tunnel/kill_switch_block.dart';
 import '../tunnel/tunnel_traffic.dart';
 import '../tunnel/windows_process.dart';
 import '../warp/desktop_aether.dart';
+import '../warp/warp_settings.dart';
 import 'local_proxy.dart';
 import 'windows_network_monitor.dart';
 import 'windows_tunnel_config.dart';
@@ -146,6 +148,10 @@ class WindowsXrayRuntime {
     bool localNetworkDirect = false,
   }) async {
     _abandoned = false;
+    if (killSwitch && proxyOnly && killSwitchBlock.standing) {
+      // A local proxy has no block: this would open everything.
+      throw const BlockedByKillSwitch();
+    }
     await stop();
     final Directory state = await Directory.systemTemp.createTemp(
       'nebula-tun-',
@@ -183,6 +189,7 @@ class WindowsXrayRuntime {
         if (!proxyOnly && bypass.isEmpty) {
           throw StateError('No IPv4 resolver to reach the DNS tunnel through.');
         }
+        await killSwitchBlock.allow(bypass, dns: true);
         _dnsTunnelPid = await _startDnsTunnel(dnsTunnel, state);
       }
       // Cloudflare WARP (desktop_aether.dart): the identity is registered
@@ -190,10 +197,10 @@ class WindowsXrayRuntime {
       // dialling out through the bridge; as a local proxy, before Xray.
       final Map<String, dynamic>? aether =
           source.remove('nebulaAether') as Map<String, dynamic>?;
-      final List<String> aetherArgs = <String>[
+      final List<String> aetherArgs = aetherArgsFor(<String>[
         for (final dynamic arg in (aether?['args'] as List<dynamic>?) ?? [])
           arg as String,
-      ];
+      ], killSwitch: killSwitch && !proxyOnly);
       final String aetherReady =
           aether?['ready'] as String? ?? 'socks5 server listening';
       final String? aetherEngine = aether == null
@@ -236,6 +243,11 @@ class WindowsXrayRuntime {
       if (upstreamIp == null) {
         throw StateError('Windows could not resolve the VPN server address.');
       }
+      if (dnsTunnel == null) {
+        await killSwitchBlock.allow(
+          aether == null ? <String>[upstreamIp] : kWarpGatewayIpv4,
+        );
+      }
 
       final List<String> dnsServers = windowsTunnelDnsServers(source);
 
@@ -271,6 +283,7 @@ class WindowsXrayRuntime {
               'Windows did not finish configuring the VPN routes.',
             );
           }
+          await killSwitchBlock.release();
           _startTrafficMonitoring();
           return;
         }
@@ -287,6 +300,7 @@ class WindowsXrayRuntime {
         if (!await _processIsRunning(_hysteriaPid!)) {
           throw StateError('Windows Hysteria2 stopped before connecting.');
         }
+        await killSwitchBlock.release();
         return;
       }
 
@@ -331,6 +345,7 @@ class WindowsXrayRuntime {
           '-c',
           configFile.path,
         ]);
+        await killSwitchBlock.release();
         return;
       }
 
@@ -346,6 +361,10 @@ class WindowsXrayRuntime {
           (aether == null ||
               (!aetherArgs.contains('--psiphon') &&
                   _aetherIpVersion(aetherArgs) == 'v4'));
+      if (killSwitch && !_killSwitch && killSwitchBlock.standing) {
+        // Would connect with nothing blocked from here on.
+        throw const BlockedByKillSwitch();
+      }
       _xraySupervisorPid = await _startElevatedSupervisor(
         engine: xray,
         arguments: <String>['run', '-c', configFile.path],
@@ -394,6 +413,7 @@ class WindowsXrayRuntime {
         resolver: resolver,
         aether: aetherEngine == null ? null : startWarp,
       );
+      await killSwitchBlock.release();
       _startTrafficMonitoring();
     } catch (_) {
       await stop();
@@ -485,10 +505,30 @@ class WindowsXrayRuntime {
       return;
     }
     try {
-      File('${state.path}\\stop').createSync();
+      File('${state.path}\\${killSwitchBlock.keep ? 'hold' : 'stop'}')
+          .createSync();
     } on FileSystemException {
       // Gone already, and the session with it.
     }
+  }
+
+  /// Has the session let go of everything but its block, for the next one to
+  /// take over from. False when it has none to hold.
+  Future<bool> _hold(int pid) async {
+    final Directory state = _stateDirectory!;
+    if (!await stillBlocking() || windowsProcessRunning(pid) == false) {
+      return false;
+    }
+    final String out = windowsSessionOutputs(state.path);
+    await File('${state.path}\\hold').create();
+    for (int i = 0; i < 240 && !await File('$out\\held').exists(); i++) {
+      if (windowsProcessRunning(pid) == false) {
+        return false;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    await killSwitchBlock.hand(_WindowsHeldSession(this, pid, state));
+    return true;
   }
 
   Future<void> stop() async {
@@ -504,7 +544,9 @@ class WindowsXrayRuntime {
     final int? pid = _xraySupervisorPid;
     _xraySupervisorPid = null;
     bool canDeleteState = true;
-    if (pid != null) {
+    if (pid != null && killSwitchBlock.keep && await _hold(pid)) {
+      canDeleteState = false;
+    } else if (pid != null) {
       try {
         canDeleteState = await _stopElevated(pid, _stateDirectory?.path);
         if (!canDeleteState && windowsProcessRunning(pid) == false) {
@@ -734,6 +776,20 @@ class WindowsXrayRuntime {
       : windowsXrayTunConfig(config, localNetworkDirect: localNetworkDirect);
 
   /// The IP version Aether's arguments ask for: v4 unless `--ip` says.
+  /// [args], with either IP version narrowed to IPv4 under the kill switch:
+  /// it knows WARP's IPv4 gateways, and would be off for the other. Automatic
+  /// asks for either, so with it the kill switch never came on.
+  @visibleForTesting
+  static List<String> aetherArgsFor(
+    List<String> args, {
+    required bool killSwitch,
+  }) => killSwitch && _aetherIpVersion(args) == WarpIpVersion.both.core
+      ? <String>[
+          for (final (int i, String arg) in args.indexed)
+            i > 0 && args[i - 1] == '--ip' ? WarpIpVersion.v4.core : arg,
+        ]
+      : args;
+
   static String _aetherIpVersion(List<String> args) {
     final int at = args.indexOf('--ip');
     return at < 0 || at + 1 >= args.length ? 'v4' : args[at + 1];
@@ -1066,4 +1122,64 @@ class WindowsXrayRuntime {
   }
 
   Future<bool> _tunAdapterIsUp() => WindowsNetworkMonitor.isAdapterUp();
+}
+
+class _WindowsHeldSession implements HeldSession {
+  _WindowsHeldSession(this._runtime, this._pid, this._state);
+
+  final WindowsXrayRuntime _runtime;
+  final int _pid;
+  final Directory _state;
+  int _asked = 0;
+
+  @override
+  Future<void> allow(List<String> addresses, {bool dns = false}) async {
+    bool v6(String address) => address.contains(':');
+    final List<String> ipv4 = <String>[
+      for (final String address in addresses)
+        if (!v6(address)) address,
+    ];
+    final String name = 'allow-${++_asked}.json';
+    final File ask = File('${_state.path}\\$name.new');
+    await ask.writeAsString(
+      jsonEncode(<String, List<String>>{
+        'blocked': <String>[
+          ...windowsKillSwitchBlockedIpv4(ipv4),
+          ...windowsKillSwitchBlockedIpv6(addresses.where(v6).firstOrNull),
+        ],
+        'dns': <String>[
+          if (dns) ...<String>[
+            ...windowsKillSwitchBlockedIpv4(ipv4, local: false),
+            ...windowsAllIpv6,
+          ],
+        ],
+      }),
+      flush: true,
+    );
+    await ask.rename('${_state.path}\\$name');
+    final String out = windowsSessionOutputs(_state.path);
+    for (int i = 0; i < 100; i++) {
+      if (await File('$out\\allowed-$_asked').exists()) {
+        return;
+      }
+      if (await File('$out\\refused-allow-$_asked').exists()) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    appLog('kill switch: the held block did not take what to let out');
+  }
+
+  @override
+  Future<bool> end() async {
+    if (!await _runtime._stopElevated(_pid, _state.path)) {
+      return false;
+    }
+    try {
+      await _state.delete(recursive: true);
+    } on FileSystemException {
+      // Swept at the next start.
+    }
+    return true;
+  }
 }

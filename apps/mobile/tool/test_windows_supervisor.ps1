@@ -8,6 +8,8 @@ pinned Xray, and checks that:
   - a stop undoes everything;
   - with the kill switch on, its block outlives a dead engine, on every
     adapter, until the app asks;
+  - a session gives way to the next one, or to one that fails, with its block
+    in place throughout, and lets out only what the app names;
   - what a supervisor ended outright leaves is undone by its clean-up run, and
     by the next session.
 It changes this machine's routes, DNS policy and firewall for about a minute:
@@ -165,6 +167,44 @@ try {
   Check 'and covers every adapter, new ones too' ($narrow.Count -eq 0)
   Stop-Session $s
   Check 'a stop then lifts it' ((Left) -eq '' -and (Reaches))
+
+  $f = Start-Session 'nebula-tun-f'
+  # Through a tunnel the engine answers by itself, whatever gets out: only a
+  # connection from another address than the tunnel's has left.
+  $watch = Start-Job { param($fw, $done) $open = 0; $bare = 0; $tries = 0
+    while (-not (Test-Path $done)) {
+      if (@(Get-NetFirewallRule -Group $fw -ErrorAction SilentlyContinue).Count -lt 3) { $bare++ }
+      $client = New-Object Net.Sockets.TcpClient
+      try { if ($client.ConnectAsync('1.1.1.1', 443).Wait(400) -and $client.Connected -and
+        $client.Client.LocalEndPoint.Address.MapToIPv4().ToString() -notlike '172.19.*') { $open++ } } catch {} finally { $client.Close() }
+      $tries++
+    }; "$open of $tries, rules missing in $bare" } -ArgumentList $fw, "$work\followed"
+  Start-Sleep -Seconds 3
+  New-Item -ItemType File "$($f.State)\hold" | Out-Null
+  Check 'a session asked to hold lets go of its tunnel' ((Until { Test-Path "$($f.Out)\held" } 30) -and (Left) -eq 'kill switch, boot task')
+  Check 'and keeps its block, on every adapter' ((Rules).Count -eq 3 -and
+    @(Rules | Get-NetFirewallInterfaceFilter | Where-Object { $_.InterfaceAlias -ne 'Any' }).Count -eq 0)
+  $s = Start-Session 'nebula-tun-failing' -Swapped
+  Check 'which a session that fails leaves in place' ((Test-Path "$($s.Out)\startup.error") -and (Left) -eq 'kill switch, boot task' -and (Rules).Count -eq 3)
+  $g = Start-Session 'nebula-tun-g'
+  Check 'the next one comes up beside it' ((Rules).Count -eq 6 -and -not (Test-Path "$($f.Out)\stopped"))
+  New-Item -ItemType File "$($f.State)\stop" | Out-Null
+  Check 'the first then ends' (Until { Test-Path "$($f.Out)\stopped" } 20)
+  Check 'and takes nothing of the next' ((Rules).Count -eq 3 -and @(Rules | Where-Object { $_.Name -notlike '*nebula-tun-g *' }).Count -eq 0 -and
+    (Left) -eq 'kill switch, DNS rule, engine, adapter, host route, boot task')
+  New-Item -ItemType File "$work\followed" | Out-Null
+  $seen = $watch | Wait-Job | Receive-Job
+  "    open in $seen tries"
+  Check 'and nothing got out meanwhile' ($seen -match '^0 of [1-9]\d+, rules missing in 0$')
+
+  New-Item -ItemType File "$($g.State)\hold" | Out-Null
+  Until { Test-Path "$($g.Out)\held" } 30 | Out-Null
+  [IO.File]::WriteAllText("$($g.State)\allow-1.json", '{"blocked":["everything"],"dns":[]}')
+  Check 'a held block takes nothing but ranges' ((Until { Test-Path "$($g.Out)\refused-allow-1" } 10) -and -not (Reaches))
+  [IO.File]::WriteAllText("$($g.State)\allow-2.json", '{"blocked":["1.1.1.2-1.1.1.2"],"dns":[]}')
+  Check 'and lets out what the app names' ((Until { Test-Path "$($g.Out)\allowed-2" } 10) -and (Reaches) -and (Rules).Count -eq 3)
+  Stop-Session $g
+  Check 'until it is stopped' ((Left) -eq '')
 
   $s = Start-Session 'nebula-tun-c'
   Stop-Process -Id $s.Supervisor.Id -Force

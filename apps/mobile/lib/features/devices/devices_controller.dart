@@ -39,6 +39,7 @@ import '../../core/storage/storage_providers.dart';
 import '../../core/storage/wireguard_key_store.dart';
 import '../../core/storage/wireguard_peer_store.dart';
 import '../../core/storage/xray_credential_store.dart';
+import '../../core/tunnel/kill_switch_block.dart';
 import '../../core/tunnel/tunnel_health.dart';
 import '../../core/tunnel/tunnel_traffic.dart';
 import '../../core/warp/warp_settings.dart';
@@ -50,6 +51,8 @@ import '../../core/wireguard/wireguard_keys.dart';
 import '../../core/xray/cdn_dial_store.dart';
 import '../../core/xray/ech_source.dart';
 import '../../core/xray/local_proxy.dart';
+import '../../core/xray/windows_tunnel_config.dart'
+    show kWarpGatewayIpv4, resolveServerAddress;
 import '../../core/xray/xray_config.dart';
 import '../../core/xray/xray_tunnel_controller.dart';
 import '../../l10n/app_localizations.dart';
@@ -240,6 +243,8 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   late TunnelController _tunnel;
 
   late XrayTunnelController _xrayTunnel;
+
+  late KillSwitchBlock _block;
 
   late SelectionStore _selections;
 
@@ -453,6 +458,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     _keyStore = ref.watch(wireGuardKeyStoreProvider);
     _tunnel = ref.watch(tunnelControllerProvider);
     _xrayTunnel = ref.watch(xrayTunnelControllerProvider);
+    _block = ref.watch(killSwitchBlockProvider);
     _selections = ref.watch(selectionStoreProvider);
     _records = ref.watch(connectionRecordStoreProvider);
     ref.onDispose(_stopWatchingTunnel);
@@ -565,7 +571,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       state = state.copyWith(settingsWait: true);
       return;
     }
-    await disconnect(deviceId);
+    await _makeWay(deviceId);
     if (ref.mounted) {
       _keepServer = true;
       await connect(deviceId);
@@ -584,6 +590,34 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
       state.localProxy == null &&
       ref.read(protectionControllerProvider).blockWhenVpnDrops;
 
+  /// Ends the connection for another one. With the kill switch on its block
+  /// stays, and nothing can be asked from behind that: what the next connect
+  /// needs is fetched first, through the tunnel there is.
+  Future<void> _makeWay(String deviceId) async {
+    final bool keepBlock = _staysUp;
+    final DateTime? since = state.tunnelEstablishedAt;
+    if (keepBlock) {
+      (String?, String?, bool) choice() => (
+        state.selectedServerCode,
+        state.selectedProfileCode,
+        state.autoServer,
+      );
+      (String?, String?, bool)? fetched;
+      // Another one may be picked meanwhile.
+      while (ref.mounted && state.isConnected && fetched != choice()) {
+        fetched = choice();
+        await _fetchForNext(deviceId);
+      }
+    }
+    // Disconnected by hand meanwhile, and perhaps connected again.
+    if (!ref.mounted ||
+        !state.isConnected ||
+        state.tunnelEstablishedAt != since) {
+      return;
+    }
+    await disconnect(deviceId, keepBlock: keepBlock);
+  }
+
   /// A new server or protocol was picked: the connection made for the old
   /// choice stops, and nothing connects until the person taps Connect.
   /// It used to reconnect at once, and a connect already under way went on
@@ -596,7 +630,7 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     final String? deviceId = _connectedDeviceId ?? _storedDeviceId();
     if (state.isConnected && deviceId != null) {
       _routingReconnect = (_routingReconnect ?? Future<void>.value()).then(
-        (_) => disconnect(deviceId),
+        (_) => _makeWay(deviceId),
       );
     }
   }
@@ -1201,7 +1235,12 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
   });
   bool _cancelled(int attempt);
   Future<void> _stopLeftoverTunnel();
-  Future<void> disconnect(String deviceId, {bool keepConnecting = false});
+  Future<void> disconnect(
+    String deviceId, {
+    bool keepConnecting = false,
+    bool keepBlock = false,
+  });
+  Future<void> _fetchForNext(String deviceId);
   Future<XrayClientResult> _requestCredential({
     required String deviceId,
     required String serverCode,
@@ -1229,6 +1268,11 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     required String profileCode,
     required XrayClientResult credential,
   });
+  Future<XrayClientResult?> _testCredential({
+    required String deviceId,
+    required String serverCode,
+    required String profileCode,
+  });
   Future<XrayClientResult?> _recalled(
     XrayCredentialStore store, {
     required String serverCode,
@@ -1244,6 +1288,8 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
     required bool revokeOnServer,
   });
   Future<void> unblockInternet();
+  Future<void> _stopEngines();
+  Future<bool> _blocking();
   Future<bool> _tunnelAnswers();
   String? _storedDeviceId();
   Future<bool> _serverAnswered(int attempt);
@@ -1280,6 +1326,10 @@ class DevicesController extends _DevicesCore
 /// How often a tunnel reported as up is checked for still being there.
 /// Checks which resolver can fetch Cloudflare's ECH keys before a tunnel
 /// that needs them. Replaced in tests, which have no network to ask.
+final serverAddressLookupProvider = Provider<Future<String?> Function(String?)>(
+  (Ref ref) => resolveServerAddress,
+);
+
 final echServerRefreshProvider = Provider<Future<void> Function(String?)>(
   (Ref ref) => refreshEchServer,
 );

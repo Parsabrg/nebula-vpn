@@ -57,13 +57,15 @@ mixin _Connecting on _DevicesCore {
         // Its teardown says "not connecting" at its end.
         state = state.copyWith(isSubmitting: true);
       }
-      if (state.internetBlocked) {
-        // Connecting needs the network, and the next session its own block.
-        await unblockInternet();
+      // Begun behind the kill switch's block, it ends connected or behind it
+      // still: nothing on the way lifts it.
+      _block.keep = state.internetBlocked || _block.standing;
+      _neededNetwork = false;
+      if (_block.keep) {
+        state = state.copyWith(internetBlocked: false);
+        // A session whose tunnel died holds the block itself until now.
+        await _stopEngines();
         if (!ref.mounted || _cancelled(attempt)) {
-          return;
-        }
-        if (state.internetBlocked) {
           return;
         }
       }
@@ -103,12 +105,45 @@ mixin _Connecting on _DevicesCore {
           state = state.copyWith(isSubmitting: false, choosing: false);
         }
       }
+      if (ref.mounted && _block.keep) {
+        await _afterBehindBlock();
+      }
       run.complete();
       if (identical(_attemptRun, run.future)) {
         _attemptRun = null;
       }
     }
   }
+
+  /// The end of a connect begun behind the block: connected, the new session
+  /// has its own; if not, the screen says "Blocked" as before it.
+  Future<void> _afterBehindBlock() async {
+    if (state.tunnelEstablished) {
+      _block.keep = false;
+      return;
+    }
+    if (!await _blocking() || !ref.mounted || state.tunnelEstablished) {
+      return;
+    }
+    await _block.allow(const <String>[]);
+    if (!ref.mounted) {
+      return;
+    }
+    final AppText text = ref.read(appTextProvider);
+    state = state.copyWith(
+      internetBlocked: true,
+      // Where one of the protocols could not be tried for want of the network,
+      // "none works" is more than this connect found out.
+      actionErrorMessage:
+          _neededNetwork &&
+              state.actionErrorMessage == text.errorNoProtocolWorked
+          ? () => text.errorBlockedNeedsNetwork
+          : null,
+    );
+  }
+
+  /// Whether a try of this connect stopped at [BlockedByKillSwitch].
+  bool _neededNetwork = false;
 
   Future<void> _connectProfile({
     required int attempt,
@@ -135,9 +170,15 @@ mixin _Connecting on _DevicesCore {
     if (!ref.mounted || _cancelled(attempt)) {
       return;
     }
+    _neededNetwork =
+        _neededNetwork ||
+        state.actionErrorMessage ==
+            ref.read(appTextProvider).errorBlockedNeedsNetwork;
     if (state.tunnelEstablished) {
       await _recordProtocol(serverCode, profileCode, ProtocolOutcome.success);
-    } else if (_aboutTheProtocol(state.actionErrorMessage)) {
+    } else if (!_block.standing &&
+        // Behind the block the server and the network could not be asked.
+        _aboutTheProtocol(state.actionErrorMessage)) {
       await _recordProtocol(serverCode, profileCode, ProtocolOutcome.failure);
     }
   }
@@ -240,6 +281,8 @@ mixin _Connecting on _DevicesCore {
     // direct, and for a few seconds: the ranking uses what landed by then.
     if (tries.triedOn(serverCode).isEmpty &&
         !_testHoldsFor(server.code) &&
+        // Behind the block nothing answers, which says nothing of a protocol.
+        !_block.standing &&
         !state.tunnelEstablished) {
       await _testBeforeConnecting(deviceId, server);
       _mark('tested before connecting');
@@ -394,7 +437,11 @@ mixin _Connecting on _DevicesCore {
     required AvailableServer server,
     required _AutomaticRun tries,
   }) async {
-    bool stop() => !ref.mounted || _cancelled(attempt) || tries.outOfTime;
+    bool stop() =>
+        !ref.mounted ||
+        _cancelled(attempt) ||
+        tries.outOfTime ||
+        _block.standing;
     if (stop()) {
       return;
     }
@@ -851,7 +898,8 @@ mixin _Connecting on _DevicesCore {
       }
     }
 
-    if (!speedsKnown) {
+    // Behind the block no test gets out: by what is already known, then.
+    if (!speedsKnown && !_block.standing) {
       await measure();
       if (!ref.mounted || _cancelled(attempt)) {
         return;
@@ -887,6 +935,7 @@ mixin _Connecting on _DevicesCore {
     // What was quickest here may be blocked by now, and then likely on every
     // server: finding out by connecting would take one long wait for each.
     if (speedsKnown &&
+        !_block.standing &&
         quickest != null &&
         !await _stillAnswers(deviceId, ranked.first.code, quickest)) {
       if (!ref.mounted || _cancelled(attempt)) {
@@ -1052,7 +1101,7 @@ mixin _Connecting on _DevicesCore {
     _xrayTunnel.abandonStart();
     state = state
         .withoutConnection(isSubmitting: false)
-        .copyWith(choosing: false);
+        .copyWith(choosing: false, internetBlocked: _block.keep);
   }
 
   @override
@@ -1112,6 +1161,107 @@ mixin _Connecting on _DevicesCore {
     }
   }
 
+  /// A peer from the server, kept for the next connects.
+  Future<WireGuardPeerResult> _askForPeer({
+    required String deviceId,
+    required String serverCode,
+    required String profileCode,
+    required String publicKey,
+  }) async {
+    final WireGuardPeerResult peer = await runGuarded(
+      ref,
+      () => _repository.requestPeer(
+        deviceId: deviceId,
+        serverCode: serverCode,
+        protocolProfileCode: profileCode,
+        publicKey: publicKey,
+      ),
+    );
+    try {
+      await ref
+          .read(wireGuardPeerStoreProvider)
+          .write(
+            serverCode: serverCode,
+            profileCode: profileCode,
+            publicKey: publicKey,
+            peer: peer,
+          );
+    } on Object {
+      // Not kept: the next connect asks the server, as before.
+    }
+    return peer;
+  }
+
+  /// Gets what connecting to the selection takes -- its credentials and its
+  /// servers' addresses -- while there is still a way to ask.
+  @override
+  Future<void> _fetchForNext(String deviceId) async {
+    final bool xrayWireGuard = wireGuardOnXray(
+      ref.read(advancedSettingsControllerProvider),
+    );
+    Future<void> fetch(String server, AvailableProfile p) async {
+      final Iterable<String?> hosts;
+      if (p.protocolCode == wireguardProtocolCode && !xrayWireGuard) {
+        final String key = (await _currentOrNewKeyPair()).publicKeyBase64;
+        final WireGuardPeerResult peer =
+            await ref
+                .read(wireGuardPeerStoreProvider)
+                .read(
+                  serverCode: server,
+                  profileCode: p.code,
+                  publicKey: key,
+                ) ??
+            await _askForPeer(
+              deviceId: deviceId,
+              serverCode: server,
+              profileCode: p.code,
+              publicKey: key,
+            );
+        hosts = <String?>[
+          peer.publicEndpoint.replaceFirst(RegExp(r':\d+$'), ''),
+        ];
+      } else {
+        final XrayClientResult? credential = await _testCredential(
+          deviceId: deviceId,
+          serverCode: server,
+          profileCode: p.code,
+        );
+        if (credential == null) {
+          return;
+        }
+        hosts = <String?>[
+          credential.serverAddress,
+          firstRouteOf(credential).serverAddress,
+          credential.direct?.address,
+        ];
+      }
+      for (final String? host in hosts.toSet()) {
+        await ref.read(serverAddressLookupProvider)(host);
+      }
+    }
+
+    // ponytail: the first two dozen; a subscription can hold hundreds, and
+    // the ones left out only need the network opened first.
+    final List<Future<void>> asking = <Future<void>>[
+      for (final (String server, AvailableProfile p)
+          in <(String, AvailableProfile)>[
+            for (final AvailableServer s in state.servers)
+              if (state.autoServer
+                  ? fastestCandidate(s)
+                  : s.code == state.selectedServerCode)
+                for (final AvailableProfile p in s.profiles)
+                  if (state.selectedProfileCode == automaticProfileCode
+                      ? automaticMayPick(p, _delaysHere(s.code)[p.code])
+                      : p.code == state.selectedProfileCode)
+                    (s.code, p),
+          ].take(24))
+        fetch(server, p).catchError((Object _) {}),
+    ];
+    // What is missing by then, the next connect says it needs.
+    await Future.wait(asking)
+        .timeout(const Duration(seconds: 10), onTimeout: () => const <void>[]);
+  }
+
   Future<void> _connectWireGuard({
     required int attempt,
     required String deviceId,
@@ -1151,32 +1301,20 @@ mixin _Connecting on _DevicesCore {
           saved = null;
         }
       }
+      if (saved == null && _block.standing) {
+        throw const BlockedByKillSwitch();
+      }
       final WireGuardPeerResult result =
           saved ??
-          await runGuarded(
-            ref,
-            () => _repository.requestPeer(
-              deviceId: deviceId,
-              serverCode: serverCode,
-              protocolProfileCode: protocolProfileCode,
-              publicKey: keyPair.publicKeyBase64,
-            ),
+          await _askForPeer(
+            deviceId: deviceId,
+            serverCode: serverCode,
+            profileCode: protocolProfileCode,
+            publicKey: keyPair.publicKeyBase64,
           );
       _mark(
         saved != null ? 'wireguard: saved peer' : 'wireguard: peer from server',
       );
-      if (saved == null) {
-        try {
-          await peers.write(
-            serverCode: serverCode,
-            profileCode: protocolProfileCode,
-            publicKey: keyPair.publicKeyBase64,
-            peer: result,
-          );
-        } on Object {
-          // Not kept: the next connect asks the server, as before.
-        }
-      }
       if (!ref.mounted) {
         return;
       }
@@ -1439,7 +1577,8 @@ mixin _Connecting on _DevicesCore {
       return false;
     }
     final String? ip =
-        serverIpv6Addresses[host] ?? await ref.read(ipv6LookupProvider)(host);
+        serverIpv6Addresses[host] ??
+        (_block.standing ? null : await ref.read(ipv6LookupProvider)(host));
     if (ip == null) {
       return false;
     }
@@ -1511,7 +1650,7 @@ mixin _Connecting on _DevicesCore {
       tunnels,
       ownDetails?.serverCode ?? serverCode,
     );
-    final String network = tester == null
+    final String network = tester == null || _block.standing
         ? await resolvers.currentNetwork()
         : await resolvers.ensureFresh(tester);
     // On a computer this app's own traffic goes through its tunnel: a test
@@ -1574,6 +1713,8 @@ mixin _Connecting on _DevicesCore {
       final bool usedSaved = saved != null;
       if (saved != null) {
         result = saved;
+      } else if (_block.standing && !isOwnLinkCode(serverCode)) {
+        throw const BlockedByKillSwitch();
       } else {
         try {
           result = await runGuarded(
@@ -1676,6 +1817,10 @@ mixin _Connecting on _DevicesCore {
         _mark('warp: automatic, ${routes.first.name}');
         _warpTried.add(warpRouteLabel(routes.first));
       }
+      if (result.transport == kWarpTransport) {
+        // Which gateway answers is asked before the tunnel is up.
+        await _block.allow(kWarpGatewayIpv4);
+      }
       final bool sniAuto = await _chooseMasqueSni(
         result,
         sniCarriedNothing,
@@ -1727,9 +1872,11 @@ mixin _Connecting on _DevicesCore {
                     .readOrCreate(settings.localProxyPort)
               : await ref.read(localProxyFactoryProvider)();
           _tunnelProxy = proxyMode ? null : localProxy;
-          await ref.read(echServerRefreshProvider)(
-            echConfigListFor(dialledAs(result, dial)),
-          );
+          if (!_block.standing) {
+            await ref.read(echServerRefreshProvider)(
+              echConfigListFor(dialledAs(result, dial)),
+            );
+          }
           // WARP inside Xray needs the identity Aether registered; the
           // first connect, before there is one, is Aether's.
           WarpIdentity? warpIdentity =
@@ -2105,7 +2252,10 @@ mixin _Connecting on _DevicesCore {
         // asked, and the failure is put as what is known -- nothing got
         // through the tunnel.
         final bool inFront = ref.read(trafficCheckMeaningfulProvider)();
-        final bool online = !inFront || await ref.read(deviceOnlineProvider)();
+        final bool online =
+            !inFront ||
+            _block.standing ||
+            await ref.read(deviceOnlineProvider)();
         // Online: then which step to the server failed, if any, says more
         // than "may be blocking it".
         // The tunnel's address came from the API's route in use. Asked again
@@ -2117,6 +2267,7 @@ mixin _Connecting on _DevicesCore {
         // each move only repeated a two-and-a-half-minute try (a Soar
         // connect that carried nothing sat at Connecting for ten minutes).
         while (online &&
+            !_block.standing &&
             !isDnsTunnelProfile(protocolProfileCode) &&
             ref.mounted &&
             !_cancelled(attempt) &&
@@ -2143,7 +2294,7 @@ mixin _Connecting on _DevicesCore {
           );
           return;
         }
-        final ServerReach reach = online && inFront
+        final ServerReach reach = online && inFront && !_block.standing
             ? await ref.read(serverReachProvider)(result)
             : ServerReach.reachable;
         if (ref.mounted && !_cancelled(attempt)) {
@@ -2384,7 +2535,11 @@ mixin _Connecting on _DevicesCore {
   Future<void> disconnect(
     String deviceId, {
     bool keepConnecting = false,
+    bool keepBlock = false,
   }) async {
+    if (!keepConnecting) {
+      _block.keep = keepBlock;
+    }
     final String? serverCode = state.connectedServerCode;
     if (serverCode == null) {
       return;
@@ -2435,6 +2590,11 @@ mixin _Connecting on _DevicesCore {
       isSubmitting: keepConnecting && _liveAttempt != 0,
       actionErrorMessage: state.actionErrorMessage,
     );
+    if (keepBlock && await _blocking() && ref.mounted) {
+      state = state.copyWith(internetBlocked: true);
+    } else if (!_block.keep) {
+      await _block.release();
+    }
     _mark('disconnect: off');
     if (askWhy) {
       unawaited(_sayWhySilent());

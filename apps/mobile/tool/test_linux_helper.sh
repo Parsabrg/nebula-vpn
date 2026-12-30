@@ -6,6 +6,8 @@
 #   - with the kill switch on, its block stays until the app asks;
 #   - the next session starts over what is left when even that is killed;
 #   - a session refuses to start while another helper still runs;
+#   - a session gives way to the next one, or to one that fails, with its
+#     block in place throughout;
 #   - an engine swapped mid-session leaves no moment outside the tunnel;
 #   - the engine runs as the person, with one right more, never as root;
 #   - a stop undoes everything.
@@ -45,6 +47,8 @@ mkdir "$W/engine"
 cat > "$W/engine/xray" <<'PY'
 #!/usr/bin/env python3
 import fcntl, os, struct, sys, time
+if os.path.exists(os.path.dirname(os.path.abspath(__file__)) + '/broken'):
+    sys.exit(1)
 open(sys.argv[-1]).read()  # its config, which it must be able to read
 time.sleep(0.4)  # as long as xray takes, for a gap to show
 tun = os.open('/dev/net/tun', os.O_RDWR)
@@ -78,7 +82,7 @@ until_stopped() {
 # is 1; its helper's pid goes to $W/$1.pid.
 launch() {
   local state="$W/nebula-tun-$1"
-  rm -rf "$state/stop" "$W/$1.pid" "/run/nebula-vpn-out/nebula-tun-$1"
+  rm -rf "$state/stop" "$state/hold" "$state"/allow-* "$W/$1.pid" "/run/nebula-vpn-out/nebula-tun-$1"
   [ -d "$state" ] || install -d -m 700 -o "$PERSON" "$state"
   echo '{"log": {"loglevel": "warning"}}' > "$state/xray.json"
   in_ns env PKEXEC_UID="$PERSON" bash -c 'echo $$ > "$1"; shift; exec /bin/bash "$@"' _ \
@@ -111,7 +115,7 @@ echo "ok: a helper killed outright leaves nothing"
 launch a 1; ready a
 kill -9 "$(cat "$W/a.pid")"
 sleep 3
-in_ns nft list tables | grep -q nebula_killswitch || fail "the kill switch opened when the helper was killed"
+in_ns nft list tables | grep -q nebula_hold || fail "the kill switch opened when the helper was killed"
 touch "$W/nebula-tun-a/stop"
 until_stopped a
 [ -z "$(left)" ] || fail "a stop after the helper was killed left: $(left)"
@@ -183,13 +187,96 @@ echo -n 192.0.2.53 > "$state/dns-3"; chown "$PERSON" "$state/dns-3"
 touch "$state/swap-3"; sleep 2
 [ -e "$out/swapped-3" ] && fail "a file of root's was taken for a config"
 kill -0 "$before" 2> /dev/null || fail "a refused config ended the session"
-kill -9 "$(cat "$W/a.pid")"; sleep 1
-in_ns nft list tables | grep -q nebula_killswitch || fail "the kill switch opened when the helper was killed after a swap"
+kill -9 "$(cat "$W/a.pid")"; sleep 2
+in_ns nft list tables | grep -q nebula_hold || fail "the kill switch opened when the helper was killed after a swap"
 touch "$state/stop"
 until_stopped a
 [ -z "$(left)" ] || fail "a helper killed after a swap left: $(left)"
-in_ns ip link del way-out
 echo "ok: what a swap cannot read is refused, and a helper killed after one leaves nothing"
+
+# One session after another behind the block. Something sends all along: to an
+# address outside, and lookups to the router. What gets past the block is
+# counted on its way out.
+in_ns ip addr add 192.168.7.2/24 dev way-out
+in_ns nft -f - <<'NFT'
+table inet watch {
+  chain out {
+    type filter hook postrouting priority 300;
+    oifname "way-out" ip daddr 203.0.113.9 counter
+    oifname "way-out" udp dport 53 counter
+  }
+}
+NFT
+got_out() { in_ns nft list table inet watch | grep -oE 'packets [0-9]+' | awk '{n += $2} END {print n}'; }
+held() {
+  touch "$W/nebula-tun-$1/hold"
+  for _ in $(seq 1 60); do [ -e "/run/nebula-vpn-out/nebula-tun-$1/held" ] && return 0; sleep 0.1; done
+  fail "session $1 did not hold its block"
+}
+rm -rf "$W/nebula-tun-a" "$W/nebula-tun-b"
+in_ns python3 - "$W" <<'PY' &
+import os, socket, sys, time
+udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+while not os.path.exists(sys.argv[1] + '/sent'):
+    for to in (('203.0.113.9', 9), ('192.168.7.1', 53)):
+        try: udp.sendto(b'x', to)
+        except OSError: pass
+    time.sleep(0.01)
+PY
+sender=$!
+in_ns ip neigh add 192.168.7.1 lladdr 02:00:00:00:00:01 dev way-out
+sleep 0.5
+[ "$(got_out)" -gt 10 ] || fail "nothing gets out with no session: this check proves nothing"
+launch a 1; ready a
+in_ns nft reset counters > /dev/null
+in_ns nft flush chain inet watch out
+in_ns nft add rule inet watch out oifname way-out ip daddr 203.0.113.9 counter
+in_ns nft add rule inet watch out oifname way-out udp dport 53 counter
+held a
+in_ns ip link show nebula > /dev/null 2>&1 && fail "a held session kept its interface"
+[ "$(rules)" = 0 ] || fail "a held session kept its routes"
+sleep 1
+touch "$W/engine/broken"
+launch b 1
+for _ in $(seq 1 80); do [ -e /run/nebula-vpn-out/nebula-tun-b/stopped ] && break; sleep 0.25; done
+[ -e /run/nebula-vpn-out/nebula-tun-b/startup.error ] || fail "a broken engine started"
+rm "$W/engine/broken"
+[ "$(left)" = "nebula_hold " ] || fail "after a connect that failed: $(left)"
+sleep 1
+launch b 1; ready b
+touch "$W/nebula-tun-a/stop"; until_stopped a
+[ "$(rules)" = 2 ] && in_ns ip link show nebula > /dev/null 2>&1 || fail "the old session took the new one's routes"
+[ "$(in_ns nft list tables | grep -o 'nebula_[a-z]*' | sort | tr '\n' ' ')" = "nebula_killswitch nebula_vpn " ] \
+  || fail "the old session took the new one's block: $(left)"
+sleep 1
+[ "$(got_out)" = 0 ] || fail "$(got_out) packets left outside while one session followed another"
+echo "ok: a session gives way to the next, and to one that fails, behind its block"
+
+held b
+echo -n "not an address" > "$W/nebula-tun-b/allow-1"; echo -n "203.0.113.9,2001:db8::9" > "$W/nebula-tun-b/allow-2"
+chown "$PERSON" "$W/nebula-tun-b/allow-1" "$W/nebula-tun-b/allow-2"
+for _ in $(seq 1 40); do [ -e /run/nebula-vpn-out/nebula-tun-b/allowed-2 ] && break; sleep 0.1; done
+[ -e /run/nebula-vpn-out/nebula-tun-b/allowed-1 ] && fail "something not an address was let out"
+sleep 1
+[ "$(got_out)" -gt 10 ] || fail "an address the app asked for was not let out"
+[ "$(in_ns nft list table inet watch | grep 'dport 53' | grep -oE 'packets [0-9]+')" = "packets 0" ] || fail "lookups got out with it"
+echo "ok: a held block lets out the addresses the app names, and no lookups"
+kill -9 "$(cat "$W/b.pid")"; sleep 2
+[ "$(left)" = "nebula_hold " ] || fail "a holding helper killed left: $(left)"
+launch a 1; ready a
+touch "$W/nebula-tun-b/stop"; until_stopped b
+in_ns nft list tables | grep -q nebula_killswitch || fail "the copy of the old helper took the new block"
+held a
+pkill -9 -f "$W/helper.sh"; sleep 1
+[ "$(left)" = "nebula_hold " ] || fail "nothing was left to start over: this check proves nothing"
+launch b; ready b
+in_ns nft list tables | grep -q nebula_hold && fail "a block nobody holds was left in place"
+touch "$W/nebula-tun-b/stop"; until_stopped b
+[ -z "$(left)" ] || fail "a stop left: $(left)"
+echo "ok: a holding helper that is killed is replaced, and then started over"
+touch "$W/sent"; wait "$sender"
+in_ns nft delete table inet watch
+in_ns ip link del way-out
 
 # The computer's own resolv.conf, a plain file naming the very resolver the
 # tunnel uses: a stop, and a power cut while connected, must not lose it.

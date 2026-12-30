@@ -76,7 +76,7 @@
   "killSwitchOpen": "Android VPN ayarlarını aç",
   "killSwitchNotNow": "Şimdi değil",
   "killSwitchCouldNotOpen": "VPN ayarları açılamadı. Ayarlar > Ağ ve internet > VPN altında bulabilirsiniz.",
-  "settingsWait": "Değiştirdiğiniz ayar yeniden bağlanınca geçerli olur. Yeniden bağlanırken trafik birkaç saniye VPN olmadan çıkabilir.",
+  "settingsWait": "Değiştirdiğiniz ayar yeniden bağlanınca geçerli olur. Bağlandığınızda kill switch kapalıysa, yeniden bağlanana kadar trafik VPN olmadan çıkabilir.",
   "ctaReconnect": "Yeniden bağlan",
   "history": "Bağlantı geçmişi",
   "historyKeep": "Geçmişi sakla",
@@ -229,6 +229,7 @@
   "hidePassword": "Parolayı gizle",
 
   "errorOffline": "Çevrimdışısınız. Bağlantınızı kontrol edip tekrar deneyin.",
+  "errorBlockedNeedsNetwork": "Bu bağlantı için önce internet gerekiyor. İnternetin engelini kaldırın, sonra bağlanın.",
   "errorRateLimited": "Çok fazla deneme. Biraz bekleyip tekrar deneyin.",
   "errorQuotaExhausted": "Veri sınırına ulaşıldı. Daha fazla veri için yöneticinize başvurun.",
   "errorDeviceLimitReached": "Bu hesap, izin verilen en fazla cihazda zaten oturum açmış durumda. Artık kullanmadığınız bir cihazda oturumu kapatın ya da yöneticinizden sınırı artırmasını isteyin.",

@@ -76,7 +76,7 @@
   "killSwitchOpen": "Abrir ajustes de VPN de Android",
   "killSwitchNotNow": "Ahora no",
   "killSwitchCouldNotOpen": "No se pudieron abrir los ajustes de VPN. Están en Ajustes > Redes e internet > VPN.",
-  "settingsWait": "Un ajuste que cambiaste se aplica al reconectar. Durante la reconexión, puede salir tráfico sin la VPN durante varios segundos.",
+  "settingsWait": "Un ajuste que cambiaste se aplica al reconectar. Si el kill switch estaba desactivado al conectarte, puede salir tráfico sin la VPN hasta que vuelvas a conectarte.",
   "ctaReconnect": "Reconectar",
   "history": "Historial de conexiones",
   "historyKeep": "Guardar historial",
@@ -229,6 +229,7 @@
   "hidePassword": "Ocultar contraseña",
 
   "errorOffline": "No tienes conexión. Comprueba tu conexión e inténtalo de nuevo.",
+  "errorBlockedNeedsNetwork": "Esta conexión necesita internet primero. Desbloquea internet y luego conéctate.",
   "errorRateLimited": "Demasiados intentos. Espera e inténtalo de nuevo.",
   "errorQuotaExhausted": "Límite de datos alcanzado. Pide más datos a tu administrador.",
   "errorDeviceLimitReached": "Esta cuenta ya tiene sesión iniciada en todos los dispositivos que permite. Cierra sesión en un dispositivo que ya no uses o pide a tu administrador que aumente el límite.",

@@ -6,6 +6,7 @@ import '../network/dns_tunnel_engine.dart';
 import '../network/own_resolver.dart';
 import '../platform/owned_process.dart';
 import '../routing/tunnel_routes.dart';
+import '../tunnel/kill_switch_block.dart';
 import '../tunnel/tunnel_traffic.dart';
 import '../warp/desktop_aether.dart';
 import 'linux_tunnel_config.dart';
@@ -139,6 +140,10 @@ class LinuxXrayRuntime {
     List<String>? routes,
   }) async {
     _abandoned = false;
+    if (killSwitch && proxyOnly && killSwitchBlock.standing) {
+      // A local proxy has no block: this would open everything.
+      throw const BlockedByKillSwitch();
+    }
     await stop();
     _ownResolver = await networkResolver();
     final Map<String, dynamic> source = jsonDecode(
@@ -162,6 +167,7 @@ class LinuxXrayRuntime {
         if (frontIp == null) {
           throw StateError('Linux could not resolve the VPN server address.');
         }
+        await killSwitchBlock.allow(<String>[frontIp]);
         final File yaml = File('${state.path}/hysteria-front.yaml');
         await yaml.writeAsString(
           hysteriaPinnedConfig(frontYaml, frontIp, platform: 'Linux'),
@@ -183,6 +189,7 @@ class LinuxXrayRuntime {
           killSwitch: killSwitch,
           localNetworkDirect: routesSkipLocalNetwork(routes),
         );
+        await killSwitchBlock.release();
         return;
       }
       // The DNS tunnel's engine runs first, as the person, on loopback;
@@ -203,6 +210,7 @@ class LinuxXrayRuntime {
         if (!proxyOnly && bypass.isEmpty) {
           throw StateError('No IPv4 resolver to reach the DNS tunnel through.');
         }
+        await killSwitchBlock.allow(bypass, dns: true);
         _dnsTunnelPid = await _startDnsTunnel(dnsTunnel, state);
       }
       // Cloudflare WARP, as on Windows (desktop_aether.dart): registered
@@ -249,6 +257,7 @@ class LinuxXrayRuntime {
           '-c',
           configFile.path,
         ]);
+        await killSwitchBlock.release();
         return;
       }
       final List<String> resolvers = windowsTunnelDnsServers(source);
@@ -307,6 +316,7 @@ class LinuxXrayRuntime {
       }
       _swaps = 0;
       _swapBase = (beside: beside, host: host, upstreamIp: upstreamIp);
+      await killSwitchBlock.release();
       _startTrafficMonitoring();
     } catch (_) {
       await stop();
@@ -341,6 +351,7 @@ class LinuxXrayRuntime {
     if (upstreamIp == null) {
       throw StateError('Linux could not resolve the VPN server address.');
     }
+    await killSwitchBlock.allow(<String>[upstreamIp]);
     await configFile.writeAsString(
       windowsHysteriaFullTunnelConfig(
         yaml,
@@ -428,7 +439,7 @@ class LinuxXrayRuntime {
     final Directory? state = _state;
     _state = null;
     if (state != null) {
-      await stopLinuxVpnHelper(state);
+      await endLinuxVpnSession(state, killSwitch: _killSwitch);
     }
   }
 

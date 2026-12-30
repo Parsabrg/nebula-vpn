@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
+import '../tunnel/kill_switch_block.dart';
+
 /// The native engine receives a numeric endpoint so the address excluded from
 /// the tunnel is exactly the address used for its transport. TLS SNI stays in
 /// the original profile and certificate verification remains enabled.
@@ -57,14 +59,21 @@ String? hysteriaServerHost(String yaml) {
 /// [host] as it stands before a port: an IPv6 address in brackets.
 String bracketed(String host) => host.contains(':') ? '[$host]' : host;
 
+final Map<String, String> _lastAddresses = <String, String>{};
+
 /// The address to dial for [host]: itself when it is one, its IPv4 address,
 /// or its IPv6 one when it has no other. Looked up before the tunnel is up.
+/// Behind a kill switch's block nothing is looked up: the address it had
+/// last, or [BlockedByKillSwitch].
 Future<String?> resolveServerAddress(String? host) async {
   if (host == null || host.isEmpty) {
     return null;
   }
   if (InternetAddress.tryParse(host) != null) {
     return host;
+  }
+  if (killSwitchBlock.standing) {
+    return _lastAddresses[host] ?? (throw const BlockedByKillSwitch());
   }
   for (final InternetAddressType type in <InternetAddressType>[
     InternetAddressType.IPv4,
@@ -76,7 +85,7 @@ Future<String?> resolveServerAddress(String? host) async {
         type: type,
       );
       if (found.isNotEmpty) {
-        return found.first.address;
+        return _lastAddresses[host] = found.first.address;
       }
     } on SocketException {
       // None of this kind.
