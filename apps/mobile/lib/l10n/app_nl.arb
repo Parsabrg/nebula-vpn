@@ -76,7 +76,7 @@
   "killSwitchOpen": "Android-VPN-instellingen openen",
   "killSwitchNotNow": "Niet nu",
   "killSwitchCouldNotOpen": "Kan de VPN-instellingen niet openen. Je vindt ze onder Instellingen > Netwerk en internet > VPN.",
-  "settingsWait": "Een gewijzigde instelling geldt na opnieuw verbinden. Tijdens het opnieuw verbinden kan er enkele seconden verkeer buiten de VPN om gaan.",
+  "settingsWait": "Een gewijzigde instelling geldt na opnieuw verbinden. Stond de kill switch uit toen je verbinding maakte, dan kan er verkeer buiten de VPN om gaan tot je weer verbonden bent.",
   "ctaReconnect": "Opnieuw verbinden",
   "history": "Verbindingsgeschiedenis",
   "historyKeep": "Geschiedenis bewaren",
@@ -229,6 +229,7 @@
   "hidePassword": "Wachtwoord verbergen",
 
   "errorOffline": "Je bent offline. Controleer je verbinding en probeer het opnieuw.",
+  "errorBlockedNeedsNetwork": "Deze verbinding heeft eerst internet nodig. Geef het internet vrij en maak dan verbinding.",
   "errorRateLimited": "Te veel pogingen. Wacht even en probeer het opnieuw.",
   "errorQuotaExhausted": "Datalimiet bereikt. Vraag je beheerder om meer data.",
   "errorDeviceLimitReached": "Dit account is al aangemeld op het maximale aantal apparaten. Meld je af op een apparaat dat je niet meer gebruikt, of vraag je beheerder de limiet te verhogen.",

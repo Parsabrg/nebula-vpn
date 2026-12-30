@@ -217,6 +217,12 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   16.5.3, and their indirect dependencies.
 
 ### Apps
+- **Windows and Linux, kill switch on:** the internet stays blocked while the app connects again: after Reconnect, after
+  picking another server or protocol, and on Connect while the screen says "Blocked". A connect that fails or is
+  cancelled ends at "Blocked" too. A connection that needs the internet first (a server never used on this computer,
+  WARP the first time, a local proxy, WireGuard on Windows) says so there, next to "Unblock the internet".
+- **Windows:** the kill switch works with Cloudflare WARP left on automatic. It stayed off without saying so when WARP
+  did not start inside Xray. With it on, WARP uses IPv4 addresses only.
 - **Android, a larger home-screen widget:** 4x2, with the server, the protocol and a connect button; resize it to the
   small one. With app lock on it shows only on or off.
 - **WireGuard connections you add** now have a keepalive setting (All options), read from a config file or a link.

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../diagnostics/debug_log.dart';
+import '../tunnel/kill_switch_block.dart';
 import '../tunnel/tunnel_traffic.dart';
 import 'linux_tunnel_config.dart';
 
@@ -82,6 +83,7 @@ blocking=""
 bridge_child=""
 bridge_config=""
 swapping=""
+held=""
 
 fail() {
   # Mid-session the kill switch has to hold, as for any tunnel that dies.
@@ -154,6 +156,17 @@ owner_alive() {
   [ "$(awk '{print $22}' "/proc/$OWNER/stat" 2>/dev/null)" = "$OWNER_START" ]
 }
 
+# Whether an earlier session's helper still holds its block (hold_block).
+someone_holds() {
+  local file pid start
+  for file in "$OUT_ROOT"/*/held; do
+    [ -e "$file" ] && [ ! -e "${file%/held}/stopped" ] || continue
+    read -r pid start < "$file"
+    [ "$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null)" = "$start" ] && return 0
+  done
+  return 1
+}
+
 # Hysteria's TUN adds an IPv6 rule for its own interface, to a table of its
 # own, even with no routes asked of it, and leaves it behind (measured).
 # Only this tunnel's interface has this name.
@@ -200,7 +213,9 @@ give_back_resolv_conf() {
   rm -f "$KEPT"
 }
 
-cleanup() {
+# Everything of the session but its block. Once: what a hold has undone may
+# since be another session's.
+undo_tunnel() {
   if [ -n "$child" ]; then
     kill "$child" 2>/dev/null
     wait "$child" 2>/dev/null
@@ -219,8 +234,17 @@ cleanup() {
   [ -n "$child" ] && drop_interface_rules
   [ "$dns_mode" = resolvconf ] && give_back_resolv_conf
   [ -n "$guarded" ] && nft delete table inet nebula_vpn 2>/dev/null
-  [ -n "$blocking" ] && nft delete table inet nebula_killswitch 2>/dev/null
   rm -f "$run_config" "$wg_config" "$bridge_config"
+  child=""; bridge_child=""; routed=""; created=""; dns_mode=""; guarded=""
+}
+
+cleanup() {
+  if [ -n "$held" ]; then
+    nft delete table inet nebula_hold 2>/dev/null
+  else
+    undo_tunnel
+    [ -n "$blocking" ] && nft delete table inet nebula_killswitch 2>/dev/null
+  fi
   # systemd-resolved forgets the interface's DNS when the interface goes.
   touch "$OUT/stopped"
 }
@@ -251,6 +275,7 @@ if command -v flock > /dev/null 2>&1; then
   done
   nft delete table inet nebula_vpn 2>/dev/null
   nft delete table inet nebula_killswitch 2>/dev/null
+  someone_holds || nft delete table inet nebula_hold 2>/dev/null
   give_back_resolv_conf
 else
   drop_interface_rules
@@ -440,39 +465,78 @@ command -v nft > /dev/null 2>&1 && guard_dns && guarded=1
 # waiting for the app to reconnect or disconnect -- nothing leaves except
 # through the tunnel, the engines' own (marked) traffic, the server's
 # address (Hysteria cannot mark its socket), the local network and DHCP.
-if [ "$KILL" = 1 ]; then
-  local_v4="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255"
-  allow_lines=""
-  for a in $server_ip ${ALLOW//,/ }; do
+# No lookup to the local network either: the router would send it on.
+block_table() {
+  local a kind lines=""
+  for a in ${2//,/ }; do
     if [[ "$a" == *:* ]]; then kind=ip6; else kind=ip; fi
-    allow_lines="$allow_lines$kind daddr $a accept
+    lines="$lines$kind daddr $a accept
 "
   done
-  nft delete table inet nebula_killswitch 2>/dev/null
-  nft -f - <<NFT || fail "Linux could not turn on the kill switch."
-table inet nebula_killswitch {
+  cat <<NFT
+table inet $1
+delete table inet $1
+table inet $1 {
   chain output {
     type filter hook output priority 0; policy drop;
     oif "lo" accept
     meta mark $MARK accept
     oifname "$DEV" accept
-    ip daddr { $local_v4 } accept
+    $lines
+    udp dport 53 drop
+    tcp dport 53 drop
+    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255 } accept
     ip6 daddr { fe80::/10, ff00::/8 } accept
     udp dport { 67, 68 } accept
-    $allow_lines
   }
 }
 NFT
+}
+if [ "$KILL" = 1 ]; then
+  block_table nebula_killswitch "$server_ip,$ALLOW" | nft -f - || fail "Linux could not turn on the kill switch."
   blocking=1
 fi
 
+# Leaves nothing of the session but its block, until the app asks for the
+# end or is gone: after a tunnel that died, and while the app connects anew.
+# The block moves to a table of its own, in one step, and the lock goes: the
+# next session comes up beside it, with its own block, before this one ends.
+# To get there the app names the addresses it has to reach in allow-N.
+say_held() {
+  local me=$BASHPID
+  echo "$me $(awk '{print $22}' "/proc/$me/stat")" > "$OUT/held"
+}
+hold_block() {
+  local n=1 allow a count
+  if ! { block_table nebula_hold ""; echo "delete table inet nebula_killswitch"; } | nft -f -; then
+    # The block as it was, then, with all that goes with it.
+    while [ ! -e "$STATE/stop" ] && owner_alive; do sleep 0.5; done
+    return
+  fi
+  held=1
+  undo_tunnel
+  exec 9>&-
+  say_held
+  while [ ! -e "$STATE/stop" ] && owner_alive; do
+    if [ -e "$STATE/allow-$n" ]; then
+      allow="$(timeout 5 $as_person head -c 8000 "$STATE/allow-$n" 2>/dev/null)"
+      count=0
+      for a in ${allow//,/ }; do
+        is_address "$a" && count=$((count + 1)) || count=999
+      done
+      [ "$count" -le 128 ] && block_table nebula_hold "$allow" | nft -f - && touch "$OUT/allowed-$n"
+      n=$((n + 1))
+    fi
+    touch "$OUT"  # kept from the sweep of old sessions' folders
+    sleep 0.2
+  done
+}
+
 # A tunnel that dies: without the kill switch the session ends and the
-# routes go; with it, the block stays until the app reconnects (stopping
-# this session first) or disconnects, or is gone.
+# routes go; with it, the block stays.
 tunnel_lost() {
   printf '%s' "$1" > "$OUT/runtime.error"
-  [ -n "$blocking" ] || exit 1
-  while [ ! -e "$STATE/stop" ] && owner_alive; do sleep 0.5; done
+  [ -n "$blocking" ] && hold_block
   exit 1
 }
 
@@ -484,6 +548,14 @@ tunnel_lost() {
   exec 9>&-
   while kill -0 "$$" 2>/dev/null; do sleep 0.5; done
   [ -e "$OUT/stopped" ] && exit 0
+  if [ -e "$OUT/held" ]; then
+    # It had only the block left, and the rest may be the next session's.
+    held=1
+    say_held
+    while [ ! -e "$STATE/stop" ] && owner_alive; do touch "$OUT"; sleep 0.5; done
+    cleanup
+    exit 0
+  fi
   # A new session already under way removes what is left itself.
   if command -v flock > /dev/null 2>&1; then
     exec 9> /run/nebula-vpn.lock
@@ -497,9 +569,7 @@ tunnel_lost() {
     child=""
     drop_interface_rules
   fi
-  if [ -n "$blocking" ]; then
-    while [ ! -e "$STATE/stop" ] && owner_alive; do sleep 0.5; done
-  fi
+  [ -n "$blocking" ] && hold_block
   cleanup
 ) > /dev/null 2>&1 &
 
@@ -545,6 +615,10 @@ touch "$OUT/routes-ready"
 while true; do
   [ -e "$STATE/stop" ] && exit 0
   owner_alive || exit 0
+  if [ -e "$STATE/hold" ]; then
+    [ -n "$blocking" ] && hold_block
+    exit 0
+  fi
   if [ -e "$STATE/swap-$swaps" ] && [ "$engine_name" = xray ]; then
     swap_engine "$swaps"
     swaps=$((swaps + 1))
@@ -750,6 +824,58 @@ Future<bool> linuxHelperBlocking(Directory? state) async {
   final String out = linuxSessionOutputs(state.path);
   return await File('$out/routes-ready').exists() &&
       !await File('$out/stopped').exists();
+}
+
+/// Ends the session of [state], and with [KillSwitchBlock.keep] all of it but
+/// the block it has up.
+Future<void> endLinuxVpnSession(
+  Directory state, {
+  required bool killSwitch,
+}) async {
+  if (killSwitch && killSwitchBlock.keep && await linuxHelperBlocking(state)) {
+    final String out = linuxSessionOutputs(state.path);
+    await File('${state.path}/hold').create();
+    for (int i = 0; i < 60; i++) {
+      if (await File('$out/held').exists()) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    // Held or not yet: as long as it has not stopped, it blocks.
+    if (await linuxHelperBlocking(state)) {
+      await killSwitchBlock.hand(_LinuxHeldSession(state));
+      return;
+    }
+  }
+  await stopLinuxVpnHelper(state);
+}
+
+class _LinuxHeldSession implements HeldSession {
+  _LinuxHeldSession(this._state);
+
+  final Directory _state;
+  int _asked = 0;
+
+  @override
+  // Lookups go to an allowed address with everything else.
+  Future<void> allow(List<String> addresses, {bool dns = false}) async {
+    final String name = 'allow-${++_asked}';
+    final File ask = File('${_state.path}/$name.new');
+    await ask.writeAsString(addresses.join(','), flush: true);
+    await ask.rename('${_state.path}/$name');
+    final File done = File(
+      '${linuxSessionOutputs(_state.path)}/allowed-$_asked',
+    );
+    for (int i = 0; i < 50 && !await done.exists(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
+  @override
+  Future<bool> end() async {
+    await stopLinuxVpnHelper(_state);
+    return !await linuxHelperBlocking(_state);
+  }
 }
 
 /// Asks the helper of [state] to undo everything, waits for it, and

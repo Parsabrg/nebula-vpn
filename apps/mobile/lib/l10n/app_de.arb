@@ -76,7 +76,7 @@
   "killSwitchOpen": "Android-VPN-Einstellungen öffnen",
   "killSwitchNotNow": "Nicht jetzt",
   "killSwitchCouldNotOpen": "Die VPN-Einstellungen ließen sich nicht öffnen. Du findest sie unter Einstellungen > Netzwerk & Internet > VPN.",
-  "settingsWait": "Eine geänderte Einstellung gilt nach dem erneuten Verbinden. Währenddessen kann einige Sekunden lang Datenverkehr ohne VPN hinausgehen.",
+  "settingsWait": "Eine geänderte Einstellung gilt nach dem erneuten Verbinden. War der Kill Switch beim Verbinden aus, kann bis zur neuen Verbindung Datenverkehr ohne VPN hinausgehen.",
   "ctaReconnect": "Neu verbinden",
   "history": "Verbindungsverlauf",
   "historyKeep": "Verlauf speichern",
@@ -229,6 +229,7 @@
   "hidePassword": "Passwort verbergen",
 
   "errorOffline": "Du bist offline. Prüf deine Verbindung und versuch es noch einmal.",
+  "errorBlockedNeedsNetwork": "Diese Verbindung braucht zuerst das Internet. Gib das Internet frei und verbinde dich dann.",
   "errorRateLimited": "Zu viele Versuche. Warte kurz und versuch es noch einmal.",
   "errorQuotaExhausted": "Dein Datenvolumen ist aufgebraucht. Bitte deinen Admin um mehr.",
   "errorDeviceLimitReached": "Dieses Konto hat keinen Platz für ein weiteres Gerät. Melde ein Gerät ab, das du nicht mehr nutzt, oder bitte deinen Admin um mehr Plätze.",

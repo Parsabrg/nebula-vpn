@@ -48,6 +48,9 @@ mixin _Credentials on _DevicesCore {
     required String profileCode,
     required XrayClientResult saved,
   }) async {
+    if (_block.standing) {
+      return false; // Nobody can be asked from behind the block.
+    }
     try {
       final XrayClientResult fresh = await runGuarded(
         ref,
