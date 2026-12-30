@@ -108,8 +108,15 @@ class WindowsXrayRuntime {
   int? _aetherPid;
 
   /// Renders another config for the running tunnel and what it runs now;
-  /// null while there is none whose rules can be swapped. See [swap].
-  ({Map<String, dynamic> running, Map<String, dynamic> Function(String) next})?
+  /// null while there is none whose rules can be swapped. [beside] is
+  /// [besideXray] of it; [aether] starts Cloudflare WARP's client. See [swap].
+  ({
+    Map<String, dynamic> running,
+    Map<String, dynamic> Function(Map<String, dynamic>) next,
+    String beside,
+    String? resolver,
+    Future<int> Function(bool Function() abandoned)? aether,
+  })?
   _swapBase;
   int _swaps = 0;
   bool _swapping = false;
@@ -156,6 +163,7 @@ class WindowsXrayRuntime {
       final Map<String, dynamic> source = jsonDecode(
         await withOwnResolver(encodedConfig, find: () async => resolver),
       ) as Map<String, dynamic>;
+      final String beside = besideXray(source);
       // Hysteria2 with Xray in front of its client (routing to do): the
       // client is started outside the tunnel on its own port and Xray's
       // proxy outbound dials it, as the Android plugin does.
@@ -311,20 +319,20 @@ class WindowsXrayRuntime {
       }
 
       final String xray = _runtimeBinary('xray.exe');
-      final Map<String, dynamic> config = proxyOnly
-          ? source
-          : bridge != null
-          ? withAetherBridge(
-              _xrayTunConfig(source, proxyOnly, localNetworkDirect),
-              bridge,
-            )
-          : dnsTunnel != null || frontYaml != null
-          ? _xrayTunConfig(source, proxyOnly, localNetworkDirect)
-          : windowsXrayPinnedUpstream(
-              _xrayTunConfig(source, proxyOnly, localNetworkDirect),
-              upstreamAddress!,
-              upstreamIp,
-            );
+      Map<String, dynamic> tunneled(Map<String, dynamic> source) {
+        final Map<String, dynamic> tun = _xrayTunConfig(
+          source,
+          proxyOnly,
+          localNetworkDirect,
+        );
+        return bridge != null
+            ? withAetherBridge(tun, bridge)
+            : dnsTunnel != null || frontYaml != null
+            ? tun
+            : windowsXrayPinnedUpstream(tun, upstreamAddress!, upstreamIp);
+      }
+
+      final Map<String, dynamic> config = proxyOnly ? source : tunneled(source);
       final File configFile = File('${state.path}\\xray.json');
       final List<int> configHash = await windowsWriteHashed(
         configFile,
@@ -386,37 +394,25 @@ class WindowsXrayRuntime {
       if (!await _tunAdapterIsUp()) {
         throw StateError('Windows did not create the Nebula VPN adapter.');
       }
+      Future<int> startWarp(bool Function() abandoned) => startAetherHidden(
+        aetherEngine!,
+        aetherArgs,
+        aetherReady,
+        _log,
+        abandoned: abandoned,
+        upstream: bridge!.upstream,
+      );
       if (aetherEngine != null) {
-        _aetherPid = await startAetherHidden(
-          aetherEngine,
-          aetherArgs,
-          aetherReady,
-          _log,
-          abandoned: () => _abandoned,
-          upstream: bridge!.upstream,
-        );
-      } else if (dnsTunnel == null && frontYaml == null) {
-        // Not over WARP: its client dials through the tunnel's engine and
-        // does not get over losing it.
-        _swaps = 0;
-        _swapBase = (
-          running: config,
-          next: (String encoded) => windowsXrayPinnedUpstream(
-            _xrayTunConfig(
-              jsonDecode(
-                encoded.replaceAll(
-                  ownResolver,
-                  resolver ?? iranFallbackResolvers.first,
-                ),
-              ) as Map<String, dynamic>,
-              proxyOnly,
-              localNetworkDirect,
-            ),
-            upstreamAddress!,
-            upstreamIp,
-          ),
-        );
+        _aetherPid = await startWarp(() => _abandoned);
       }
+      _swaps = 0;
+      _swapBase = (
+        running: config,
+        next: tunneled,
+        beside: beside,
+        resolver: resolver,
+        aether: aetherEngine == null ? null : startWarp,
+      );
       await killSwitchBlock.release();
       _startTrafficMonitoring();
     } catch (_) {
@@ -428,13 +424,23 @@ class WindowsXrayRuntime {
   /// Runs the tunnel's engine with [encodedConfig]'s rules and leaves the
   /// session up. False, with nothing touched, where more than the rules
   /// would have to change: the supervisor takes no more than those.
+  ///
+  /// Cloudflare WARP's client dials through that engine and does not get over
+  /// losing it, so it is started again after.
   Future<bool> swap(String encodedConfig) async {
     final Directory? state = _stateDirectory;
     final base = _swapBase;
     if (base == null || state == null || _swapping) {
       return false;
     }
-    final Map<String, dynamic> next = base.next(encodedConfig);
+    final Map<String, dynamic> source = jsonDecode(
+      await withOwnResolver(encodedConfig, find: () async => base.resolver),
+    ) as Map<String, dynamic>;
+    if (besideXray(source) != base.beside) {
+      return false;
+    }
+    kBesideXray.forEach(source.remove);
+    final Map<String, dynamic> next = base.next(source);
     if (!windowsOnlyRulesDiffer(base.running, next)) {
       return false;
     }
@@ -448,7 +454,7 @@ class WindowsXrayRuntime {
       final DateTime end = DateTime.now().add(const Duration(seconds: 60));
       while (DateTime.now().isBefore(end)) {
         if (await File('$out\\swapped-$number').exists()) {
-          return true;
+          return base.aether == null || await _restartWarp(base.aether!);
         }
         if (await File('$out\\refused-$number').exists() ||
             await File('$out\\runtime.error').exists() ||
@@ -460,6 +466,31 @@ class WindowsXrayRuntime {
       return false;
     } finally {
       _swapping = false;
+    }
+  }
+
+  /// False when it did not come back: its old process then stays the one
+  /// [engineRunning] asks about, which ends the connection with the reason.
+  Future<bool> _restartWarp(
+    Future<int> Function(bool Function() abandoned) start,
+  ) async {
+    final int? old = _aetherPid;
+    if (old != null) {
+      await _stopHidden(old, tree: true);
+    }
+    // [stop] meanwhile, which knows of the old one only.
+    bool ended() => _abandoned || _swapBase == null;
+    try {
+      final int pid = await start(ended);
+      if (ended()) {
+        await _stopHidden(pid, tree: true);
+        return false;
+      }
+      _aetherPid = pid;
+      return true;
+    } on StateError catch (error) {
+      _log('$error');
+      return false;
     }
   }
 
@@ -949,6 +980,10 @@ class WindowsXrayRuntime {
   /// it started none (nothing running, or a tunnel adopted from an earlier
   /// run whose processes this instance never learned).
   Future<bool?> engineRunning() async {
+    // Between two engines there is none, and nothing is wrong.
+    if (_swapping) {
+      return null;
+    }
     final Directory? state = _stateDirectory;
     if (state != null &&
         await File('${windowsSessionOutputs(state.path)}\\runtime.error')

@@ -361,6 +361,20 @@ Object? tunSniffing(Map<String, dynamic> config) {
       : null;
 }
 
+/// What a config has started beside Xray: Hysteria2's client, the DNS
+/// tunnel's engine, Cloudflare WARP's. Rules change without a reconnect only
+/// while it stays the same.
+String besideXray(Map<String, dynamic> source) =>
+    jsonEncode(<Object?>[for (final String key in kBesideXray) source[key]]);
+
+/// The parts [besideXray] reads, which Xray itself does not know.
+const Set<String> kBesideXray = <String>{
+  'nebulaHysteriaConfig',
+  'nebulaHysteriaFront',
+  'nebulaDnsTunnel',
+  'nebulaAether',
+};
+
 /// Whether [next] is [running] with other rules: other DNS, routing, reading
 /// of names, and outbounds that only drop, pass on or send out directly. The
 /// supervisor takes exactly this into a running session (`Read-Swap` there).

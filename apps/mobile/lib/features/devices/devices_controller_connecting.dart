@@ -1624,8 +1624,8 @@ mixin _Connecting on _DevicesCore {
   /// [config] routed through the DNS tunnel: its engine on a free loopback
   /// port, Xray's outbound dialling that port. [own] is a pasted tunnel's
   /// details ([XrayClientResult.dnsTunnel]) instead of a server's.
-  Future<String> _throughDnsTunnel(
-    String config,
+  /// Points a rendered config at a DNS tunnel, the same one each time.
+  Future<String Function(String config)> _throughDnsTunnel(
     String serverCode,
     String engine, {
     String? own,
@@ -1665,13 +1665,14 @@ mixin _Connecting on _DevicesCore {
     // The ones its link names first: its owner knows they reach it.
     final List<dynamic> named =
         pasted?['resolvers'] as List<dynamic>? ?? const <dynamic>[];
-    return withDnsTunnelConfig(
+    final String list =
+        '${<String>[for (final dynamic r in named) '$r\n'].join()}'
+        '${await resolvers.current(network)}';
+    return (String config) => withDnsTunnelConfig(
       config,
       details,
       port: port,
-      resolvers:
-          '${<String>[for (final dynamic r in named) '$r\n'].join()}'
-          '${await resolvers.current(network)}',
+      resolvers: list,
       socks: ownDetails == null ? null : local,
       android: defaultTargetPlatform == TargetPlatform.android,
     );
@@ -1907,13 +1908,14 @@ mixin _Connecting on _DevicesCore {
               );
           String config = render(settings);
           aetherCarriesWarp = aetherCarriesWarp && warpIdentity == null;
+          String Function(String config)? throughDnsTunnel;
           if (isDnsTunnelProfile(protocolProfileCode)) {
-            config = await _throughDnsTunnel(
-              config,
+            throughDnsTunnel = await _throughDnsTunnel(
               serverCode,
               dnsTunnelEngineOf(protocolProfileCode),
               own: result.dnsTunnel,
             );
+            config = throughDnsTunnel(config);
           }
           await _xrayTunnel.connect(
             await ref.read(localSitesProvider.notifier).applyTo(config),
@@ -1935,7 +1937,7 @@ mixin _Connecting on _DevicesCore {
           _mark('tunnel up');
           final AdvancedSettings built = settings;
           final List<String> claimed = _routes;
-          _applyRouting = proxyMode || isDnsTunnelProfile(protocolProfileCode)
+          _applyRouting = proxyMode
               ? null
               : () async {
                   final AdvancedSettings now = ref
@@ -1952,7 +1954,9 @@ mixin _Connecting on _DevicesCore {
                     ..start();
                   final String next = await ref
                       .read(localSitesProvider.notifier)
-                      .applyTo(render(now));
+                      .applyTo(
+                        throughDnsTunnel?.call(render(now)) ?? render(now),
+                      );
                   if (!await _xrayTunnel.swapConfig(next)) {
                     return false;
                   }

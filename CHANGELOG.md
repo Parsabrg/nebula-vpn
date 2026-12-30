@@ -243,6 +243,8 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
 - **Android, share the app (Settings, About):** sends the app's own installer to a phone nearby, over Bluetooth or
   nearby sharing, without internet.
 - **Windows:** a routing change while connected to a server applies without ending the connection, as on Linux. The kill switch stays on throughout.
+- **Windows and Linux:** the same now goes for Hysteria2 and the DNS tunnel, and on Windows for Cloudflare WARP. WARP
+  itself connects again there, which takes a few seconds, without a new permission prompt.
 - **Cancel stops a WARP or DNS tunnel connect at once.** The search for a way through went on for up to a few minutes,
   and the next connect waited behind it.
 - **Hide from screenshots**, a new choice in Settings on Android, keeps the app out of screenshots, screen recordings and the recent-apps preview. Off by default.
