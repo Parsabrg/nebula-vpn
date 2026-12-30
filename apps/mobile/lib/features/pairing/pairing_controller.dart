@@ -9,6 +9,7 @@ import '../../core/pairing/pairing_providers.dart';
 import '../../core/settings/locale_controller.dart';
 import '../../core/widgets/submission_state.dart';
 import '../../l10n/app_localizations.dart';
+import '../devices/devices_controller.dart';
 
 class PairingController extends Notifier<SubmissionState> {
   @override
@@ -20,10 +21,14 @@ class PairingController extends Notifier<SubmissionState> {
     state = const SubmissionInProgress();
     final AppText text = ref.read(appTextProvider);
     try {
-      if (await _takeOwnLink(input.trim())) {
+      final String? taken = await _takeOwnLink(input.trim());
+      if (taken != null) {
         // Free mode opens its own screen (app_router.dart).
         state = const SubmissionIdle();
         await ref.read(freeModeProvider.notifier).enter();
+        // What Connect uses. Left alone, the app takes the first of the list,
+        // which is WARP.
+        ref.read(devicesControllerProvider.notifier).selectServer(taken);
         return;
       }
       if (_otherScheme.hasMatch(input.trim())) {
@@ -50,10 +55,11 @@ class PairingController extends Notifier<SubmissionState> {
   static final RegExp _otherScheme = RegExp(r'^(?!https?:|nebula:)[\w+.-]+://');
 
   /// Saves [text] when it is a connection link, a config or a subscription,
-  /// which connect without a Nebula server. False for anything else.
-  Future<bool> _takeOwnLink(String text) async {
+  /// which connect without a Nebula server. Returns the code of the group
+  /// that lists it, null for anything else.
+  Future<String?> _takeOwnLink(String text) async {
     if (await ref.read(freeProfilesProvider.notifier).add(text)) {
-      return true;
+      return LocalServerRepository.importedCode;
     }
     // Only an address with a path of its own can be a subscription, and only
     // what it answers tells it from a server's address.
@@ -62,13 +68,15 @@ class PairingController extends Notifier<SubmissionState> {
         !isSubscriptionAddress(text) ||
         uri.fragment.isNotEmpty ||
         const <String>{'', '/', '/pair', '/pair/'}.contains(uri.path)) {
-      return false;
+      return null;
     }
     final Subscription answer = await ref
         .read(subscriptionFetcherProvider)
         .refresh(Subscription(url: text), DateTime.now().toUtc());
     return answer.links.isNotEmpty &&
-        await ref.read(subscriptionsProvider.notifier).add(text);
+            await ref.read(subscriptionsProvider.notifier).add(text)
+        ? LocalServerRepository.subscriptionCode(text)
+        : null;
   }
 }
 

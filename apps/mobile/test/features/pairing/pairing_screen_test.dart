@@ -211,6 +211,11 @@ void main() {
     expect(await paste(tester, harness, ' $_link '), isTrue);
     expect(await harness.links.read(), <String>[_link]);
     expect(harness.fetched, isEmpty);
+    // Connect uses it, not the first of the list (WARP).
+    expect(
+      preferences.getString('nebula.selected_server_code'),
+      LocalServerRepository.importedCode,
+    );
   });
 
   testWidgets('a subscription is saved and is not taken for a server', (
@@ -223,6 +228,10 @@ void main() {
       contains(_Fetcher.address),
     );
     expect(harness.fetched, isEmpty);
+    expect(
+      preferences.getString('nebula.selected_server_code'),
+      LocalServerRepository.subscriptionCode(_Fetcher.address),
+    );
   });
 
   testWidgets("a page of a server's own still pairs with that server", (
