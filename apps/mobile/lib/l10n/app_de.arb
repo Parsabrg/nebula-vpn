@@ -66,7 +66,7 @@
   "killSwitchMetaOn": "An: kein Internet ohne VPN",
   "killSwitchMetaAlwaysOn": "Blockiert noch nicht: nur „Durchgehend aktives VPN“ ist an",
   "killSwitchMetaUnknown": "Einmal verbinden, um zu sehen, ob er an ist",
-  "killSwitchDesktopMeta": "Kein Internet, wenn das VPN abbricht",
+  "killSwitchDesktopMeta": "Kein Internet, wenn das VPN abbricht. Stürzt die App ab, öffne sie wieder oder starte den Computer neu",
   "killSwitchBlocking": "Der Kill Switch sperrt das Internet, bis du dich wieder verbindest.",
   "killSwitchUnblock": "Internet freigeben",
   "wordBlocked": "Gesperrt",

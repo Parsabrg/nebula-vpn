@@ -66,7 +66,7 @@
   "killSwitchMetaOn": "مفعّل: لا إنترنت بدون VPN",
   "killSwitchMetaAlwaysOn": "لا يحظر بعد: خيار VPN الدائم وحده مفعّل",
   "killSwitchMetaUnknown": "اتصل مرة لمعرفة ما إذا كان مفعّلًا",
-  "killSwitchDesktopMeta": "لا إنترنت إذا انقطع VPN",
+  "killSwitchDesktopMeta": "لا إنترنت إذا انقطع VPN. وإذا تعطّل التطبيق، فافتحه من جديد أو أعد تشغيل الكمبيوتر",
   "killSwitchBlocking": "يحظر مفتاح القطع الإنترنت حتى تتصل من جديد.",
   "killSwitchUnblock": "إلغاء حظر الإنترنت",
   "wordBlocked": "محظور",
