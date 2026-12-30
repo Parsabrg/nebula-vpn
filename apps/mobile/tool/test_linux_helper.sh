@@ -83,6 +83,9 @@ until_stopped() {
 # is 1; its helper's pid goes to $W/$1.pid.
 launch() {
   local state="$W/nebula-tun-$1"
+  # The copy an ended helper leaves looks twice a second whether it stopped:
+  # not finding that, it takes the lock and holds the block.
+  [ -d "/run/nebula-vpn-out/nebula-tun-$1" ] && sleep 1
   rm -rf "$state/stop" "$state/hold" "$state"/allow-* "$W/$1.pid" "/run/nebula-vpn-out/nebula-tun-$1"
   [ -d "$state" ] || install -d -m 700 -o "$PERSON" "$state"
   echo '{"log": {"loglevel": "warning"}}' > "$state/xray.json"
@@ -159,7 +162,6 @@ touch "$W/nebula-tun-a/stop"; until_stopped a
 [ "$(left)" = "nebula_hold " ] || fail "the older of two sessions left took the block: $(left)"
 touch "$W/nebula-tun-b/stop"; until_stopped b
 [ -z "$(left)" ] || fail "the last session left: $(left)"
-sleep 1  # as in new_app: the next session has the name of one that just ended
 rm -rf "$W/nebula-tun-a" "$W/nebula-tun-b"
 OWNER=$app; START=$(awk '{print $22}' "/proc/$OWNER/stat")
 echo "ok: an app that crashes leaves its kill switch, one that quits does not"
