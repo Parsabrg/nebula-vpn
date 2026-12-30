@@ -82,6 +82,12 @@ class WindowsXrayTunnelController implements XrayTunnelController {
   Future<bool?> engineRunning() => _runtime.engineRunning();
 
   @override
+  Future<bool> engineRestarting() => _runtime.engineRestarting();
+
+  @override
+  Future<void> forbidRestart() => _runtime.forbidRestart();
+
+  @override
   Future<int?> measureDelay(String config, {required String url}) =>
       _runtime.measureDelay(config, url: url);
 
@@ -149,6 +155,7 @@ class WindowsXrayRuntime {
     final Directory state = await Directory.systemTemp.createTemp(
       'nebula-tun-',
     );
+    killSwitchBlock.began(state.path);
     _stateDirectory = state;
     _killSwitch = killSwitch;
     try {
@@ -945,6 +952,24 @@ class WindowsXrayRuntime {
         !await File('$out\\stopped').exists();
   }
 
+  Future<bool> engineRestarting() async {
+    final Directory? state = _stateDirectory;
+    final int? pid = _xraySupervisorPid;
+    return state != null &&
+        pid != null &&
+        await File('${windowsSessionOutputs(state.path)}\\restarting')
+            .exists() &&
+        // One ended outright leaves its files.
+        windowsProcessRunning(pid) != false;
+  }
+
+  Future<void> forbidRestart() async {
+    final Directory? state = _stateDirectory;
+    if (state != null) {
+      await File('${state.path}\\no-restart').create();
+    }
+  }
+
   /// Whether every process this runtime started is still alive; null when
   /// it started none (nothing running, or a tunnel adopted from an earlier
   /// run whose processes this instance never learned).
@@ -1089,16 +1114,58 @@ class WindowsXrayRuntime {
   Future<bool> _tunAdapterIsUp() => WindowsNetworkMonitor.isAdapterUp();
 }
 
+/// The session of [name], whose block outlived an app that ended without
+/// asking for its end. Null when it left none.
+Future<HeldSession?> windowsLeftSession(String name) async {
+  final Directory state = Directory('${Directory.systemTemp.path}\\$name');
+  final Directory out = Directory(windowsSessionOutputs(state.path));
+  Future<bool> says(String file) => File('${out.path}\\$file').exists();
+  for (int i = 0; i < 80; i++) {
+    if (!await says('blocking') || await says('stopped')) {
+      return null;
+    }
+    final int? pid = int.tryParse(
+      await File('${out.path}\\supervisor.pid').readAsString(),
+    );
+    if (pid == null) {
+      return null;
+    }
+    // Ended outright as well, it left its rules: [HeldSession.end] removes
+    // them.
+    if (await says('held') || windowsProcessRunning(pid) == false) {
+      return _WindowsHeldSession(
+        WindowsXrayRuntime(),
+        pid,
+        state,
+        await answersIn(out, 'allowed-') +
+            await answersIn(out, 'refused-allow-'),
+      );
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+  return null;
+}
+
 class _WindowsHeldSession implements HeldSession {
-  _WindowsHeldSession(this._runtime, this._pid, this._state);
+  _WindowsHeldSession(this._runtime, this._pid, this._state, [this._asked = 0]);
 
   final WindowsXrayRuntime _runtime;
   final int _pid;
   final Directory _state;
-  int _asked = 0;
+
+  /// The number of the last request, which the supervisor counts on from.
+  int _asked;
 
   @override
   Future<void> allow(List<String> addresses, {bool dns = false}) async {
+    if (windowsProcessRunning(_pid) == false) {
+      if (addresses.isEmpty) {
+        return;
+      }
+      // Nobody to ask, and the next session's supervisor would take these
+      // rules away before it has its own.
+      throw const BlockedByKillSwitch();
+    }
     bool v6(String address) => address.contains(':');
     final List<String> ipv4 = <String>[
       for (final String address in addresses)

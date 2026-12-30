@@ -70,7 +70,7 @@
   "killSwitchMetaOn": "روشن. بدون VPN اینترنت ندارید",
   "killSwitchMetaAlwaysOn": "هنوز اینترنت رو نمی‌بنده. فقط VPN همیشه‌روشن فعاله",
   "killSwitchMetaUnknown": "یک بار وصل بشید تا وضعیتش معلوم بشه",
-  "killSwitchDesktopMeta": "اگه VPN قطع بشه، اینترنت رو می‌بنده",
+  "killSwitchDesktopMeta": "اگه VPN قطع بشه، اینترنت رو می‌بنده. اگه برنامه ناگهانی بسته شد، دوباره بازش کنید یا کامپیوتر رو ری‌استارت کنید",
   "killSwitchBlocking": "قطع اضطراری اینترنت رو بسته. وقتی دوباره وصل بشید باز می‌شه.",
   "killSwitchUnblock": "رفع مسدودی اینترنت",
   "wordBlocked": "مسدود",

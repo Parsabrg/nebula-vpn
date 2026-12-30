@@ -29,7 +29,11 @@ import 'linux_tunnel_config.dart';
 /// Files it leaves for the app, in [linuxSessionOutputs] (root's, not the
 /// person's): xray.pid (the engine, or the helper itself for WireGuard),
 /// routes-ready, handshake (WireGuard's latest, as Unix seconds),
-/// startup.error, runtime.error, swapped-N, stopped.
+/// startup.error, runtime.error, restarting, swapped-N, stopped.
+///
+/// An engine that dies is started again here, with the config it ran: the
+/// app would have to ask for the password. The app shows it by the file
+/// `restarting`, and forbids it with one named `no-restart`.
 ///
 /// A changed routing setting swaps the engine alone (see
 /// [swapLinuxVpnEngine]): the kill switch, the DNS guard and the routing
@@ -151,10 +155,18 @@ else
 fi
 
 owner_alive() {
-  [ -r "/proc/$OWNER/stat" ] || return 1
-  # Field 22 is the start time: a pid reused by another process differs.
-  [ "$(awk '{print $22}' "/proc/$OWNER/stat" 2>/dev/null)" = "$OWNER_START" ]
+  # Field 22 is the start time: a pid reused by another process differs. One
+  # that has ended may stay listed, as a zombie (field 3).
+  [ "$(awk '$3 !~ /[ZX]/ {print $22}' "/proc/$OWNER/stat" 2>/dev/null)" = "$OWNER_START" ]
 }
+
+# A block nobody is left to lift goes when the person signs out: systemd
+# removes this folder then. Without one, only the app or a restart ends it.
+seat="/run/user/$owner_uid"
+[ -d "$seat" ] || seat=/
+signed_in() { [ -d "$seat" ]; }
+# Removing the package takes the block away.
+block_there() { nft list table inet nebula_hold > /dev/null 2>&1; }
 
 # Whether an earlier session's helper still holds its block (hold_block).
 someone_holds() {
@@ -240,7 +252,10 @@ undo_tunnel() {
 
 cleanup() {
   if [ -n "$held" ]; then
-    nft delete table inet nebula_hold 2>/dev/null
+    # Not counting itself: a later session may hold too, and the table is its
+    # block then.
+    rm -f "$OUT/held"
+    someone_holds || nft delete table inet nebula_hold 2>/dev/null
   else
     undo_tunnel
     [ -n "$blocking" ] && nft delete table inet nebula_killswitch 2>/dev/null
@@ -249,7 +264,24 @@ cleanup() {
   touch "$OUT/stopped"
 }
 trap cleanup EXIT
-trap 'exit 0' TERM INT HUP
+trap 'exit 0' INT HUP
+# pkexec has the system send TERM once the app that asked for it is gone. If
+# it crashed the block stays, so that one is passed over. Any other ends the
+# session: a shutdown must not wait for this.
+orphaned=""
+asked_to_end() {
+  # This can come while the app is still dying, and it then looks alive.
+  if [ -n "$blocking" ] && [ -z "$orphaned" ]; then
+    for _ in $(seq 1 20); do
+      { [ -e "$STATE/stop" ] || ! owner_alive; } && break
+      sleep 0.1
+    done
+  fi
+  [ -n "$blocking" ] && [ -z "$orphaned" ] && [ ! -e "$STATE/stop" ] && ! owner_alive \
+    && [ "$(timeout 2 systemctl is-system-running 2>/dev/null)" != stopping ] || exit 0
+  orphaned=1
+}
+trap asked_to_end TERM
 
 # The config is read once, here. Hysteria reads its format from the name.
 suffix=.json
@@ -291,6 +323,15 @@ as_person="setpriv --reuid $owner_uid --regid $(id -g "$owner_uid") --init-group
 start_xray() {
   # pkexec starts in root's home: the geo files are found beside the engine.
   XRAY_LOCATION_ASSET="$(dirname "$ENGINE")" $as_person "$ENGINE" run -format=json -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
+}
+
+start_hysteria() {
+  # Its TUN gives itself its address; the routes are the helper's.
+  $as_person "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
+}
+start_bridge() {
+  $as_person "$ENGINE" run -format=json -c "$bridge_config" > "$OUT/bridge.out" 2> "$OUT/bridge.err" 9>&- &
+  bridge_child=$!
 }
 
 # Waits for the interface of the engine in $child and brings it up.
@@ -355,16 +396,14 @@ else
     server_ip="$(sed -n -e 's/^server:[[:space:]]*\([0-9.]*\):[0-9,-]*[[:space:]]*$/\1/p' -e 's/^server:[[:space:]]*"\[\([0-9a-fA-F:.]*\)\]:[0-9,-]*"[[:space:]]*$/\1/p' "$run_config" | head -1)"
     is_address "$server_ip" || fail "Linux refused a VPN server that is not an address."
     chown "$owner_uid" "$run_config"
-    # Its TUN gives itself its address; the routes are the helper's.
-    $as_person "$ENGINE" client -c "$run_config" > "$OUT/engine.out" 2> "$OUT/engine.err" 9>&- &
+    start_hysteria
   else
     chown "$owner_uid" "$run_config"
     if [ -n "$BRIDGE" ]; then
       bridge_config="$(mktemp --suffix=.json /run/nebula-vpn-XXXXXX)" || fail "Linux could not prepare the VPN configuration."
       cat "$BRIDGE" > "$bridge_config"
       chown "$owner_uid" "$bridge_config"
-      $as_person "$ENGINE" run -format=json -c "$bridge_config" > "$OUT/bridge.out" 2> "$OUT/bridge.err" 9>&- &
-      bridge_child=$!
+      start_bridge
     fi
     start_xray
   fi
@@ -495,10 +534,13 @@ NFT
 if [ "$KILL" = 1 ]; then
   block_table nebula_killswitch "$server_ip,$ALLOW" | nft -f - || fail "Linux could not turn on the kill switch."
   blocking=1
+  touch "$OUT/blocking"
 fi
 
 # Leaves nothing of the session but its block, until the app asks for the
-# end or is gone: after a tunnel that died, and while the app connects anew.
+# end: after a tunnel that died, while the app connects anew, and after an app
+# that crashed or was killed. Opened again, the app finds it by the file
+# "held". One that quits asks for the end first.
 # The block moves to a table of its own, in one step, and the lock goes: the
 # next session comes up beside it, with its own block, before this one ends.
 # To get there the app names the addresses it has to reach in allow-N.
@@ -510,14 +552,14 @@ hold_block() {
   local n=1 allow a count
   if ! { block_table nebula_hold ""; echo "delete table inet nebula_killswitch"; } | nft -f -; then
     # The block as it was, then, with all that goes with it.
-    while [ ! -e "$STATE/stop" ] && owner_alive; do sleep 0.5; done
+    while [ ! -e "$STATE/stop" ] && signed_in; do sleep 0.5; done
     return
   fi
   held=1
   undo_tunnel
   exec 9>&-
   say_held
-  while [ ! -e "$STATE/stop" ] && owner_alive; do
+  while [ ! -e "$STATE/stop" ] && signed_in && block_there; do
     if [ -e "$STATE/allow-$n" ]; then
       allow="$(timeout 5 $as_person head -c 8000 "$STATE/allow-$n" 2>/dev/null)"
       count=0
@@ -542,17 +584,17 @@ tunnel_lost() {
 
 # Should this helper be ended outright, a copy of it is left to undo the
 # session: its DNS guard would go on refusing every other resolver. With the
-# kill switch on, the block stays until the app asks or is gone, as in
-# tunnel_lost.
+# kill switch on, the block stays until the app asks, as in tunnel_lost.
 (
   exec 9>&-
   while kill -0 "$$" 2>/dev/null; do sleep 0.5; done
+  rm -f "$OUT/restarting"
   [ -e "$OUT/stopped" ] && exit 0
   if [ -e "$OUT/held" ]; then
     # It had only the block left, and the rest may be the next session's.
     held=1
     say_held
-    while [ ! -e "$STATE/stop" ] && owner_alive; do touch "$OUT"; sleep 0.5; done
+    while [ ! -e "$STATE/stop" ] && signed_in && block_there; do touch "$OUT"; sleep 0.5; done
     cleanup
     exit 0
   fi
@@ -610,12 +652,63 @@ swap_engine() {
   swapping=""
 }
 
+engine_alive() {
+  kill -0 "$child" 2>/dev/null && { [ -z "$bridge_child" ] || kill -0 "$bridge_child" 2>/dev/null; }
+}
+asked_or_alone() { [ -e "$STATE/stop" ] || [ -e "$STATE/hold" ] || ! owner_alive; }
+
+# Starts an engine that died again, with the config it ran, behind the same
+# kill switch, DNS guard and rules. Three tries, counted anew once one has
+# run for five minutes: one that keeps dying is not kept going. Returns with
+# it up or when the session is to end; else the tunnel is lost.
+restarts=0
+up_since=$SECONDS
+restart_engine() {
+  local pauses=(0 5 15) end
+  [ $((SECONDS - up_since)) -ge 300 ] && restarts=0
+  touch "$OUT/restarting"
+  while [ "$restarts" -lt 3 ] && [ ! -e "$STATE/no-restart" ]; do
+    end=$((SECONDS + pauses[restarts]))
+    while [ "$SECONDS" -lt "$end" ]; do
+      asked_or_alone && return
+      sleep 0.25
+    done
+    asked_or_alone && return
+    restarts=$((restarts + 1))
+    kill -9 "$child" $bridge_child 2>/dev/null
+    wait "$child" $bridge_child 2>/dev/null
+    drop_interface_rules
+    for _ in $(seq 1 40); do ip link show "$DEV" > /dev/null 2>&1 || break; sleep 0.05; done
+    [ -n "$bridge_child" ] && start_bridge
+    if [ "$engine_name" = xray ]; then start_xray; else start_hysteria; fi
+    child=$!
+    printf '%s' "$child" > "$OUT/xray.pid"
+    for _ in $(seq 1 400); do
+      { ip link show "$DEV" > /dev/null 2>&1 || ! engine_alive || asked_or_alone; } && break
+      sleep 0.05
+    done
+    if engine_alive && ip link show "$DEV" > /dev/null 2>&1; then
+      swapping=1
+      interface_up
+      add_routes
+      [ "$dns_mode" = resolved ] && resolved_dns
+      swapping=""
+      up_since=$SECONDS
+      rm -f "$OUT/restarting"
+      return
+    fi
+  done
+  rm -f "$OUT/restarting"
+  tunnel_lost "The VPN engine stopped."
+}
+
 swaps=1
 touch "$OUT/routes-ready"
 while true; do
   [ -e "$STATE/stop" ] && exit 0
-  owner_alive || exit 0
-  if [ -e "$STATE/hold" ]; then
+  if [ -e "$STATE/hold" ] || ! owner_alive; then
+    # An app that quit has asked for the end; it may have come just now.
+    [ -e "$STATE/stop" ] && exit 0
     [ -n "$blocking" ] && hold_block
     exit 0
   fi
@@ -634,12 +727,7 @@ while true; do
   fi
   [ "$dns_mode" = resolvconf ] && claim_resolv_conf
   if [ -n "$child" ]; then
-    if ! kill -0 "$child" 2>/dev/null; then
-      tunnel_lost "The VPN engine stopped."
-    fi
-    if [ -n "$bridge_child" ] && ! kill -0 "$bridge_child" 2>/dev/null; then
-      tunnel_lost "The VPN engine stopped."
-    fi
+    engine_alive || restart_engine
   else
     if ! ip link show "$DEV" > /dev/null 2>&1; then
       tunnel_lost "The VPN interface went away."
@@ -684,6 +772,7 @@ Future<TunnelTraffic?> linuxTunnelTraffic() async {
 /// A folder only this user can enter: it holds a credential.
 Future<Directory> linuxPrivateTemp(String prefix) async {
   final Directory dir = await Directory.systemTemp.createTemp(prefix);
+  killSwitchBlock.began(dir.path);
   await Process.run('chmod', <String>['700', dir.path]);
   return dir;
 }
@@ -788,6 +877,11 @@ Future<void> startLinuxVpnHelper({
   throw StateError('Linux did not finish configuring the VPN routes.');
 }
 
+/// Whether the helper of [state] is starting an engine that died again.
+Future<bool> linuxEngineRestarting(Directory? state) async =>
+    state != null &&
+    await File('${linuxSessionOutputs(state.path)}/restarting').exists();
+
 /// Has the helper of [state] run its xray with [config] instead, for the
 /// [number]th time (from 1), and the system ask [dnsServers]. Its kill switch, DNS guard and rules stay all
 /// along. False when it did not: the session is then to be started over.
@@ -850,11 +944,44 @@ Future<void> endLinuxVpnSession(
   await stopLinuxVpnHelper(state);
 }
 
+/// The session of [name], whose helper holds the block of an app that ended
+/// without asking for its end. Null when it holds none.
+Future<HeldSession?> linuxLeftSession(String name) async {
+  final String state = '${Directory.systemTemp.path}/$name';
+  final Directory out = Directory(linuxSessionOutputs(state));
+  Future<bool> says(String file) => File('${out.path}/$file').exists();
+  for (int i = 0; i < 40; i++) {
+    if (!await says('blocking') || await says('stopped')) {
+      return null;
+    }
+    if (await says('held')) {
+      final List<String> helper = (await File(
+        '${out.path}/held',
+      ).readAsString()).trim().split(' ');
+      try {
+        if (await _processStartTime(int.parse(helper.first)) == helper.last) {
+          return _LinuxHeldSession(
+            Directory(state),
+            await answersIn(out, 'allowed-'),
+          );
+        }
+      } on Object {
+        // Gone, or not written to the end yet.
+      }
+    }
+    // The helper looks twice a second whether the app is there.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+  return null;
+}
+
 class _LinuxHeldSession implements HeldSession {
-  _LinuxHeldSession(this._state);
+  _LinuxHeldSession(this._state, [this._asked = 0]);
 
   final Directory _state;
-  int _asked = 0;
+
+  /// The number of the last request, which the helper counts on from.
+  int _asked;
 
   @override
   // Lookups go to an allowed address with everything else.

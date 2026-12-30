@@ -221,6 +221,13 @@ updated (`install.sh` rerun, or the deploy in `docs/runbooks/deployment.md`).
   picking another server or protocol, and on Connect while the screen says "Blocked". A connect that fails or is
   cancelled ends at "Blocked" too. A connection that needs the internet first (a server never used on this computer,
   WARP the first time, a local proxy, WireGuard on Windows) says so there, next to "Unblock the internet".
+- **Windows and Linux, kill switch on:** if the app crashes or is killed while connected, the internet stays blocked until
+  you open the app again or restart the computer. Opened again, it says "Blocked" and lets you connect or unblock the
+  internet. Quitting, updating and uninstalling the app leave nothing blocked.
+- **Windows and Linux:** if the program that runs the connection stops, the app starts it again with the same server,
+  protocol and route, without asking for permission. It tries three times, says "Reconnecting" meanwhile, and keeps the
+  kill switch on. If that does not work, it says why it is off. WireGuard, a local proxy, and the helper programs of WARP
+  and the DNS tunnel are not started again.
 - **Windows:** the kill switch works with Cloudflare WARP left on automatic. It stayed off without saying so when WARP
   did not start inside Xray. With it on, WARP uses IPv4 addresses only.
 - **Android, a larger home-screen widget:** 4x2, with the server, the protocol and a connect button; resize it to the

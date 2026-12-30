@@ -9,6 +9,7 @@
 #   - a session gives way to the next one, or to one that fails, with its
 #     block in place throughout;
 #   - an engine swapped mid-session leaves no moment outside the tunnel;
+#   - an engine that dies is started again, three times, behind the same block;
 #   - the engine runs as the person, with one right more, never as root;
 #   - a stop undoes everything.
 # Needs root, python3, iproute2, nftables and /dev/net/tun.
@@ -82,6 +83,9 @@ until_stopped() {
 # is 1; its helper's pid goes to $W/$1.pid.
 launch() {
   local state="$W/nebula-tun-$1"
+  # The copy an ended helper leaves looks twice a second whether it stopped:
+  # not finding that, it takes the lock and holds the block.
+  [ -d "/run/nebula-vpn-out/nebula-tun-$1" ] && sleep 1
   rm -rf "$state/stop" "$state/hold" "$state"/allow-* "$W/$1.pid" "/run/nebula-vpn-out/nebula-tun-$1"
   [ -d "$state" ] || install -d -m 700 -o "$PERSON" "$state"
   echo '{"log": {"loglevel": "warning"}}' > "$state/xray.json"
@@ -120,6 +124,47 @@ touch "$W/nebula-tun-a/stop"
 until_stopped a
 [ -z "$(left)" ] || fail "a stop after the helper was killed left: $(left)"
 echo "ok: the kill switch holds until the app asks"
+
+# The app gone without asking for the end: it crashed, or was killed.
+app=$OWNER
+# After a second: the copy an ended helper leaves looks twice in one whether
+# it is needed, and would take the next session of that name for its own.
+new_app() { sleep 1; sleep 600 & OWNER=$!; START=$(awk '{print $22}' "/proc/$OWNER/stat"); }
+until_held() {
+  for _ in $(seq 1 40); do [ -e "/run/nebula-vpn-out/nebula-tun-$1/held" ] && return 0; sleep 0.25; done
+  fail "session $1 did not hold its block"
+}
+# With what the system then sends a helper pkexec started.
+crash() { kill -9 "$OWNER"; kill "$(cat "$W/$1.pid")"; wait "$OWNER" 2>/dev/null; }
+new_app; launch a; ready a; crash a; until_stopped a
+[ -z "$(left)" ] || fail "an app that crashed with the kill switch off left: $(left)"
+new_app; launch a 1; ready a; crash a; until_held a; sleep 2
+[ "$(left)" = "nebula_hold " ] || fail "after an app that crashed: $(left)"
+kill "$(cat "$W/a.pid")"; until_stopped a
+[ -z "$(left)" ] || fail "told to end, as by a shutdown, it left: $(left)"
+new_app; launch a 1; ready a; crash a; until_held a
+touch "$W/nebula-tun-a/stop"; until_stopped a
+[ -z "$(left)" ] || fail "asked for its end after a crash, it left: $(left)"
+# Told to end just before the app is gone: a big one takes a moment to die.
+new_app; launch a 1; ready a
+kill "$(cat "$W/a.pid")"; sleep 0.8; kill -9 "$OWNER"; wait "$OWNER" 2>/dev/null; sleep 3
+[ "$(left)" = "nebula_hold " ] || fail "after an app that took a moment to die: $(left)"
+touch "$W/nebula-tun-a/stop"; until_stopped a
+new_app; launch a 1; ready a; crash a; until_held a
+in_ns nft delete table inet nebula_hold; until_stopped a
+[ -z "$(left)" ] || fail "with the package removed it left: $(left)"
+new_app; launch a 1; ready a; touch "$W/nebula-tun-a/stop"; crash a; until_stopped a
+[ -z "$(left)" ] || fail "an app that quit left: $(left)"
+# While it connected anew: two sessions are left then, with one block.
+new_app; launch a 1; ready a; touch "$W/nebula-tun-a/hold"; until_held a
+launch b 1; ready b; crash b; kill "$(cat "$W/a.pid")"; until_held b
+touch "$W/nebula-tun-a/stop"; until_stopped a
+[ "$(left)" = "nebula_hold " ] || fail "the older of two sessions left took the block: $(left)"
+touch "$W/nebula-tun-b/stop"; until_stopped b
+[ -z "$(left)" ] || fail "the last session left: $(left)"
+rm -rf "$W/nebula-tun-a" "$W/nebula-tun-b"
+OWNER=$app; START=$(awk '{print $22}' "/proc/$OWNER/stat")
+echo "ok: an app that crashes leaves its kill switch, one that quits does not"
 
 # The helper and the copy that finishes for it, both at once.
 launch a; ready a
@@ -178,14 +223,72 @@ touch "$W/watched"; wait "$watch"
 [ -s "$W/escaped" ] && fail "during a swap: $(sort "$W/escaped" | uniq -c)"
 echo "ok: an engine swapped mid-session leaves no moment outside the tunnel"
 
+# An engine that dies: started again with the config of the last swap, the
+# kill switch, DNS guard and rules never gone.
+new_engine() {
+  for _ in $(seq 1 "${2:-60}"); do
+    [ ! -e "$out/restarting" ] && [ "$(cat "$out/xray.pid")" != "$1" ] && kill -0 "$(cat "$out/xray.pid")" 2> /dev/null && return 0
+    sleep 0.1
+  done
+  return 1
+}
+config=$(tr '\0' '\n' < "/proc/$(cat "$out/xray.pid")/cmdline" | tail -1)
+rm "$W/watched"; : > "$W/escaped"
+( while [ ! -e "$W/watched" ]; do
+    in_ns nft list tables | grep -q nebula_killswitch || echo "no kill switch"
+    in_ns nft list tables | grep -q nebula_vpn || echo "no DNS guard"
+    in_ns ip route get 203.0.113.9 2> /dev/null | grep -q way-out && echo "left outside the tunnel"
+  done ) > "$W/escaped" 2>&1 &
+watch=$!
+before=$(cat "$out/xray.pid"); kill -9 "$before"
+new_engine "$before" || fail "a dead engine was not started again: $(cat "$out/runtime.error" 2> /dev/null)"
+grep -q '"error"' "$config" || fail "not with the config it ran"
+sleep 1; in_ns ip route get 203.0.113.9 | grep -q nebula || fail "no route into the tunnel after a restart"
+# Again: after a wait, in which it is said.
+before=$(cat "$out/xray.pid"); kill -9 "$before"; sleep 2
+[ -e "$out/restarting" ] || fail "a restart under way is not said"
+new_engine "$before" 80 || fail "a dead engine was not started a second time"
+# The third try does not come up, and there is no fourth.
+touch "$W/engine/broken"; kill -9 "$(cat "$out/xray.pid")"
+sleep 12; [ -e "$out/runtime.error" ] && fail "it gave up before the third try"
+touch "$W/watched"; wait "$watch"
+[ -s "$W/escaped" ] && fail "during a restart: $(sort "$W/escaped" | uniq -c)"
+until_held a
+[ -e "$out/runtime.error" ] || fail "giving up is not said"
+[ ! -e "$out/restarting" ] || fail "it gave up and still says it restarts"
+[ "$(left)" = "nebula_hold " ] || fail "after giving up: $(left)"
+rm "$W/engine/broken"
+touch "$state/stop"; until_stopped a
+[ -z "$(left)" ] || fail "a stop after giving up left: $(left)"
+echo "ok: a dead engine is started again behind the block, and after three tries it is held"
+
+# Asked to end while waiting for the next try: no later one. Forbidden: none.
+again() { rm -rf "$state"; sleep 1; launch a "$1"; ready a; }
+kill_engine() { kill -9 "$(cat "$out/xray.pid")"; }
+again 1; before=$(cat "$out/xray.pid"); kill_engine; new_engine "$before" || fail "not started again"
+kill_engine; sleep 1; touch "$state/stop"; until_stopped a; sleep 5
+[ -z "$(left)" ] || fail "stopped between two tries, it left: $(left)"
+new_app; again 1; before=$(cat "$out/xray.pid"); kill_engine; new_engine "$before" || fail "not started again"
+kill_engine; sleep 1; crash a; until_held a; sleep 5
+[ "$(left)" = "nebula_hold " ] || fail "an app that crashed between two tries left: $(left)"
+touch "$state/stop"; until_stopped a
+OWNER=$app; START=$(awk '{print $22}' "/proc/$OWNER/stat")
+again 1; touch "$state/no-restart"; kill_engine; until_held a
+[ "$(left)" = "nebula_hold " ] || fail "an engine not to be started again: $(left)"
+touch "$state/stop"; until_stopped a
+again 0; touch "$state/no-restart"; kill_engine; until_stopped a
+[ -z "$(left)" ] || fail "without the kill switch a dead engine left: $(left)"
+echo "ok: nothing is started again once the app asked for the end, is gone, or forbids it"
+rm -rf "$state"; sleep 1; launch a 1; ready a
+
 # A config only root may read, reached through a link: not read, and the
 # engine that was running goes on.
 echo "root only" > "$W/secret"; chmod 600 "$W/secret"
 before=$(cat "$out/xray.pid")
-ln -s "$W/secret" "$state/next-3.json"
-echo -n 192.0.2.53 > "$state/dns-3"; chown "$PERSON" "$state/dns-3"
-touch "$state/swap-3"; sleep 2
-[ -e "$out/swapped-3" ] && fail "a file of root's was taken for a config"
+ln -s "$W/secret" "$state/next-1.json"
+echo -n 192.0.2.53 > "$state/dns-1"; chown "$PERSON" "$state/dns-1"
+touch "$state/swap-1"; sleep 2
+[ -e "$out/swapped-1" ] && fail "a file of root's was taken for a config"
 kill -0 "$before" 2> /dev/null || fail "a refused config ended the session"
 kill -9 "$(cat "$W/a.pid")"; sleep 2
 in_ns nft list tables | grep -q nebula_hold || fail "the kill switch opened when the helper was killed after a swap"

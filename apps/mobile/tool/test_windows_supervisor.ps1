@@ -6,6 +6,7 @@ pinned Xray, and checks that:
   - other rules are taken without lifting the block or the DNS rule, and
     nothing but rules is;
   - a stop undoes everything;
+  - an engine that dies is started again behind the same block, three times;
   - with the kill switch on, its block outlives a dead engine, on every
     adapter, until the app asks;
   - a session gives way to the next one, or to one that fails, with its block
@@ -50,7 +51,7 @@ function Until([scriptblock]$Test, [int]$Seconds) {
   while ((Get-Date) -lt $end) { if (& $Test) { return $true }; Start-Sleep -Milliseconds 250 }
   return $false
 }
-function Start-Session([string]$Name, [switch]$Swapped, [string]$Program = $engine) {
+function Start-Session([string]$Name, [switch]$Swapped, [string]$Program = $engine, $App = $owner) {
   $state = Join-Path $work $Name
   New-Item -ItemType Directory $state | Out-Null
   $config = Join-Path $state 'xray.json'
@@ -66,7 +67,7 @@ function Start-Session([string]$Name, [switch]$Swapped, [string]$Program = $engi
   # Only 1.1.1.1 and all DNS are blocked, so the machine keeps its own link.
   # From memory, as the app does once it has checked the file.
   $supervisor = Launch ("& ([scriptblock]::Create([IO.File]::ReadAllText($(Literal $script)))) $(Literal $Program) $(Literal (ConvertTo-Json -Compress @('run', '-c', $config))) $(Literal $state) " +
-    "'192.0.2.10' '[""1.1.1.1""]' $($owner.Id) 'true' 'true' '[""1.1.1.1-1.1.1.1""]' -ConfigSha256 $sha256")
+    "'192.0.2.10' '[""1.1.1.1""]' $($App.Id) 'true' 'true' '[""1.1.1.1-1.1.1.1""]' -ConfigSha256 $sha256")
   $out = Join-Path $runs $Name
   if ($Swapped -or $Program -like '*.cmd') {
     Until { Test-Path "$out\stopped" } 60 | Out-Null
@@ -159,14 +160,48 @@ try {
   Check 'a stop undoes everything' ((Left) -eq '')
 
   $s = Start-Session 'nebula-tun-b'
+  # Only a connection from another address than the tunnel's has got out.
+  $watch = Start-Job { param($fw, $done) $open = 0; $bare = 0; $tries = 0
+    while (-not (Test-Path $done)) {
+      if (@(Get-NetFirewallRule -Group $fw -ErrorAction SilentlyContinue).Count -lt 3) { $bare++ }
+      $client = New-Object Net.Sockets.TcpClient
+      try { if ($client.ConnectAsync('1.1.1.1', 443).Wait(400) -and $client.Connected -and
+        $client.Client.LocalEndPoint.Address.MapToIPv4().ToString() -notlike '172.19.*') { $open++ } } catch {} finally { $client.Close() }
+      $tries++
+    }; "$open of $tries, rules missing in $bare" } -ArgumentList $fw, "$work\restarted"
+  Start-Sleep -Seconds 3
+  function New-Engine([int]$Old) { Until { -not (Test-Path "$($s.Out)\restarting") -and @(Get-Process xray -ErrorAction SilentlyContinue | Where-Object Id -ne $Old).Count -eq 1 } 40 }
+  foreach ($try in 1..3) {
+    $old = (Get-Process xray).Id
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Stop-Process -Id $old -Force
+    Start-Sleep -Milliseconds 700
+    Check "a dead engine is started again ($try)" ((Test-Path "$($s.Out)\restarting") -and (New-Engine $old) -and (Left) -match 'adapter' -and (Rules).Count -eq 3)
+    "    in $([int]$clock.Elapsed.TotalMilliseconds) ms"
+  }
+  New-Item -ItemType File "$work\restarted" | Out-Null
+  $seen = $watch | Wait-Job | Receive-Job
+  "    open in $seen tries"
+  Check 'and nothing got out meanwhile' ($seen -match '^0 of [1-9]\d+, rules missing in 0$')
   Stop-Process -Name xray -Force
-  Check 'a dead engine is reported' (Until { Test-Path "$($s.Out)\runtime.error" } 5)
+  Check 'a fourth time it is reported' (Until { Test-Path "$($s.Out)\runtime.error" } 5)
   Start-Sleep -Seconds 3
   Check 'the block outlives the engine' ((Rules).Count -eq 3 -and -not (Reaches))
   $narrow = @(Rules | Get-NetFirewallInterfaceFilter | Where-Object { $_.InterfaceAlias -ne 'Any' })
   Check 'and covers every adapter, new ones too' ($narrow.Count -eq 0)
   Stop-Session $s
   Check 'a stop then lifts it' ((Left) -eq '' -and (Reaches))
+
+  $s = Start-Session 'nebula-tun-forbidden'
+  New-Item -ItemType File "$($s.State)\no-restart" | Out-Null
+  Stop-Process -Name xray -Force
+  Check 'an engine the app gave up on stays down' ((Until { Test-Path "$($s.Out)\held" } 20) -and (Left) -eq 'kill switch, boot task')
+  Stop-Session $s
+  $s = Start-Session 'nebula-tun-waiting'
+  $old = (Get-Process xray).Id; Stop-Process -Name xray -Force; Start-Sleep -Milliseconds 700; New-Engine $old | Out-Null
+  Stop-Process -Name xray -Force; Start-Sleep -Seconds 2
+  Stop-Session $s; Start-Sleep -Seconds 6
+  Check 'and one stopped between two tries is not started later' ((Left) -eq '' -and (Reaches))
 
   $f = Start-Session 'nebula-tun-f'
   # Through a tunnel the engine answers by itself, whatever gets out: only a
@@ -205,6 +240,34 @@ try {
   Check 'and lets out what the app names' ((Until { Test-Path "$($g.Out)\allowed-2" } 10) -and (Reaches) -and (Rules).Count -eq 3)
   Stop-Session $g
   Check 'until it is stopped' ((Left) -eq '')
+
+  # The app: closed by Windows or the installer (exit code 0), or crashed.
+  $app = Launch "while (-not (Test-Path $(Literal "$work\quit"))) { Start-Sleep -Milliseconds 200 }; exit 0"
+  $s = Start-Session 'nebula-tun-closed' -App $app
+  New-Item -ItemType File "$work\quit" | Out-Null
+  Check 'an app that is closed leaves nothing' (Until { (Test-Path "$($s.Out)\stopped") -and (Left) -eq '' } 40)
+  $app = Launch 'Start-Sleep 900'
+  $s = Start-Session 'nebula-tun-crashed' -App $app
+  Stop-Process -Id $app.Id -Force
+  Check 'one that crashes leaves its block' ((Until { Test-Path "$($s.Out)\held" } 40) -and (Left) -eq 'kill switch, boot task' -and
+    (Rules).Count -eq 3 -and -not (Reaches))
+  function Run-BootTask {
+    Start-ScheduledTask 'Nebula VPN cleanup'; Start-Sleep -Seconds 2
+    Until { "$((Get-ScheduledTask 'Nebula VPN cleanup' -ErrorAction SilentlyContinue).State)" -ne 'Running' } 40 | Out-Null
+  }
+  Run-BootTask
+  Check 'which another sign-in does not lift' ((Rules).Count -eq 3 -and -not (Test-Path "$($s.Out)\stopped"))
+  # A restart ends the supervisor.
+  Stop-Process -Id $s.Supervisor.Id -Force; $s.Supervisor.WaitForExit()
+  Run-BootTask
+  Check 'and a restart does' ((Left) -eq '' -and (Test-Path "$($s.Out)\stopped") -and (Reaches))
+  $app = Launch 'Start-Sleep 900'
+  $s = Start-Session 'nebula-tun-removed' -App $app
+  Stop-Process -Id $app.Id -Force
+  Until { Test-Path "$($s.Out)\held" } 40 | Out-Null
+  Rules | Remove-NetFirewallRule
+  Check 'as does the installer, and the supervisor ends' ((Until { (Test-Path "$($s.Out)\stopped") -and (Left) -eq '' } 40) -and
+    $s.Supervisor.WaitForExit(10000) -and (Reaches))
 
   $s = Start-Session 'nebula-tun-c'
   Stop-Process -Id $s.Supervisor.Id -Force

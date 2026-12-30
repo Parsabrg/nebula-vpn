@@ -66,7 +66,7 @@
   "killSwitchMetaOn": "Açık: VPN olmadan internet yok",
   "killSwitchMetaAlwaysOn": "Henüz engellemiyor: yalnızca Her zaman açık VPN etkin",
   "killSwitchMetaUnknown": "Açık olup olmadığını görmek için bir kez bağlan",
-  "killSwitchDesktopMeta": "VPN koparsa internet kesilir",
+  "killSwitchDesktopMeta": "VPN koparsa internet kesilir. Uygulama çökerse yeniden açın veya bilgisayarı yeniden başlatın",
   "killSwitchBlocking": "Kill switch, yeniden bağlanana kadar interneti engelliyor.",
   "killSwitchUnblock": "İnternetin engelini kaldır",
   "wordBlocked": "Engellendi",

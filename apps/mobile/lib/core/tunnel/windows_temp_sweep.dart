@@ -11,7 +11,14 @@ import 'dart:io';
 ///
 /// Run when the app starts. One copy of it runs at a time and no tunnel
 /// outlives it, so every folder from before this start is left over.
-Future<void> sweepStaleTunnelFolders({Directory? root, DateTime? now}) async {
+///
+/// Not those named in [keep]: their helper still holds the kill switch's
+/// block, and is asked through them.
+Future<void> sweepStaleTunnelFolders({
+  Directory? root,
+  DateTime? now,
+  Set<String> keep = const <String>{},
+}) async {
   final DateTime started = now ?? DateTime.now();
   try {
     await for (final FileSystemEntity entity
@@ -21,6 +28,7 @@ Future<void> sweepStaleTunnelFolders({Directory? root, DateTime? now}) async {
       );
       if (entity is! Directory ||
           !_ours.any(name.startsWith) ||
+          keep.contains(name) ||
           !(await entity.stat()).modified.isBefore(started)) {
         continue;
       }

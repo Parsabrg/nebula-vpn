@@ -73,6 +73,12 @@ class LinuxXrayTunnelController implements XrayTunnelController {
   Future<bool?> engineRunning() => _runtime.engineRunning();
 
   @override
+  Future<bool> engineRestarting() => _runtime.engineRestarting();
+
+  @override
+  Future<void> forbidRestart() => _runtime.forbidRestart();
+
+  @override
   Future<int?> measureDelay(String config, {required String url}) =>
       _runtime.measureDelay(config, url: url);
 
@@ -453,6 +459,15 @@ class LinuxXrayRuntime {
 
   Future<bool> stillBlocking() async =>
       _killSwitch && await linuxHelperBlocking(_state);
+
+  Future<bool> engineRestarting() => linuxEngineRestarting(_state);
+
+  Future<void> forbidRestart() async {
+    final Directory? state = _state;
+    if (state != null) {
+      await File('${state.path}/no-restart').create();
+    }
+  }
 
   Future<bool?> engineRunning() async {
     final Directory? state = _state;

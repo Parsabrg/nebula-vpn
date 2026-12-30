@@ -213,6 +213,16 @@ class FakeXrayTunnelController implements XrayTunnelController {
 
   @override
   Future<bool?> engineRunning() async => engineAlive;
+
+  /// Whether the helper is starting a dead engine again.
+  bool restarting = false;
+  int forbidRestartCalls = 0;
+
+  @override
+  Future<bool> engineRestarting() async => restarting;
+
+  @override
+  Future<void> forbidRestart() async => forbidRestartCalls++;
 }
 
 class _FakeHeldSession implements HeldSession {

@@ -114,6 +114,18 @@ Description: Nebula VPN client
  traffic and DNS through the tunnel.
 EOF
 
+# A kill switch left by an app that crashed goes when the app is removed or
+# updated: its helper ends once the table is gone. Not under an app that runs:
+# it may be connecting anew.
+cat > "$pkg/DEBIAN/prerm" <<'EOF'
+#!/bin/sh
+if [ "$1" = remove ] || ! pgrep -x nebulavpn > /dev/null 2>&1; then
+  nft delete table inet nebula_hold 2>/dev/null
+fi
+exit 0
+EOF
+chmod 755 "$pkg/DEBIAN/prerm"
+
 dpkg-deb --root-owner-group --build "$pkg" "$out/nebula-vpn_${version}_amd64.deb" >/dev/null
 tar -C "$(dirname "$bundle")" -czf "$out/nebula-vpn-$version-linux-x64.tar.gz" \
   --transform "s,^bundle,nebula-vpn-$version," bundle

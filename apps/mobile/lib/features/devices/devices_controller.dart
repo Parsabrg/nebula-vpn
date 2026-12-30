@@ -514,7 +514,8 @@ abstract class _DevicesCore extends Notifier<DevicesState> {
         }
       },
     );
-    return DevicesState.initial;
+    // Left by a run that crashed or was killed (main.dart took it over).
+    return DevicesState.initial.copyWith(internetBlocked: _block.standing);
   }
 
   Future<void>? _routingReconnect;
@@ -1335,7 +1336,7 @@ final echServerRefreshProvider = Provider<Future<void> Function(String?)>(
 );
 
 /// How often [DevicesController] checks the tunnel while the app is out of
-/// sight: often enough to bring a dead engine back within a minute, rarely
+/// sight: often enough to notice a dead engine within a minute, rarely
 /// enough not to keep a sleeping phone busy.
 const Duration backgroundTunnelCheckInterval = Duration(seconds: 30);
 
