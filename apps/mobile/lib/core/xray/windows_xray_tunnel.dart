@@ -957,9 +957,8 @@ class WindowsXrayRuntime {
     final int? pid = _xraySupervisorPid;
     return state != null &&
         pid != null &&
-        await File(
-          '${windowsSessionOutputs(state.path)}\\restarting',
-        ).exists() &&
+        await File('${windowsSessionOutputs(state.path)}\\restarting')
+            .exists() &&
         // One ended outright leaves its files.
         windowsProcessRunning(pid) != false;
   }
