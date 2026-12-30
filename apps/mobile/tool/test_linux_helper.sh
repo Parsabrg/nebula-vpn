@@ -141,6 +141,11 @@ kill "$(cat "$W/a.pid")"; until_stopped a
 new_app; launch a 1; ready a; crash a; until_held a
 touch "$W/nebula-tun-a/stop"; until_stopped a
 [ -z "$(left)" ] || fail "asked for its end after a crash, it left: $(left)"
+# Told to end just before the app is gone: a big one takes a moment to die.
+new_app; launch a 1; ready a
+kill "$(cat "$W/a.pid")"; sleep 0.8; kill -9 "$OWNER"; wait "$OWNER" 2>/dev/null; sleep 3
+[ "$(left)" = "nebula_hold " ] || fail "after an app that took a moment to die: $(left)"
+touch "$W/nebula-tun-a/stop"; until_stopped a
 new_app; launch a 1; ready a; crash a; until_held a
 in_ns nft delete table inet nebula_hold; until_stopped a
 [ -z "$(left)" ] || fail "with the package removed it left: $(left)"

@@ -266,6 +266,13 @@ trap 'exit 0' INT HUP
 # session: a shutdown must not wait for this.
 orphaned=""
 asked_to_end() {
+  # This can come while the app is still dying, and it then looks alive.
+  if [ -n "$blocking" ] && [ -z "$orphaned" ]; then
+    for _ in $(seq 1 20); do
+      { [ -e "$STATE/stop" ] || ! owner_alive; } && break
+      sleep 0.1
+    done
+  fi
   [ -n "$blocking" ] && [ -z "$orphaned" ] && [ ! -e "$STATE/stop" ] && ! owner_alive \
     && [ "$(timeout 2 systemctl is-system-running 2>/dev/null)" != stopping ] || exit 0
   orphaned=1
