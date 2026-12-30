@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -37,6 +38,7 @@ import 'package:nebula_mobile/core/warp/warp_xray.dart';
 import 'package:nebula_mobile/core/wireguard/tunnel_controller.dart';
 import 'package:nebula_mobile/core/xray/cdn_dial_store.dart';
 import 'package:nebula_mobile/core/xray/local_proxy.dart';
+import 'package:nebula_mobile/core/xray/windows_tunnel_config.dart';
 import 'package:nebula_mobile/core/xray/xray_config.dart';
 import 'package:nebula_mobile/core/xray/xray_tunnel_controller.dart';
 import 'package:nebula_mobile/features/devices/devices_controller.dart';
@@ -3767,6 +3769,34 @@ void _selectionMemoryTests() {
       }
       expect(harness.xrayTunnel.swapCalls, 1);
       expect(harness.xrayTunnel.connectCalls, 2);
+    });
+
+    test('a rule over the DNS tunnel leaves its engine as it is', () async {
+      final harness = _harness(extra: await _dnsTunnelOverrides());
+      addTearDown(harness.container.dispose);
+      harness.xrayTunnel.swaps = true;
+      final DevicesController notifier = await _selectDnsTunnel(harness);
+      await notifier.connect(_deviceId);
+      final Map<String, dynamic> before = jsonDecode(
+        harness.xrayTunnel.lastConnectConfig!,
+      ) as Map<String, dynamic>;
+
+      await harness.container
+          .read(advancedSettingsControllerProvider.notifier)
+          .setRoutingMode(RoutingMode.sanctionedOnly);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(harness.xrayTunnel.swapCalls, 1);
+      expect(harness.xrayTunnel.connectCalls, 1);
+      expect(harness.xrayTunnel.lastConnectConfig, contains('openai.com'));
+      final Map<String, dynamic> after = jsonDecode(
+        harness.xrayTunnel.lastConnectConfig!,
+      ) as Map<String, dynamic>;
+      expect(besideXray(after), besideXray(before));
+      expect(after['nebulaDnsTunnel'], isNotNull);
+      expect(
+        jsonEncode((after['outbounds'] as List<dynamic>).first),
+        jsonEncode((before['outbounds'] as List<dynamic>).first),
+      );
     });
 
     test('five rules in a row do not restart the VPN five times', () async {

@@ -80,7 +80,7 @@ class LinuxXrayTunnelController implements XrayTunnelController {
       _runtime.measureDownload(config, url: url);
 }
 
-typedef _SwapBase = ({String aether, String? host, String? upstreamIp});
+typedef _SwapBase = ({String beside, String? host, String? upstreamIp});
 
 class LinuxXrayRuntime {
   /// [runtimeDirectory] holds xray and its geo files; the app bundle's by
@@ -144,6 +144,7 @@ class LinuxXrayRuntime {
     final Map<String, dynamic> source = jsonDecode(
       await withOwnResolver(encodedConfig, find: () async => _ownResolver),
     ) as Map<String, dynamic>;
+    final String beside = besideXray(source);
     // Hysteria2 with Xray in front of its client (routing to do): the client
     // runs as the person, outside the tunnel, on its own port.
     final int? hysteriaFront = source.remove('nebulaHysteriaFront') as int?;
@@ -304,14 +305,8 @@ class LinuxXrayRuntime {
           upstream: bridge!.upstream,
         );
       }
-      if (dnsTunnel == null && frontIp == null) {
-        _swaps = 0;
-        _swapBase = (
-          aether: jsonEncode(aether),
-          host: host,
-          upstreamIp: upstreamIp,
-        );
-      }
+      _swaps = 0;
+      _swapBase = (beside: beside, host: host, upstreamIp: upstreamIp);
       _startTrafficMonitoring();
     } catch (_) {
       await stop();
@@ -366,8 +361,8 @@ class LinuxXrayRuntime {
   }
 
   /// Runs the tunnel's xray with [encodedConfig] and leaves the rest up.
-  /// Only where nothing else has to change with it: the same server and the
-  /// same Aether.
+  /// Only where nothing else has to change with it: the same server, and the
+  /// same engines beside it.
   Future<bool> swap(String encodedConfig) async {
     final _SwapBase? base = _swapBase;
     final Directory? state = _state;
@@ -377,15 +372,12 @@ class LinuxXrayRuntime {
     final Map<String, dynamic> source = jsonDecode(
       await withOwnResolver(encodedConfig, find: () async => _ownResolver),
     ) as Map<String, dynamic>;
-    final Object? aether = source.remove('nebulaAether');
-    if (source.containsKey('nebulaHysteriaConfig') ||
-        source.containsKey('nebulaHysteriaFront') ||
-        source.containsKey('nebulaDnsTunnel') ||
-        jsonEncode(aether) != base.aether) {
+    if (besideXray(source) != base.beside) {
       return false;
     }
+    kBesideXray.forEach(source.remove);
     final List<String> resolvers = windowsTunnelDnsServers(source);
-    if (aether == null && _upstreamAddress(source) != base.host) {
+    if (base.host != null && _upstreamAddress(source) != base.host) {
       return false;
     }
     _swapping = true;
@@ -395,13 +387,13 @@ class LinuxXrayRuntime {
         ++_swaps,
         jsonEncode(
           linuxXrayTunConfig(
-            aether == null
-                ? windowsXrayPinnedUpstream(
+            base.host == null
+                ? source
+                : windowsXrayPinnedUpstream(
                     source,
                     base.host!,
                     base.upstreamIp!,
-                  )
-                : source,
+                  ),
             resolvers,
           ),
         ),

@@ -264,6 +264,30 @@ void main() {
       expect(windowsOnlyRulesDiffer(running, config), isTrue);
       expect(windowsOnlyRulesDiffer(config, running), isTrue);
     }
+    // Hysteria2's client and Cloudflare WARP's go on as they are.
+    for (final String transport in <String>['hysteria', 'warp']) {
+      final Map<String, dynamic> one = _render(
+        const <String>[],
+        transport: transport,
+      );
+      final Map<String, dynamic> other = _render(_every, transport: transport);
+      expect(besideXray(one), contains('127.0.0.1'), reason: transport);
+      expect(besideXray(other), besideXray(one), reason: transport);
+      for (final Map<String, dynamic> config in <Map<String, dynamic>>[
+        one,
+        other,
+      ]) {
+        kBesideXray.forEach(config.remove);
+      }
+      expect(
+        windowsOnlyRulesDiffer(
+          windowsXrayTunConfig(one),
+          windowsXrayTunConfig(other),
+        ),
+        isTrue,
+        reason: transport,
+      );
+    }
     // Another way to the server is not.
     expect(
       windowsOnlyRulesDiffer(
