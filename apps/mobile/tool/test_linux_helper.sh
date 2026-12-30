@@ -158,6 +158,7 @@ touch "$W/nebula-tun-a/stop"; until_stopped a
 [ "$(left)" = "nebula_hold " ] || fail "the older of two sessions left took the block: $(left)"
 touch "$W/nebula-tun-b/stop"; until_stopped b
 [ -z "$(left)" ] || fail "the last session left: $(left)"
+sleep 1  # as in new_app: the next session has the name of one that just ended
 rm -rf "$W/nebula-tun-a" "$W/nebula-tun-b"
 OWNER=$app; START=$(awk '{print $22}' "/proc/$OWNER/stat")
 echo "ok: an app that crashes leaves its kill switch, one that quits does not"
